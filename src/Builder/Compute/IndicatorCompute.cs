@@ -152,9 +152,21 @@ internal static partial class IndicatorCompute
         // A typed arm is served only once BuilderArmTests has shown it computes its batch indicator. Every other
         // typed spec with a batch indicator is computed by that indicator; see BuilderArmBinding.
         var optionsType = spec.Options.GetType();
-        if (BuilderArmTargets.Targets.ContainsKey(optionsType) && !BuilderVerifiedArms.Arms.Contains(optionsType))
+        if (BuilderArmTargets.Targets.TryGetValue(optionsType, out var target))
         {
-            return BuilderArmBinding.TryCompute(data, spec, context);
+            if (!BuilderVerifiedArms.Arms.Contains(optionsType))
+            {
+                return BuilderArmBinding.TryCompute(data, spec, context);
+            }
+
+            // A spec bound to one line of its indicator - AlligatorJaw to "Jaws", StochasticD to "FastD" - has an
+            // arm that computes that line and nothing else, so it answered every other key the caller named with
+            // its own line. The batch call answers the key asked for, so a different key goes there.
+            if (target.OutputKey is not null && spec.OutputKey is not null
+                && !string.Equals(target.OutputKey, spec.OutputKey, StringComparison.Ordinal))
+            {
+                return BuilderArmBinding.TryCompute(data, spec, context);
+            }
         }
 
         return ComputeArm(data, spec, context);
