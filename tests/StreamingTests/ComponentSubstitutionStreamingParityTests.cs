@@ -1,0 +1,219 @@
+using OoplesFinance.StockIndicators.Builder;
+using System.Runtime.CompilerServices;
+using OoplesFinance.StockIndicators.Indicators;
+
+namespace OoplesFinance.StockIndicators.Tests.Unit.StreamingTests;
+
+/// <summary>
+/// Component substitution against a source that has not run out. Every value a live run publishes for an
+/// indicator handed its averages as components must be the value the finite source computes for the same
+/// bars, bar by bar and bit for bit.
+/// </summary>
+public sealed class ComponentSubstitutionStreamingParityTests
+{
+    /// <summary>
+    /// A caller's own exponential average, written from scratch rather than borrowed from the library, so
+    /// nothing can collapse it into a MovingAvgType.
+    /// </summary>
+    private sealed class CallerEma(int length) : IndicatorBase, IMovingAverage
+    {
+        public override int WarmupBars => length;
+
+        protected internal override object? CreateState() => new State(2d / (length + 1));
+
+        private sealed class State(double alpha) : IIndicatorState
+        {
+            private double _previous;
+            private bool _seeded;
+
+            public void Reset()
+            {
+                _previous = 0;
+                _seeded = false;
+            }
+
+            public double Update(in Bar bar)
+            {
+                _previous = _seeded ? alpha * bar.Close + (1 - alpha) * _previous : bar.Close;
+                _seeded = true;
+                return _previous;
+            }
+        }
+    }
+
+    public static TheoryData<string> Cases() => new()
+    {
+        "BollingerBands with Hma",
+        "BollingerBands with a caller's average",
+        "AwesomeOscillator with two built-in stages",
+        "AwesomeOscillator with a caller's slow stage",
+        "Rsi with second and third averages",
+        "Rsi with a caller's averages",
+        "Ppo with three stages",
+        "StochasticOscillator with two stages",
+        "TrueStrengthIndex with five stages",
+    };
+
+    private static IIndicator Create(string name) => name switch
+    {
+        "BollingerBands with Hma" => new BollingerBands(20, 2, average: new Hma(20)),
+        "BollingerBands with a caller's average" => new BollingerBands(20, 2, average: new CallerEma(20)),
+        "AwesomeOscillator with two built-in stages" => new AwesomeOscillator(5, new Sma(3), new Sma(11)),
+        "AwesomeOscillator with a caller's slow stage" => new AwesomeOscillator(5, new Sma(5), new CallerEma(34)),
+        "Rsi with second and third averages" => new Rsi(14, new Wwma(14), new Ema(14), new Sma(9)),
+        "Rsi with a caller's averages" => new Rsi(14, new CallerEma(14), new CallerEma(14), new Sma(9)),
+        "Ppo with three stages" => new Ppo(12, 26, new Ema(12), 9, new CallerEma(26), new Sma(9)),
+        "StochasticOscillator with two stages" =>
+            new StochasticOscillator(14, 3, 3, new Sma(3), new CallerEma(3)),
+        "TrueStrengthIndex with five stages" => new TrueStrengthIndex(25, 13, 7,
+            new Ema(25), new CallerEma(13), new Ema(25), new CallerEma(13), new Sma(7)),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such case."),
+    };
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task EveryStreamedValueIsTheBatchValue(string name)
+    {
+        var indicator = Create(name);
+        var bars = Walk(160);
+        var expected = await BatchAsync(indicator, bars);
+
+        var feed = Bars.Live();
+        using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+
+        var streamed = await DrainAsync(live, indicator);
+        AssertSame(indicator, expected, streamed, 0);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task WarmingFromHistoryContinuesTheBatchValues(string name)
+    {
+        var indicator = Create(name);
+        var bars = Walk(160);
+        var expected = await BatchAsync(indicator, bars);
+        const int warmup = 100;
+
+        var feed = Bars.Live();
+        using var live = await new StockIndicatorBuilder().PublishBeforeWarmup()
+            .ConfigureSource(feed.WarmedWith(bars.Take(warmup).ToArray()))
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars.Skip(warmup)) feed.Publish(bar);
+        feed.Complete();
+
+        var streamed = await DrainAsync(live, indicator);
+        AssertSame(indicator, expected, streamed, warmup);
+    }
+
+    [Fact]
+    public async Task TheCallersAverageChangesTheAnswer()
+    {
+        // Parity alone would pass if both runs dropped the component; the substituted stage must matter.
+        var bars = Walk(160);
+        var named = await BatchAsync(new AwesomeOscillator(5, new Sma(5), new Sma(34)), bars);
+        var indicator = new AwesomeOscillator(5, new Sma(5), new CallerEma(34));
+        var substituted = await BatchAsync(indicator, bars);
+
+        substituted[indicator.Outputs[0]].Skip(40).Should()
+            .NotEqual(named.Values.First().Skip(40), "the caller's slow stage is not a simple average");
+    }
+
+    /// <summary>An exponential average that counts every bar its state is asked to take.</summary>
+    private sealed class CountingEma(int length, StrongBox<long> updates) : IndicatorBase, IMovingAverage
+    {
+        public override int WarmupBars => length;
+
+        protected internal override object? CreateState() => new State(2d / (length + 1), updates);
+
+        private sealed class State(double alpha, StrongBox<long> updates) : IIndicatorState
+        {
+            private double _previous;
+            private bool _seeded;
+
+            public void Reset()
+            {
+                _previous = 0;
+                _seeded = false;
+            }
+
+            public double Update(in Bar bar)
+            {
+                updates.Value++;
+                _previous = _seeded ? alpha * bar.Close + (1 - alpha) * _previous : bar.Close;
+                _seeded = true;
+                return _previous;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(10_000)]
+    [InlineData(20_000)]
+    public async Task EachComponentAdvancesOncePerBar(int count)
+    {
+        // An operation count rather than a clock: replaying the history on every bar would make these
+        // n(n+1)/2 per component - 50 million at 10,000 bars - where a bar at a time is exactly n.
+        var slow = new StrongBox<long>();
+        var signal = new StrongBox<long>();
+        var indicator = new Ppo(12, 26, new Ema(12), 9, new CountingEma(26, slow), new CountingEma(9, signal));
+        var bars = Walk(count);
+
+        // Room for every bar, so publishing them all before draining cannot block on a full feed.
+        var feed = new LiveBarSource(count);
+        using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+        var published = 0;
+        await foreach (var _ in live) published++;
+
+        published.Should().Be(count);
+        slow.Value.Should().Be(count, "the slow stage takes each bar once");
+        signal.Value.Should().Be(count, "the signal stage takes each bar once");
+    }
+
+    private static async Task<Dictionary<IIndicatorOutput, double[]>> BatchAsync(IIndicator indicator,
+        IReadOnlyList<Bar> bars)
+    {
+        using var history = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
+            .ConfigureIndicators(indicator).BuildAsync();
+        return indicator.Outputs.ToDictionary(output => output, output => history[output].ToArray());
+    }
+
+    private static async Task<Dictionary<IIndicatorOutput, List<double>>> DrainAsync(IIndicatorRun run,
+        IIndicator indicator)
+    {
+        var streamed = indicator.Outputs.ToDictionary(output => output, _ => new List<double>());
+        await foreach (var snapshot in run)
+        {
+            foreach (var output in indicator.Outputs) streamed[output].Add(snapshot[output]);
+        }
+
+        return streamed;
+    }
+
+    private static void AssertSame(IIndicator indicator, Dictionary<IIndicatorOutput, double[]> expected,
+        Dictionary<IIndicatorOutput, List<double>> streamed, int skip)
+    {
+        foreach (var output in indicator.Outputs)
+        {
+            var batch = expected[output].Skip(skip).ToArray();
+            batch.Should().Contain(value => !double.IsNaN(value) && Math.Abs(value) > 1e-9,
+                "a series of zeros would agree with anything");
+            streamed[output].Should().Equal(batch,
+                indicator.GetType().Name + " slot " + output + " must stream what the batch computes");
+        }
+    }
+
+    private static Bar[] Walk(int count) => Enumerable.Range(0, count).Select(i =>
+    {
+        var close = 100 + 6 * Math.Sin(i * .23) + 2.5 * Math.Cos(i * .71) + .05 * i;
+        var open = close - 1.1 * Math.Sin(i * .37);
+        var high = Math.Max(open, close) + 1 + .6 * Math.Abs(Math.Sin(i * .19));
+        var low = Math.Min(open, close) - 1 - .5 * Math.Abs(Math.Cos(i * .29));
+        return new Bar(DateTime.UnixEpoch.AddMinutes(i), open, high, low, close, 1000 + 40 * (i % 9));
+    }).ToArray();
+}
