@@ -128,11 +128,24 @@ public sealed class SharedGeneratedTrendScoreTests
         {
             StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
                 .ConfigureIndicators(source, indicator).ConfigureHistory(history);
-            var expected = await Record.ExceptionAsync(() => Builder().ConfigureBehavior(_ => { }).BuildAsync());
-            var actual = await Record.ExceptionAsync(() => Builder().BuildAsync());
-            Assert.IsType<InvalidOperationException>(expected);
-            Assert.Equal(expected!.GetType(), actual?.GetType());
-            Assert.Equal(expected.Message, actual?.Message);
+            double[]? expectedValues = null, actualValues = null;
+            var expected = await Record.ExceptionAsync(async () =>
+            {
+                using var run = await Builder().ConfigureBehavior(_ => { }).BuildAsync();
+                if (history == IndicatorHistoryMode.Full) expectedValues = run[indicator].ToArray();
+            });
+            var actual = await Record.ExceptionAsync(async () =>
+            {
+                using var run = await Builder().BuildAsync();
+                if (history == IndicatorHistoryMode.Full) actualValues = run[indicator].ToArray();
+            });
+
+            // Composition over a derived source was refused only because ChandeTrendScore had no stateful
+            // twin. It has one now, so both engines compose it, and to the same bits.
+            Assert.Null(expected);
+            Assert.Null(actual);
+            if (expectedValues is not null && actualValues is not null) Bits(expectedValues, actualValues);
+            Assert.Equal(history == IndicatorHistoryMode.Full, expectedValues is not null && actualValues is not null);
         }
     }
 

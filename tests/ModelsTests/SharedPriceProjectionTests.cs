@@ -94,7 +94,9 @@ public sealed class SharedPriceProjectionTests
             using var run = await composed.BuildAsync();
             actualValues = run[indicator].ToArray();
         });
-        if (operation < 4) Assert.IsType<InvalidOperationException>(expectedCompositionError);
+        // The candle composites compose over a derived source now that each has a stateful twin; they
+        // were refused only for the lack of one.
+        Assert.Null(expectedCompositionError);
         Assert.Equal(expectedCompositionError?.GetType(), actualCompositionError?.GetType());
         Assert.Equal(expectedCompositionError?.Message, actualCompositionError?.Message);
         if (expectedCompositionError is null) Bits(expectedValues!, actualValues!);
