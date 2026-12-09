@@ -361,7 +361,7 @@ internal sealed class SeriesEvaluator
     /// <summary>
     /// Computes an indicator using V2-native StatefulIndicators.
     /// </summary>
-    internal static double[] ComputeWithV2(StockData data, IndicatorSpec spec)
+    private static double[] ComputeWithV2(StockData data, IndicatorSpec spec)
     {
         var state = StatefulIndicatorFactory.Create(spec);
 
