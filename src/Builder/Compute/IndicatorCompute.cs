@@ -197,7 +197,6 @@ internal static partial class IndicatorCompute
             MovingAverageDisplacedEnvelopeSpecOptions made => ComputeMovingAverageDisplacedEnvelopeFast(data, context, made.Length1, made.Length2, made.Pct, made.MaType, spec.OutputKey),
             NaturalMarketSlopeSpecOptions nms => ComputeNaturalMarketSlopeFast(data, context, nms.Length, spec.OutputKey),
             NickRypockTrailingReverseSpecOptions nrtr => ComputeNickRypockTrailingReverseFast(data, context, nrtr.Length, spec.OutputKey),
-            OnBalanceVolumeDisparityIndicatorSpecOptions obvdi => ComputeOnBalanceVolumeDisparityFast(data, context, obvdi.MaType, obvdi.Length, obvdi.SignalLength, obvdi.Top, obvdi.Bottom, spec.OutputKey),
             PercentageTrailingStopsSpecOptions pts => ComputePercentageTrailingStopsFast(data, context, pts.Length, pts.Pct, spec.OutputKey),
             PeriodicChannelSpecOptions pc => ComputePeriodicChannelFast(data, context, pc.Length1, pc.Length2, spec.OutputKey),
             PrimeNumberBandsSpecOptions pnb => ComputePrimeNumberBandsFast(data, context, pnb.Length, spec.OutputKey),

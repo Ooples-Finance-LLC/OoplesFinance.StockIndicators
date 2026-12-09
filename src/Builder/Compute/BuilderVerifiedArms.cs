@@ -961,7 +961,6 @@ internal static class BuilderVerifiedArms
         typeof(MovingAverageDisplacedEnvelopeSpecOptions),
         typeof(NaturalMarketSlopeSpecOptions),
         typeof(NickRypockTrailingReverseSpecOptions),
-        typeof(OnBalanceVolumeDisparityIndicatorSpecOptions),
         typeof(PercentageTrailingStopsSpecOptions),
         typeof(PeriodicChannelSpecOptions),
         typeof(PrimeNumberBandsSpecOptions),

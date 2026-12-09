@@ -1,4 +1,4 @@
-using OoplesFinance.StockIndicators.Enums;
+﻿using OoplesFinance.StockIndicators.Enums;
 using OoplesFinance.StockIndicators.Helpers;
 using OoplesFinance.StockIndicators.Streaming;
 using OoplesFinance.StockIndicators.Core;
@@ -392,18 +392,6 @@ internal static partial class IndicatorCompute
         }
 
         return buffer;
-    }
-
-    internal static ComputeBuffer? ComputeOnBalanceVolumeDisparityFast(StockData data, ComputeContext context, MovingAvgType maType, int length, int signalLength, double top, double bottom, string? key)
-    {
-        if (key is not (null or "Obvdi" or "Signal"))
-        {
-            return null;
-        }
-
-        var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
-        var result = OnBalanceVolumeDisparityWindow.Calculate(data, input, maType, length, signalLength, top, bottom);
-        return Publish(context, key == "Signal" ? result.SignalLine : result.Line);
     }
 
     internal static ComputeBuffer? ComputePercentageTrailingStopsFast(StockData data, ComputeContext context, int length, double pct, string? key)
