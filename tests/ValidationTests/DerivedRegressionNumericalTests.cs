@@ -27,7 +27,7 @@ public sealed class DerivedRegressionNumericalTests
             new LinearRegressionLine(period, new Wma()), new LinearRegressionLine(period, new Ema()), new LinearRegressionLine(period, new Smma()) })
         {
             var bars = BarsOf(prices); var expected = BuiltInFormulaReferences.DerivedRegressionOutputs(bars, indicator).Single();
-            var options = indicator.CreateOptions(); var spec = new IndicatorSpec(indicator.BatchName, options, expected.Key);
+            var options = indicator.CreateOptions(); var spec = new IndicatorSpec(indicator.BatchName, options, Output(expected.Key));
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target)); using var context = new ComputeContext();
             var batch = BuilderArmBinding.Compute(Data(bars), spec, target).ToArray();
             using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm);

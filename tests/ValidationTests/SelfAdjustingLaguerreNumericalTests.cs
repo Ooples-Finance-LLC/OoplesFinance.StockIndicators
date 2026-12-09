@@ -31,7 +31,7 @@ public sealed class SelfAdjustingLaguerreNumericalTests
     {
         var expected = BuiltInFormulaReferences.SelfAdjustingLaguerreValues(bars, length); var batch = Data(bars).CalculateEhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha(length);
         Assert.Equal(expected, batch.CustomValuesList); Assert.Equal(expected, batch.OutputValues["Elrsiwsa"]); Assert.All(expected, v => Assert.InRange(v, 0d, 1d));
-        var spec = new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha, new EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaSpecOptions(length), "Elrsiwsa");
+        var spec = new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha, new EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaSpecOptions(length), IndicatorOutput.Elrsiwsa);
         using var context = new ComputeContext(); using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
         using var state = new EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaState(length);
         for (var replay = 0; replay < 2; replay++)
@@ -92,7 +92,7 @@ public sealed class SelfAdjustingLaguerreNumericalTests
         var selected = Enumerable.Range(0, 25).Select(i => (double)(i % 7)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray();
         var expected = BuiltInFormulaReferences.SelfAdjustingLaguerreValues(bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, selected[i], b.Volume)).ToArray(), 3);
         var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha(3); Assert.Equal(expected, batch.CustomValuesList);
-        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha, new EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaSpecOptions(3), "Elrsiwsa"), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
+        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha, new EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaSpecOptions(3), IndicatorOutput.Elrsiwsa), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
         using var selectedState = new CustomInputState(new EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaState(3), bar => bar.Volume);
         for (var replay = 0; replay < 2; replay++)
         {

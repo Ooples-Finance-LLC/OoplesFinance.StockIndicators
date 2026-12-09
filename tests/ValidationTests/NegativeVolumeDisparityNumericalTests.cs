@@ -167,7 +167,7 @@ public sealed class NegativeVolumeDisparityNumericalTests
                 foreach (var key in new[] { "Nvdi", "Signal" })
                 {
                     var spec = new IndicatorSpec(IndicatorName.NegativeVolumeDisparityIndicator,
-                        new NegativeVolumeDisparityIndicatorSpecOptions(2, 2, thresholds.Top, thresholds.Bottom, MovingAvgType.SimpleMovingAverage), key);
+                        new NegativeVolumeDisparityIndicatorSpecOptions(2, 2, thresholds.Top, thresholds.Bottom, MovingAvgType.SimpleMovingAverage), Output(key));
                     Assert.Throws<ArgumentOutOfRangeException>(() => IndicatorCompute.ComputeArm(Data(Array.Empty<Bar>()), spec, context));
                 }
             }

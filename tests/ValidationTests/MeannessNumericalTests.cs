@@ -33,10 +33,10 @@ public sealed class MeannessNumericalTests
             {
                 Assert.Equal(expected[key], batch.OutputValues[key]);
                 using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
                 var selected = Data(bars.Select(b => new Bar(b.Time, b.Open, b.High, b.Low, 42, b.Volume)).ToArray()); selected.CustomValuesList = prices.ToList();
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(expected[key], selectedArm.Value.ToArray());
                 Assert.Equal(expected[key], selected.CalculateMarketMeannessIndex(kind, period).OutputValues[key]);
             }
@@ -82,7 +82,7 @@ public sealed class MeannessNumericalTests
                 (input, _) => { Assert.Equal(expected["Mmi"], input); return input.Select(_ => 7d).ToArray(); }
             });
             using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(raw); Assert.Equal(2, ComponentAverage.Substitutions); Assert.Equal(expected[key], raw.Value.ToArray());
         }
     }

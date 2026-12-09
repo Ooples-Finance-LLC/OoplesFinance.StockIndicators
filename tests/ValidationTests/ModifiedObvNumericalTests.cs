@@ -33,7 +33,7 @@ public sealed class ModifiedObvNumericalTests
         var expected = BuiltInFormulaReferences.ModifiedObvOutputs(bars, length, signalLength, Kind(kind)); var batch = Data(bars).CalculateOnBalanceVolumeModified(kind, length, signalLength);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
-        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeOnBalanceVolumeModifiedFast(Data(bars), context, length, signalLength, kind, key); Assert.Equal(expected[key], raw.ToArray()); }
+        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeOnBalanceVolumeModifiedFast(Data(bars), context, length, signalLength, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
         using var state = new OnBalanceVolumeModifiedState(kind, length, signalLength);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -76,7 +76,7 @@ public sealed class ModifiedObvNumericalTests
         using var context = new ComputeContext();
         foreach (var key in expected.Keys)
         {
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeOnBalanceVolumeModifiedFast(data, context, outputKey: key); Assert.Equal(expected[key], raw.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeOnBalanceVolumeModifiedFast(data, context, outputKey: Output(key)); Assert.Equal(expected[key], raw.ToArray());
             var batch = Data(bars); batch.SetCustomValues(selected.ToList()); Assert.Equal(expected[key], batch.CalculateOnBalanceVolumeModified().OutputValues[key]);
         }
     }

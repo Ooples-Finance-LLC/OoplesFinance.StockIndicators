@@ -6,9 +6,15 @@ using OoplesFinance.StockIndicators.Streaming;
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 
 /// <summary>
-/// Starting a streaming runtime refuses an output key the indicator does not publish.
+/// A streaming runtime can never be started with an output the indicator does not publish.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Since output keys became <see cref="IndicatorOutput"/> members, such a request is refused one step earlier
+/// than the history below describes: constructing the spec raises, so it never reaches <c>Start</c>. Both arms
+/// still go through the same path, and the refusal still has to name the indicator, the output and what it
+/// does publish.
+/// </para>
 /// <para>
 /// <c>IndicatorRuntime.StartStreaming</c> registered the state without looking at <c>spec.OutputKey</c>, and the
 /// callback then asked <c>StreamingIndicatorFactory.ExtractValue</c> for it on every bar. A key the indicator does
@@ -39,7 +45,9 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 /// </remarks>
 public sealed class StreamingOutputKeyTests
 {
-    private const string Unpublished = "NotAKey";
+    // A real output - Alligator publishes it - that Bollinger Bands does not. A key no indicator publishes is
+    // no longer expressible at all.
+    private const IndicatorOutput Unpublished = IndicatorOutput.Jaws;
 
     [Fact]
     public void StartingWithAKeyTheIndicatorDoesNotPublishRaises()
@@ -49,33 +57,33 @@ public sealed class StreamingOutputKeyTests
 
         var act = () => Start(Unpublished);
 
-        act.Should().Throw<CalculationException>(
+        act.Should().Throw<ArgumentException>(
                 "a key the indicator does not publish must be refused, not answered with NaN on every bar")
             .WithMessage($"*{IndicatorName.BollingerBands}*{Unpublished}*Available outputs:*",
-                "the streaming refusal is worded as the batch one is, so a caller cannot tell which refused");
+                "the refusal names the indicator, the output asked for and the outputs it does publish");
     }
 
     [Fact]
     public void StartingWithAPublishedKeyDoesNotRaise()
     {
         var published = GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBands);
-        published.Should().Contain("UpperBand", "the positive arm has to name a key the indicator really publishes");
+        published.Should().Contain(IndicatorOutput.UpperBand, "the positive arm has to name a key the indicator really publishes");
 
-        var act = () => Start("UpperBand");
+        var act = () => Start(IndicatorOutput.UpperBand);
 
         act.Should().NotThrow(
             "a published key must register, or the test above would pass for any reason Start happened to throw");
     }
 
     /// <summary>Builds a streaming runtime over a stub stream and starts it, which is what registers.</summary>
-    private static void Start(string outputKey)
+    private static void Start(IndicatorOutput output)
     {
         var builder = new StockIndicatorBuilder(IndicatorDataSource.FromStreaming(new StubStreamSource()));
 
         builder.ConfigureIndicators(catalog =>
         {
             var spec = new IndicatorSpec(
-                IndicatorName.BollingerBands, new BollingerBandsSpecOptions(20, 2.0), outputKey);
+                IndicatorName.BollingerBands, new BollingerBandsSpecOptions(20, 2.0), output);
             var price = catalog.Price();
             builder.AddIndicator(spec, price, builder.ResolveSeriesKey(price), key: null);
         });

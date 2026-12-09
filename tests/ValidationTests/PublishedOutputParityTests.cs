@@ -77,8 +77,8 @@ public sealed class PublishedOutputParityTests
             Dictionary<string, List<double>> published;
             try
             {
-                published = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToDictionary(key => key,
-                    key => BuilderArmBinding.Compute(Batch(), new IndicatorSpec(builtIn.BatchName, options, key), target));
+                published = PublishedKeys(builtIn.BatchName).ToDictionary(key => key,
+                    key => BuilderArmBinding.Compute(Batch(), new IndicatorSpec(builtIn.BatchName, options, Output(key)), target));
             }
             catch (Exception ex)
             {

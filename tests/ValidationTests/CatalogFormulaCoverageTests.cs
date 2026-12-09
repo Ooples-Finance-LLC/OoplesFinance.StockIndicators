@@ -29,8 +29,8 @@ public sealed class CatalogFormulaCoverageTests
             var indicator = testCase.Factory();
             if (indicator is not IBuiltInIndicator builtIn) continue;
             names.Add(builtIn.BatchName);
-            var published = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-            var keys = builtIn.BatchOutputKey is { } key ? new[] { key } : published.ToArray();
+            var published = PublishedKeys(builtIn.BatchName);
+            var keys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : published.ToArray();
             Assert.Equal(indicator.Outputs.Count, keys.Length);
             Assert.All(keys, output => Assert.Contains(output, published));
             foreach (var output in keys) exposed.Add(builtIn.BatchName + "/" + output);
@@ -45,7 +45,7 @@ public sealed class CatalogFormulaCoverageTests
             try
             {
                 names.Add(state.Name);
-                var published = GeneratedIndicatorOutputs.KeysFor(state.Name);
+                var published = PublishedKeys(state.Name);
                 Assert.Equal(published.OrderBy(k => k), testCase.OutputKeys.OrderBy(k => k));
                 foreach (var output in testCase.OutputKeys)
                 {
@@ -56,8 +56,8 @@ public sealed class CatalogFormulaCoverageTests
             finally { (state as IDisposable)?.Dispose(); }
         }
         var catalog = Enum.GetValues<IndicatorName>().Where(name => name != IndicatorName.None).ToArray();
-        Assert.All(catalog, name => Assert.NotEmpty(GeneratedIndicatorOutputs.KeysFor(name)));
-        var outputs = catalog.SelectMany(name => GeneratedIndicatorOutputs.KeysFor(name).Select(key => name + "/" + key)).ToArray();
+        Assert.All(catalog, name => Assert.NotEmpty(PublishedKeys(name)));
+        var outputs = catalog.SelectMany(name => PublishedKeys(name).Select(key => name + "/" + key)).ToArray();
         return catalog.Where(name => !names.Contains(name)).Select(name => "No type: " + name)
             .Concat(outputs.Except(exposed).Select(output => "Unexposed: " + output))
             .Concat(outputs.Except(referenced).Select(output => "Unreferenced: " + output))

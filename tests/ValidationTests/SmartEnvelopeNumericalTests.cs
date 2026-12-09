@@ -23,14 +23,14 @@ public sealed class SmartEnvelopeNumericalTests
     private static void Check(Bar[] bars,int length,double factor)
     {
         var expected=BuiltInFormulaReferences.SmartEnvelopeOutputs(bars,length,factor);var batch=Data(bars).CalculateSmartEnvelope(length,factor);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeSmartEnvelopeFast(Data(bars),context,length,factor,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeSmartEnvelopeFast(Data(bars),context,length,factor,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         var state=new SmartEnvelopeState(length,factor);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]
     public void SelectedClosesDriveBothFeedbackBoundaries()
     {
         var prices=new[] {10d,10,0,-5};var data=Data(Bars(new[] {4d,4,4,4}));data.SetCustomValues(prices.ToList());var expected=BuiltInFormulaReferences.SmartEnvelopeOutputs(Bars(prices),3,2);using var context=new ComputeContext();
-        using var raw=IndicatorCompute.ComputeSmartEnvelopeFast(data,context,3,2,"UpperBand");Assert.Equal(expected["UpperBand"],raw.Span.ToArray());Assert.Equal(expected["LowerBand"],data.CalculateSmartEnvelope(3,2).OutputValues["LowerBand"]);
+        using var raw=IndicatorCompute.ComputeSmartEnvelopeFast(data,context,3,2,IndicatorOutput.UpperBand);Assert.Equal(expected["UpperBand"],raw.Span.ToArray());Assert.Equal(expected["LowerBand"],data.CalculateSmartEnvelope(3,2).OutputValues["LowerBand"]);
     }
     [Fact]
     public void InvalidInputsNeverAdvanceNativeState()

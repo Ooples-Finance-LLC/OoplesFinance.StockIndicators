@@ -65,7 +65,7 @@ public sealed class OhlcVolatilityNumericalTests
         StockData Data() => new(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
             bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
         var builtIn = (IBuiltInIndicator)indicator;
-        var keys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+        var keys = PublishedKeys(builtIn.BatchName);
         var rules = BuiltInFormulaReferences.For(indicator).ToArray();
         foreach (var rule in rules) rule.Check(new IndicatorValidationContext("hand-example", bars, expected, 0));
         void Check(double[] actual, int slot)
@@ -78,7 +78,7 @@ public sealed class OhlcVolatilityNumericalTests
         Assert.True(OoplesFinance.StockIndicators.Builder.Compute.BuilderArmBinding.TryGetTarget(builtIn.CreateOptions().GetType(), out var target));
         for (var slot = 0; slot < keys.Length; slot++)
         {
-            var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), keys[slot]);
+            var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(keys[slot]));
             Check(OoplesFinance.StockIndicators.Builder.Compute.BuilderArmBinding.Compute(Data(), spec, target).ToArray(), slot);
             using var context = new OoplesFinance.StockIndicators.Builder.Compute.ComputeContext();
             using var dispatched = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.TryComputeFast(Data(), spec, context);
@@ -120,7 +120,7 @@ public sealed class OhlcVolatilityNumericalTests
         var builtIn = (IBuiltInIndicator)indicator;
         var count = Math.Max(64, indicator.WarmupBars + 8);
         var bars = Enumerable.Range(0, count).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 30, 100, 1, 10 + i % 7, 1)).ToArray();
-        var keys = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+        var keys = PublishedKeys(builtIn.BatchName);
         var output = new double[keys.Length][];
         for (var slot = 0; slot < keys.Length; slot++)
         {
@@ -129,7 +129,7 @@ public sealed class OhlcVolatilityNumericalTests
             data.CustomValuesList = bars.Select(b => b.Close).ToList();
             using var context = new OoplesFinance.StockIndicators.Builder.Compute.ComputeContext();
             using var arm = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputeArm(data,
-                new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), keys[slot]), context);
+                new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(keys[slot])), context);
             Assert.NotNull(arm);
             output[slot] = arm.Value.ToArray();
         }

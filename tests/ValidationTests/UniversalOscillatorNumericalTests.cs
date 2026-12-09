@@ -36,7 +36,7 @@ public sealed class UniversalOscillatorNumericalTests
         Assert.Equal(expected["Euo"], batch.CustomValuesList); Assert.All(expected["Euo"], v => Assert.InRange(v, -1d, 1d));
         using var context = new ComputeContext();
         if (signalLength == 9) foreach (var key in expected.Keys)
-        { using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(IndicatorName.EhlersUniversalOscillator, new EhlersUniversalOscillatorSpecOptions(length, kind), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray()); }
+        { using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(IndicatorName.EhlersUniversalOscillator, new EhlersUniversalOscillatorSpecOptions(length, kind), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray()); }
         var core = new double[bars.Length]; OscillatorCore.EhlersUniversalOscillator(bars.Select(b => b.Close).ToArray(), core, length); Assert.Equal(expected["Euo"], core);
         using var state = new EhlersUniversalOscillatorState(kind, length, signalLength);
         for (var replay = 0; replay < 2; replay++)
@@ -93,7 +93,7 @@ public sealed class UniversalOscillatorNumericalTests
             var expected = BuiltInFormulaReferences.UniversalOscillatorOutputs(selected.Select(v => Candle(v)).ToArray(), 20, Kind(kind)); var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersUniversalOscillator(kind);
             using var context = new ComputeContext();
             foreach (var key in expected.Keys)
-            { Assert.Equal(expected[key], batch.OutputValues[key]); var data = Data(bars); data.SetCustomValues(selected); using var output = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersUniversalOscillator, new EhlersUniversalOscillatorSpecOptions(20, kind), key), context); Assert.NotNull(output); Assert.Equal(expected[key], output.Value.ToArray()); }
+            { Assert.Equal(expected[key], batch.OutputValues[key]); var data = Data(bars); data.SetCustomValues(selected); using var output = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersUniversalOscillator, new EhlersUniversalOscillatorSpecOptions(20, kind), Output(key)), context); Assert.NotNull(output); Assert.Equal(expected[key], output.Value.ToArray()); }
         }
     }
     [Fact]

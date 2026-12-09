@@ -33,7 +33,7 @@ public sealed class EhlersClipNumericalTests
         var expected = BuiltInFormulaReferences.EhlersClipOutputs(bars, lag, length, smoothing, Kind(kind)); var batch = Data(bars).CalculateEhlersSimpleClipIndicator(kind, lag, unused, length, smoothing);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
-        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeEhlersSimpleClipIndicatorFast(Data(bars), context, lag, length, smoothing, kind, key); Assert.Equal(expected[key], raw.ToArray()); }
+        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeEhlersSimpleClipIndicatorFast(Data(bars), context, lag, length, smoothing, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
         using var state = new EhlersSimpleClipIndicatorState(kind, lag, unused, length, smoothing);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -77,8 +77,8 @@ public sealed class EhlersClipNumericalTests
         using var context = new ComputeContext();
         foreach (var key in expected.Keys)
         {
-            var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeEhlersSimpleClipIndicatorFast(direct, context, outputKey: key); Assert.Equal(expected[key], raw.ToArray());
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersSimpleClipIndicator, new EhlersSimpleClipIndicatorSpecOptions(), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
+            var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeEhlersSimpleClipIndicatorFast(direct, context, outputKey: Output(key)); Assert.Equal(expected[key], raw.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersSimpleClipIndicator, new EhlersSimpleClipIndicatorSpecOptions(), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateEhlersSimpleClipIndicator(); foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
     }
@@ -92,7 +92,7 @@ public sealed class EhlersClipNumericalTests
                 (input, period) => { Assert.Equal(3, period); Assert.Equal(new[] { 0d, 1, 2, 3 }, input); return Enumerable.Repeat(42d, input.Count).ToArray(); } });
             using var context = new ComputeContext(); var expected = key == "Signal" ? Enumerable.Repeat(42d, bars.Length).ToArray() : new[] { 0d, 1, 2, 3 };
             if (batch) Assert.Equal(expected, Data(bars).CalculateEhlersSimpleClipIndicator(length1: 1, length3: 1, signalLength: 3).OutputValues[key]);
-            else { using var raw = IndicatorCompute.ComputeEhlersSimpleClipIndicatorFast(Data(bars), context, 1, 1, 3, outputKey: key); Assert.Equal(expected, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeEhlersSimpleClipIndicatorFast(Data(bars), context, 1, 1, 3, outputKey: Output(key)); Assert.Equal(expected, raw.ToArray()); }
             Assert.Equal(1, ComponentAverage.Substitutions);
         }
     }

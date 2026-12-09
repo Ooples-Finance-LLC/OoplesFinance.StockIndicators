@@ -40,7 +40,7 @@ public sealed class ProjectionNumericalTests
         using var scope = ComponentAverage.Arm(Enumerable.Repeat(callback, 20).ToArray());
         using var context = new ComputeContext();
         using var result = IndicatorCompute.ComputeProjectionFamilyFast(data, context, IndicatorName.ProjectionOscillator,
-            3, MovingAvgType.WeightedMovingAverage, 2, "Signal");
+            3, MovingAvgType.WeightedMovingAverage, 2, IndicatorOutput.Signal);
         Assert.Equal(Enumerable.Repeat(3d, bars.Length), result.ToArray());
         Assert.True(ComponentAverage.Substitutions > 0);
         Assert.Same(selected, data.CustomValuesList); Assert.Same(outputs, data.OutputValues);

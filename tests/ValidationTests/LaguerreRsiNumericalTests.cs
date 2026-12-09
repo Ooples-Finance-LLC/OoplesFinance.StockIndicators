@@ -77,7 +77,7 @@ public sealed class LaguerreRsiNumericalTests
         foreach (var length in new[] { int.MinValue, 0, 1, 3, 14, int.MaxValue })
         {
             var gamma = 1 - 2d / (Math.Max(1, length) + 1d); var expected = BuiltInFormulaReferences.LaguerreRsiValues(bars, gamma);
-            var spec = new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndex, new EhlersLaguerreRsiSpecOptions(length), "Elrsi");
+            var spec = new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndex, new EhlersLaguerreRsiSpecOptions(length), IndicatorOutput.Elrsi);
             using var context = new ComputeContext(); using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
             var state = StatefulIndicatorFactory.Create(spec); Assert.IsType<EhlersLaguerreRelativeStrengthIndexState>(state);
             Assert.Equal(expected, bars.Select(b => state.Update(Native(b), true, false).Value).ToArray());
@@ -96,7 +96,7 @@ public sealed class LaguerreRsiNumericalTests
     {
         var selected = Enumerable.Range(0, 25).Select(i => (double)(i % 7)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray();
         var expected = BuiltInFormulaReferences.LaguerreRsiValues(selected.Select(v => Candle(v)).ToArray(), .5); var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersLaguerreRelativeStrengthIndex(); Assert.Equal(expected, batch.CustomValuesList);
-        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndex, new EhlersLaguerreRsiSpecOptions(3), "Elrsi"), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
+        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersLaguerreRelativeStrengthIndex, new EhlersLaguerreRsiSpecOptions(3), IndicatorOutput.Elrsi), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
     }
     [Fact]
     public void NonfiniteGammaIsRejectedEvenForEmptyInputs()

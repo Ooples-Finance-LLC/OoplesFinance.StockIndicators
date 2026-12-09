@@ -37,7 +37,7 @@ public sealed class HilbertTransformerNumericalTests
     {
         var expected = BuiltInFormulaReferences.HilbertTransformerValues(bars, upper, lower, smoothing, smooth); var batch = Batch(Data(bars), smooth, upper, lower, smoothing);
         Assert.Empty(batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var result = IndicatorCompute.ComputeHilbertTransformerFast(Data(bars), context, upper, lower, smoothing, smooth, key); Assert.Equal(expected.Outputs[key], result.ToArray()); Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var result = IndicatorCompute.ComputeHilbertTransformerFast(Data(bars), context, upper, lower, smoothing, smooth, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); }
         var state = State(smooth, upper, lower, smoothing); using var lifetime = (IDisposable)state;
         for (var replay = 0; replay < 2; replay++)
         {
@@ -91,7 +91,7 @@ public sealed class HilbertTransformerNumericalTests
         foreach (var smooth in new[] { false, true })
         {
             var expected = BuiltInFormulaReferences.HilbertTransformerValues(selected.Select(v => Candle(v)).ToArray(), 48, 20, 10, smooth); var data = Data(bars); data.SetCustomValues(selected); Batch(data, smooth, 48, 20, 10); Assert.Equal(expected.Signals, data.SignalsList);
-            foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeHilbertTransformerFast(source, context, 48, 20, 10, smooth, key); Assert.Equal(expected.Outputs[key], result.ToArray()); }
+            foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeHilbertTransformerFast(source, context, 48, 20, 10, smooth, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); }
         }
     }
     [Fact]

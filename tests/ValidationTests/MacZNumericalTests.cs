@@ -27,7 +27,7 @@ public sealed class MacZNumericalTests
         foreach (var entry in expected)
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeMacZIndicatorFast(data, context, options.FastLength, options.SlowLength, options.Length, options.Mult, options.MaType, options.SignalLength, entry.Key);
+            using var actual = IndicatorCompute.ComputeMacZIndicatorFast(data, context, options.FastLength, options.SlowLength, options.Length, options.Mult, options.MaType, options.SignalLength, Output(entry.Key));
             Assert.Equal(entry.Value.Length, actual.Length);
             for (var i = 0; i < entry.Value.Length; i++) Equal(entry.Value[i], actual.Span[i]);
             Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.High), data.HighPrices); Assert.Equal(bars.Select(b => b.Low), data.LowPrices);
@@ -49,7 +49,7 @@ public sealed class MacZNumericalTests
         Assert.Equal(expected.Signals, batch.SignalsList); Assert.Equal(batch.OutputValues["Macz"], batch.CustomValuesList);
         foreach (var key in expected.Outputs.Keys)
         {
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeMacZIndicatorFast(Data(bars), context, fast, slow, length, mult, kind, signal, key);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeMacZIndicatorFast(Data(bars), context, fast, slow, length, mult, kind, signal, Output(key));
             Assert.Equal(batch.OutputValues[key], output.ToArray());
             for (var i = 0; i < bars.Length; i++) Equal(expected.Outputs[key][i], output.Span[i]);
         }
@@ -111,7 +111,7 @@ public sealed class MacZNumericalTests
         {
             var calls = 0; var periods = new[] { 1, 3, 2, 4 }; var supplied = new[] { zero, zero, zero, new[] { 1d, 1, 1 } };
             using var armed = ComponentAverage.Arm(Enumerable.Range(0, 4).Select(slot => new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>((values, period) => { calls++; Assert.Equal(periods[slot], period); Assert.Equal(slot < 3 ? prices : new[] { 0d, 4, 2 }, values); return supplied[slot]; })).ToArray());
-            using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMacZIndicatorFast(Data(bars), context, 1, 3, 2, 1, MovingAvgType.SimpleMovingAverage, 4, key);
+            using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMacZIndicatorFast(Data(bars), context, 1, 3, 2, 1, MovingAvgType.SimpleMovingAverage, 4, Output(key));
             Assert.Equal(key == "Macz" ? new[] { 0d, 4, 2 } : key == "Signal" ? new[] { 1d, 1, 1 } : new[] { -1d, 3, 1 }, result.ToArray()); Assert.Equal(4, calls); Assert.Equal(4, ComponentAverage.Requests);
         }
         var count = 0; using (ComponentAverage.Arm((v, _) => { count++; return v; })) { Data(bars).CalculateMacZIndicator(); Assert.Equal(0, count); }
@@ -121,7 +121,7 @@ public sealed class MacZNumericalTests
     {
         var bars = Candles(2, 4, 1, 5, -1, 3); var kind = MovingAvgType.TripleExponentialMovingAverage;
         var batch = Data(bars).CalculateMacZIndicator(kind, 2, 3, 2, 2); using var state = new MacZIndicatorState(kind, 2, 3, 2, 2);
-        foreach (var key in batch.OutputValues.Keys) { using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMacZIndicatorFast(Data(bars), context, 2, 3, 2, 1, kind, 2, key); Assert.Equal(batch.OutputValues[key], result.ToArray()); }
+        foreach (var key in batch.OutputValues.Keys) { using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMacZIndicatorFast(Data(bars), context, 2, 3, 2, 1, kind, 2, Output(key)); Assert.Equal(batch.OutputValues[key], result.ToArray()); }
         for (var i = 0; i < bars.Length; i++) { var point = state.Update(Native(bars[i]), true, true); foreach (var key in batch.OutputValues.Keys) Equal(batch.OutputValues[key][i], point.Outputs![key]); }
         foreach (var (legacy, code) in new[] { (MovingAvgType.DoubleExponentialMovingAverage, 4), (MovingAvgType.TripleExponentialMovingAverage, 5) })
         {

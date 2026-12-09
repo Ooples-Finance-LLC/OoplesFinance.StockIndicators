@@ -31,7 +31,7 @@ public sealed class MamaDerivedNumericalTests
         using var context = new ComputeContext();
         foreach (var key in expected.Outputs.Keys)
         {
-            Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeMamaDerivedFast(Data(bars), context, mode, key); Assert.Equal(expected.Outputs[key], result.ToArray());
+            Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeMamaDerivedFast(Data(bars), context, mode, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray());
             if (mode == 1) { using var legacy = IndicatorCompute.ComputeEhlersHilbertOscillatorFast(Data(bars), context, length, key == "I3" ? IndicatorCompute.EhlersHilbertOutput.InPhase : IndicatorCompute.EhlersHilbertOutput.Quadrature); Assert.Equal(expected.Outputs[key], legacy.ToArray()); }
         }
         var primary = mode == 1 ? "IQ" : expected.Outputs.Keys.First(); using var defaultResult = IndicatorCompute.ComputeMamaDerivedFast(Data(bars), context, mode, null); Assert.Equal(expected.Outputs[primary], defaultResult.ToArray());
@@ -82,7 +82,7 @@ public sealed class MamaDerivedNumericalTests
             var expected = BuiltInFormulaReferences.MamaDerivedValues(selected.Select(Candle).ToArray(), mode); var data = Data(bars); data.SetCustomValues(selected); Batch(data, mode); Assert.Equal(expected.Signals, data.SignalsList);
             foreach (var key in expected.Outputs.Keys)
             {
-                Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMamaDerivedFast(source, context, mode, key); Assert.Equal(expected.Outputs[key], result.ToArray());
+                Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMamaDerivedFast(source, context, mode, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray());
                 if (mode == 1) { using var legacy = IndicatorCompute.ComputeEhlersHilbertOscillatorFast(source, context, output: key == "I3" ? IndicatorCompute.EhlersHilbertOutput.InPhase : IndicatorCompute.EhlersHilbertOutput.Quadrature); Assert.Equal(expected.Outputs[key], legacy.ToArray()); }
             }
         }

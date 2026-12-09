@@ -38,7 +38,7 @@ public sealed class MomentaNumericalTests
         {
             using var context = new OoplesFinance.StockIndicators.Builder.Compute.ComputeContext();
             using var arm = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputeDoubleSmoothedMomentaFast(
-                Data(selected), context, 3, length2: 1, length3: 1, outputKey: key);
+                Data(selected), context, 3, length2: 1, length3: 1, outputKey: Output(key));
             Assert.Equal(expected, arm.Span.ToArray());
         }
         foreach (var state in new[] { StatefulIndicatorFactory.Create(spec), StreamingIndicatorFactory.CreateState(spec) })

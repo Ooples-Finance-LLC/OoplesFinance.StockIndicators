@@ -38,11 +38,11 @@ public sealed class LogVolatilityNumericalTests
             Check(batch.OutputValues[key].ToArray());
             using var context = new OoplesFinance.StockIndicators.Builder.Compute.ComputeContext();
             using var fast = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.TryComputeFast(Data(),
-                new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+                new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(fast);
             Check(fast.Value.ToArray());
             using var arm = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputeArm(Data(),
-                new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+                new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(arm);
             Check(arm.Value.ToArray());
         }

@@ -23,14 +23,14 @@ public sealed class ExtendedBandNumericalTests
     private static void Check(Bar[] bars,int length)
     {
         var expected=BuiltInFormulaReferences.ExtendedBandOutputs(bars,length);var batch=Data(bars).CalculateExtendedRecursiveBands(length);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeExtendedRecursiveBandsFast(Data(bars),context,length,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeExtendedRecursiveBandsFast(Data(bars),context,length,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         var state=new ExtendedRecursiveBandsState(length);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);Assert.InRange(actual.Value,actual.Outputs!["LowerBand"],actual.Outputs["UpperBand"]);}}}
     }
     [Fact]
     public void SelectedClosesDriveTheRecursiveBoundaries()
     {
         var prices=new[] {10d,10,0,-5};var data=Data(Bars(new[] {4d,4,4,4}));data.SetCustomValues(prices.ToList());var expected=BuiltInFormulaReferences.ExtendedBandOutputs(Bars(prices),3);using var context=new ComputeContext();
-        using var raw=IndicatorCompute.ComputeExtendedRecursiveBandsFast(data,context,3,"UpperBand");Assert.Equal(expected["UpperBand"],raw.Span.ToArray());Assert.Equal(expected["LowerBand"],data.CalculateExtendedRecursiveBands(3).OutputValues["LowerBand"]);
+        using var raw=IndicatorCompute.ComputeExtendedRecursiveBandsFast(data,context,3,IndicatorOutput.UpperBand);Assert.Equal(expected["UpperBand"],raw.Span.ToArray());Assert.Equal(expected["LowerBand"],data.CalculateExtendedRecursiveBands(3).OutputValues["LowerBand"]);
     }
     [Fact]
     public void InvalidInputsNeverAdvanceNativeState()

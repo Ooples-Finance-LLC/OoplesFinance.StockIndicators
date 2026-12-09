@@ -31,7 +31,7 @@ public sealed class SellGravitationNumericalTests
         Assert.Equal(expected.Outputs["Sgi"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         foreach (var key in expected.Outputs.Keys)
         {
-            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeSellGravitationIndexFast(Data(bars), context, length, kind, key);
+            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeSellGravitationIndexFast(Data(bars), context, length, kind, Output(key));
             Assert.Equal(expected.Outputs[key], actual.ToArray());
         }
         using var state = new SellGravitationIndexState(kind, length);
@@ -112,7 +112,7 @@ public sealed class SellGravitationNumericalTests
             { Assert.Equal(2, period); calls.Add(values.ToArray()); return calls.Count == 1 ? first : values.Select(v => v / 2).ToArray(); };
             using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 2).ToArray()); using var context = new ComputeContext();
             var data = Data(HandBars()); var prior = data.ChainedValues.ToArray();
-            using var output = IndicatorCompute.ComputeSellGravitationIndexFast(data, context, 2, outputKey: key);
+            using var output = IndicatorCompute.ComputeSellGravitationIndexFast(data, context, 2, outputKey: Output(key));
             Assert.Equal(key == "Signal" ? 2 : 1, ComponentAverage.Substitutions); Assert.Equal(new[] { 1d, 0, -1, .5 }, calls[0]);
             if (key == "Signal") Assert.Equal(first, calls[1]);
             Assert.Equal(key == "Signal" ? new[] { 1d, .5, -1, 0 } : first, output.ToArray()); Assert.Equal(prior, data.ChainedValues);
@@ -143,7 +143,7 @@ public sealed class SellGravitationNumericalTests
         foreach (var key in expected.Outputs.Keys)
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeSellGravitationIndexFast(data, context, 3, outputKey: key);
+            using var actual = IndicatorCompute.ComputeSellGravitationIndexFast(data, context, 3, outputKey: Output(key));
             Assert.Equal(expected.Outputs[key], actual.ToArray()); Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.Open), data.OpenPrices); Assert.Equal(bars.Select(b => b.High), data.HighPrices); Assert.Equal(bars.Select(b => b.Low), data.LowPrices);
         }
     }

@@ -30,7 +30,7 @@ public sealed class FractalBandNumericalTests
     private static void Check(Bar[] bars)
     {
         var expected=BuiltInFormulaReferences.FractalBandOutputs(bars);var batch=Data(bars).CalculateFractalChaosBands();using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeFractalChaosBandsFast(Data(bars),context,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeFractalChaosBandsFast(Data(bars),context,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new FractalChaosBandsState();for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,0,double.MaxValue,-double.MaxValue,0,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]

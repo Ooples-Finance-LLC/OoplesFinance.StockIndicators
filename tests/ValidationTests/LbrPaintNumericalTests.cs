@@ -25,7 +25,7 @@ public sealed class LbrPaintNumericalTests
         var expected = BuiltInFormulaReferences.LbrPaintValues(bars, length, lookback, factor, reference); var batch = Data(bars).CalculateLBRPaintBars(kind, length, lookback, factor);
         Assert.Empty(batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         foreach (var key in expected.Outputs.Keys)
-        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeLBRPaintBarsFast(Data(bars), context, length, factor, kind, lookback, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeLBRPaintBarsFast(Data(bars), context, length, factor, kind, lookback, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var native = new LBRPaintBarsState(kind, length, lookback, factor); using var window = new LbrPaintWindow(kind, length, lookback, factor);
         for (var pass = 0; pass < 2; pass++)
         {
@@ -93,7 +93,7 @@ public sealed class LbrPaintNumericalTests
         {
             var data = Data(bars); data.SetCustomValues(prices.ToList()); var calls = 0;
             using var armed = ComponentAverage.Arm((v, length) => { calls++; Assert.Equal(3, length); Assert.Equal(new[] { 8d, 7, 11, 9 }, v); return new[] { 1d, 2, 3, 4 }; });
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeLBRPaintBarsFast(data, context, 3, .5, lbLength: 2, outputKey: key);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeLBRPaintBarsFast(data, context, 3, .5, lbLength: 2, outputKey: Output(key));
             var expected = key == "UpperBand" ? new[] { 8.5, 11, 10.5, 13 } : key == "LowerBand" ? new[] { 1.5, 2, 2.5, 3 } : new[] { .5, 1, 1.5, 2 };
             Assert.Equal(expected, output.ToArray()); Assert.Equal(prices, data.ChainedValues); Assert.Equal(1, calls);
         }
@@ -105,7 +105,7 @@ public sealed class LbrPaintNumericalTests
         foreach (var kind in new[] { MovingAvgType.DoubleExponentialMovingAverage, MovingAvgType.TripleExponentialMovingAverage })
         {
             var batch = Data(bars).CalculateLBRPaintBars(kind, 2, 3, .5); using var native = new LBRPaintBarsState(kind, 2, 3, .5);
-            foreach (var key in batch.OutputValues.Keys) { using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeLBRPaintBarsFast(Data(bars), context, 2, .5, kind, 3, key); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
+            foreach (var key in batch.OutputValues.Keys) { using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeLBRPaintBarsFast(Data(bars), context, 2, .5, kind, 3, Output(key)); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
             for (var i = 0; i < bars.Length; i++) { var point = native.Update(Native(bars[i]), true, true); foreach (var key in batch.OutputValues.Keys) Assert.Equal(batch.OutputValues[key][i], point.Outputs![key]); }
         }
     }

@@ -21,7 +21,7 @@ public sealed class DidiNumericalTests
         var projected = bars.Select((b, i) => new Bar(b.Time, selected[i], selected[i], selected[i], selected[i], b.Volume)).ToArray();
         var builtIn = (IBuiltInIndicator)indicator;
         var expected = BuiltInFormulaReferences.RoundedDidi(projected, builtIn.CreateOptions());
-        var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Curta" } : new[] { "Curta", "Media", "Longa" };
+        var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Curta" } : new[] { "Curta", "Media", "Longa" };
         for (var slot = 0; slot < indicator.Outputs.Count; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
         foreach (var key in expected.Keys)
         {
@@ -29,7 +29,7 @@ public sealed class DidiNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             data.CustomValuesList = selected.ToList();
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected[key], buffer.Value.ToArray());
         }
@@ -98,10 +98,10 @@ public sealed class DidiNumericalTests
             var bars = fixture.Bars.Take(count).ToArray();
             StockData Data() => new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
-            var publishedKeys = testCase.Factory().Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Curta" } : expected.Keys.ToArray();
+            var publishedKeys = testCase.Factory().Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Curta" } : expected.Keys.ToArray();
             foreach (var key in publishedKeys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(), outputSpec, context);

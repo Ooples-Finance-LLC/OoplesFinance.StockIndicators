@@ -77,7 +77,7 @@ public sealed class AmDetectorNumericalTests
         foreach(var key in expected.Keys)
         {
             var data=Data(bars);data.SetCustomValues(selected.ToList());using var fast=IndicatorCompute.ComputeEhlersAMDetectorFast(data,context,signal:key=="Signal");Assert.Equal(expected[key],fast.ToArray());
-            var dispatched=Data(bars);dispatched.SetCustomValues(selected.ToList());using var arm=IndicatorCompute.TryComputeFast(dispatched,new IndicatorSpec(IndicatorName.EhlersAMDetector,new EhlersAMDetectorSpecOptions(4,8),key),context);Assert.NotNull(arm);Assert.Equal(expected[key],arm.Value.ToArray());
+            var dispatched=Data(bars);dispatched.SetCustomValues(selected.ToList());using var arm=IndicatorCompute.TryComputeFast(dispatched,new IndicatorSpec(IndicatorName.EhlersAMDetector,new EhlersAMDetectorSpecOptions(4,8),Output(key)),context);Assert.NotNull(arm);Assert.Equal(expected[key],arm.Value.ToArray());
         }
         var batch=Data(bars);batch.SetCustomValues(selected.ToList());batch.CalculateEhlersAMDetector();foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
     }

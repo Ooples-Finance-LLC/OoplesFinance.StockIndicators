@@ -32,7 +32,7 @@ public sealed class GeneralizedDoubleNumericalTests
             OoplesFinance.StockIndicators.Core.MovingAverageCore.GeneralizedDoubleExponentialMovingAverage(prices, core, length, factor); Assert.Equal(expected, core);
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Gdema"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Gdema), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             using var state = new GeneralizedDoubleExponentialMovingAverageState(length: length, factor: factor);
             for (var replay = 0; replay < 2; replay++)

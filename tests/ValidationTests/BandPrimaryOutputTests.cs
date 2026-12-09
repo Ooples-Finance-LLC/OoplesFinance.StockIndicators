@@ -22,7 +22,7 @@ public sealed class BandPrimaryOutputTests
         using var context = new ComputeContext();
         foreach (var output in new string?[] { null, key, "MiddleBand", "LowerBand" })
         {
-            var spec = output is null ? new IndicatorSpec(name, options) : new IndicatorSpec(name, options, output); using var actual = IndicatorCompute.TryComputeFast(Data(), spec, context);
+            var spec = output is null ? new IndicatorSpec(name, options) : new IndicatorSpec(name, options, Output(output)); using var actual = IndicatorCompute.TryComputeFast(Data(), spec, context);
             Assert.NotNull(actual); Assert.Equal(batch.OutputValues[output ?? key], actual.Value.ToArray());
         }
         IStreamingIndicatorState state = movingBands ? new MovingAverageBandsState(fastLength: length, slowLength: length * 2) : new AverageTrueRangeChannelState(length: length, mult: 2);

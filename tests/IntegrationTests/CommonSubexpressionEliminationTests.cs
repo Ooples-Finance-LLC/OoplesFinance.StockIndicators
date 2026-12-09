@@ -124,8 +124,8 @@ public sealed class CommonSubexpressionEliminationTests : GlobalTestData
 
         builder.ConfigureIndicators(catalog =>
         {
-            support = catalog.Calculate(IndicatorName.CamarillaPivotPoints, "S1");
-            resistance = catalog.Calculate(IndicatorName.CamarillaPivotPoints, "R5");
+            support = catalog.Calculate(IndicatorName.CamarillaPivotPoints, IndicatorOutput.S1);
+            resistance = catalog.Calculate(IndicatorName.CamarillaPivotPoints, IndicatorOutput.R5);
         });
 
         support.Should().NotBe(resistance, "a named output is part of what the node computes");

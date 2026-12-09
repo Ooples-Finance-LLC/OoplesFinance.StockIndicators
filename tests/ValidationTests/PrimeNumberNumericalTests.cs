@@ -24,7 +24,7 @@ public sealed class PrimeNumberNumericalTests
         if (route == "batch")
         {
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target));
-            foreach (var pair in expected) Assert.Equal(pair.Value, BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(indicator.BatchName, options, pair.Key), target).ToArray());
+            foreach (var pair in expected) Assert.Equal(pair.Value, BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(indicator.BatchName, options, Output(pair.Key)), target).ToArray());
             if (indicator.BatchName == IndicatorName.PrimeNumberOscillator)
             {
                 using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputePrimeNumberOscillatorFast(Data(bars), context, length);

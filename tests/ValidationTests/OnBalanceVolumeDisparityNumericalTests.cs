@@ -30,7 +30,7 @@ public sealed class OnBalanceVolumeDisparityNumericalTests
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var key in expected.Keys)
         {
-            using var actual = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, key), context);
+            using var actual = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, Output(key)), context);
             Assert.NotNull(actual);
             for (var i = 0; i < selected.Length; i++) Equal(expected[key][i], actual.Value.Span[i]);
         }
@@ -60,8 +60,8 @@ public sealed class OnBalanceVolumeDisparityNumericalTests
         var fastData = Data(bars); if (selected is not null) fastData.SetCustomValues(selected.ToList());
         using var context = new ComputeContext();
         var options = new OnBalanceVolumeDisparityIndicatorSpecOptions(length, signalLength, top, bottom, kind);
-        using var primary = IndicatorCompute.TryComputeFast(fastData, new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, "Obvdi"), context);
-        using var signal = IndicatorCompute.TryComputeFast(fastData, new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, "Signal"), context);
+        using var primary = IndicatorCompute.TryComputeFast(fastData, new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, IndicatorOutput.Obvdi), context);
+        using var signal = IndicatorCompute.TryComputeFast(fastData, new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, IndicatorOutput.Signal), context);
         Assert.NotNull(primary); Assert.NotNull(signal);
         var fastLine = primary.Value.ToArray(); var fastSignal = signal.Value.ToArray();
         if (selected is not null) Assert.Equal(selected, fastData.ChainedValues);
@@ -170,7 +170,7 @@ public sealed class OnBalanceVolumeDisparityNumericalTests
             foreach (var key in new[] { "Obvdi", "Signal" })
             {
                 var spec = new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator,
-                    new OnBalanceVolumeDisparityIndicatorSpecOptions(2, 2, thresholds.Top, thresholds.Bottom, MovingAvgType.SimpleMovingAverage), key);
+                    new OnBalanceVolumeDisparityIndicatorSpecOptions(2, 2, thresholds.Top, thresholds.Bottom, MovingAvgType.SimpleMovingAverage), Output(key));
                 var exception = Assert.Throws<System.Reflection.TargetInvocationException>(() => IndicatorCompute.TryComputeFast(Data(Array.Empty<Bar>()), spec, context));
                 Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
             }
@@ -193,7 +193,7 @@ public sealed class OnBalanceVolumeDisparityNumericalTests
         foreach (var key in new[] { "Obvdi", "Signal" })
         {
             using var armed = ComponentAverage.Arm(new List<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>> { (_, _) => throw new InvalidOperationException("Unexpected callback") });
-            using var context = new ComputeContext(); var spec = new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, key);
+            using var context = new ComputeContext(); var spec = new IndicatorSpec(IndicatorName.OnBalanceVolumeDisparityIndicator, options, Output(key));
             Assert.Null(IndicatorCompute.ComputeArm(data, spec, context));
             using var result = IndicatorCompute.TryComputeFast(data, spec, context); Assert.NotNull(result);
             var expected = BuiltInFormulaReferences.OnBalanceVolumeDisparityValues(bars, 2, 3).Outputs[key];

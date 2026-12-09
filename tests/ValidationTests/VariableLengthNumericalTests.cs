@@ -27,7 +27,7 @@ public sealed class VariableLengthNumericalTests
         var expected = BuiltInFormulaReferences.VariableLengthOutputs(projected, indicator);
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var pair in expected)
-        { using var actual = IndicatorCompute.ComputeVariableLengthMovingAverageFast(data, context, o.Length, o.MaxLength, o.MaType, outputKey: pair.Key); Assert.Equal(pair.Value, actual.ToArray()); }
+        { using var actual = IndicatorCompute.ComputeVariableLengthMovingAverageFast(data, context, o.Length, o.MaxLength, o.MaType, outputKey: Output(pair.Key)); Assert.Equal(pair.Value, actual.ToArray()); }
         Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.High), data.HighPrices); Assert.Equal(bars.Select(b => b.Low), data.LowPrices);
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateVariableLengthMovingAverage(o.MaType, o.Length, o.MaxLength);
         Assert.Equal(expected["Vlma"], batch.CustomValuesList); Assert.Equal(expected["Length"], batch.OutputValues["Length"]); Assert.Equal(bars.Select(b => b.High), batch.HighPrices); Assert.Equal(bars.Select(b => b.Low), batch.LowPrices); Assert.Equal(bars.Select(b => b.Close), batch.ClosePrices);
@@ -39,7 +39,7 @@ public sealed class VariableLengthNumericalTests
     private static (Dictionary<string, double[]> Outputs, Signal[] Signals) Check(Bar[] bars, int minimum = 2, int maximum = 4, MovingAvgType kind = MovingAvgType.SimpleMovingAverage)
     {
         var expected = BuiltInFormulaReferences.VariableLengthValues(bars, minimum, maximum, kind); var data = Data(bars).CalculateVariableLengthMovingAverage(kind, minimum, maximum);
-        foreach (var pair in expected.Outputs) { Assert.Equal(pair.Value, data.OutputValues[pair.Key]); using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeVariableLengthMovingAverageFast(Data(bars), context, minimum, maximum, kind, pair.Key); Assert.Equal(pair.Value, actual.ToArray()); }
+        foreach (var pair in expected.Outputs) { Assert.Equal(pair.Value, data.OutputValues[pair.Key]); using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeVariableLengthMovingAverageFast(Data(bars), context, minimum, maximum, kind, Output(pair.Key)); Assert.Equal(pair.Value, actual.ToArray()); }
         var core = Enumerable.Repeat(42d, bars.Length + 1).ToArray(); MovingAverageCore.VariableLengthMovingAverage(bars.Select(b => b.Close).ToArray(), core, minimum, maximum, kind); Assert.Equal(expected.Outputs["Vlma"], core.Take(bars.Length)); Assert.Equal(42, core[^1]);
         Assert.Equal(expected.Signals, data.SignalsList); using var native = new VariableLengthMovingAverageState(kind, minimum, maximum); using var raw = new VariableLengthWindow(kind, minimum, maximum);
         for (var pass = 0; pass < 2; pass++)
@@ -99,7 +99,7 @@ public sealed class VariableLengthNumericalTests
             var data = Data(Bars(9, 9, 9, 9, 9)); data.SetCustomValues(prices.ToList()); using (ComponentAverage.Arm(new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>[] { (values, length) => { Assert.Equal(prices, values); Assert.Equal(4, length); return means; } }))
             {
                 if (mode == "batch") { data.CalculateVariableLengthMovingAverage(minLength: 2, maxLength: 4); Assert.Equal(expected.Outputs["Vlma"], data.CustomValuesList); Assert.Equal(expected.Outputs["Length"], data.OutputValues["Length"]); }
-                else { using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeVariableLengthMovingAverageFast(data, context, 2, 4, outputKey: mode); Assert.Equal(expected.Outputs[mode], actual.ToArray()); Assert.Equal(prices, data.ChainedValues); }
+                else { using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeVariableLengthMovingAverageFast(data, context, 2, 4, outputKey: Output(mode)); Assert.Equal(expected.Outputs[mode], actual.ToArray()); Assert.Equal(prices, data.ChainedValues); }
                 Assert.Equal(1, ComponentAverage.Requests); Assert.Equal(1, ComponentAverage.Substitutions); Assert.All(data.ClosePrices, x => Assert.Equal(9, x));
             }
         }

@@ -18,7 +18,8 @@ public sealed class KeltnerNumericalTests
     {
         var bars = BarsOf(new[] { 1d, 3, 2, -4, 0, 0, 0 });
         var indicator = new KeltnerChannelMiddle(3, new Sma()); var builtIn = (IBuiltInIndicator)indicator;
-        var state = StatefulIndicatorFactory.Create(new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), builtIn.BatchOutputKey));
+        var state = StatefulIndicatorFactory.Create(new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(),
+            builtIn.BatchOutput ?? throw new InvalidOperationException("KeltnerChannelMiddle stands for one output.")));
         Assert.NotNull(state); using var lifetime = state as IDisposable;
         var expected = new[] { 0d, 0, 2, 1d / 3, -2d / 3, -4d / 3, 0 };
         for (var i = 0; i < bars.Length; i++) { var output = state.Update(Native(bars[i]), true, true); Assert.Single(output.Outputs!); Assert.Equal(expected[i], output.Outputs!["MiddleBand"]); }
@@ -50,7 +51,7 @@ public sealed class KeltnerNumericalTests
         foreach (var key in new[] { "UpperBand", "MiddleBand", "LowerBand" })
         {
             Assert.Equal(expected[key], batch.OutputValues[key]);
-            using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.KeltnerChannels, new KeltnerChannelsSpecOptions(length, rangeLength, multiplier, kind), key), context);
+            using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.KeltnerChannels, new KeltnerChannelsSpecOptions(length, rangeLength, multiplier, kind), Output(key)), context);
             Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
         }
         using var state = new KeltnerChannelsState(kind, length, rangeLength, multiplier);
@@ -80,7 +81,7 @@ public sealed class KeltnerNumericalTests
                 (values, period) => { Assert.Equal(3, period); Assert.Equal(new[] { 5d, 5, 5 }, values); return new[] { 2d, 2, 2 }; },
                 (values, period) => { Assert.Equal(2, period); Assert.Equal(new[] { 1d, 2, 3 }, values); return new[] { 3d, 3, 3 }; } });
             if (batch) Assert.Equal(new[] { 7d, 7, 7 }, Data(bars).CalculateKeltnerChannels(length1: 2, length2: 3).OutputValues["UpperBand"]);
-            else { using var result = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.KeltnerChannels, new KeltnerChannelsSpecOptions(2, 3), "UpperBand"), context); Assert.NotNull(result); Assert.Equal(new[] { 7d, 7, 7 }, result.Value.ToArray()); }
+            else { using var result = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.KeltnerChannels, new KeltnerChannelsSpecOptions(2, 3), IndicatorOutput.UpperBand), context); Assert.NotNull(result); Assert.Equal(new[] { 7d, 7, 7 }, result.Value.ToArray()); }
             Assert.Equal(2, ComponentAverage.Substitutions);
         }
     }
@@ -99,7 +100,7 @@ public sealed class KeltnerNumericalTests
             for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], actual.OutputValues["UpperBand"][i], 12);
             if (rangeKind != MovingAvgType.WildersSmoothingMethod) continue;
             using var context = new ComputeContext();
-            using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.KeltnerChannels, new KeltnerChannelsSpecOptions(4, 3, 2, centerKind), "UpperBand"), context);
+            using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.KeltnerChannels, new KeltnerChannelsSpecOptions(4, 3, 2, centerKind), IndicatorOutput.UpperBand), context);
             Assert.NotNull(raw);
             for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], raw.Value.Span[i], 12);
         }

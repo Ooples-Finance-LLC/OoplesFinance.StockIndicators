@@ -44,9 +44,9 @@ public sealed class MoneyFlowAccumulationNumericalTests
             using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(arm); Assert.Equal(pair.Value, arm.Value.ToArray());
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(pair.Value, selectedArm.Value.ToArray());
             }
             if (oscillator) selected.CalculateChaikinOscillator(kind, period, slow); else selected.CalculateAccumulationDistributionLine(kind, period);
@@ -101,7 +101,7 @@ public sealed class MoneyFlowAccumulationNumericalTests
                 var factories = values.Select(v => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, _) =>
                 { Assert.Equal(expectedInput, input); return input.Select(_ => v).ToArray(); })).ToArray();
                 using var armed = ComponentAverage.Arm(factories); using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), pair.Key), context);
+                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(raw); Assert.Equal(values.Length, ComponentAverage.Substitutions); Assert.Equal(pair.Value, raw.Value.ToArray());
             }
         }

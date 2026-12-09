@@ -80,10 +80,10 @@ public sealed class VolumeOscillatorNumericalTests
             var bars = fixture.Bars.Take(count).ToArray();
             StockData Data() => new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
-            var publishedKeys = testCase.Factory().Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Vo" } : expected.Keys.ToArray();
+            var publishedKeys = testCase.Factory().Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Vo" } : expected.Keys.ToArray();
             foreach (var key in publishedKeys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(), outputSpec, context);

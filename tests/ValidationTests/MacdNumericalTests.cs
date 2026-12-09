@@ -27,7 +27,7 @@ public sealed class MacdNumericalTests
         var projected = bars.Select((b, i) => new Bar(b.Time, selected[i], selected[i], selected[i], selected[i], b.Volume)).ToArray();
         var builtIn = (IBuiltInIndicator)indicator;
         var expected = BuiltInFormulaReferences.RoundedMacd(projected, builtIn.CreateOptions());
-        var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Macd" } : new[] { "Macd", "Signal", "Histogram" };
+        var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Macd" } : new[] { "Macd", "Signal", "Histogram" };
         for (var slot = 0; slot < indicator.Outputs.Count; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
     }
 
@@ -44,7 +44,7 @@ public sealed class MacdNumericalTests
             var expected = key == "Macd" ? double.PositiveInfinity : double.NaN;
             Assert.Equal(expected, legacy.OutputValues[key][2]);
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.MovingAverageConvergenceDivergence, options, key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.MovingAverageConvergenceDivergence, options, Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected, buffer.Value.ToArray()[2]);
         }
@@ -88,10 +88,10 @@ public sealed class MacdNumericalTests
             var bars = fixture.Bars.Take(count).ToArray();
             StockData Data() => new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
-            var publishedKeys = testCase.Factory().Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Macd" } : expected.Keys.ToArray();
+            var publishedKeys = testCase.Factory().Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Macd" } : expected.Keys.ToArray();
             foreach (var key in publishedKeys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(), outputSpec, context);

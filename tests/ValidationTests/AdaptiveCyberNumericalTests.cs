@@ -89,7 +89,7 @@ public sealed class AdaptiveCyberNumericalTests
         var selected = Enumerable.Range(0, 40).Select(i => (double)(i % 7 - 3)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray(); var expected = BuiltInFormulaReferences.AdaptiveCyberValues(selected.Select(v => Candle(v)).ToArray(), 3, .2);
         var data = Data(bars); data.SetCustomValues(selected); data.CalculateEhlersAdaptiveCyberCycle(3, .2); foreach (var key in expected.Keys) Assert.Equal(expected[key], data.OutputValues[key]);
         using var context = new ComputeContext(); data = Data(bars); data.SetCustomValues(selected);
-        foreach (var key in expected.Keys) { using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersAdaptiveCyberCycle, new EhlersAdaptiveCyberCycleSpecOptions(3, .2), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray()); }
+        foreach (var key in expected.Keys) { using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersAdaptiveCyberCycle, new EhlersAdaptiveCyberCycleSpecOptions(3, .2), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray()); }
     }
     [Fact]
     public void InvalidFieldsLeavePhasesMedianAndFeedbackUnchanged()

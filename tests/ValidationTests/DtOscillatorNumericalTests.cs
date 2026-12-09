@@ -27,7 +27,7 @@ public sealed class DtOscillatorNumericalTests
     {
         var expected = BuiltInFormulaReferences.DtOscillatorValues(bars, length, range, first, second, referenceKind); var batch = Data(bars).CalculateDTOscillator(kind, length, range, first, second);
         Assert.Equal(expected.Outputs["Dto"], batch.CustomValuesList); foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var fast = IndicatorCompute.ComputeDTOscillatorFast(Data(bars), context, length, kind, range, first, second, key); Assert.Equal(expected.Outputs[key], fast.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var fast = IndicatorCompute.ComputeDTOscillatorFast(Data(bars), context, length, kind, range, first, second, Output(key)); Assert.Equal(expected.Outputs[key], fast.ToArray()); }
         if (kind == MovingAvgType.WildersSmoothingMethod)
         {
             var core = new double[bars.Length + 1]; core[^1] = 97; OscillatorCore.DTOscillator(Array.Empty<double>(), Array.Empty<double>(), bars.Select(b => b.Close).ToArray(), core, length, range, first); Assert.Equal(expected.Outputs["Dto"], core.Take(bars.Length)); Assert.Equal(97, core[^1]);
@@ -126,7 +126,7 @@ public sealed class DtOscillatorNumericalTests
             var expected = BuiltInFormulaReferences.DtOscillatorValues(bars, 2, 3, 2, 3, kind.Reference, supplied); var calls = 0;
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { Assert.Equal(2, period); var slot = calls++; Assert.Equal(slot == 0 ? new[] { 0d, 2, 0, 2, 0, 2 } : slot == 1 ? new[] { 0d, 0, 1, 0, 3, 0 } : supplied, values); return slot == 0 ? up : slot == 1 ? down : new double[prices.Length]; };
             using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, Math.Max(1, count)).ToArray()); using var context = new ComputeContext();
-            if (fast) { using var output = IndicatorCompute.ComputeDTOscillatorFast(Data(bars), context, 2, kind.Kind, 3, 2, 3, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+            if (fast) { using var output = IndicatorCompute.ComputeDTOscillatorFast(Data(bars), context, 2, kind.Kind, 3, 2, 3, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
             else { var batch = Data(bars).CalculateDTOscillator(kind.Kind, 2, 3, 2, 3); foreach (var name in expected.Outputs.Keys) Assert.Equal(expected.Outputs[name], batch.OutputValues[name]); Assert.Equal(expected.Signals, batch.SignalsList); }
             Assert.Equal(count, calls); Assert.Equal(count, ComponentAverage.Requests); Assert.Equal(count, ComponentAverage.Substitutions);
         }
@@ -136,9 +136,9 @@ public sealed class DtOscillatorNumericalTests
     {
         var selected = new[] { -2d, 0, 4, 3, -1, 8, -3, 2 }; var bars = selected.Select((_, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), 2, 3, 1, 2, i + 1)).ToArray(); var effective = Bars(selected);
         var expected = BuiltInFormulaReferences.DtOscillatorValues(effective, 3, 4, 2, 3, 2); var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateDTOscillator(MovingAvgType.WeightedMovingAverage, 3, 4, 2, 3); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected.ToList()); using var output = IndicatorCompute.ComputeDTOscillatorFast(source, context, 3, MovingAvgType.WeightedMovingAverage, 4, 2, 3, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected.ToList()); using var output = IndicatorCompute.ComputeDTOscillatorFast(source, context, 3, MovingAvgType.WeightedMovingAverage, 4, 2, 3, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         var kind = MovingAvgType.DoubleExponentialMovingAverage; var legacy = Data(effective).CalculateDTOscillator(kind, 3, 4, 2, 3); using var state = new DTOscillatorState(kind, 3, 4, 2, 3);
-        foreach (var key in expected.Outputs.Keys) { using var fast = IndicatorCompute.ComputeDTOscillatorFast(Data(effective), context, 3, kind, 4, 2, 3, key); Assert.Equal(legacy.OutputValues[key], fast.ToArray()); }
+        foreach (var key in expected.Outputs.Keys) { using var fast = IndicatorCompute.ComputeDTOscillatorFast(Data(effective), context, 3, kind, 4, 2, 3, Output(key)); Assert.Equal(legacy.OutputValues[key], fast.ToArray()); }
         for (var i = 0; i < effective.Length; i++) { var point = state.Update(Native(effective[i]), true, true); foreach (var key in expected.Outputs.Keys) Assert.Equal(legacy.OutputValues[key][i], point.Outputs![key]); }
     }
     [Fact]

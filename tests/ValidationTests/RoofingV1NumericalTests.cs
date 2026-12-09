@@ -33,10 +33,10 @@ public sealed class RoofingV1NumericalTests
     {
         var expected = BuiltInFormulaReferences.RoofingV1Values(bars, high, low, Kind(kind));
         Assert.Equal(expected, Data(bars).CalculateEhlersRoofingFilterV1(kind, high, low).CustomValuesList);
-        var options = new EhlersRoofingFilterV1SpecOptions(high, low, kind); var spec = new IndicatorSpec(IndicatorName.EhlersRoofingFilterV1, options, "Erf");
+        var options = new EhlersRoofingFilterV1SpecOptions(high, low, kind); var spec = new IndicatorSpec(IndicatorName.EhlersRoofingFilterV1, options, IndicatorOutput.Erf);
         using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(fast); Assert.Equal(expected, fast.Value.ToArray());
         if (kind == MovingAvgType.Ehlers2PoleSuperSmootherFilterV1)
-        { var alias = new IndicatorSpec(IndicatorName.EhlersRoofingFilterV1, new EhlersRoofingFilterSpecOptions(high, low), "Erf"); using var output = IndicatorCompute.TryComputeFast(Data(bars), alias, context); Assert.NotNull(output); Assert.Equal(expected, output.Value.ToArray()); }
+        { var alias = new IndicatorSpec(IndicatorName.EhlersRoofingFilterV1, new EhlersRoofingFilterSpecOptions(high, low), IndicatorOutput.Erf); using var output = IndicatorCompute.TryComputeFast(Data(bars), alias, context); Assert.NotNull(output); Assert.Equal(expected, output.Value.ToArray()); }
         var state = StatefulIndicatorFactory.Create(spec); using var lifetime = state as IDisposable;
         for (var replay = 0; replay < 2; replay++)
         {
@@ -95,7 +95,7 @@ public sealed class RoofingV1NumericalTests
             var expected = BuiltInFormulaReferences.RoofingV1Values(selected.Select(v => Candle(v)).ToArray(), 20, 5, Kind(kind));
             var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersRoofingFilterV1(kind, 20, 5); Assert.Equal(expected, batch.CustomValuesList);
             using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected);
-            using var output = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersRoofingFilterV1, new EhlersRoofingFilterV1SpecOptions(20, 5, kind), "Erf"), context); Assert.NotNull(output); Assert.Equal(expected, output.Value.ToArray());
+            using var output = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersRoofingFilterV1, new EhlersRoofingFilterV1SpecOptions(20, 5, kind), IndicatorOutput.Erf), context); Assert.NotNull(output); Assert.Equal(expected, output.Value.ToArray());
         }
     }
     [Fact]

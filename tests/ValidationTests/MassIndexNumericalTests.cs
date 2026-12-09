@@ -28,7 +28,7 @@ public sealed class MassIndexNumericalTests
     private static void Check(Bar[] bars,int first,int second,int length,int signal,MovingAvgType kind)
     {
         var expected=BuiltInFormulaReferences.MassIndexOutputs(bars,first,second,length,signal,Kind(kind));var batch=Data(bars).CalculateMassIndex(kind,first,second,length,signal);
-        using var context=new ComputeContext();foreach(var key in expected.Keys){Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeMassIndexFast(Data(bars),context,first,second,length,kind,key,signal);Assert.Equal(expected[key],raw.Span.ToArray());}
+        using var context=new ComputeContext();foreach(var key in expected.Keys){Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeMassIndexFast(Data(bars),context,first,second,length,kind,Output(key),signal);Assert.Equal(expected[key],raw.Span.ToArray());}
         if(kind==MovingAvgType.ExponentialMovingAverage && first==second)
         {
             var high=bars.Select(b=>b.High).ToArray();var low=bars.Select(b=>b.Low).ToArray();var core=new double[bars.Length];OoplesFinance.StockIndicators.Core.OscillatorCore.MassIndex(high,low,core,first,length);Assert.Equal(expected["Mi"],core);OoplesFinance.StockIndicators.Core.VolatilityCore.MassIndex(high,low,core,length,first);Assert.Equal(expected["Mi"],core);
@@ -45,7 +45,7 @@ public sealed class MassIndexNumericalTests
             var expected=BuiltInFormulaReferences.MassIndexOutputs(bars,2,3,4,5,3,external?supplied:null);var data=Data(bars);data.SetCustomValues(selected.ToList());
             using var armed=external?ComponentAverage.Arm(new Func<IReadOnlyList<double>,int,IReadOnlyList<double>>[]{(v,p)=>{Assert.Equal(2,p);Assert.Equal(bars.Select(b=>b.High-b.Low),v);return supplied[0];},(v,p)=>{Assert.Equal(3,p);Assert.Equal(supplied[0],v);return supplied[1];},(v,p)=>{Assert.Equal(5,p);Assert.Equal(expected["Mi"],v);return supplied[2];}}):null;
             if(batch)Assert.Equal(expected[key],data.CalculateMassIndex(MovingAvgType.ExponentialMovingAverage,2,3,4,5).OutputValues[key]);
-            else{using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeMassIndexFast(data,context,2,3,4,MovingAvgType.ExponentialMovingAverage,key,5);Assert.Equal(expected[key],raw.Span.ToArray());}
+            else{using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeMassIndexFast(data,context,2,3,4,MovingAvgType.ExponentialMovingAverage,Output(key),5);Assert.Equal(expected[key],raw.Span.ToArray());}
             if(external)Assert.Equal(3,ComponentAverage.Substitutions);
         }
     }

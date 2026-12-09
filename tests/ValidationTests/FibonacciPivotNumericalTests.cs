@@ -31,7 +31,7 @@ public sealed class FibonacciPivotNumericalTests
         var expected=BuiltInFormulaReferences.FibonacciPivotOutputs(bars);var batch=Data(bars).CalculateFibonacciPivotPoints();
         var indicator=Indicator(standard);foreach(var key in expected.Keys)
         {
-            Assert.Equal(expected[key],batch.OutputValues[key]);using var context=new ComputeContext();using var result=IndicatorCompute.TryComputeFast(Data(bars),new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),key),context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
+            Assert.Equal(expected[key],batch.OutputValues[key]);using var context=new ComputeContext();using var result=IndicatorCompute.TryComputeFast(Data(bars),new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),Output(key)),context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
         }
         IStreamingIndicatorState state=new FibonacciPivotPointsState();
         for(var replay=0;replay<2;replay++){state.Reset();for(var i=0;i<bars.Length;i++)
@@ -48,7 +48,7 @@ public sealed class FibonacciPivotNumericalTests
         {
             var expected=BuiltInFormulaReferences.FibonacciPivotOutputs(selectedBars);var indicator=Indicator(standard);
             foreach(var key in expected.Keys){var data=Data(bars);data.SetCustomValues(selected.ToList());
-                if(route!="batch"){using var context=new ComputeContext();var spec=new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),key);using var result=route=="arm"?IndicatorCompute.ComputeArm(data,spec,context):IndicatorCompute.TryComputeFast(data,spec,context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());}
+                if(route!="batch"){using var context=new ComputeContext();var spec=new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),Output(key));using var result=route=="arm"?IndicatorCompute.ComputeArm(data,spec,context):IndicatorCompute.TryComputeFast(data,spec,context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());}
                 else {var result=data.CalculateFibonacciPivotPoints();Assert.Equal(expected[key],result.OutputValues[key]);}
             }
         }

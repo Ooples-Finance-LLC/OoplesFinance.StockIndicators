@@ -33,7 +33,7 @@ public sealed class SelfWeightedNumericalTests
             Assert.Equal(expected, CalculationsHelper.GetMovingAverageList(Data(bars), MovingAvgType.SelfWeightedMovingAverage, length, prices.ToList()));
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Swma"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Swma), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             IStreamingIndicatorState state = new SelfWeightedMovingAverageState(length: length);
             using var lifetime = (IDisposable)state;

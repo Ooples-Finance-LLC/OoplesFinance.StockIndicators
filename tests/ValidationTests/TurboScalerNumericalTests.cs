@@ -25,7 +25,7 @@ public sealed class TurboScalerNumericalTests
         var expected = BuiltInFormulaReferences.TurboScalerOutputs(projected, indicator);
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var pair in expected)
-        { using var actual = IndicatorCompute.ComputeTurboScalerFast(data, context, o.Length, o.MaType, outputKey: pair.Key); Assert.Equal(pair.Value, actual.ToArray()); }
+        { using var actual = IndicatorCompute.ComputeTurboScalerFast(data, context, o.Length, o.MaType, outputKey: Output(pair.Key)); Assert.Equal(pair.Value, actual.ToArray()); }
         Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.High), data.HighPrices); Assert.Equal(bars.Select(b => b.Low), data.LowPrices);
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateTurboScaler(o.MaType, o.Length);
         Assert.Equal(expected["Ts"], batch.CustomValuesList); Assert.Equal(expected["Trigger"], batch.OutputValues["Trigger"]); Assert.Equal(bars.Select(b => b.High), batch.HighPrices); Assert.Equal(bars.Select(b => b.Low), batch.LowPrices); Assert.Equal(bars.Select(b => b.Close), batch.ClosePrices);
@@ -39,7 +39,7 @@ public sealed class TurboScalerNumericalTests
         var expected = BuiltInFormulaReferences.TurboScalerValues(bars, length, kind, alpha); var data = Data(bars).CalculateTurboScaler(kind, length, alpha);
         foreach (var pair in expected.Outputs)
         {
-            Assert.Equal(pair.Value, data.OutputValues[pair.Key]); using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeTurboScalerFast(Data(bars), context, length, kind, alpha, pair.Key); Assert.Equal(pair.Value, fast.ToArray());
+            Assert.Equal(pair.Value, data.OutputValues[pair.Key]); using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeTurboScalerFast(Data(bars), context, length, kind, alpha, Output(pair.Key)); Assert.Equal(pair.Value, fast.ToArray());
         }
         Assert.Equal(expected.Outputs["Ts"], data.CustomValuesList); Assert.Equal(expected.Signals, data.SignalsList);
         using var native = new TurboScalerState(kind, length, alpha); using var raw = new TurboScalerWindow(kind, length, alpha);
@@ -111,7 +111,7 @@ public sealed class TurboScalerNumericalTests
             using var scope = ComponentAverage.Arm(new[] { first, second, third, fourth });
             if (mode == "batch")
             { var actual = data.CalculateTurboScaler(length: 2); Assert.Equal(line, actual.CustomValuesList); Assert.Equal(trigger, actual.OutputValues["Trigger"]); Assert.Equal(new[] { Signal.StrongBuy, Signal.None, Signal.StrongSell, Signal.StrongBuy }, actual.SignalsList); }
-            else { using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeTurboScalerFast(data, context, 2, outputKey: mode); Assert.Equal(mode == "Ts" ? line : trigger, actual.ToArray()); Assert.Equal(prices, data.ChainedValues); }
+            else { using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeTurboScalerFast(data, context, 2, outputKey: Output(mode)); Assert.Equal(mode == "Ts" ? line : trigger, actual.ToArray()); Assert.Equal(prices, data.ChainedValues); }
             Assert.Equal(mode == "batch" ? 4 : 2, ComponentAverage.Requests); Assert.Equal(ComponentAverage.Requests, ComponentAverage.Substitutions); Assert.Equal(new[] { 9d, 9, 9, 9 }, data.ClosePrices);
         }
         using (ComponentAverage.Arm(Array.Empty<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>()))
