@@ -142,11 +142,13 @@ public sealed class SingleOutputParityTests
         // A skipped indicator is compared against nothing, so the count of skips is itself a coverage
         // claim and is held here rather than left implicit.
         // An indicator that cannot be paired with its batch is compared against NOTHING, and it is absent
-        // rather than failing, so no count of what was compared reveals it. 48 are in that position today:
-        // either no constructor whose arguments can all be supplied, or a required argument with no
-        // parameter of that name on the batch, which would mean configuring the two sides differently and
-        // calling the difference a defect. The bound is a ratchet - it may shrink, never grow.
-        skipped.Should().HaveCountLessThanOrEqualTo(48,
+        // rather than failing, so no count of what was compared reveals it. 43 are in that position today,
+        // all for the same reason: the indicator's only constructor requires a length, and its batch has no
+        // parameter named length (AveragePrice, TypicalPrice, Vwap, TrueRange, ZigZag and the like take none;
+        // EhlersCyberCycle takes alpha, the CMO averages take length1..3). Supplying it to one side only
+        // would configure the two differently and call the difference a defect. The bound is a ratchet -
+        // it may shrink, never grow.
+        skipped.Should().HaveCountLessThanOrEqualTo(43,
             "an unpaired indicator is verified by nothing: " + string.Join(", ", skipped));
 
         appeared.Should().BeEmpty("these indicators stopped matching the series their batch stands for");
