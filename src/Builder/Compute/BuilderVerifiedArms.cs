@@ -913,5 +913,12 @@ internal static class BuilderVerifiedArms
         typeof(YangZhangVolatilitySpecOptions),
         typeof(ZeroLagTripleExponentialMovingAverageSpecOptions),
         typeof(ZlemaSpecOptions),
+        typeof(EhlersCombFilterSpectralEstimateSpecOptions),
+        typeof(EhlersDiscreteFourierTransformSpecOptions),
+        typeof(EhlersDiscreteFourierTransformSpectralEstimateSpecOptions),
+        typeof(EhlersDominantCycleTunedBypassFilterSpecOptions),
+        typeof(EhlersFourierSeriesAnalysisSpecOptions),
+        typeof(EhlersRoofingFilterIndicatorSpecOptions),
+        typeof(EhlersSpectrumDerivedFilterBankSpecOptions),
     };
 }

@@ -1932,6 +1932,10 @@ internal static partial class IndicatorCompute
                 => ComputeDiscreteFourierFast(data,context,dft.MinLength,dft.MaxLength,dft.Length),
             EhlersDiscreteFourierTransformSpectralEstimateSpecOptions spectrum when spec.OutputKey is null or "Edftse"
                 => ComputeDftSpectrumFast(data,context,spectrum.Length1,spectrum.Length2),
+            EhlersCombFilterSpectralEstimateSpecOptions comb when spec.OutputKey is null or "Ecfse"
+                => ComputeCombSpectrumFast(data,context,comb.Length1,comb.Length2,comb.Bw),
+            EhlersSpectrumDerivedFilterBankSpecOptions bank when spec.OutputKey is null or "Esdfb"
+                => ComputeSpectrumDerivedFilterBankFast(data,context,bank.MinLength,bank.MaxLength,bank.Length1,bank.Length2),
             EhlersDominantCycleTunedBypassFilterSpecOptions tuned when spec.OutputKey is null or "V1" or "V2"
                 => ComputeTunedBypassFast(data,context,tuned.MinLength,tuned.MaxLength,tuned.Length1,tuned.Length2,spec.OutputKey ?? "V2"),
             VervoortVolatilityBandsSpecOptions vvb => spec.OutputKey switch
@@ -16955,6 +16959,30 @@ internal static partial class IndicatorCompute
     {
         var result=DftSpectrumWindow.Calculate(data,upper,lower);var buffer=context.Rent(result.Values.Count);
         for(var i=0;i<result.Values.Count;i++)buffer.WritableSpan[i]=result.Values[i];return buffer;
+    }
+
+    /// <summary>
+    /// The Ehlers comb filter spectral estimate, through the same window the batch indicator runs.
+    /// </summary>
+    internal static ComputeBuffer ComputeCombSpectrumFast(StockData data,ComputeContext context,int upper,int lower,double bandwidth)
+    {
+        // The batch indicator refuses a non-finite bar in any series it is given, not only the one it reads.
+        foreach (var series in new[] { data.OpenPrices, data.HighPrices, data.LowPrices, data.ClosePrices, data.Volumes })
+            foreach (var value in series) StreamingInputValidation.Finite(value, nameof(data));
+        var input=data.ChainedSpanOrInput;
+        foreach (var value in input) StreamingInputValidation.Finite(value, nameof(data));
+        var window=new CombSpectrumWindow(upper,lower,bandwidth);var buffer=context.Rent(input.Length);var span=buffer.WritableSpan;
+        for(var i=0;i<input.Length;i++)span[i]=window.Next(input[i],true).Value;return buffer;
+    }
+
+    /// <summary>
+    /// The Ehlers spectrum derived filter bank, through the same engine the batch indicator runs.
+    /// </summary>
+    internal static ComputeBuffer ComputeSpectrumDerivedFilterBankFast(StockData data,ComputeContext context,int minimum,int maximum,int cutoff,int smoothing)
+    {
+        var input=data.ChainedSpanOrInput;var buffer=context.Rent(input.Length);var span=buffer.WritableSpan;
+        using var bank=new EhlersSpectrumDerivedFilterBankEngine(minimum,maximum,cutoff,smoothing);
+        for(var i=0;i<input.Length;i++)span[i]=bank.Next(input[i],true);return buffer;
     }
 
     internal static ComputeBuffer ComputeTunedBypassFast(StockData data,ComputeContext context,int minimum,int maximum,int cutoff,int median,string key)
