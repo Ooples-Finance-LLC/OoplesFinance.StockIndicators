@@ -109,6 +109,14 @@ internal sealed class CustomIndicatorEngine
         }
     }
 
+    /// <summary>
+    /// Whether a built-in's components say more than its options type can: several separately configured
+    /// stages, or a caller's own average that no MovingAvgType names.
+    /// </summary>
+    internal static bool NeedsComponentSubstitution(IIndicator indicator) =>
+        indicator.Components.Count > 1
+        || indicator.Components.Any(component => component is not IBuiltInMovingAverage);
+
     internal CustomIndicatorEngine(IReadOnlyList<Bar> bars, Func<IIndicator, double[][]?> resolveBuiltIn,
         Func<IIndicator, (object? State, IReadOnlyList<string>? Keys)>? createBuiltInState = null,
         Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
@@ -198,8 +206,7 @@ internal sealed class CustomIndicatorEngine
         {
             // Options carry one average kind. Preserve every supplied stage when that cannot
             // describe the composition, including built-ins before or after custom averages.
-            var needsSubstitution = indicator.Components.Count > 1
-                || indicator.Components.Any(component => component is not IBuiltInMovingAverage);
+            var needsSubstitution = NeedsComponentSubstitution(indicator);
             var substitutes = needsSubstitution ? indicator.Components.ToList() : new List<IIndicator>();
 
             var substitute = substitutes.Count > 0 ? substitutes[0] : null;
