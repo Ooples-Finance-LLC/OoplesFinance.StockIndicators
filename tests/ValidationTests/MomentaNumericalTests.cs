@@ -99,12 +99,19 @@ public sealed class MomentaNumericalTests
         Assert.Equal(new[] { 0d, 25, 12.5 }, result[indicator.Outputs[0]].ToArray());
         Assert.Equal(new[] { 0d, 12.5, 6.25 }, result[indicator.Outputs[1]].ToArray());
         var feed = Bars.Live();
-        var error = await Assert.ThrowsAsync<NotSupportedException>(async () =>
+        using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+        var ratio = new List<double>();
+        var signal = new List<double>();
+        await foreach (var snapshot in live)
         {
-            using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
-                .ConfigureIndicators(indicator).BuildAsync();
-        });
-        Assert.Contains("separately configured average stages", error.Message);
+            ratio.Add(snapshot[indicator.Outputs[0]]);
+            signal.Add(snapshot[indicator.Outputs[1]]);
+        }
+        Assert.Equal(new[] { 0d, 25, 12.5 }, ratio.ToArray());
+        Assert.Equal(new[] { 0d, 12.5, 6.25 }, signal.ToArray());
     }
 
     internal static readonly HashSet<string> Families = new(StringComparer.Ordinal)

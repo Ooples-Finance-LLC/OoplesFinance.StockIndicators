@@ -477,13 +477,14 @@ public sealed class ComponentAverageParityTests
     }
 
     [Fact]
-    public async Task LiveFactoryCannotSilentlyDiscardSeparatelyConfiguredAverageStages()
+    public async Task LiveSourceCannotSilentlyDiscardSeparatelyConfiguredAverageStages()
     {
-        var feed = Bars.Live();
-        var error = await Assert.ThrowsAsync<NotSupportedException>(() => new StockIndicatorBuilder()
-            .ConfigureSource(feed).ConfigureIndicators(new AwesomeOscillator(5, new Sma(5), new Sma(13))).BuildAsync());
-        Assert.Contains("separately configured average stages", error.Message);
-        feed.Complete();
+        var bars = Walk(60);
+        var indicator = new AwesomeOscillator(5, new Sma(5), new Sma(13));
+        var streamed = await StreamAsync(indicator, bars);
+        streamed.Should().Equal(Run(indicator, bars)!, "each stage streams with its own period");
+        streamed.Should().NotEqual(Run(new AwesomeOscillator(5, new Sma(5), new Sma(34)), bars)!,
+            "a discarded second stage would fall back to the default slow period");
     }
 
     [Fact]
@@ -592,15 +593,25 @@ public sealed class ComponentAverageParityTests
     }
 
     [Fact]
-    public async Task LiveSourceRejectsStagesItCannotRepresent()
+    public async Task LiveSourceStreamsStagesTheOptionsCannotRepresent()
+    {
+        var bars = Walk(60);
+        var expected = Run(new AwesomeOscillator(5, new MirrorSma(3), new MirrorSma(11)), bars)!;
+        var streamed = await StreamAsync(new AwesomeOscillator(5, new Sma(3), new Sma(11)), bars);
+        streamed.Should().Equal(expected, (a, e) => Math.Abs(a - e) <= 1e-8);
+        streamed.Skip(20).Should().Contain(v => Math.Abs(v) > 1e-9);
+    }
+
+    private static async Task<double[]> StreamAsync(IIndicator indicator, IReadOnlyList<Bar> bars)
     {
         var feed = Bars.Live();
-        var builder = new StockIndicatorBuilder().ConfigureSource(feed)
-            .ConfigureIndicators(new AwesomeOscillator(5, new Sma(3), new Sma(11)));
-        Func<Task> build = async () => { using var run = await builder.BuildAsync(); };
-        await build.Should().ThrowAsync<NotSupportedException>()
-            .WithMessage("*separately configured average stages*");
+        using var run = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
         feed.Complete();
+        var values = new List<double>();
+        await foreach (var snapshot in run) values.Add(snapshot[indicator]);
+        return values.ToArray();
     }
 
     [Fact]
