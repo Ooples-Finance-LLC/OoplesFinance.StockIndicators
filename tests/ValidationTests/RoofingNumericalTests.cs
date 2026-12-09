@@ -35,7 +35,7 @@ public sealed class RoofingNumericalTests
         var batch = original ? Data(bars).CalculateEhlersRoofingFilterIndicator(upper, lower) : Data(bars).CalculateEhlersRoofingFilterV2(upper, lower);
         Assert.Equal(expected, batch.CustomValuesList); Assert.Equal(expected, batch.OutputValues[key]);
         IIndicatorSpecOptions options = original ? new EhlersRoofingFilterIndicatorSpecOptions(upper, lower) : new EhlersRoofingFilterV2SpecOptions(upper, lower);
-        var spec = new IndicatorSpec(original ? IndicatorName.EhlersRoofingFilterIndicator : IndicatorName.EhlersRoofingFilterV2, options, key);
+        var spec = new IndicatorSpec(original ? IndicatorName.EhlersRoofingFilterIndicator : IndicatorName.EhlersRoofingFilterV2, options, Output(key));
         using var context = new ComputeContext(); using var fast = IndicatorCompute.TryComputeFast(Data(bars), spec, context); Assert.NotNull(fast); Assert.Equal(expected, fast.Value.ToArray());
         if (!original) { var output = new double[bars.Length]; OscillatorCore.EhlersRoofingFilterV2(bars.Select(b => b.Close).ToArray(), output, upper, lower); Assert.Equal(expected, output); }
         var state = StatefulIndicatorFactory.Create(spec); using var lifetime = state as IDisposable;
@@ -92,7 +92,7 @@ public sealed class RoofingNumericalTests
             if (original) batch.CalculateEhlersRoofingFilterIndicator(periods.Item1, periods.Item2); else batch.CalculateEhlersRoofingFilterV2(periods.Item1, periods.Item2);
             Assert.Equal(expected, batch.CustomValuesList);
             IIndicatorSpecOptions options = original ? new EhlersRoofingFilterIndicatorSpecOptions(periods.Item1, periods.Item2) : new EhlersRoofingFilterV2SpecOptions(periods.Item1, periods.Item2);
-            var spec = new IndicatorSpec(original ? IndicatorName.EhlersRoofingFilterIndicator : IndicatorName.EhlersRoofingFilterV2, options, original ? "Erfi" : "Erf");
+            var spec = new IndicatorSpec(original ? IndicatorName.EhlersRoofingFilterIndicator : IndicatorName.EhlersRoofingFilterV2, options, original ? IndicatorOutput.Erfi : IndicatorOutput.Erf);
             using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var output = IndicatorCompute.TryComputeFast(data, spec, context); Assert.NotNull(output); Assert.Equal(expected, output.Value.ToArray());
             using var arm = IndicatorCompute.ComputeArm(data, spec, context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
         }

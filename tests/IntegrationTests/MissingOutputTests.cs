@@ -262,7 +262,7 @@ public sealed class MissingOutputTests : GlobalTestData
             var options = new GenericIndicatorOptions(parameters);
             var spec = outputKey is null
                 ? IndicatorSpecs.Create(indicator, options)
-                : IndicatorSpecs.Create(indicator, options, outputKey);
+                : IndicatorSpecs.Create(indicator, options, Output(outputKey));
             var price = catalog.Price();
             handle = builder.AddIndicator(spec, price, builder.ResolveSeriesKey(price), key: null);
         });

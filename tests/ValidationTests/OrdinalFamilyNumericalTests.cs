@@ -26,12 +26,12 @@ public sealed class OrdinalFamilyNumericalTests
     {
         var indicator = testCase.Factory();
         var builtIn = (IBuiltInIndicator)indicator;
-        var keys = builtIn.BatchOutputKey is { } key ? new[] { key } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+        var keys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : PublishedKeys(builtIn.BatchName);
         var bars = Enumerable.Range(0, Math.Max(64, indicator.WarmupBars + 8)).Select(i =>
             new Bar(DateTime.UnixEpoch.AddMinutes(i), 10 + i % 5, 16 + i % 7, 2 + i % 3, 10 + i % 4, i % 3)).ToArray();
         var options = builtIn.CreateOptions();
         Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target));
-        var output = keys.Select(k => BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(builtIn.BatchName, options, k), target).ToArray()).ToArray();
+        var output = keys.Select(k => BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(builtIn.BatchName, options, Output(k)), target).ToArray()).ToArray();
         var rules = BuiltInFormulaReferences.For(indicator).ToArray();
         foreach (var rule in rules) rule.Check(new IndicatorValidationContext("fault-baseline", bars, output, 0));
         for (var slot = 0; slot < keys.Length; slot++)
@@ -143,7 +143,7 @@ public sealed class OrdinalFamilyNumericalTests
         var indicator = testCase.Factory();
         var builtIn = (IBuiltInIndicator)indicator;
         var options = builtIn.CreateOptions();
-        var keys = builtIn.BatchOutputKey is { } key ? new[] { key } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+        var keys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : PublishedKeys(builtIn.BatchName);
         var spec = new IndicatorSpec(builtIn.BatchName, options);
         var rules = BuiltInFormulaReferences.For(indicator).ToArray();
         Assert.Equal(keys.Length, rules.Length);
@@ -156,7 +156,7 @@ public sealed class OrdinalFamilyNumericalTests
             {
                 for (var slot = 0; slot < keys.Length; slot++)
                 {
-                    var outputSpec = new IndicatorSpec(builtIn.BatchName, options, keys[slot]);
+                    var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(keys[slot]));
                     if (route == "batch") output[slot] = BuilderArmBinding.Compute(Data(bars), outputSpec, target).ToArray();
                     else
                     {

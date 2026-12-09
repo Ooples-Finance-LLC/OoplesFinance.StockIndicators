@@ -33,7 +33,7 @@ public sealed class AhrensNumericalTests
             {
                 var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
                 using var context = new ComputeContext();
-                using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(alias.BatchName, alias.CreateOptions(), "Ahma"), context);
+                using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(alias.BatchName, alias.CreateOptions(), IndicatorOutput.Ahma), context);
                 Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             }
             var state = new AhrensMovingAverageState(length);

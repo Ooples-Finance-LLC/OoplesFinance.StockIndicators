@@ -27,7 +27,7 @@ public sealed class FireflyNumericalTests
         var expected = BuiltInFormulaReferences.FireflyValues(bars, length, smooth, reference); var batch = Data(bars).CalculateFireflyOscillator(kind, length, smooth);
         Assert.Equal(expected.Outputs["Fo"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         foreach (var key in new[] { "Fo", "Signal" })
-        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, length, smooth, kind, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, length, smooth, kind, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var state = new FireflyOscillatorState(kind, length, smooth); using var window = new FireflyWindow(kind, length, smooth);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -96,7 +96,7 @@ public sealed class FireflyNumericalTests
         foreach (var key in expected.Outputs.Keys)
         {
             var calls = 0; using var armed = ComponentAverage.Arm((v, _) => { calls++; return v; }); Assert.NotNull(ComponentAverage.Take(new[] { 1d }, 1));
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, 3, 2, MovingAvgType.WeightedMovingAverage, key);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, 3, 2, MovingAvgType.WeightedMovingAverage, Output(key));
             Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(5, ComponentAverage.Requests);
         }
     }
@@ -116,7 +116,7 @@ public sealed class FireflyNumericalTests
             var supplied = new[] { new[] { 0d, 0, 0, 0 }, inputs[2], inputs[3], new[] { 0d, 100, -100, 0 } }; var periods = new[] { 2, 3, 3, 2 }; var calls = 0;
             using var armed = ComponentAverage.Arm(Enumerable.Range(0, 4).Select(slot => new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>((v, period) => { calls++; Assert.Equal(periods[slot], period); Assert.Equal(inputs[slot], v); return supplied[slot]; })).ToArray());
             if (route == "batch") { var actual = Data(bars).CalculateFireflyOscillator(length: 2, smoothLength: 3); var expected = BuiltInFormulaReferences.FireflyValues(bars, 2, 3, 4); foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], actual.OutputValues[key]); }
-            else { using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, 2, 3, outputKey: route); Assert.Equal(route == "Fo" ? new[] { 46d, 96, -4, 46 } : new[] { 46d, 96, 96, 96 }, output.ToArray()); }
+            else { using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, 2, 3, outputKey: Output(route)); Assert.Equal(route == "Fo" ? new[] { 46d, 96, -4, 46 } : new[] { 46d, 96, 96, 96 }, output.ToArray()); }
             Assert.Equal(route == "batch" ? 0 : 4, calls);
         }
     }
@@ -127,7 +127,7 @@ public sealed class FireflyNumericalTests
         var selectedBars = bars.Select((b, i) => new Bar(b.Time, b.Open, prices[i] >= b.Low && prices[i] <= b.High ? b.High : Math.Max(i == 0 ? prices[i] : prices[i - 1], prices[i]), prices[i] >= b.Low && prices[i] <= b.High ? b.Low : Math.Min(i == 0 ? prices[i] : prices[i - 1], prices[i]), prices[i], b.Volume)).ToArray();
         var expected = BuiltInFormulaReferences.FireflyValues(selectedBars, 2, 3, 4); var batch = Data(bars); batch.SetCustomValues(prices.ToList()); batch.CalculateFireflyOscillator(length: 2);
         foreach (var key in expected.Outputs.Keys)
-        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); var data = Data(bars); data.SetCustomValues(prices.ToList()); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(data, context, 2, outputKey: key); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(prices, data.ChainedValues); }
+        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); var data = Data(bars); data.SetCustomValues(prices.ToList()); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFireflyOscillatorFast(data, context, 2, outputKey: Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(prices, data.ChainedValues); }
     }
     [Fact]
     public void CoreUsesPublicWeightedPriceFormulaAndProtectsSpans()
@@ -151,7 +151,7 @@ public sealed class FireflyNumericalTests
     {
         var bars = Candles((4, 1, 2), (6, 0, 3), (5, 2, 2), (8, 1, 7), (2, -3, -1), (4, 0, 3));
         var kind = MovingAvgType.TripleExponentialMovingAverage; var batch = Data(bars).CalculateFireflyOscillator(kind, 3, 2); using var state = new FireflyOscillatorState(kind, 3, 2); using var context = new ComputeContext();
-        foreach (var key in new[] { "Fo", "Signal" }) { using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, 3, 2, kind, key); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
+        foreach (var key in new[] { "Fo", "Signal" }) { using var output = IndicatorCompute.ComputeFireflyOscillatorFast(Data(bars), context, 3, 2, kind, Output(key)); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
         for (var i = 0; i < bars.Length; i++) { var point = state.Update(Native(bars[i]), true, true); foreach (var key in batch.OutputValues.Keys) Assert.Equal(batch.OutputValues[key][i], point.Outputs![key]); }
     }
     [Fact]

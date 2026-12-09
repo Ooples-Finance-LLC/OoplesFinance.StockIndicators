@@ -32,7 +32,7 @@ public sealed class ChartmillNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeChartmillValueIndicatorFast(Data(bars), context, length, kind, key); Assert.Equal(expected[key], raw.ToArray());
+            using var raw = IndicatorCompute.ComputeChartmillValueIndicatorFast(Data(bars), context, length, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray());
         }
         using var state = new ChartmillValueIndicatorState(kind, length);
         for (var replay = 0; replay < 2; replay++)
@@ -79,7 +79,7 @@ public sealed class ChartmillNumericalTests
         foreach (var key in expected.Keys)
         {
             var data = Data(original); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.ChartmillValueIndicator, new ChartmillValueIndicatorSpecOptions(2), key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
+            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.ChartmillValueIndicator, new ChartmillValueIndicatorSpecOptions(2), Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
         }
         var batch = Data(original); batch.SetCustomValues(selected.ToList()); batch.CalculateChartmillValueIndicator(length: 2);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
@@ -98,7 +98,7 @@ public sealed class ChartmillNumericalTests
         {
             using var armed = ComponentAverage.Arm((input, period) => { Assert.Equal(1, period); Assert.Equal(new[] { 1d, 1 }, input); return new[] { .5, .5 }; }); using var context = new ComputeContext();
             if (batch) Assert.Equal(expected[key], Data(bars).CalculateChartmillValueIndicator(length: 1).OutputValues[key]);
-            else { using var raw = IndicatorCompute.ComputeChartmillValueIndicatorFast(Data(bars), context, 1, key: key); Assert.Equal(expected[key], raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeChartmillValueIndicatorFast(Data(bars), context, 1, key: Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
             Assert.Equal(1, ComponentAverage.Substitutions);
         }
     }

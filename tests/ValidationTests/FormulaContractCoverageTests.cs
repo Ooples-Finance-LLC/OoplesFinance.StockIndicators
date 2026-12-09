@@ -1189,7 +1189,7 @@ public sealed class FormulaContractCoverageTests
         Check(new HighLowMovingAverage(1), one, [3], [2], [1]);
         var cycleLevels = new Dictionary<string, double> { ["FastUpperBand"] = 3, ["FastMiddleBand"] = 2, ["FastLowerBand"] = 1,
             ["SlowUpperBand"] = 5, ["SlowMiddleBand"] = 2, ["SlowLowerBand"] = -1, ["OMed"] = .5, ["OShort"] = .5 };
-        var cycleKeys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.KeysFor(IndicatorName.HurstCycleChannel);
+        var cycleKeys = PublishedKeys(IndicatorName.HurstCycleChannel);
         Check(new HurstCycleChannel(4, 4), one, cycleKeys.Select(k => new[] { cycleLevels[k] }).ToArray());
         var bars = new[] { 2d, 0, 6, 0, 0 }.Select((v, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v, v, v, 1)).ToArray();
         double[] center = [0, 0, 1, 1, 3];
@@ -3183,12 +3183,12 @@ public sealed class FormulaContractCoverageTests
             ["M1"] = (support3 + support2) / 2, ["M2"] = (support2 + support1) / 2, ["M3"] = (support1 + pivot) / 2,
             ["M4"] = (resistance1 + pivot) / 2, ["M5"] = (resistance2 + resistance1) / 2, ["M6"] = (resistance3 + resistance2) / 2
         };
-        var keys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.KeysFor(IndicatorName.FloorPivotPoints);
+        var keys = PublishedKeys(IndicatorName.FloorPivotPoints);
         var expected = keys.Select(k => new[] { 0d, 0, levels[k], levels[k] }).ToArray();
         foreach (var rule in BuiltInFormulaReferences.For(new FloorPivotPoint()))
             rule.Check(new IndicatorValidationContext("two-sessions", bars, expected, 0));
 
-        var camarillaKeys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.KeysFor(IndicatorName.CamarillaPivotPoints);
+        var camarillaKeys = PublishedKeys(IndicatorName.CamarillaPivotPoints);
         var supportSlot = Array.IndexOf(camarillaKeys.ToArray(), "S1");
         var camarillaExpected = camarillaKeys.Select(_ => new[] { 0d, 0, 14 - 7 * (1.1 / 12), 14 - 7 * (1.1 / 12) }).ToArray();
         BuiltInFormulaReferences.For(new CamarillaPivotPoint()).Single(r => r.ReferenceOutputSlot == supportSlot)
@@ -3284,8 +3284,8 @@ public sealed class FormulaContractCoverageTests
         var reversal = 2 * (200d / 3 - 50);
         var expected = keys.Select(key => new[] { 0d, 0, 0, key switch
         {
-            "Type1" or "Type2" or "Type3" => reversal,
-            "Type4" or "Signal" => reversal / 4,
+            IndicatorOutput.Type1 or IndicatorOutput.Type2 or IndicatorOutput.Type3 => reversal,
+            IndicatorOutput.Type4 or IndicatorOutput.Signal => reversal / 4,
             _ => reversal / 2
         } }).ToArray();
         var rules = BuiltInFormulaReferences.For(new CCTStochRelativeStrengthIndex(14)).ToArray();

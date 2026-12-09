@@ -35,7 +35,7 @@ public sealed class EhlersVigorNumericalTests
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.ChainedOutputs[key]);
         using var context = new ComputeContext();
         using var raw = IndicatorCompute.ComputeEhlersRelativeVigorIndexFast(Data(bars), context, length, kind, signalLength);
-        using var signal = IndicatorCompute.ComputeEhlersRelativeVigorIndexFast(Data(bars), context, length, kind, signalLength, "Signal");
+        using var signal = IndicatorCompute.ComputeEhlersRelativeVigorIndexFast(Data(bars), context, length, kind, signalLength, IndicatorOutput.Signal);
         Assert.Equal(expected["Ervi"], raw.Span.ToArray()); Assert.Equal(expected["Signal"], signal.Span.ToArray());
         if (length == 1)
         {
@@ -90,7 +90,7 @@ public sealed class EhlersVigorNumericalTests
                 (v,p) => { Assert.Equal(2,p); Assert.Equal(new[] {49d,-50,1,1.5},v); return supplied[0]; },
                 (v,p) => { Assert.Equal(3,p); Assert.Equal(supplied[0],v); return supplied[1]; } }) : null;
             if (route == "batch") { var output=data.CalculateEhlersRelativeVigorIndex(MovingAvgType.SimpleMovingAverage,2,3).ChainedOutputs; foreach(var key in expected.Keys) Assert.Equal(expected[key],output[key]); }
-            else { using var result=IndicatorCompute.ComputeEhlersRelativeVigorIndexFast(data,context,2,MovingAvgType.SimpleMovingAverage,3,route=="signal"?"Signal":null); Assert.Equal(expected[route=="raw"?"Ervi":"Signal"],result.Span.ToArray()); }
+            else { using var result=IndicatorCompute.ComputeEhlersRelativeVigorIndexFast(data,context,2,MovingAvgType.SimpleMovingAverage,3,route=="signal"?IndicatorOutput.Signal:null); Assert.Equal(expected[route=="raw"?"Ervi":"Signal"],result.Span.ToArray()); }
             if(external) Assert.Equal(route=="raw"?1:2,ComponentAverage.Substitutions);
         }
     }

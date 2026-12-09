@@ -35,7 +35,7 @@ public sealed class StatisticalRangeNumericalTests
         foreach (var key in expected.Keys) Equal(expected[key], batch.OutputValues[key].ToArray());
         using var context = new ComputeContext();
         foreach (var key in expected.Keys)
-        { using var result = IndicatorCompute.ComputeStatisticalVolatilityFast(Data(bars), context, length, annual, kind, key); Equal(expected[key], result.ToArray()); }
+        { using var result = IndicatorCompute.ComputeStatisticalVolatilityFast(Data(bars), context, length, annual, kind, Output(key)); Equal(expected[key], result.ToArray()); }
         using var state = new StatisticalVolatilityState(kind, length, annual);
         for (var pass = 0; pass < 2; pass++)
         {
@@ -87,7 +87,7 @@ public sealed class StatisticalRangeNumericalTests
         {
             Equal(expected[key], batch.OutputValues[key].ToArray());
             var data = Data(original); data.SetCustomValues(bars.Select(b => b.Close).ToList());
-            using var output = IndicatorCompute.ComputeStatisticalVolatilityFast(data, context, 3, 5, outputKey: key);
+            using var output = IndicatorCompute.ComputeStatisticalVolatilityFast(data, context, 3, 5, outputKey: Output(key));
             Equal(expected[key], output.ToArray());
         }
         using var state = new CustomInputState(new StatisticalVolatilityState(length1: 3, length2: 5), b => b.Close);

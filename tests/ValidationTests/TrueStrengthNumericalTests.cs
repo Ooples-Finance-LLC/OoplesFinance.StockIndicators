@@ -36,7 +36,7 @@ public sealed class TrueStrengthNumericalTests
                 if (selected) data.CustomValuesList = prices.ToList();
                 foreach (var output in new[] { key, "Signal" })
                 {
-                    var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), output);
+                    var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(output));
                     using var context = new OoplesFinance.StockIndicators.Builder.Compute.ComputeContext();
                     using var arm = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputeArm(data, spec, context);
                     Assert.NotNull(arm);
@@ -89,7 +89,7 @@ public sealed class TrueStrengthNumericalTests
             var data = new StockData(prices, prices, prices, prices, prices.Select(_ => 1d), prices.Select((_, i) => DateTime.UnixEpoch.AddMinutes(i)));
             using var armed = OoplesFinance.StockIndicators.Builder.Compute.ComponentAverage.Arm(requests);
             using var context = new OoplesFinance.StockIndicators.Builder.Compute.ComputeContext();
-            var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Signal");
+            var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Signal);
             using var result = OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputeArm(data, spec, context);
             Assert.NotNull(result);
             Assert.Equal(new[] { 0d, 50, -50 }, result.Value.ToArray());

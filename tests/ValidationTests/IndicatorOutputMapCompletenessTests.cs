@@ -63,11 +63,11 @@ public sealed class IndicatorOutputMapCompletenessTests
     {
         var keys = GeneratedIndicatorOutputs.KeysFor(indicator);
 
-        keys.Should().Contain(first, "the helper publishes this key for this caller");
+        keys.Should().Contain(Output(first), "the helper publishes this key for this caller");
 
         if (second.Length > 0)
         {
-            keys.Should().Contain(second, "the helper publishes both of this caller's keys");
+            keys.Should().Contain(Output(second), "the helper publishes both of this caller's keys");
         }
     }
 }

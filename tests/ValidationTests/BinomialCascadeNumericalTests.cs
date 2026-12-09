@@ -34,7 +34,7 @@ public sealed class BinomialCascadeNumericalTests
             Assert.Equal(expected, core);
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pentuple ? "Pema" : "Qema"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pentuple ? IndicatorOutput.Pema : IndicatorOutput.Qema), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             IStreamingIndicatorState state = pentuple ? new PentupleExponentialMovingAverageState(length: length) : new QuadrupleExponentialMovingAverageState(length: length);
             using var lifetime = (IDisposable)state;

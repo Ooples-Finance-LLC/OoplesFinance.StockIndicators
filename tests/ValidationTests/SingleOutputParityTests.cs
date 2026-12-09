@@ -17,7 +17,7 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 /// </para>
 /// <para>
 /// The batch marks the series it stands for with <c>SetCustomValues</c>, except where the indicator binds
-/// to one named key of a multi-output calculation, which <c>IBuiltInIndicator.BatchOutputKey</c> names.
+/// to one named key of a multi-output calculation, which <c>IBuiltInIndicator.BatchOutput?.ToKey()</c> names.
 /// </para>
 /// <para>
 /// As in the multi-output test, the known divergences are an INVERTED allow-list: an unlisted divergence
@@ -100,7 +100,7 @@ public sealed class SingleOutputParityTests
                     .ToArray();
                 if (method.Invoke(null, arguments) is not StockData result) { continue; }
 
-                var key = builtIn.BatchOutputKey;
+                var key = builtIn.BatchOutput?.ToKey();
                 theirs = key is not null && result.OutputValues.TryGetValue(key, out var named)
                     ? named
                     : result.CustomValuesList;
@@ -129,7 +129,7 @@ public sealed class SingleOutputParityTests
             compared++;
             if (mine.Length != theirs.Count || mine.Where((x, i) => Math.Abs(x - theirs[i]) > 1e-8).Any())
             {
-                diverged.Add(type.Name + (builtIn.BatchOutputKey is null ? string.Empty : "." + builtIn.BatchOutputKey));
+                diverged.Add(type.Name + (builtIn.BatchOutput?.ToKey() is null ? string.Empty : "." + builtIn.BatchOutput?.ToKey()));
             }
         }
 

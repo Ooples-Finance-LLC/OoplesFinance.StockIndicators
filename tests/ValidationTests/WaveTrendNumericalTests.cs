@@ -34,7 +34,7 @@ public sealed class WaveTrendNumericalTests
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var key in Keys)
         {
-            using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(data, context, length, outputKey: key);
+            using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(data, context, length, outputKey: Output(key));
             Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(selected, data.ChainedValues);
         }
         data.CalculateWaveTrendOscillator(length1: length);
@@ -51,7 +51,7 @@ public sealed class WaveTrendNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys.Concat(new string[] { null! }))
         {
-            using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(Data(bars), context, channel, average, signal, kind, key);
+            using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(Data(bars), context, channel, average, signal, kind, Output(key));
             Assert.Equal(expected.Outputs[key ?? "Wto"], output.ToArray());
         }
         using var native = new WaveTrendOscillatorState(kind, channel, average, signal); using var kernel = new WaveTrendWindow(kind, channel, average, signal);
@@ -165,7 +165,7 @@ public sealed class WaveTrendNumericalTests
             var requests = new List<double[]>();
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> Hook(double[] replacement) => (values, period) => { Assert.Equal(2, period); requests.Add(values.ToArray()); return replacement; };
             using var armed = ComponentAverage.Arm(new[] { Hook(new[] { 999d }), Hook(new[] { 2d, 2, 2 }), Hook(new[] { 7d, -9 }), Hook(new[] { 11d }) });
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(Data(bars), context, 2, 2, 2, outputKey: signal ? "Signal" : null);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(Data(bars), context, 2, 2, 2, outputKey: signal ? IndicatorOutput.Signal : null);
             Assert.Equal(signal ? new[] { 11d, 0, 0 } : new[] { 7d, -9, 0 }, output.ToArray());
             Assert.Equal(signal ? 4 : 3, ComponentAverage.Requests); Assert.Equal(ComponentAverage.Requests, ComponentAverage.Substitutions);
             Assert.Equal(new[] { 1d, 3, 0 }, requests[0]);
@@ -184,7 +184,7 @@ public sealed class WaveTrendNumericalTests
             Assert.ThrowsAny<ArgumentException>(() => state.Update(Native(new Bar(DateTime.UnixEpoch, 0, 0, 0, 0, bad)), true, false));
             var data = Data(new[] { B(bad) }); data.SetCustomValues(new List<double> { 1 });
             Assert.ThrowsAny<ArgumentException>(() => data.CalculateWaveTrendOscillator());
-            using var context = new ComputeContext(); foreach (var key in Keys) Assert.ThrowsAny<ArgumentException>(() => IndicatorCompute.ComputeWaveTrendOscillatorFast(data, context, outputKey: key));
+            using var context = new ComputeContext(); foreach (var key in Keys) Assert.ThrowsAny<ArgumentException>(() => IndicatorCompute.ComputeWaveTrendOscillatorFast(data, context, outputKey: Output(key)));
         }
         var expected = Check(new[] { B(0), B(1) }); Assert.Equal(expected.Outputs["Wto"][1], state.Update(Native(B(1)), true, true).Value);
     }

@@ -36,6 +36,12 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 /// With the slots gone there is exactly one way to ask for a series an indicator does not produce - name a key
 /// it does not publish - so that is what these now do. See issue #219.
 /// </para>
+/// <para>
+/// Since keys became <see cref="IndicatorOutput"/> members the refusal comes earlier still: an
+/// <see cref="IndicatorSpec"/> or <see cref="BuilderArmTarget"/> naming an output its indicator does not
+/// publish cannot be constructed, so no resolver is ever asked for one. These hold that refusal - and that
+/// nothing which does get constructed is answered with another series.
+/// </para>
 /// </remarks>
 public sealed class BuilderArmOutputKeyTests : GlobalTestData
 {
@@ -49,7 +55,7 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
         var answered = new List<string>();
         var refused = 0;
 
-        foreach (var (optionsType, target, outputKey) in UnpublishedKeys().Take(Sampled))
+        foreach (var (optionsType, target, output) in UnpublishedKeys().Take(Sampled))
         {
             var options = BuilderArmTests.Create(optionsType, alternate: false);
             if (options is null)
@@ -57,15 +63,14 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
                 continue;
             }
 
-            var spec = new IndicatorSpec(target.Name, options, outputKey);
-
             try
             {
+                var spec = new IndicatorSpec(target.Name, options, output);
                 var values = BuilderArmBinding.Compute(new StockData(bars), spec, target);
-                answered.Add($"{optionsType.Name} answered '{outputKey}' with {values.Count} values from "
+                answered.Add($"{optionsType.Name} answered '{output}' with {values.Count} values from "
                     + $"{target.Name}, which publishes no such output");
             }
-            catch (CalculationException)
+            catch (ArgumentException)
             {
                 refused++;
             }
@@ -88,15 +93,15 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
     public void TheRefusalNamesTheOutputsTheIndicatorDoesPublish()
     {
         var bars = StockTestData.Take(120).ToList();
-        var (optionsType, target, outputKey) = UnpublishedKeys().First();
+        var (optionsType, target, output) = UnpublishedKeys().First();
         var options = BuilderArmTests.Create(optionsType, alternate: false);
         options.Should().NotBeNull("the first sampled options type must be constructible");
 
-        var spec = new IndicatorSpec(target.Name, options ?? throw new InvalidOperationException("no options"), outputKey);
-        var act = () => BuilderArmBinding.Compute(new StockData(bars), spec, target);
+        var act = () => BuilderArmBinding.Compute(new StockData(bars),
+            new IndicatorSpec(target.Name, options ?? throw new InvalidOperationException("no options"), output), target);
 
-        act.Should().Throw<CalculationException>()
-            .WithMessage($"*{target.Name}*{outputKey}*Available outputs:*",
+        act.Should().Throw<ArgumentException>()
+            .WithMessage($"*{target.Name}*{output}*Available outputs:*",
                 "the message says which indicator, which output was asked for, and what it does publish");
     }
 
@@ -147,10 +152,11 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
             spec, new BuilderArmTarget(bound.Name, published[0]));
         answered.Should().NotBeEmpty($"{published[0]} is published, so asking for it answers with that series");
 
+        var absent = Unpublished(bound.Name);
         var act = () => BuilderArmBinding.Compute(new StockData(bars),
-            spec, new BuilderArmTarget(bound.Name, "Missing"));
+            spec, new BuilderArmTarget(bound.Name, absent));
 
-        act.Should().Throw<CalculationException>()
+        act.Should().Throw<ArgumentException>()
             .WithMessage($"*{bound.Name}*Available outputs:*",
                 "a key naming nothing the indicator publishes must raise; answering with the series it does "
                 + "publish is exactly how a wrong pin passed for a real one");
@@ -188,7 +194,7 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
 
         BuilderArmBinding.TryGetTarget(typeof(MacdSpecOptions), out var bound)
             .Should().BeTrue("the MACD options type stands for a batch indicator");
-        bound.OutputKey.Should().BeNull(
+        bound.Output.Should().BeNull(
             "this target names no key of its own, so only spec.OutputKey can say which series is wanted");
 
         // maType is left to default, because Compute passes the method's own default for any parameter the
@@ -200,7 +206,7 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
         signal.Should().NotEqual(macdLine,
             "the fixture must separate the two series, or this could not tell them apart");
 
-        var spec = new IndicatorSpec(bound.Name, new MacdSpecOptions(12, 26, 9), "Signal");
+        var spec = new IndicatorSpec(bound.Name, new MacdSpecOptions(12, 26, 9), IndicatorOutput.Signal);
         var actual = BuilderArmBinding.Compute(new StockData(bars), spec, bound);
 
         actual.Should().Equal(signal, "the spec named Signal, so Signal is the series it must be answered with");
@@ -214,10 +220,10 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
     /// <remarks>
     /// This used to yield the six-slot combinations whose key resolved to nothing. With the slots gone there
     /// is only one way to ask for a series an indicator does not produce - name a key it does not publish -
-    /// so that is what this yields. The name is built from the indicator's own name, which no calculation
-    /// publishes as an output key. See issue #219.
+    /// so that is what this yields: the first <see cref="IndicatorOutput"/> member the indicator does not
+    /// publish. See issue #219.
     /// </remarks>
-    private static IEnumerable<(Type OptionsType, BuilderArmTarget Target, string OutputKey)> UnpublishedKeys()
+    private static IEnumerable<(Type OptionsType, BuilderArmTarget Target, IndicatorOutput Output)> UnpublishedKeys()
     {
         // Every bound options type, not only the unverified ones. BuilderArmBinding.Compute does not consult
         // BuilderVerifiedArms, so neither does this sample. Tying it to that set made it shrink as arms were
@@ -227,11 +233,14 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
         // IndicatorCompute.TryComputeFast; the method under test is the same either way.
         foreach (var (optionsType, target) in BuilderArmTargets.Targets.OrderBy(t => t.Key.Name, StringComparer.Ordinal))
         {
-            var absent = $"NotPublishedBy{target.Name}";
-            if (!GeneratedIndicatorOutputs.KeysFor(target.Name).Contains(absent))
-            {
-                yield return (optionsType, target, absent);
-            }
+            yield return (optionsType, target, Unpublished(target.Name));
         }
+    }
+
+    /// <summary>The first output, in declaration order, that the indicator does not publish.</summary>
+    private static IndicatorOutput Unpublished(IndicatorName name)
+    {
+        var published = GeneratedIndicatorOutputs.KeysFor(name);
+        return Enum.GetValues(typeof(IndicatorOutput)).Cast<IndicatorOutput>().First(output => !published.Contains(output));
     }
 }
