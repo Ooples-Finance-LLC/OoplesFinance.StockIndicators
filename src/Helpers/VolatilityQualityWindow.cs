@@ -36,7 +36,7 @@ internal sealed class VolatilityQualityWindow : IDisposable
         if (final) _previousMargin = margin;
         return (line.Publish(), fast.Publish(), slow.Publish(), trade);
     }
-    internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) Calculate(StockData data, MovingAvgType kind, int fast, int slow, string? fastOutput = null)
+    internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) Calculate(StockData data, MovingAvgType kind, int fast, int slow, IndicatorOutput? fastOutput = null)
     {
         foreach (var values in new[] { data.OpenPrices, data.HighPrices, data.LowPrices, data.ClosePrices, data.Volumes, data.ChainedValues })
             foreach (var value in values) StreamingInputValidation.Finite(value, nameof(data));
@@ -51,10 +51,10 @@ internal sealed class VolatilityQualityWindow : IDisposable
             if (StrengthWindow.Supports(kind)) { using var mean = new Average(kind, length); return line.Select(v => mean.Next(v, true)).ToArray(); }
             return CalculationsHelper.GetMovingAverageList(data, kind, length, line.Select(v => v.Publish()).ToList()).Select(Number.Of).ToArray();
         }
-        if (fastOutput is not null)
+        if (fastOutput is { } requested)
         {
-            var output = fastOutput == "FastSignal" ? Mean(fast) : fastOutput == "SlowSignal" ? Mean(slow) : line;
-            return (new Dictionary<string, double[]> { [fastOutput] = output.Select(v => v.Publish()).ToArray() }, Array.Empty<Signal>());
+            var output = requested == IndicatorOutput.FastSignal ? Mean(fast) : requested == IndicatorOutput.SlowSignal ? Mean(slow) : line;
+            return (new Dictionary<string, double[]> { [requested.ToKey()] = output.Select(v => v.Publish()).ToArray() }, Array.Empty<Signal>());
         }
         var fastValues = Mean(fast); var slowValues = Mean(slow); var trades = new Signal[line.Length]; Number previous = default;
         for (var i = 0; i < line.Length; i++) { var margin = line[i] - fastValues[i]; trades[i] = Trade(margin, previous); previous = margin; }

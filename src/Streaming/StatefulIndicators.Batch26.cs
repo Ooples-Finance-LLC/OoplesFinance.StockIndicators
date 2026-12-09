@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Udv")]
+[PrimaryOutput(IndicatorOutput.Udv)]
 public sealed class UpsideDownsideVolumeState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolumeBalanceWindow _window;
@@ -22,7 +22,7 @@ public sealed class UpsideDownsideVolumeState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Upr")]
+[PrimaryOutput(IndicatorOutput.Upr)]
 public sealed class UpsidePotentialRatioState : IStreamingIndicatorState, IDisposable
 {
     private readonly TargetReturnWindow _window;
@@ -38,7 +38,7 @@ public sealed class UpsidePotentialRatioState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("vClose")]
+[PrimaryOutput(IndicatorOutput.VClose)]
 public sealed class ValueChartIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly ValueChartWindow _window;
@@ -57,7 +57,7 @@ public sealed class ValueChartIndicatorState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vabcd")]
+[PrimaryOutput(IndicatorOutput.Vabcd)]
 public sealed class VanillaABCDPatternState : IStreamingIndicatorState
 {
     private readonly StreamingInputResolver _input;
@@ -119,7 +119,7 @@ public sealed class VanillaABCDPatternState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Vo")]
+[PrimaryOutput(IndicatorOutput.Vo)]
 public sealed class VaradiOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly VaradiWindow _window;
@@ -137,7 +137,7 @@ public sealed class VaradiOscillatorState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vama")]
+[PrimaryOutput(IndicatorOutput.Vama)]
 public sealed class VariableAdaptiveMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VariableAdaptiveWindow _window;
@@ -153,7 +153,7 @@ public sealed class VariableAdaptiveMovingAverageState : IStreamingIndicatorStat
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vidya")]
+[PrimaryOutput(IndicatorOutput.Vidya)]
 public sealed class VariableIndexDynamicAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly ChandeMomentumOscillatorState _cmo;
@@ -212,7 +212,7 @@ public sealed class VariableIndexDynamicAverageState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Vlma")]
+[PrimaryOutput(IndicatorOutput.Vlma)]
 public sealed class VariableLengthMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VariableLengthWindow _window;
@@ -227,7 +227,7 @@ public sealed class VariableLengthMovingAverageState : IStreamingIndicatorState,
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vma")]
+[PrimaryOutput(IndicatorOutput.Vma)]
 public sealed class VariableMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VariableMovingAverageEngine _engine;
@@ -269,7 +269,7 @@ public sealed class VariableMovingAverageState : IStreamingIndicatorState, IDisp
     }
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class VariableMovingAverageBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly VariableBandWindow _window;
@@ -287,7 +287,7 @@ public sealed class VariableMovingAverageBandsState : IStreamingIndicatorState, 
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vhma")]
+[PrimaryOutput(IndicatorOutput.Vhma)]
 public sealed class VerticalHorizontalMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VerticalHorizontalAverageWindow _window;
@@ -303,7 +303,7 @@ public sealed class VerticalHorizontalMovingAverageState : IStreamingIndicatorSt
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vhaco")]
+[PrimaryOutput(IndicatorOutput.Vhaco)]
 public sealed class VervoortHeikenAshiCandlestickOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly VervoortCandleWindow? _wide;
@@ -449,7 +449,7 @@ public sealed class VervoortHeikenAshiCandlestickOscillatorState : IStreamingInd
     }
 }
 
-[PrimaryOutput("Vhaltco")]
+[PrimaryOutput(IndicatorOutput.Vhaltco)]
 public sealed class VervoortHeikenAshiLongTermCandlestickOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly VervoortCandleWindow? _wide;
@@ -594,7 +594,7 @@ public sealed class VervoortHeikenAshiLongTermCandlestickOscillatorState : IStre
     }
 }
 
-[PrimaryOutput("PercentB")]
+[PrimaryOutput(IndicatorOutput.PercentB)]
 public sealed class VervoortModifiedBollingerBandIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly VervoortModifiedWindow? _safe;
@@ -720,7 +720,7 @@ public sealed class VervoortModifiedBollingerBandIndicatorState : IStreamingIndi
     }
 }
 
-[PrimaryOutput("Vso")]
+[PrimaryOutput(IndicatorOutput.Vso)]
 public sealed class VervoortSmoothedOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly VervoortSmoothedWindow _window;
@@ -738,7 +738,7 @@ public sealed class VervoortSmoothedOscillatorState : IStreamingIndicatorState, 
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class VervoortVolatilityBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly VervoortVolatilityWindow? _wide;
@@ -841,7 +841,7 @@ public sealed class VervoortVolatilityBandsState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Vix")]
+[PrimaryOutput(IndicatorOutput.Vix)]
 public sealed class VixTradingSystemState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _sma;
@@ -899,7 +899,7 @@ public sealed class VixTradingSystemState : IStreamingIndicatorState, IDisposabl
     }
 }
 
-[PrimaryOutput("Vida1")]
+[PrimaryOutput(IndicatorOutput.Vida1)]
 public sealed class VolatilityIndexDynamicAverageIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolatilityIndexWindow _window;
@@ -912,7 +912,7 @@ public sealed class VolatilityIndexDynamicAverageIndicatorState : IStreamingIndi
 
 }
 
-[PrimaryOutput("Vma")]
+[PrimaryOutput(IndicatorOutput.Vma)]
 public sealed class VolatilityMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolatilityAverageWindow? _exact;
@@ -1017,7 +1017,7 @@ public sealed class VolatilityMovingAverageState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Vr")]
+[PrimaryOutput(IndicatorOutput.Vr)]
 public sealed class VolatilityRatioState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -1035,7 +1035,7 @@ public sealed class VolatilityRatioState : IStreamingIndicatorState, IDisposable
     public void Dispose() { }
 }
 
-[PrimaryOutput("Vwma")]
+[PrimaryOutput(IndicatorOutput.Vwma)]
 public sealed class VolatilityWaveMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolatilityWaveWindow? _exact;
@@ -1133,7 +1133,7 @@ public sealed class VolatilityWaveMovingAverageState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Vao")]
+[PrimaryOutput(IndicatorOutput.Vao)]
 public sealed class VolumeAccumulationOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -1151,7 +1151,7 @@ public sealed class VolumeAccumulationOscillatorState : IStreamingIndicatorState
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vapc")]
+[PrimaryOutput(IndicatorOutput.Vapc)]
 public sealed class VolumeAccumulationPercentState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -1171,7 +1171,7 @@ public sealed class VolumeAccumulationPercentState : IStreamingIndicatorState, I
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class VolumeAdaptiveBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolumeAdaptiveBandWindow _window;
@@ -1186,7 +1186,7 @@ public sealed class VolumeAdaptiveBandsState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Vama")]
+[PrimaryOutput(IndicatorOutput.Vama)]
 public sealed class VolumeAdjustedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolumeAdjustedWindow _window;

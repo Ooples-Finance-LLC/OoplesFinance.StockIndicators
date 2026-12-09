@@ -7,6 +7,16 @@ namespace OoplesFinance.StockIndicators.Validation;
 /// <summary>Deliberately direct reference arithmetic; never calls calculation engines or states.</summary>
 internal static partial class BuiltInFormulaReferences
 {
+    /// <summary>
+    /// The keys an indicator publishes its outputs under, in publication order.
+    /// </summary>
+    /// <remarks>
+    /// The references below build their series into dictionaries keyed as the calculations publish theirs,
+    /// so they are compared key for key with the published output values, which are keyed by these strings.
+    /// </remarks>
+    private static string[] PublishedKeys(IndicatorName name) =>
+        GeneratedIndicatorOutputs.KeysFor(name).Select(output => output.ToKey()).ToArray();
+
     private static double ExactPriceMean(params double[] values)
     {
         var sum = new ReferenceFraction(0);
@@ -20,7 +30,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.TechnicalRatings && TechnicalRatingsFormula(builtIn) is { } ratings)
         {
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string,double[]>>();
-            var ratingKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var ratingKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < ratingKeys.Length; slot++)
             {
                 var output = ratingKeys[slot];
@@ -41,7 +51,7 @@ internal static partial class BuiltInFormulaReferences
             var variableKind=(MovingAvgType)variableOptions.GetType().GetProperty("MaType")!.GetValue(variableOptions)!;
             if (variableKind==MovingAvgType.VariableMovingAverage || Helpers.StrengthWindow.Supports(variableKind))
             {
-                var variableBandKeys=builtIn.BatchOutputKey is { } outputKey ? new[] { outputKey } : new[] { "UpperBand","MiddleBand","LowerBand" };
+                var variableBandKeys=builtIn.BatchOutput?.ToKey() is { } outputKey ? new[] { outputKey } : new[] { "UpperBand","MiddleBand","LowerBand" };
                 var cache=new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>,Dictionary<string,double[]>>();
                 for(var slot=0;slot<variableBandKeys.Length;slot++)
                 {
@@ -56,7 +66,7 @@ internal static partial class BuiltInFormulaReferences
             && builtIn.CreateOptions() is KaufmanAdaptiveBandsSpecOptions adaptiveBands
             && adaptiveBands.StdDevFactor <= 32 && Math.Truncate(adaptiveBands.StdDevFactor).Equals(adaptiveBands.StdDevFactor)) // NOSONAR: S1244 - This reference applies only to exact integer exponents.
         {
-            var bandKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var bandKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             var bandCache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < bandKeys.Length; slot++)
             {
@@ -76,7 +86,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.KlingerVolumeOscillator && AverageKind(builtIn.CreateOptions(), 3) is 1 or 2 or 3 or 6)
         {
             var klingerOptions = builtIn.CreateOptions(); var klingerKind = AverageKind(klingerOptions, 3);
-            var klingerKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Kvo", "KvoSignal", "KvoHistogram" };
+            var klingerKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Kvo", "KvoSignal", "KvoHistogram" };
             var klingerCache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < klingerKeys.Length; slot++)
             {
@@ -88,7 +98,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.UltimateMovingAverage or IndicatorName.UltimateMovingAverageBands)
         {
-            var ultimateKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected }
+            var ultimateKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected }
                 : builtIn.BatchName == IndicatorName.UltimateMovingAverage ? new[] { "Uma" } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < ultimateKeys.Length; slot++)
@@ -101,7 +111,7 @@ internal static partial class BuiltInFormulaReferences
         { yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => TrueRangeAdjustedOutputs(bars, builtIn)["Trema"], IndicatorErrorBudget.Exact); yield break; }
         if (builtIn.BatchName is IndicatorName.TurboStochasticsFast or IndicatorName.TurboStochasticsSlow)
         {
-            var turboStochKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Tsf", "Signal" };
+            var turboStochKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Tsf", "Signal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < turboStochKeys.Length; slot++) { var key = turboStochKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => TurboStochasticsOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -122,7 +132,7 @@ internal static partial class BuiltInFormulaReferences
         { yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => ZigZagOutputs(bars, builtIn)["ZigZag"], IndicatorErrorBudget.Exact); yield break; }
         if (builtIn.BatchName == IndicatorName.WaveTrendOscillator)
         {
-            var waveKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "Wto", "Signal" };
+            var waveKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "Wto", "Signal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < waveKeys.Length; slot++) { var selected = waveKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => WaveTrendOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
@@ -137,7 +147,7 @@ internal static partial class BuiltInFormulaReferences
         { yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => VolatilityWaveOutputs(bars, builtIn)["Vwma"], VolatilityWaveBudget); yield break; }
         if (builtIn.BatchName == IndicatorName.WilsonRelativePriceChannel)
         {
-            var wilsonKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "S1", "S2", "U1", "U2" };
+            var wilsonKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "S1", "S2", "U1", "U2" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < wilsonKeys.Length; slot++) { var selected = wilsonKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => WilsonOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
@@ -146,14 +156,14 @@ internal static partial class BuiltInFormulaReferences
         { yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => VolatilityAverageOutputs(bars, builtIn)["Vma"], IndicatorErrorBudget.Exact); yield break; }
         if (builtIn.BatchName == IndicatorName.VolatilityBasedMomentum)
         {
-            var qualityKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "Vbm", "Signal" };
+            var qualityKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "Vbm", "Signal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < qualityKeys.Length; slot++) { var selected = qualityKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => VolatilityMomentumOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.VolatilityQualityIndex)
         {
-            var qualityKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "Vqi", "FastSignal", "SlowSignal" };
+            var qualityKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "Vqi", "FastSignal", "SlowSignal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < qualityKeys.Length; slot++) { var selected = qualityKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => VolatilityQualityOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
@@ -178,7 +188,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName is IndicatorName.PrimeNumberOscillator or IndicatorName.PrimeNumberBands)
         {
             var bands = builtIn.BatchName == IndicatorName.PrimeNumberBands;
-            var primeKeys = builtIn.BatchOutputKey is { } primeKey ? new[] { primeKey } : bands ? new[] { "UpperBand", "LowerBand" } : new[] { "Pno" };
+            var primeKeys = builtIn.BatchOutput?.ToKey() is { } primeKey ? new[] { primeKey } : bands ? new[] { "UpperBand", "LowerBand" } : new[] { "Pno" };
             for (var slot = 0; slot < primeKeys.Length; slot++)
             {
                 var key = primeKeys[slot];
@@ -193,21 +203,21 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.WaddahAttarExplosion)
         {
-            var waddahKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "T1", "T2", "E1", "TrendUp", "TrendDn" };
+            var waddahKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "T1", "T2", "E1", "TrendUp", "TrendDn" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < waddahKeys.Length; slot++) { var selected = waddahKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => WaddahOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.VortexBands)
         {
-            var vortexKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var vortexKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < vortexKeys.Length; slot++) { var selected = vortexKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => VortexBandsOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.VolumePriceConfirmationIndicator)
         {
-            var vpciKeys = builtIn.BatchOutputKey is { } key ? new[] { key } : new[] { "Vpci", "Signal" };
+            var vpciKeys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : new[] { "Vpci", "Signal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < vpciKeys.Length; slot++) { var selected = vpciKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => VpciOutputs(b, builtIn))[selected], IndicatorErrorBudget.Exact); }
             yield break;
@@ -218,7 +228,7 @@ internal static partial class BuiltInFormulaReferences
         { yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => VaradiOutputs(bars, builtIn)["Vo"], IndicatorErrorBudget.Exact); yield break; }
         if (builtIn.BatchName == IndicatorName.ValueChartIndicator)
         {
-            var valueChartKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "vClose", "vOpen", "vHigh", "vLow" };
+            var valueChartKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "vClose", "vOpen", "vHigh", "vLow" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < valueChartKeys.Length; slot++) { var key = valueChartKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => ValueChartOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -227,28 +237,28 @@ internal static partial class BuiltInFormulaReferences
         { yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => UltimateVolatilityOutputs(bars, builtIn)["Uvi"], IndicatorErrorBudget.Exact); yield break; }
         if (builtIn.BatchName == IndicatorName.VariableLengthMovingAverage)
         {
-            var variableKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Length", "Vlma" };
+            var variableKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Length", "Vlma" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < variableKeys.Length; slot++) { var key = variableKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => VariableLengthOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.TurboScaler)
         {
-            var turboKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Ts", "Trigger" };
+            var turboKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Ts", "Trigger" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < turboKeys.Length; slot++) { var key = turboKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => TurboScalerOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.TrendAnalysisIndicator)
         {
-            var trendIndicatorKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Tai", "Signal" };
+            var trendIndicatorKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Tai", "Signal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < trendIndicatorKeys.Length; slot++) { var key = trendIndicatorKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => TrendAnalysisIndicatorOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.TrendAnalysisIndex)
         {
-            var trendIndexKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Tai", "Signal" };
+            var trendIndexKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Tai", "Signal" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < trendIndexKeys.Length; slot++) { var key = trendIndexKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => TrendAnalysisIndexOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -271,14 +281,14 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.StationaryExtrapolatedLevels)
         {
-            var stationaryKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "UpperBand", "MiddleBand", "LowerBand", "Deviation" };
+            var stationaryKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "UpperBand", "MiddleBand", "LowerBand", "Deviation" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             for (var slot = 0; slot < stationaryKeys.Length; slot++) { var key = stationaryKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => StationaryLevelsOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.StandardDeviationVolatility)
         {
-            var residualKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "StdDev", "Variance", "Signal" };
+            var residualKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "StdDev", "Variance", "Signal" };
             for (var slot = 0; slot < residualKeys.Length; slot++) { var key = residualKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ResidualVolatilityOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -289,13 +299,13 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.SellGravitationIndex)
         {
-            var sellKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Sgi", "Signal" };
+            var sellKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Sgi", "Signal" };
             for (var slot = 0; slot < sellKeys.Length; slot++) { var key = sellKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => SellGravitationOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.RSINGIndicator)
         {
-            var rsingKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Rsing", "Signal" };
+            var rsingKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Rsing", "Signal" };
             for (var slot = 0; slot < rsingKeys.Length; slot++) { var key = rsingKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RsingOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -305,12 +315,12 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.FastandSlowRelativeStrengthIndexOscillator or IndicatorName.FastandSlowStochasticOscillator)
         {
-            var compositeKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var compositeKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < compositeKeys.Length; slot++) { var key = compositeKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FastSlowCompositeOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.PeriodicChannel)
         {
-            var periodicKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "K" } : new[] { "K", "Os", "Ap", "Bp", "Cp", "Al", "Bl", "Cl" };
+            var periodicKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "K" } : new[] { "K", "Os", "Ap", "Bp", "Cp", "Al", "Bl", "Cl" };
             var cache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, Dictionary<string, double[]>>();
             for (var slot = 0; slot < periodicKeys.Length; slot++) { var key = periodicKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => cache.GetValue(bars, b => PeriodicOutputs(b, builtIn))[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -413,7 +423,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName is IndicatorName.MassThrustIndicator or IndicatorName.MassThrustOscillator)
         {
             if (AverageKind(builtIn.CreateOptions(), 3) == 0) yield break;
-            var massKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? (builtIn.BatchName == IndicatorName.MassThrustOscillator ? "Mto" : "Mti") } : new[] { builtIn.BatchName == IndicatorName.MassThrustOscillator ? "Mto" : "Mti", "Signal" };
+            var massKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? (builtIn.BatchName == IndicatorName.MassThrustOscillator ? "Mto" : "Mti") } : new[] { builtIn.BatchName == IndicatorName.MassThrustOscillator ? "Mto" : "Mti", "Signal" };
             for (var slot = 0; slot < massKeys.Length; slot++) { var key = massKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => MassThrustOutputs(bars, builtIn)[key], MassThrustBudget); }
             yield break;
         }
@@ -425,14 +435,14 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.MacZVwapIndicator)
         {
             if (AverageKind(builtIn.CreateOptions(), 1) == 0) yield break;
-            var maczKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Macz" } : new[] { "Macz", "Signal", "Histogram" };
+            var maczKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Macz" } : new[] { "Macz", "Signal", "Histogram" };
             for (var slot = 0; slot < maczKeys.Length; slot++) { var key = maczKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => MacZVwapOutputs(bars, builtIn)[key], MacZBudget); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.MacZIndicator)
         {
             if (AverageKind(builtIn.CreateOptions(), 1) == 0) yield break;
-            var maczKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Macz" } : new[] { "Macz", "Signal", "Histogram" };
+            var maczKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Macz" } : new[] { "Macz", "Signal", "Histogram" };
             for (var slot = 0; slot < maczKeys.Length; slot++) { var key = maczKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => MacZOutputs(bars, builtIn)[key], MacZBudget); }
             yield break;
         }
@@ -443,7 +453,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.LBRPaintBars)
         {
-            var paintKeys = builtIn.BatchOutputKey is { } selectedPaint ? new[] { selectedPaint } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var paintKeys = builtIn.BatchOutput?.ToKey() is { } selectedPaint ? new[] { selectedPaint } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < paintKeys.Length; slot++) { var key = paintKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => LbrPaintOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -455,8 +465,8 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName is IndicatorName.KaufmanAdaptiveCorrelationOscillator or IndicatorName.KaufmanAdaptiveLeastSquaresMovingAverage)
         {
             var regressionLength = Integer(builtIn.CreateOptions(), "Length");
-            var regressionKeys = builtIn.BatchOutputKey is { } selectedRegression ? new[] { selectedRegression }
-                : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var regressionKeys = builtIn.BatchOutput?.ToKey() is { } selectedRegression ? new[] { selectedRegression }
+                : PublishedKeys(builtIn.BatchName);
             var regressionFixtures = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, Dictionary<string, double[]>>();
             for (var slot = 0; slot < regressionKeys.Length; slot++)
             {
@@ -473,12 +483,12 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.KaseIndicator && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var kaseKeys = builtIn.BatchOutputKey is { } kaseSelected ? new[] { kaseSelected } : new[] { "KaseUp", "KaseDn" };
+            var kaseKeys = builtIn.BatchOutput?.ToKey() is { } kaseSelected ? new[] { kaseSelected } : new[] { "KaseUp", "KaseDn" };
             for (var slot = 0; slot < kaseKeys.Length; slot++) { var key = kaseKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KaseRatioOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.KasePeakOscillatorV1)
         {
-            var peakKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Kpo", "Pk" };
+            var peakKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Kpo", "Pk" };
             for (var slot = 0; slot < peakKeys.Length; slot++)
             {
                 var key = peakKeys[slot];
@@ -492,7 +502,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.JrcFractalDimension && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var jrcKeys = builtIn.BatchOutputKey is { } jrcSelected ? new[] { jrcSelected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var jrcKeys = builtIn.BatchOutput?.ToKey() is { } jrcSelected ? new[] { jrcSelected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < jrcKeys.Length; slot++) { var key = jrcKeys[slot]; yield return IndicatorValidationRule.Reference(slot, bars => JrcOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.JmaRsxClone)
@@ -513,12 +523,12 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.HirashimaSugitaRS && AverageKind(builtIn.CreateOptions(), 2) is 1 or 2 or 3 or 6)
         {
-            var hirashimaKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var hirashimaKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < hirashimaKeys.Length; slot++) { var key = hirashimaKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HirashimaOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.HawkeyeVolumeIndicator)
         {
-            var hawkeyeKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var hawkeyeKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < hawkeyeKeys.Length; slot++) { var key = hawkeyeKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HawkeyeOutputs(bars, builtIn, indicator.Source is not null)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName is IndicatorName.GroverLlorensActivator or IndicatorName.GroverLlorensCycleOscillator && AverageKind(builtIn.CreateOptions(), 6) is 1 or 2 or 3 or 6)
@@ -528,17 +538,17 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.GrandTrendForecasting)
         {
-            var grandKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var grandKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < grandKeys.Length; slot++) { var key = grandKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => GrandForecastOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FunctionToCandles && AverageKind(builtIn.CreateOptions(), 6) is 1 or 2 or 3 or 6)
         {
-            var candleKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var candleKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < candleKeys.Length; slot++) { var key = candleKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FunctionCandlesOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FreedomOfMovement && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var freedomKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var freedomKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < freedomKeys.Length; slot++) { var key = freedomKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FreedomOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FisherTransformStochasticOscillator)
@@ -551,22 +561,22 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.FireflyOscillator && FireflyKind(builtIn.CreateOptions()) is 1 or 2 or 3 or 4 or 6)
         {
-            var fireflyKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var fireflyKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < fireflyKeys.Length; slot++) { var key = fireflyKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FireflyOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FibonacciRetrace && AverageKind(builtIn.CreateOptions(), 2) is 1 or 2 or 3 or 6)
         {
-            var retraceKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var retraceKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < retraceKeys.Length; slot++) { var key = retraceKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FibonacciRetraceOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FearAndGreedIndicator && AverageKind(builtIn.CreateOptions(), 2) is 1 or 2 or 3 or 6)
         {
-            var fearKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var fearKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < fearKeys.Length; slot++) { var key = fearKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FearGreedOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FastSlowDegreeOscillator && AverageKind(builtIn.CreateOptions(), 3) is 1 or 2 or 3 or 6)
         {
-            var degreeKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var degreeKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < degreeKeys.Length; slot++) { var key = degreeKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FastSlowDegreeOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.FXSniperIndicator && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
@@ -575,17 +585,17 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.ErgodicCommoditySelectionIndex && AverageKind(builtIn.CreateOptions(), 6) is 1 or 2 or 3 or 6)
         {
-            var selectionKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var selectionKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < selectionKeys.Length; slot++) { var key = selectionKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ErgodicSelectionOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.EnhancedWilliamsR && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var williamsKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var williamsKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < williamsKeys.Length; slot++) { var key = williamsKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EnhancedWilliamsOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.EnhancedIndex && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var enhancedKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var enhancedKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < enhancedKeys.Length; slot++) { var key = enhancedKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EnhancedIndexOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersMedianAverageAdaptiveFilter)
@@ -594,7 +604,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersConvolutionIndicator)
         {
-            var convolutionKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var convolutionKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < convolutionKeys.Length; slot++) { var key = convolutionKeys[slot]; yield return IndicatorValidationRule.Reference(slot, bars => ConvolutionOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersHurstCoefficient)
@@ -607,17 +617,17 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.DynamicMomentumIndex && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var dynamicKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var dynamicKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < dynamicKeys.Length; slot++) { var key = dynamicKeys[slot]; yield return IndicatorValidationRule.Reference(slot, bars => DynamicMomentumOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.DrunkardWalk)
         {
-            var walkKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var walkKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < walkKeys.Length; slot++) { var key = walkKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DrunkardWalkOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.DemandOscillator && AverageKind(builtIn.CreateOptions(), 3) is 1 or 2 or 3 or 6)
         {
-            var demandKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var demandKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < demandKeys.Length; slot++) { var key = demandKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DemandOscillatorOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.DemandIndex)
@@ -626,7 +636,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.DTOscillator && AverageKind(builtIn.CreateOptions(), 6) is 1 or 2 or 3 or 6)
         {
-            var dtKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var dtKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < dtKeys.Length; slot++) { var key = dtKeys[slot]; yield return IndicatorValidationRule.Reference(slot, bars => DtOscillatorOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.CorrectedMovingAverage && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
@@ -639,19 +649,19 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.ConstanceBrownCompositeIndex && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var brownKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var brownKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < brownKeys.Length; slot++) { var key = brownKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => BrownCompositeOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.CommoditySelectionIndex)
         {
-            var commodityKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var commodityKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < commodityKeys.Length; slot++) { var key = commodityKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => CommoditySelectionOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.ClosedFormDistanceVolatility)
         { yield return IndicatorValidationRule.Reference(0, bars => ClosedDistanceOutputs(bars, builtIn)["Cfdv"], IndicatorErrorBudget.Exact); yield break; }
         if (builtIn.BatchName is IndicatorName.ChandeVolatilityIndexDynamicAverageIndicator or IndicatorName.VolatilityIndexDynamicAverageIndicator)
         {
-            var volatilityKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var volatilityKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < volatilityKeys.Length; slot++) { var key = volatilityKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => VolatilityIndexOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.ChandeMomentumOscillatorAverageDisparityIndex)
@@ -664,7 +674,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.ChandeCompositeMomentumIndex)
         {
-            var chandeCompositeKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var chandeCompositeKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < chandeCompositeKeys.Length; slot++) { var key = chandeCompositeKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ChandeCompositeOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.BryantAdaptiveMovingAverage)
@@ -702,17 +712,17 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.DoubleSmoothedStochastic)
         {
-            var doubleStochasticKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var doubleStochasticKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < doubleStochasticKeys.Length; slot++) { var key = doubleStochasticKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DoubleStochasticOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.BilateralStochasticOscillator)
         {
-            var bilateralKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var bilateralKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < bilateralKeys.Length; slot++) { var key = bilateralKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => BilateralOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.SchaffTrendCycleShk)
         {
-            var shkKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var shkKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < shkKeys.Length; slot++) { var key = shkKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => SchaffShkOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.SchaffTrendCycle)
@@ -725,7 +735,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.Trender)
         {
-            var trenderKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var trenderKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < trenderKeys.Length; slot++) { var key = trenderKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => TrenderOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.HalfTrend)
@@ -738,12 +748,12 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.KaseDevStopV1)
         {
-            var kaseOneKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var kaseOneKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < kaseOneKeys.Length; slot++) { var key = kaseOneKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KaseStopV1Outputs(bars, builtIn, indicator.Source is not null)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.KaseDevStopV2)
         {
-            var kaseKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var kaseKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < kaseKeys.Length; slot++) { var key = kaseKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KaseStopV2Outputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.ElderSafeZoneStops)
@@ -760,7 +770,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.UtBotAlerts)
         {
-            var utKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var utKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < utKeys.Length; slot++) { var key = utKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => UtBotOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.VolatilityStop)
@@ -774,7 +784,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.ChandelierExit)
         {
-            var chandelierKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var chandelierKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < chandelierKeys.Length; slot++) { var key = chandelierKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ChandelierOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -880,7 +890,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersMotherOfAdaptiveMovingAverages)
         {
-            var mamaOptions = builtIn.CreateOptions(); var mamaFast = Number(mamaOptions, .5, "FastLimit"); var mamaSlow = Number(mamaOptions, .05, "SlowLimit"); var mamaKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Mama" } : new[] { "Fama", "Mama", "I1", "Q1", "SmoothPeriod", "Smooth", "Real", "Imag" };
+            var mamaOptions = builtIn.CreateOptions(); var mamaFast = Number(mamaOptions, .5, "FastLimit"); var mamaSlow = Number(mamaOptions, .05, "SlowLimit"); var mamaKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Mama" } : new[] { "Fama", "Mama", "I1", "Q1", "SmoothPeriod", "Smooth", "Real", "Imag" };
             for (var slot = 0; slot < mamaKeys.Length; slot++) { var key = mamaKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => MamaValues(bars.Select(b => b.Close).ToArray(), mamaFast, mamaSlow).Outputs[key], IndicatorErrorBudget.Exact); } yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersSineWaveIndicatorV2)
@@ -975,7 +985,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersAdaptiveCyberCycle)
         {
             var adaptiveCyberOptions = (EhlersAdaptiveCyberCycleSpecOptions)builtIn.CreateOptions();
-            var adaptiveCyberKeys = builtIn.BatchOutputKey is { } cyberKey ? new[] { cyberKey } : new[] { "Eacc", "Period" };
+            var adaptiveCyberKeys = builtIn.BatchOutput?.ToKey() is { } cyberKey ? new[] { cyberKey } : new[] { "Eacc", "Period" };
             for (var slot = 0; slot < adaptiveCyberKeys.Length; slot++)
             { var key = adaptiveCyberKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => AdaptiveCyberValues(bars, adaptiveCyberOptions.Length, adaptiveCyberOptions.Alpha)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1127,7 +1137,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersStochasticCyberCycle)
         {
             var stochasticCyber = (EhlersStochasticCyberCycleSpecOptions)builtIn.CreateOptions();
-            var stochasticCyberKeys = builtIn.BatchOutputKey is { } stochasticCyberSelected ? new[] { stochasticCyberSelected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var stochasticCyberKeys = builtIn.BatchOutput?.ToKey() is { } stochasticCyberSelected ? new[] { stochasticCyberSelected } : PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<stochasticCyberKeys.Length;slot++) {var key=stochasticCyberKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>StochasticCyberValues(bars,stochasticCyber.Length,stochasticCyber.Alpha)[key],IndicatorErrorBudget.Exact);}
             yield break;
         }
@@ -1150,7 +1160,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersMesaPredictIndicatorV1)
         {
             var mesaOptions = (EhlersMesaPredictIndicatorV1SpecOptions)builtIn.CreateOptions();
-            var mesaKeys = builtIn.BatchOutputKey is { } selectedMesa ? new[] { selectedMesa } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var mesaKeys = builtIn.BatchOutput?.ToKey() is { } selectedMesa ? new[] { selectedMesa } : PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<mesaKeys.Length;slot++) { var key=mesaKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>MesaPredictionValues(bars,mesaOptions)[key],IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1166,14 +1176,14 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersChebyshevLowPassFilter)
         {
-            var chebyshevKeys = builtIn.BatchOutputKey is { } chebyshevSelected ? new[] { chebyshevSelected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var chebyshevKeys = builtIn.BatchOutput?.ToKey() is { } chebyshevSelected ? new[] { chebyshevSelected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < chebyshevKeys.Length; slot++) { var key = chebyshevKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ChebyshevWaveValues(bars, key)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersVossPredictiveFilter)
         {
             var voss = (EhlersVossPredictiveFilterSpecOptions)builtIn.CreateOptions();
-            var vossKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var vossKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < vossKeys.Length; slot++) { var key = vossKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => VossPredictiveValues(bars, voss.Length, voss.Predict, voss.Bandwidth)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1199,7 +1209,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var hammingOptions = (EhlersHammingWindowIndicatorSpecOptions)builtIn.CreateOptions();
             var hammingKind = hammingOptions.MaType == MovingAvgType.EhlersHammingMovingAverage ? 7 : AverageKind(hammingOptions, 1); if (hammingKind == 0) yield break;
-            var hammingKeys = builtIn.BatchOutputKey is { } selectedHamming ? new[] { selectedHamming } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var hammingKeys = builtIn.BatchOutput?.ToKey() is { } selectedHamming ? new[] { selectedHamming } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < hammingKeys.Length; slot++)
             { var key = hammingKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HammingIndicatorOutputs(bars, hammingOptions.Length, hammingKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1208,7 +1218,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var hannOptions = (EhlersHannWindowIndicatorSpecOptions)builtIn.CreateOptions();
             var hannKind = hannOptions.MaType == MovingAvgType.EhlersHannMovingAverage ? 7 : AverageKind(hannOptions, 1); if (hannKind == 0) yield break;
-            var hannKeys = builtIn.BatchOutputKey is { } selectedHann ? new[] { selectedHann } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var hannKeys = builtIn.BatchOutput?.ToKey() is { } selectedHann ? new[] { selectedHann } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < hannKeys.Length; slot++)
             { var key = hannKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HannIndicatorOutputs(bars, hannOptions.Length, hannKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1217,7 +1227,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var triangleOptions = (EhlersTriangleWindowIndicatorSpecOptions)builtIn.CreateOptions();
             var triangleKind = triangleOptions.MaType == MovingAvgType.EhlersTriangleMovingAverage ? 7 : AverageKind(triangleOptions, 1); if (triangleKind == 0) yield break;
-            var triangleKeys = builtIn.BatchOutputKey is { } selectedTriangle ? new[] { selectedTriangle } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var triangleKeys = builtIn.BatchOutput?.ToKey() is { } selectedTriangle ? new[] { selectedTriangle } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < triangleKeys.Length; slot++)
             { var key = triangleKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => TriangleIndicatorOutputs(bars, triangleOptions.Length, triangleKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1243,7 +1253,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.FastandSlowKurtosisOscillator)
         {
             var fskOptions = builtIn.CreateOptions(); var fskKind = AverageKind(fskOptions, 2); if (fskKind == 0) yield break;
-            var fskKeys = builtIn.BatchOutputKey is { } selectedKey ? new[] { selectedKey } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var fskKeys = builtIn.BatchOutput?.ToKey() is { } selectedKey ? new[] { selectedKey } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < fskKeys.Length; slot++)
             { var key = fskKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FastSlowKurtosisOutputs(bars, Integer(fskOptions, "Length", 3), Number(fskOptions, .03, "Ratio"), fskKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1251,7 +1261,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.OnBalanceVolumeModified)
         {
             var modifiedObvOptions = builtIn.CreateOptions(); var modifiedObvKind = AverageKind(modifiedObvOptions, 3); if (modifiedObvKind == 0) yield break;
-            var modifiedObvKeys = builtIn.BatchOutputKey is { } selectedOnBalanceVolumeModified ? new[] { selectedOnBalanceVolumeModified } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var modifiedObvKeys = builtIn.BatchOutput?.ToKey() is { } selectedOnBalanceVolumeModified ? new[] { selectedOnBalanceVolumeModified } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < modifiedObvKeys.Length; slot++)
             { var key = modifiedObvKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ModifiedObvOutputs(bars, Integer(modifiedObvOptions, "Length1", 7), Integer(modifiedObvOptions, "Length2", 10), modifiedObvKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1259,7 +1269,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.Repulse)
         {
             var repulseOptions = builtIn.CreateOptions(); var repulseKind = AverageKind(repulseOptions, 3); if (repulseKind == 0) yield break;
-            var repulseKeys = builtIn.BatchOutputKey is { } selectedRepulse ? new[] { selectedRepulse } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var repulseKeys = builtIn.BatchOutput?.ToKey() is { } selectedRepulse ? new[] { selectedRepulse } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < repulseKeys.Length; slot++)
             { var key = repulseKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RepulseOutputs(bars, Integer(repulseOptions, "Length", 5), repulseKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1267,7 +1277,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersSimpleDerivIndicator)
         {
             var derivOptions = builtIn.CreateOptions(); var derivKind = AverageKind(derivOptions, 3); if (derivKind == 0) yield break;
-            var derivKeys = builtIn.BatchOutputKey is { } selectedDeriv ? new[] { selectedDeriv } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var derivKeys = builtIn.BatchOutput?.ToKey() is { } selectedDeriv ? new[] { selectedDeriv } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < derivKeys.Length; slot++)
             { var key = derivKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EhlersDerivOutputs(bars, Integer(derivOptions, "Length", 2), Integer(derivOptions, "SignalLength", 8), derivKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1275,7 +1285,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersSimpleWindowIndicator)
         {
             var simpleWindowOptions = builtIn.CreateOptions(); var simpleWindowKind = AverageKind(simpleWindowOptions, 1); if (simpleWindowKind == 0) yield break;
-            var simpleWindowKeys = builtIn.BatchOutputKey is { } selectedSimpleWindow ? new[] { selectedSimpleWindow } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var simpleWindowKeys = builtIn.BatchOutput?.ToKey() is { } selectedSimpleWindow ? new[] { selectedSimpleWindow } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < simpleWindowKeys.Length; slot++)
             { var key = simpleWindowKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EhlersSimpleWindowOutputs(bars, Integer(simpleWindowOptions, "Length", 20), simpleWindowKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1307,7 +1317,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.ReallySimpleIndicator)
         {
             var simpleOptions = builtIn.CreateOptions(); var simpleKind = AverageKind(simpleOptions, 3); if (simpleKind == 0) yield break;
-            var simpleKeys = builtIn.BatchOutputKey is { } selectedSimple ? new[] { selectedSimple } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var simpleKeys = builtIn.BatchOutput?.ToKey() is { } selectedSimple ? new[] { selectedSimple } : PublishedKeys(builtIn.BatchName);
             for (var simpleSlot = 0; simpleSlot < simpleKeys.Length; simpleSlot++)
             {
                 var simpleKey = simpleKeys[simpleSlot];
@@ -1324,7 +1334,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersSimpleClipIndicator)
         {
             var clipOptions = builtIn.CreateOptions(); var clipKind = AverageKind(clipOptions, 3); if (clipKind == 0) yield break;
-            var clipKeys = builtIn.BatchOutputKey is { } selectedClip ? new[] { selectedClip } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var clipKeys = builtIn.BatchOutput?.ToKey() is { } selectedClip ? new[] { selectedClip } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < clipKeys.Length; slot++)
             { var key = clipKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EhlersClipOutputs(bars, Integer(clipOptions, "Length1", 2), Integer(clipOptions, "Length3", 50), Integer(clipOptions, "SignalLength", 22), clipKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1355,7 +1365,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.SigmaSpikes)
         {
             var sigmaOptions = builtIn.CreateOptions(); var sigmaKind = AverageKind(sigmaOptions, 3); if (sigmaKind == 0) yield break;
-            var sigmaKeys = builtIn.BatchOutputKey is { } selectedSigma ? new[] { selectedSigma } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var sigmaKeys = builtIn.BatchOutput?.ToKey() is { } selectedSigma ? new[] { selectedSigma } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < sigmaKeys.Length; slot++)
             { var key = sigmaKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => SigmaSpikesOutputs(bars, Integer(sigmaOptions, "Length", 20), sigmaKind)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1368,7 +1378,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersDetrendedLeadingIndicator)
         {
-            var leadingOptions = builtIn.CreateOptions(); var leadingKeys = builtIn.BatchOutputKey is { } selectedLeading ? new[] { selectedLeading } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var leadingOptions = builtIn.CreateOptions(); var leadingKeys = builtIn.BatchOutput?.ToKey() is { } selectedLeading ? new[] { selectedLeading } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < leadingKeys.Length; slot++)
             { var key = leadingKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DetrendedLeadingOutputs(bars, Integer(leadingOptions, "Length", 14))[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1424,7 +1434,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName is IndicatorName.EhlersReverseExponentialMovingAverageIndicatorV1 or IndicatorName.EhlersReverseExponentialMovingAverageIndicatorV2)
         {
             var reverseOptions = builtIn.CreateOptions(); var version2 = builtIn.BatchName == IndicatorName.EhlersReverseExponentialMovingAverageIndicatorV2;
-            var reverseKeys = builtIn.BatchOutputKey is { } selectedReverse ? new[] { selectedReverse } : version2 ? new[] { "EremaCycle", "EremaTrend" } : new[] { "Erema" };
+            var reverseKeys = builtIn.BatchOutput?.ToKey() is { } selectedReverse ? new[] { selectedReverse } : version2 ? new[] { "EremaCycle", "EremaTrend" } : new[] { "Erema" };
             for (var output = 0; output < reverseKeys.Length; output++)
             {
                 var alpha = version2 ? reverseKeys[output] == "EremaTrend" ? Number(reverseOptions, .05, "TrendAlpha") : Number(reverseOptions, .3, "CycleAlpha") : Number(reverseOptions, .1, "Alpha");
@@ -1458,7 +1468,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.KurtosisIndicator)
         {
-            var kurtosisKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var kurtosisKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < kurtosisKeys.Length; slot++)
             { var key = kurtosisKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KurtosisOutputs(bars)[key], IndicatorErrorBudget.Exact); }
             yield break;
@@ -1477,7 +1487,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.GopalakrishnanRangeIndex)
         {
-            var gapoOptions = builtIn.CreateOptions(); var gapoKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var gapoOptions = builtIn.CreateOptions(); var gapoKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < gapoKeys.Length; slot++)
             { var key = gapoKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => GopalakrishnanOutputs(bars, Integer(gapoOptions, "Length", 5), AverageKind(gapoOptions, 2))[key], new IndicatorErrorBudget(1e-10, 1e-12, true)); }
             yield break;
@@ -1501,7 +1511,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.ChartmillValueIndicator)
         {
-            var chartmillOptions = builtIn.CreateOptions(); var chartmillKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var chartmillOptions = builtIn.CreateOptions(); var chartmillKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < chartmillKeys.Length; slot++)
             {
                 var key = chartmillKeys[slot];
@@ -1514,7 +1524,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var traderOptions = builtIn.CreateOptions();
             var traderKind = (MovingAvgType)traderOptions.GetType().GetProperty("MaType")!.GetValue(traderOptions)!;
-            var traderKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : new[] { "Uto", "Signal" };
+            var traderKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : new[] { "Uto", "Signal" };
             for (var slot = 0; slot < traderKeys.Length; slot++)
             {
                 var key = traderKeys[slot];
@@ -1530,7 +1540,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.GatorOscillator)
         {
-            var gatorOptions = builtIn.CreateOptions(); var gatorKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var gatorOptions = builtIn.CreateOptions(); var gatorKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < gatorKeys.Length; slot++)
             {
                 var key = gatorKeys[slot];
@@ -1546,7 +1556,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.ErgodicCandlestickOscillator)
         {
-            var candleOptions = builtIn.CreateOptions(); var candleKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var candleOptions = builtIn.CreateOptions(); var candleKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < candleKeys.Length; slot++)
             {
                 var key = candleKeys[slot];
@@ -1556,7 +1566,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.SMIErgodicIndicator)
         {
-            var smiOptions = builtIn.CreateOptions(); var smiKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var smiOptions = builtIn.CreateOptions(); var smiKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < smiKeys.Length; slot++)
             {
                 var key = smiKeys[slot];
@@ -1572,7 +1582,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.TurboTrigger)
         {
-            var turboOptions = builtIn.CreateOptions(); var turboKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var turboOptions = builtIn.CreateOptions(); var turboKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < turboKeys.Length; slot++)
             {
                 var key = turboKeys[slot];
@@ -1593,7 +1603,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.BuffAverage)
         {
-            var buffKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var buffKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < buffKeys.Length; slot++)
             {
                 var key = buffKeys[slot];
@@ -1643,7 +1653,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersDecyclerOscillatorV1)
         {
-            var decyclerKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var decyclerKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < decyclerKeys.Length; slot++)
             {
                 var key = decyclerKeys[slot];
@@ -1653,13 +1663,13 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersRelativeVigorIndex)
         {
-            var ehlersVigorKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var ehlersVigorKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < ehlersVigorKeys.Length; slot++) { var key = ehlersVigorKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EhlersVigorOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.NormalizedRelativeVigorIndex)
         {
-            var normalizedVigorKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var normalizedVigorKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < normalizedVigorKeys.Length; slot++) { var key = normalizedVigorKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => NormalizedVigorOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1679,7 +1689,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.DailyAveragePriceDelta)
         {
-            var dailyDeltaKeys=builtIn.BatchOutputKey is { } selected?new[] {selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var dailyDeltaKeys=builtIn.BatchOutput?.ToKey() is { } selected?new[] {selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<dailyDeltaKeys.Length;slot++){var key=dailyDeltaKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>DailyDeltaOutputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.ChaikinVolatility)
@@ -1733,7 +1743,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.FloorPivotPoints)
         {
-            var floorKeys=builtIn.BatchOutputKey is { } selected?new[]{selected}:new[]{"Pivot","S1","S2","S3","R1","R2","R3","M1","M2","M3","M4","M5","M6"};
+            var floorKeys=builtIn.BatchOutput?.ToKey() is { } selected?new[]{selected}:new[]{"Pivot","S1","S2","S3","R1","R2","R3","M1","M2","M3","M4","M5","M6"};
             for(var slot=0;slot<floorKeys.Length;slot++){var key=floorKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>FloorPivotOutputs(bars)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.CamarillaPivotPoints)
@@ -1761,7 +1771,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.AnchoredMomentum)
         {
-            var anchorKeys=builtIn.BatchOutputKey is { } selected?new[] {selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var anchorKeys=builtIn.BatchOutput?.ToKey() is { } selected?new[] {selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<anchorKeys.Length;slot++){var key=anchorKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>AnchoredMomentumOutputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersCenterofGravityOscillator)
@@ -1774,7 +1784,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.RexOscillator)
         {
-            var rexKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var rexKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < rexKeys.Length; slot++) { var key = rexKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RexOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1785,7 +1795,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.RelativeVigorIndex)
         {
-            var vigorKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var vigorKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < vigorKeys.Length; slot++) { var key = vigorKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RelativeVigorOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1802,13 +1812,13 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.ForecastOscillator or IndicatorName.PercentChangeOscillator)
         {
-            var returnKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var returnKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < returnKeys.Length; slot++) { var key = returnKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => OneBarReturnOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.TimeSeriesForecast)
         {
-            var forecastKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var forecastKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < forecastKeys.Length; slot++) { var key = forecastKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => TimeSeriesForecastOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1819,7 +1829,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.BullPowerIndicator or IndicatorName.BearPowerIndicator)
         {
-            var powerKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var powerKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < powerKeys.Length; slot++) { var key = powerKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => CandlePowerOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -1830,163 +1840,163 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.EhlersBandPassFilterV1 or IndicatorName.EhlersBandPassFilterV2 or IndicatorName.EhlersCycleBandPassFilter)
         {
-            var bandPassKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var bandPassKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < bandPassKeys.Length; slot++) { var key = bandPassKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ClampedBandPassOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.KirshenbaumBands)
         {
-            var kirshenbaumKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var kirshenbaumKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < kirshenbaumKeys.Length; slot++) { var key = kirshenbaumKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KirshenbaumOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.AutoDispersionBands)
         {
-            var dispersionKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var dispersionKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < dispersionKeys.Length; slot++) { var key = dispersionKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => AutoDispersionOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.PseudoPolynomialChannel)
         {
-            var polynomialKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var polynomialKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < polynomialKeys.Length; slot++) { var key = polynomialKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => PseudoPolynomialOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.EfficientTrendStepChannel)
         {
-            var stepKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var stepKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < stepKeys.Length; slot++) { var key = stepKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => EfficientTrendStepOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.HurstCycleChannel)
         {
-            var cycleKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var cycleKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < cycleKeys.Length; slot++) { var key = cycleKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HurstCycleOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.VolumeAdaptiveBands)
         {
-            var volumeBandKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var volumeBandKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < volumeBandKeys.Length; slot++) { var key = volumeBandKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => VolumeAdaptiveBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.RootMovingAverageSquaredErrorBands)
         {
-            var rmseKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var rmseKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < rmseKeys.Length; slot++) { var key = rmseKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RmseBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.HurstBands)
         {
-            var hurstKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var hurstKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < hurstKeys.Length; slot++) { var key = hurstKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HurstBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.UniChannel)
         {
-            var uniKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var uniKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < uniKeys.Length; slot++) { var key = uniKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => UniChannelOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.NarrowSidewaysChannel)
         {
-            var narrowKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var narrowKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < narrowKeys.Length; slot++) { var key = narrowKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => NarrowSidewaysOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.TrendTraderBands)
         {
-            var trendKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var trendKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < trendKeys.Length; slot++) { var key = trendKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => TrendTraderOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.ScalpersChannel)
         {
-            var scalperKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var scalperKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < scalperKeys.Length; slot++) { var key = scalperKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ScalperChannelOutputs(bars, builtIn)[key], key == "Scalper" ? ScalperBudget : IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.FlaggingBands)
         {
-            var flaggingKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var flaggingKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < flaggingKeys.Length; slot++) { var key = flaggingKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FlaggingBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.FractalChaosBands)
         {
-            var fractalKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var fractalKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < fractalKeys.Length; slot++) { var key = fractalKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => FractalBandOutputs(bars)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName is IndicatorName.PriceLineChannel or IndicatorName.PriceCurveChannel)
         {
-            var driftKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var driftKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < driftKeys.Length; slot++) { var key = driftKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => PriceDriftOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName is IndicatorName.MotionToAttractionChannels or IndicatorName.MotionToAttractionTrailingStop)
         {
-            var motionKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var motionKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < motionKeys.Length; slot++) { var key = motionKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => MotionAttractionOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.ExtendedRecursiveBands)
         {
-            var extendedKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var extendedKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < extendedKeys.Length; slot++) { var key = extendedKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => ExtendedBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.SmartEnvelope)
         {
-            var smartKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var smartKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < smartKeys.Length; slot++) { var key = smartKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => SmartEnvelopeOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.DEnvelope)
         {
-            var envelopeKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var envelopeKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < envelopeKeys.Length; slot++) { var key = envelopeKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DEnvelopeOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.GChannels)
         {
-            var gChannelKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var gChannelKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < gChannelKeys.Length; slot++) { var key = gChannelKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => GChannelOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.RateOfChangeBands)
         {
-            var rocBandKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var rocBandKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < rocBandKeys.Length; slot++) { var key = rocBandKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RocBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.PriceHeadleyAccelerationBands)
         {
-            var headleyKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var headleyKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < headleyKeys.Length; slot++) { var key = headleyKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => HeadleyBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.DonchianChannelWidth)
         {
-            var widthKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var widthKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < widthKeys.Length; slot++) { var key = widthKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DonchianWidthOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.SmoothedVolatilityBands)
         {
-            var volatilityKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var volatilityKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < volatilityKeys.Length; slot++) { var key = volatilityKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => SmoothedVolatilityOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.DynamicSupportAndResistance)
         {
-            var supportKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var supportKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < supportKeys.Length; slot++) { var key = supportKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DynamicSupportOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.BollingerBandsWithAtrPct)
         {
-            var atrPercentKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var atrPercentKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < atrPercentKeys.Length; slot++) { var key = atrPercentKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => AtrPercentBandOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -2002,7 +2012,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.AverageTrueRangeChannel or IndicatorName.StollerAverageRangeChannels or IndicatorName.BollingerBandsFibonacciRatios)
         {
-            var channelKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var channelKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < channelKeys.Length; slot++) { var key = channelKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => RangeChannelOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
@@ -2019,31 +2029,31 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.KeltnerChannels or IndicatorName.KeltnerChannelWidth)
         {
-            var keltnerKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var keltnerKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < keltnerKeys.Length; slot++) { var key = keltnerKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KeltnerOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.AdaptiveErgodicCandlestickOscillator)
         {
-            var candleKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var candleKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < candleKeys.Length; slot++) { var key = candleKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => AdaptiveCandleOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.AdaptivePriceZoneIndicator)
         {
-            var zoneKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var zoneKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < zoneKeys.Length; slot++) { var key = zoneKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => AdaptiveZoneOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.AverageDirectionalIndex)
         {
-            var directionalKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var directionalKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < directionalKeys.Length; slot++) { var key = directionalKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => DirectionalIndexOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName is IndicatorName.ProjectionBands or IndicatorName.ProjectionOscillator or IndicatorName.ProjectionBandwidth)
         {
-            var projectionKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var projectionKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < projectionKeys.Length; slot++)
             {
                 var key = projectionKeys[slot];
@@ -2058,7 +2068,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.TimeAndMoneyChannel)
         {
-            var channelKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var channelKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             var channelCache = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string,double[]>>();
             for (var slot = 0; slot < channelKeys.Length; slot++)
             {
@@ -2089,7 +2099,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.TradersDynamicIndex && AverageKind(builtIn.CreateOptions(),1) is 1 or 2 or 3 or 6)
         {
-            var tdiKeys=builtIn.BatchOutputKey is {} selected ? new[]{selected} : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var tdiKeys=builtIn.BatchOutput?.ToKey() is {} selected ? new[]{selected} : PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<tdiKeys.Length;slot++){var key=tdiKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>TradersDynamicOutputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName is IndicatorName.VervoortHeikenAshiCandlestickOscillator or IndicatorName.VervoortHeikenAshiLongTermCandlestickOscillator)
@@ -2103,22 +2113,22 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.VervoortVolatilityBands && AverageKind(builtIn.CreateOptions(),3) is 1 or 2 or 3 or 6)
         {
-            var vvolKeys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var vvolKeys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<vvolKeys.Length;slot++){var key=vvolKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>VervoortVolatilityOutputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.VervoortSmoothedOscillator)
         {
-            var smoothKeys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var smoothKeys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<smoothKeys.Length;slot++){var key=smoothKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>VervoortSmoothedOutputs(bars,builtIn,indicator.Source is not null)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.VolumeFlowIndicator && AverageKind(builtIn.CreateOptions(),1) is 1 or 2 or 3 or 6)
         {
-            var flowKeys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var flowKeys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<flowKeys.Length;slot++){var key=flowKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>VolumeFlowOutputs(bars,builtIn,indicator.Source is not null)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.VervoortModifiedBollingerBandIndicator && AverageKind(builtIn.CreateOptions(),5) is 1 or 2 or 3 or 4 or 5 or 6)
         {
-            var modifiedKeys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var modifiedKeys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<modifiedKeys.Length;slot++){var key=modifiedKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>VervoortModifiedOutputs(bars,builtIn,indicator.Source is not null)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.R2AdaptiveRegression && AverageKind(builtIn.CreateOptions(),1) is 1 or 2 or 3 or 6)
@@ -2127,12 +2137,12 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersFourierSeriesAnalysis)
         {
-            var fourierKeys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var fourierKeys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<fourierKeys.Length;slot++){var key=fourierKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>FourierSeriesOutputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersMesaPredictIndicatorV2 && builtIn.CreateOptions() is EhlersMesaPredictIndicatorV2SpecOptions mesaV2 && MesaPredictV2Window.Supports(mesaV2.MaType))
         {
-            var mesaV2Keys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var mesaV2Keys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<mesaV2Keys.Length;slot++){var key=mesaV2Keys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>MesaPredictV2Outputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.UltimateMomentumIndicator && builtIn.CreateOptions() is UltimateMomentumIndicatorSpecOptions ultimateMomentum && UltimateMomentumWindow.Supports(ultimateMomentum.MaType))
@@ -2149,7 +2159,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersDominantCycleTunedBypassFilter)
         {
-            var tunedKeys=builtIn.BatchOutputKey is {} selected?new[]{selected}:GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var tunedKeys=builtIn.BatchOutput?.ToKey() is {} selected?new[]{selected}:PublishedKeys(builtIn.BatchName);
             for(var slot=0;slot<tunedKeys.Length;slot++){var key=tunedKeys[slot];yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,bars=>TunedBypassOutputs(bars,builtIn)[key],IndicatorErrorBudget.Exact);}yield break;
         }
         if (builtIn.BatchName == IndicatorName.QuadraticRegression)
@@ -2159,7 +2169,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.QuadraticLeastSquaresMovingAverage)
         {
-            var quadraticKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var quadraticKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < quadraticKeys.Length; slot++)
             {
                 var key = quadraticKeys[slot];
@@ -2174,7 +2184,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.PoweredKaufmanAdaptiveMovingAverage or IndicatorName.AdaptiveTrailingStop)
         {
-            var poweredKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var poweredKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < poweredKeys.Length; slot++)
             {
                 var key = poweredKeys[slot];
@@ -2184,7 +2194,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.AdaptiveAutonomousRecursiveMovingAverage or IndicatorName.AdaptiveAutonomousRecursiveTrailingStop)
         {
-            var autonomousKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var autonomousKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < autonomousKeys.Length; slot++)
             {
                 var key = autonomousKeys[slot];
@@ -2194,7 +2204,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.SwingIndex or IndicatorName.AccumulativeSwingIndex)
         {
-            var swingKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var swingKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < swingKeys.Length; slot++)
             {
                 var key = swingKeys[slot];
@@ -2204,7 +2214,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.AbsoluteStrengthMTFIndicator)
         {
-            var strengthKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var strengthKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < strengthKeys.Length; slot++)
             {
                 var key = strengthKeys[slot];
@@ -2229,7 +2239,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.GainLossMovingAverage)
         {
-            var gainLossKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var gainLossKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < gainLossKeys.Length; slot++)
             {
                 var key = gainLossKeys[slot];
@@ -2244,7 +2254,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.VerticalHorizontalFilter)
         {
-            var verticalKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var verticalKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < verticalKeys.Length; slot++)
             {
                 var key = verticalKeys[slot];
@@ -2274,7 +2284,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.EhlersSimpleDecycler)
         {
-            var decyclerKeys = builtIn.BatchOutputKey is { } selected ? new[] { selected } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+            var decyclerKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < decyclerKeys.Length; slot++)
             {
                 var key = decyclerKeys[slot];
@@ -2350,7 +2360,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.MovingAverageSupportResistance && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var supportKeys = builtIn.BatchOutputKey is { } supportKey ? new[] { supportKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var supportKeys = builtIn.BatchOutput?.ToKey() is { } supportKey ? new[] { supportKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             for (var slot = 0; slot < supportKeys.Length; slot++)
             {
                 var key = supportKeys[slot];
@@ -2375,7 +2385,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.MovingAverageChannel && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var channelKeys = builtIn.BatchOutputKey is { } channelKey ? new[] { channelKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var channelKeys = builtIn.BatchOutput?.ToKey() is { } channelKey ? new[] { channelKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             for (var slot = 0; slot < channelKeys.Length; slot++)
             {
                 var key = channelKeys[slot];
@@ -2385,7 +2395,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.AlligatorIndex && AverageKind(builtIn.CreateOptions(), 6) is 1 or 2 or 3 or 6)
         {
-            var alligatorKeys = builtIn.BatchOutputKey is { } alligatorKey ? new[] { alligatorKey } : new[] { "Lips", "Teeth", "Jaws" };
+            var alligatorKeys = builtIn.BatchOutput?.ToKey() is { } alligatorKey ? new[] { alligatorKey } : new[] { "Lips", "Teeth", "Jaws" };
             for (var slot = 0; slot < alligatorKeys.Length; slot++)
             {
                 var key = alligatorKeys[slot];
@@ -2405,7 +2415,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.HighLowBands && AverageKind(builtIn.CreateOptions(), 1) is 1 or 2 or 3 or 6)
         {
-            var bandKeys = builtIn.BatchOutputKey is { } bandKey ? new[] { bandKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var bandKeys = builtIn.BatchOutput?.ToKey() is { } bandKey ? new[] { bandKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             for (var slot = 0; slot < bandKeys.Length; slot++)
             {
                 var key = bandKeys[slot];
@@ -2415,7 +2425,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.HighLowMovingAverage && AverageKind(builtIn.CreateOptions(), 2) is 1 or 2 or 3 or 6)
         {
-            var highLowKeys = builtIn.BatchOutputKey is { } outputKey ? new[] { outputKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var highLowKeys = builtIn.BatchOutput?.ToKey() is { } outputKey ? new[] { outputKey } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             for (var slot = 0; slot < highLowKeys.Length; slot++)
             {
                 var key = highLowKeys[slot];
@@ -2601,7 +2611,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.TrendContinuationFactor)
         {
-            var continuationKeys = builtIn.BatchOutputKey is { } continuationKey ? new[] { continuationKey } : new[] { "TcfPlus", "TcfMinus" };
+            var continuationKeys = builtIn.BatchOutput?.ToKey() is { } continuationKey ? new[] { continuationKey } : new[] { "TcfPlus", "TcfMinus" };
             for (var slot = 0; slot < continuationKeys.Length; slot++)
             {
                 var key = continuationKeys[slot];
@@ -2611,7 +2621,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.TrendDetectionIndex)
         {
-            var detectionKeys = builtIn.BatchOutputKey is { } detectionKey ? new[] { detectionKey } : new[] { "Tdi", "TdiDirection" };
+            var detectionKeys = builtIn.BatchOutput?.ToKey() is { } detectionKey ? new[] { detectionKey } : new[] { "Tdi", "TdiDirection" };
             for (var slot = 0; slot < detectionKeys.Length; slot++)
             {
                 var key = detectionKeys[slot];
@@ -2662,7 +2672,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName is IndicatorName.NegativeVolumeIndex or IndicatorName.PositiveVolumeIndex && AverageKind(builtIn.CreateOptions(), 3) is 1 or 2 or 3 or 6)
         {
             var primary = builtIn.BatchName == IndicatorName.PositiveVolumeIndex ? "Pvi" : "Nvi";
-            var volumeIndexKeys = builtIn.BatchOutputKey is { } volumeIndexKey ? new[] { volumeIndexKey } : new[] { primary, primary + "Signal" };
+            var volumeIndexKeys = builtIn.BatchOutput?.ToKey() is { } volumeIndexKey ? new[] { volumeIndexKey } : new[] { primary, primary + "Signal" };
             for (var slot = 0; slot < volumeIndexKeys.Length; slot++)
             {
                 var key = volumeIndexKeys[slot];
@@ -2682,7 +2692,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.PriceVolumeTrend or IndicatorName.ModifiedPriceVolumeTrend && AverageKind(builtIn.CreateOptions(), builtIn.BatchName == IndicatorName.ModifiedPriceVolumeTrend ? 1 : 3) is 1 or 2 or 3 or 6)
         {
-            var pvtKeys = builtIn.BatchOutputKey is { } pvtKey ? new[] { pvtKey } : new[] { builtIn.BatchName == IndicatorName.ModifiedPriceVolumeTrend ? "Mpvt" : "Pvt", "Signal" };
+            var pvtKeys = builtIn.BatchOutput?.ToKey() is { } pvtKey ? new[] { pvtKey } : new[] { builtIn.BatchName == IndicatorName.ModifiedPriceVolumeTrend ? "Mpvt" : "Pvt", "Signal" };
             for (var slot = 0; slot < pvtKeys.Length; slot++)
             {
                 var key = pvtKeys[slot];
@@ -2702,7 +2712,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.VortexIndicator)
         {
-            var key = builtIn.BatchOutputKey ?? "ViPlus";
+            var key = builtIn.BatchOutput?.ToKey() ?? "ViPlus";
             yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => VortexOutputs(bars, builtIn)[key], IndicatorErrorBudget.Exact);
             yield break;
         }
@@ -2892,7 +2902,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName is IndicatorName.ConnorsRelativeStrengthIndex or IndicatorName.StochasticConnorsRelativeStrengthIndex
             && AverageKind(builtIn.CreateOptions(), 6) is 1 or 2 or 3 or 6)
         {
-            var connorsKeys = builtIn.BatchOutputKey is { } only ? new[] { only } : builtIn.BatchName == IndicatorName.ConnorsRelativeStrengthIndex
+            var connorsKeys = builtIn.BatchOutput?.ToKey() is { } only ? new[] { only } : builtIn.BatchName == IndicatorName.ConnorsRelativeStrengthIndex
                 ? new[] { "Rsi", "PctRank", "StreakRsi", "ConnorsRsi" } : new[] { "SaRsi", "Signal" };
             for (var slot = 0; slot < connorsKeys.Length; slot++)
             {
@@ -3019,9 +3029,9 @@ internal static partial class BuiltInFormulaReferences
         if (HasRoundedEnvelope(builtIn))
         {
             var envelopeOptions = builtIn.CreateOptions();
-            var envelopeKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "MiddleBand" }
-                : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-            for (var slot = 0; slot < envelopeKeys.Count; slot++)
+            var envelopeKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "MiddleBand" }
+                : PublishedKeys(builtIn.BatchName);
+            for (var slot = 0; slot < envelopeKeys.Length; slot++)
             {
                 var key = envelopeKeys[slot];
                 yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,
@@ -3033,9 +3043,9 @@ internal static partial class BuiltInFormulaReferences
         if (HasRoundedPriceChannel(builtIn))
         {
             var channelOptions = builtIn.CreateOptions();
-            var channelKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "MiddleChannel" }
-                : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-            for (var slot = 0; slot < channelKeys.Count; slot++)
+            var channelKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "MiddleChannel" }
+                : PublishedKeys(builtIn.BatchName);
+            for (var slot = 0; slot < channelKeys.Length; slot++)
             {
                 var key = channelKeys[slot];
                 yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,
@@ -3206,7 +3216,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var chandeOptions = builtIn.CreateOptions();
             var period = Integer(chandeOptions, "Length", 14);
-            var signalOnly = builtIn.BatchOutputKey == "Signal";
+            var signalOnly = builtIn.BatchOutput?.ToKey() == "Signal";
             if (!signalOnly)
                 yield return IndicatorValidationRule.Reference(0, bars => RoundedChande(bars, period), IndicatorErrorBudget.Exact);
             yield return IndicatorValidationRule.Reference(signalOnly ? 0 : 1, bars => RoundedChandeSignal(bars, period,
@@ -3237,7 +3247,7 @@ internal static partial class BuiltInFormulaReferences
         if (HasRoundedElderRay(builtIn))
         {
             var elderOptions = builtIn.CreateOptions();
-            var elderKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "BullPower" }
+            var elderKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "BullPower" }
                 : new[] { "BullPower", "BearPower" };
             for (var slot = 0; slot < elderKeys.Length; slot++)
             {
@@ -3269,7 +3279,7 @@ internal static partial class BuiltInFormulaReferences
         if (HasRoundedBollinger(builtIn))
         {
             var bandOptions = builtIn.CreateOptions();
-            var bandKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? (builtIn.BatchName == IndicatorName.BollingerBandsWidth ? "BbWidth" : builtIn.BatchName == IndicatorName.BollingerBandsPercentB ? "PctB" : "MiddleBand") }
+            var bandKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? (builtIn.BatchName == IndicatorName.BollingerBandsWidth ? "BbWidth" : builtIn.BatchName == IndicatorName.BollingerBandsPercentB ? "PctB" : "MiddleBand") }
                 : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             for (var slot = 0; slot < bandKeys.Length; slot++)
             {
@@ -3511,7 +3521,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.MovingAverageConvergenceDivergence)
         {
             var macdOptions = builtIn.CreateOptions();
-            var macdKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Macd" } : new[] { "Macd", "Signal", "Histogram" };
+            var macdKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Macd" } : new[] { "Macd", "Signal", "Histogram" };
             for (var slot = 0; slot < macdKeys.Length; slot++)
             {
                 var key = macdKeys[slot];
@@ -3539,7 +3549,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.PercentagePriceOscillator && BoundedMeanKind(builtIn.CreateOptions(), 3) is 2 or 3)
         {
             var ppoOptions = builtIn.CreateOptions();
-            var ppoKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "Ppo" } : new[] { "Ppo", "Signal", "Histogram" };
+            var ppoKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "Ppo" } : new[] { "Ppo", "Signal", "Histogram" };
             for (var slot = 0; slot < ppoKeys.Length; slot++)
             {
                 var key = ppoKeys[slot];
@@ -3714,7 +3724,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.LinearRegression)
         {
             var period = Integer(builtIn.CreateOptions(), "Length", 14);
-            var regressionKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "LinearRegression" }
+            var regressionKeys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "LinearRegression" }
                 : new[] { "LinearRegression", "PredictedTomorrow", "Slope", "Intercept" };
             for (var slot = 0; slot < regressionKeys.Length; slot++)
             {
@@ -3868,8 +3878,8 @@ internal static partial class BuiltInFormulaReferences
             // All output rules for a fixture share one independent reference evaluation.
             var fixtures = new System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<Bar>, IReadOnlyDictionary<string, double[]>>();
             var outputKeys = indicator.Outputs.Count == 1
-                ? new[] { builtIn.BatchOutputKey ?? foundation.Primary }
-                : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+                ? new[] { builtIn.BatchOutput?.ToKey() ?? foundation.Primary }
+                : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < indicator.Outputs.Count; slot++)
             {
                 var key = outputKeys[slot];
@@ -3964,8 +3974,8 @@ internal static partial class BuiltInFormulaReferences
         if (kind == 0) yield break;
         if (kind >= 3 && (!StandardEmaPeriod(fast) || !StandardEmaPeriod(slow) || !StandardEmaPeriod(signal))) yield break;
         var keys = indicator.Outputs.Count == 1
-            ? new[] { builtIn.BatchOutputKey ?? (name == IndicatorName.PercentagePriceOscillator ? "Ppo" : "Macd") }
-            : GeneratedIndicatorOutputs.KeysFor(name);
+            ? new[] { builtIn.BatchOutput?.ToKey() ?? (name == IndicatorName.PercentagePriceOscillator ? "Ppo" : "Macd") }
+            : PublishedKeys(name);
         for (var slot = 0; slot < indicator.Outputs.Count; slot++)
         {
             var key = keys[slot];

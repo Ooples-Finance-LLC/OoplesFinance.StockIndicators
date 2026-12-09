@@ -305,7 +305,7 @@ internal sealed class SeriesEvaluator
         {
             // Every link but the last is carried forward by value, so one addressed by a named output would be
             // a different series from the one the unfused path resolves.
-            if (i < specs.Count - 1 && specs[i].OutputKey is not null)
+            if (i < specs.Count - 1 && specs[i].Output is not null)
             {
                 return false;
             }
@@ -373,14 +373,14 @@ internal sealed class SeriesEvaluator
     /// <summary>
     /// The output key this spec is asking for, or null when it wants the primary value.
     /// </summary>
-    private static string? ResolveOutputKey(IndicatorSpec spec)
+    private static IndicatorOutput? ResolveOutputKey(IndicatorSpec spec)
     {
         // The key the caller named, or null for the indicator's own series. There is nothing to resolve any
         // more: a spec either names a published output or it wants the single series, and the indicator's own
         // published outputs are the authority on which keys exist. The six-slot map that used to sit here
         // could not name every output and answered some of them wrongly - UpperBand returning a lower
         // channel - which is what issue #219 removed.
-        return spec.OutputKey;
+        return spec.Output;
     }
 
     /// <summary>
@@ -493,7 +493,7 @@ internal sealed class SeriesEvaluator
         var marketKey = new Streaming.SeriesKey("MARKET", BarTimeframe.Days(1));
 
         var state = CreateMultiSeriesIndicatorState(spec.Name, options, primaryKey, marketKey);
-        try { return BatchCompute.ComputeAllMultiSeries(stockData, marketData, state, primaryKey, marketKey, spec.OutputKey); }
+        try { return BatchCompute.ComputeAllMultiSeries(stockData, marketData, state, primaryKey, marketKey, spec.Output); }
         finally { (state as IDisposable)?.Dispose(); }
     }
 
@@ -573,9 +573,9 @@ internal sealed class SeriesEvaluator
         // thing. The six-slot map cannot serve as the authority here: it holds at most six keys per
         // indicator, so every key this feature exists to reach - CamarillaPivotPoints has eleven - would be
         // rejected as unpublished. See issue #201.
-        if (spec.OutputKey is not null)
+        if (spec.Output is { } output)
         {
-            if (result.OutputValues is not null && result.OutputValues.TryGetValue(spec.OutputKey, out var named))
+            if (result.OutputValues is not null && result.OutputValues.TryGetValue(output.ToKey(), out var named))
             {
                 return named.ToArray();
             }
@@ -585,7 +585,7 @@ internal sealed class SeriesEvaluator
                 : string.Join(", ", result.OutputValues.Keys);
 
             throw new CalculationException(
-                $"{spec.Name} does not publish an output named '{spec.OutputKey}'. Available outputs: {published}.");
+                $"{spec.Name} does not publish an output named '{output}'. Available outputs: {published}.");
         }
 
         // A spec that names no key wants the indicator's own series, which is where a single-output
