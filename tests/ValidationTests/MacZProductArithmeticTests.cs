@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Reflection;
 using OoplesFinance.StockIndicators.Helpers;
 
@@ -10,14 +10,14 @@ public sealed class MacZProductArithmeticTests
     {
         var type = typeof(MacZWindow.Number);
         object Read(string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(value)!;
-        var denominator = (BigInteger)Read("_denominator");
-        return ((BigInteger)Read("_coefficient"), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
+        var denominator = ((ExactInteger)Read("_denominator")).Big();
+        return (((ExactInteger)Read("_coefficient")).Big(), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
     }
 
     private static MacZWindow.Number Create(BigInteger numerator, int exponent, BigInteger denominator) =>
         (MacZWindow.Number)Activator.CreateInstance(typeof(MacZWindow.Number),
             BindingFlags.Instance | BindingFlags.NonPublic, null,
-            new object[] { numerator, exponent, denominator, false }, null)!;
+            new object[] { (ExactInteger)numerator, exponent, (ExactInteger)denominator, false }, null)!;
 
     private static void EqualLegacy(MacZWindow.Number a, MacZWindow.Number b)
     {
