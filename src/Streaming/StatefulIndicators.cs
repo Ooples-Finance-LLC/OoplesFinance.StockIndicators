@@ -5734,7 +5734,9 @@ public sealed class AverageTrueRangeTrailingStopsState : IStreamingIndicatorStat
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("ProbPrime")]
+// The batch publishes no primary series, so the indicator's value is its first output, SigmaProbsDown - what
+// the fast path and the builder answer for a keyless request. This declared and answered ProbPrime.
+[PrimaryOutput("SigmaProbsDown")]
 public sealed class BayesianOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly BayesianWindow _window;
@@ -5742,7 +5744,7 @@ public sealed class BayesianOscillatorState : IStreamingIndicatorState, IDisposa
     public IndicatorName Name => IndicatorName.BayesianOscillator;
     public void Reset() => _window.Reset();
     public StreamingIndicatorStateResult Update(OhlcvBar bar, bool isFinal, bool includeOutputs)
-    { StreamingInputValidation.Validate(bar); var point = _window.Next(bar.Close, isFinal); return new(point.Prime, includeOutputs ? new Dictionary<string, double> { { "SigmaProbsDown", point.Down }, { "SigmaProbsUp", point.Up }, { "ProbPrime", point.Prime } } : null); }
+    { StreamingInputValidation.Validate(bar); var point = _window.Next(bar.Close, isFinal); return new(point.Down, includeOutputs ? new Dictionary<string, double> { { "SigmaProbsDown", point.Down }, { "SigmaProbsUp", point.Up }, { "ProbPrime", point.Prime } } : null); }
     public void Dispose() => _window.Dispose();
 
 }

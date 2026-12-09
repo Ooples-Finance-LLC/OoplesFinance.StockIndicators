@@ -1173,7 +1173,7 @@ public sealed class StreamingStatefulParityTests : GlobalTestData
             {
                 new StatefulIndicatorSpec("BayesianOscillator.ProbPrime",
                     () => new BayesianOscillatorState(),
-                    data => data.CalculateBayesianOscillator().OutputValues["ProbPrime"])
+                    data => data.CalculateBayesianOscillator().OutputValues["ProbPrime"], "ProbPrime")
             };
             yield return new object[]
             {
