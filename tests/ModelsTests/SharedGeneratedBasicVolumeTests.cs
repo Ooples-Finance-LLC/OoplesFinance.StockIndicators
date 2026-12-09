@@ -7,9 +7,9 @@ public sealed class SharedGeneratedBasicVolumeTests
 {
     private static IndicatorBase Create(int kind) => kind switch
     {
-        0 => new NetVolume(14),
-        1 => new Indicators.Range(14),
-        _ => new MarketFacilitationIndex(14)
+        0 => new NetVolume(),
+        1 => new Indicators.Range(),
+        _ => new MarketFacilitationIndex()
     };
 
     [Theory]

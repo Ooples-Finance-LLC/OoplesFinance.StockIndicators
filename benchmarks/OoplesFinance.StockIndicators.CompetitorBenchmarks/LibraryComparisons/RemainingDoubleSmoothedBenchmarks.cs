@@ -13,7 +13,7 @@ public class RemainingDoubleSmoothedBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "DoubleSmoothedMomenta" => new DoubleSmoothedMomenta(),
-        "DoubleSmoothedRelativeStrengthIndex" => new DoubleSmoothedRelativeStrengthIndex(14),
+        "DoubleSmoothedRelativeStrengthIndex" => new DoubleSmoothedRelativeStrengthIndex(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

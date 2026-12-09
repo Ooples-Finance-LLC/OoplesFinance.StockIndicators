@@ -21,7 +21,7 @@ public sealed class TensorsTrueRangeGpuExecutionTests
             var bars = Enumerable.Range(0, count).Select(i => zeros
                 ? new Bar(default, 0, -0d, 0d, i % 2 == 0 ? -0d : 0d, 1)
                 : new Bar(default, 0, values[i % values.Length], values[(i + 1) % values.Length], values[(i + 3) % values.Length], 1)).ToArray();
-            var indicator = new TrueRange(period);
+            var indicator = new TrueRange();
             foreach (var history in Enum.GetValues<IndicatorHistoryMode>())
             {
                 using var cpu = await Builder(bars, indicator, history).ConfigureExecution(IndicatorExecutionBackend.Cpu).ConfigureBehavior(_ => { }).BuildAsync();
@@ -44,7 +44,7 @@ public sealed class TensorsTrueRangeGpuExecutionTests
     {
         Skip.IfNot(TensorsGpuExecution.TryGet(out _, out var reason), reason);
         var bars = Enumerable.Range(0, 513).Select(i => new Bar(default, 0, i % 11 + 2, i % 11, i % 11 + 1, 1)).ToArray();
-        var indicator = new TrueRange(1); var builder = Builder(bars, indicator);
+        var indicator = new TrueRange(); var builder = Builder(bars, indicator);
         using var saved = await builder.BuildAsync(); var original = bars.ToArray();
         foreach (bool invalid in new[] { false, true })
         {
@@ -60,7 +60,7 @@ public sealed class TensorsTrueRangeGpuExecutionTests
         await Task.WhenAll(Enumerable.Range(0, 4).Select(worker => Task.Run(async () =>
         {
             var concurrent = bars.Select(b => new Bar(default, b.Open, b.High + worker, b.Low - worker, b.Close, b.Volume)).ToArray();
-            var other = new TrueRange(1);
+            var other = new TrueRange();
             using var cpu = await Builder(concurrent, other).ConfigureExecution(IndicatorExecutionBackend.Cpu).BuildAsync();
             var selected = Builder(concurrent, other); using var gpu = await selected.BuildAsync();
             Assert.Equal(IndicatorExecutionBackend.Gpu, selected.LastExecution!.Backend);
@@ -75,8 +75,8 @@ public sealed class TensorsTrueRangeGpuExecutionTests
     [Fact]
     public async Task UnsupportedGraphsAndEmptyInputsStillReject()
     {
-        Assert.False(ValuesBarExecution.SupportsGpu([new TrueRange(1).Of(new Sma(3))]));
-        Assert.False(ValuesBarExecution.SupportsGpu([new TrueRange(1), new HighestHigh(3)]));
-        await Assert.ThrowsAsync<NotSupportedException>(() => Builder([], new TrueRange(1)).BuildAsync());
+        Assert.False(ValuesBarExecution.SupportsGpu([new TrueRange().Of(new Sma(3))]));
+        Assert.False(ValuesBarExecution.SupportsGpu([new TrueRange(), new HighestHigh(3)]));
+        await Assert.ThrowsAsync<NotSupportedException>(() => Builder([], new TrueRange()).BuildAsync());
     }
 }

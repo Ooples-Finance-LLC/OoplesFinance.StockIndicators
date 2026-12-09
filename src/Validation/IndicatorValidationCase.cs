@@ -270,7 +270,7 @@ public static partial class IndicatorValidationDiscovery
             IIndicator Create()
             {
                 IMovingAverage average = CreateCompositionAverage(kind);
-                return new MomentumOscillator(length, 3, average);
+                return new MomentumOscillator(length, average);
             }
             yield return new IndicatorValidationCase(type, $"momentum-composition/{length}/{kind}", Create);
         }

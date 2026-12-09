@@ -20,7 +20,7 @@ public sealed class LeadingNumericalTests
         foreach (var prices in new[] { Array.Empty<double>(), new[] { 1d, 3, -2, 0, 9 }, new[] { double.MaxValue, double.MaxValue, -double.MaxValue, 0, double.Epsilon, 1 }, new[] { double.Epsilon, -double.Epsilon, 3 * double.Epsilon, 0 }, Enumerable.Repeat(double.MaxValue, 40).ToArray() })
         foreach (var (alpha1, alpha2) in new[] { (.25, .33), (0d, 0d), (1d, 1d), (-.5, 2d), (double.MaxValue, double.MaxValue) })
         {
-            var bars = BarsOf(prices); var expected = BuiltInFormulaReferences.LeadingOutputs(bars, new EhlersLeadingIndicator(14), alpha1, alpha2)["Eli"];
+            var bars = BarsOf(prices); var expected = BuiltInFormulaReferences.LeadingOutputs(bars, new EhlersLeadingIndicator(), alpha1, alpha2)["Eli"];
             Assert.Equal(expected, Data(bars).CalculateEhlersLeadingIndicator(alpha1, alpha2).CustomValuesList);
             var core = new double[prices.Length]; OoplesFinance.StockIndicators.Core.MovingAverageCore.EhlersLeadingIndicator(prices, core, alpha1, alpha2); Assert.Equal(expected, core);
             var state = new EhlersLeadingIndicatorState(alpha1, alpha2);
@@ -36,7 +36,7 @@ public sealed class LeadingNumericalTests
     public void RegistryAndSelectedInputUseLeadingFormula()
     {
         var prices = new[] { double.MaxValue, -double.MaxValue, 3d, 0, 9 }; var bars = BarsOf(prices);
-        var expected = BuiltInFormulaReferences.LeadingOutputs(bars, new EhlersLeadingIndicator(14))["Eli"];
+        var expected = BuiltInFormulaReferences.LeadingOutputs(bars, new EhlersLeadingIndicator())["Eli"];
         foreach (var length in new[] { 1, 14, int.MaxValue })
         {
             var core = new double[prices.Length]; OoplesFinance.StockIndicators.Core.Registry.MovingAverageRegistry.Get(MovingAvgType.EhlersLeadingIndicator)!.Compute(prices, core, length); Assert.Equal(expected, core);

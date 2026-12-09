@@ -47,7 +47,7 @@ public sealed class MoveTrackerNumericalTests
             var core = new double[bars.Count];
             OscillatorCore.PriceChange(bars.Select(b => b.Close).ToArray(), core);
             Assert.Equal(primary, core);
-            foreach (IIndicator indicator in new IIndicator[] { new MoveTracker(14), new PriceChange() })
+            foreach (IIndicator indicator in new IIndicator[] { new MoveTracker(), new PriceChange() })
             {
                 if (primary.Concat(signal).Any(double.IsInfinity))
                     await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder()
@@ -87,7 +87,7 @@ public sealed class MoveTrackerNumericalTests
     {
         var bars = Fixture("selection", new[] { 100d, 120, 110, 150, 90 }).Bars;
         var source = new Sma(2);
-        var first = new MoveTracker(14).Of(source);
+        var first = new MoveTracker().Of(source);
         var second = new PriceChange().Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(source, first, second).BuildAsync();
         var selected = Fixture("selected", run[source].ToArray()).Bars;

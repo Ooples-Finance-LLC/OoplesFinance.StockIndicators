@@ -13,7 +13,7 @@ public sealed class SharedGeneratedVolatilityGeometryTests
     private static IIndicator Create(int kind, int length) => kind switch
     {
         0 => new TypicalPriceVolatility(length),
-        1 => new StandardDeviationVolatility(length, 252),
+        1 => new StandardDeviationVolatility(length),
         _ => new ClosedFormDistanceVolatility(length)
     };
 
@@ -43,7 +43,7 @@ public sealed class SharedGeneratedVolatilityGeometryTests
         bars = [new(default, 1, 1, 1, 1, 1), new(default, 0, 0, 0, 0, 1), new(default, 1, 1, 0, 1, 1)];
         using var endpoints = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(distance).BuildAsync();
         Bits([0, 0, 1], endpoints[distance.Value].ToArray());
-        var residual = new StandardDeviationVolatility(1, 252);
+        var residual = new StandardDeviationVolatility(1);
         using var flat = await new StockIndicatorBuilder().ConfigureSource(Bars.From(ToBars([1, 3, -2, 0]))).ConfigureIndicators(residual).BuildAsync();
         foreach (var output in residual.Outputs) Bits([0, 0, 0, 0], flat[output].ToArray());
     }
@@ -56,8 +56,8 @@ public sealed class SharedGeneratedVolatilityGeometryTests
         Assert.False(((IndicatorRun)run).HasLegacyRuntime);
         Bits([0, 0, 0], run[typical.Value].ToArray());
         foreach (var factor in new[] { int.MinValue, 0, 1, 252, int.MaxValue })
-            await Compare([new StandardDeviationVolatility(2, factor)], ToBars([1, 3, -2, 4, 0, 2]));
-        foreach (var root in new IIndicator[] { new StandardDeviationVolatility(int.MaxValue, 252), new ClosedFormDistanceVolatility(int.MaxValue) })
+            await Compare([new StandardDeviationVolatility(2)], ToBars([1, 3, -2, 4, 0, 2]));
+        foreach (var root in new IIndicator[] { new StandardDeviationVolatility(int.MaxValue), new ClosedFormDistanceVolatility(int.MaxValue) })
             await Compare([root], ToBars([1, 3, -2, 4]));
     }
 
@@ -70,10 +70,10 @@ public sealed class SharedGeneratedVolatilityGeometryTests
         await Compare(roots, bars);
         foreach (var fallback in new IIndicator[]
         {
-            new StandardDeviationVolatility(3, 252, new Sma(3)),
-            new StandardDeviationVolatility(3, 252, new Sma(3), new Ema(3), new Sma(3)),
+            new StandardDeviationVolatility(3, new Sma(3)),
+            new StandardDeviationVolatility(3, new Sma(3), new Ema(3), new Sma(3)),
             new ClosedFormDistanceVolatility(3, new Sma(3)),
-            new StandardDeviationVolatility(3, 252).Of(new Sma(2)),
+            new StandardDeviationVolatility(3).Of(new Sma(2)),
             new ClosedFormDistanceVolatility(3).Of(new Sma(2)),
             new TypicalPriceVolatility(3).Of(new Sma(2))
         })

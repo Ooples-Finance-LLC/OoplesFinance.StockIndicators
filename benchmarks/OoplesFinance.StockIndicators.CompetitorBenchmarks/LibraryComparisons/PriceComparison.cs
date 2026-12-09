@@ -27,8 +27,8 @@ internal static class PriceComparison
     {
         IIndicator indicator = name switch
         {
-            "AvgPrice" => new FullTypicalPrice(1), "MedPrice" => new MedianPrice(1), "TypPrice" => new TypicalPrice(1),
-            "WclPrice" => new WeightedClose(1), _ => new TrueRange(1)
+            "AvgPrice" => new FullTypicalPrice(), "MedPrice" => new MedianPrice(), "TypPrice" => new TypicalPrice(),
+            "WclPrice" => new WeightedClose(), _ => new TrueRange()
         };
         using var run = ComparisonBuilder.Create().ConfigureSource(ComparisonBuilder.Source(data.IndicatorBars))
             .ConfigureIndicators(indicator).BuildAsync().GetAwaiter().GetResult();

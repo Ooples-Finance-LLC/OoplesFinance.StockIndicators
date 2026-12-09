@@ -16,7 +16,7 @@ public class RemainingDeviationFamilyBenchmarks : RemainingIndicatorBenchmarkBas
     {
         "EhlersDeviationScaledMovingAverage" => new EhlersDeviationScaledMovingAverage(),
         "EhlersFisherizedDeviationScaledOscillator" => new EhlersFisherizedDeviationScaledOscillator(),
-        "EhlersDeviationScaledSuperSmoother" => new EhlersDeviationScaledSuperSmoother(12, 2),
+        "EhlersDeviationScaledSuperSmoother" => new EhlersDeviationScaledSuperSmoother(12),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

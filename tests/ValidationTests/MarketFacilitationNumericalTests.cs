@@ -50,7 +50,7 @@ public sealed class MarketFacilitationNumericalTests
             OscillatorCore.MarketFacilitationIndex(bars.Select(b => b.High).ToArray(), bars.Select(b => b.Low).ToArray(),
                 bars.Select(b => b.Volume).ToArray(), core);
             Assert.Equal(expected, core);
-            var indicator = new MarketFacilitationIndex(14);
+            var indicator = new MarketFacilitationIndex();
             if (expected.Any(double.IsInfinity))
                 await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder()
                     .ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync());
@@ -86,7 +86,7 @@ public sealed class MarketFacilitationNumericalTests
         var bars = Enumerable.Range(0, 8).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i),
             100 + i, 104 + i, 98 + i, 102 + i, i + 1)).ToArray();
         var source = new Sma(3);
-        var indicator = new MarketFacilitationIndex(14).Of(source);
+        var indicator = new MarketFacilitationIndex().Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
         Assert.Equal(BuiltInFormulaReferences.RoundedMarketFacilitation(bars), run[indicator].ToArray());
     }

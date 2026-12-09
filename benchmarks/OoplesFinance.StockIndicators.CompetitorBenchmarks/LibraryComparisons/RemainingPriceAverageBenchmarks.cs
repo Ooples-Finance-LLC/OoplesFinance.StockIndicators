@@ -17,7 +17,7 @@ public class RemainingPriceAverageBenchmarks : RemainingIndicatorBenchmarkBase
 
     protected override IIndicator Create() => Operation switch
     {
-        "AveragePrice" => new AveragePrice(20),
+        "AveragePrice" => new AveragePrice(),
         "MidRange" => new MidRange(),
         "HlcAverage" => new HlcAverage(),
         "OhlcAverage" => new OhlcAverage(),

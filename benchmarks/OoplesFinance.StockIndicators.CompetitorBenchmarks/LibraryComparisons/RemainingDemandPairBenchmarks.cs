@@ -12,8 +12,8 @@ public class RemainingDemandPairBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "DemandIndex" => new DemandIndex(14),
-        "DemandOscillator" => new DemandOscillator(14),
+        "DemandIndex" => new DemandIndex(),
+        "DemandOscillator" => new DemandOscillator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

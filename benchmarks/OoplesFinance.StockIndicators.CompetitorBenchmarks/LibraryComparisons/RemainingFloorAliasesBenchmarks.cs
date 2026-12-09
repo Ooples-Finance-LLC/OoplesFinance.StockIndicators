@@ -15,7 +15,7 @@ public class RemainingFloorAliasesBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "FloorPivotPointS1" => new FloorPivotPointS1(),
         "FloorPivotPointR1" => new FloorPivotPointR1(),
-        "PivotPoint" => new PivotPoint(14),
+        "PivotPoint" => new PivotPoint(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

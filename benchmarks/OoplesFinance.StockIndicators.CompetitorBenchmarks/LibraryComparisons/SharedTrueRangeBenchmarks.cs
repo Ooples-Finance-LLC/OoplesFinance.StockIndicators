@@ -52,16 +52,16 @@ public class SharedTrueRangeBenchmarks
         foreach (var history in Enum.GetValues<IndicatorHistoryMode>())
         foreach (bool gpu in new[] { false, true })
         {
-            var indicator = new TrueRange(1); using var run = Build(indicator, history, gpu);
+            var indicator = new TrueRange(); using var run = Build(indicator, history, gpu);
             AsinFeasibilityBenchmarks.RequireSame(expected, run.Held(indicator));
         }
     }
     public readonly record struct NativeResult(double[]? Values = null, IEnumerable<TrResult>? Quotes = null, IReadOnlyList<decimal?>? Tuples = null);
     [GlobalCleanup] public void Cleanup() => CpuParallelSettings.MaxDegreeOfParallelism = _priorDop;
-    [Benchmark] public IIndicatorRun BuilderFull() => Build(new TrueRange(1), IndicatorHistoryMode.Full);
-    [Benchmark] public IIndicatorRun BuilderLatestOnly() => Build(new TrueRange(1), IndicatorHistoryMode.LatestOnly);
-    [Benchmark] public IIndicatorRun GpuFull() => Build(new TrueRange(1), IndicatorHistoryMode.Full, true);
-    [Benchmark] public IIndicatorRun GpuLatestOnly() => Build(new TrueRange(1), IndicatorHistoryMode.LatestOnly, true);
+    [Benchmark] public IIndicatorRun BuilderFull() => Build(new TrueRange(), IndicatorHistoryMode.Full);
+    [Benchmark] public IIndicatorRun BuilderLatestOnly() => Build(new TrueRange(), IndicatorHistoryMode.LatestOnly);
+    [Benchmark] public IIndicatorRun GpuFull() => Build(new TrueRange(), IndicatorHistoryMode.Full, true);
+    [Benchmark] public IIndicatorRun GpuLatestOnly() => Build(new TrueRange(), IndicatorHistoryMode.LatestOnly, true);
     [Benchmark(Baseline = true)] public NativeResult NativeSingle()
     {
         if (Skender) return new(Quotes: _quotes.GetTr());

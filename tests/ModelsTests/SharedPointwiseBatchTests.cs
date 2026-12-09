@@ -17,7 +17,7 @@ public sealed class SharedPointwiseBatchTests : IDisposable
             .Concat(Enum.GetValues<PriceTranscendentalOperation>().Select(v => (IIndicator)new PriceTranscendentalTransform(v)))
             .Concat(Enum.GetValues<PriceRoundingOperation>().Select(v => (IIndicator)new PriceRoundingTransform(v)))
             .Concat(Enum.GetValues<CandleArithmeticOperation>().Select(v => (IIndicator)new CandleArithmetic(v)))
-            .Concat(new IIndicator[] { new MedianPrice(1), new TypicalPrice(1), new WeightedClose(1), new FullTypicalPrice(1),
+            .Concat(new IIndicator[] { new MedianPrice(), new TypicalPrice(), new WeightedClose(), new FullTypicalPrice(),
                 new DojiCandle(), new BullishCandle(), new BearishCandle(), new DragonflyDojiCandle(), new GravestoneDojiCandle() }).ToArray();
         Assert.True(ValuesBarExecution.SupportsOwned(indicators));
         double[] values = [-0d, 0d, -double.Epsilon, double.Epsilon, -1, 1, Math.BitIncrement(1), Math.BitDecrement(-1), -.25, .75];

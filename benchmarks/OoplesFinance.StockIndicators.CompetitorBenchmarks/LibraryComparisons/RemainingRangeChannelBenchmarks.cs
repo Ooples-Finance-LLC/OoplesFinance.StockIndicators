@@ -17,7 +17,7 @@ public class RemainingRangeChannelBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "AverageTrueRangeChannel" => new AverageTrueRangeChannel(),
         "StollerAverageRangeChannels" => new StollerAverageRangeChannels(),
-        "KeltnerChannelWidth" => new KeltnerChannelWidth(20, OoplesFinance.StockIndicators.Enums.MovingAvgType.ExponentialMovingAverage),
+        "KeltnerChannelWidth" => new KeltnerChannelWidth(20),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

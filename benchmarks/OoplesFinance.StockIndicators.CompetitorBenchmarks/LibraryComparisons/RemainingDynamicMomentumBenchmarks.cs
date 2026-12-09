@@ -12,7 +12,7 @@ public class RemainingDynamicMomentumBenchmarks : RemainingIndicatorBenchmarkBas
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "DynamicMomentumIndex" => new DynamicMomentumIndex(14),
+        "DynamicMomentumIndex" => new DynamicMomentumIndex(),
         "DynamicMomentumOscillator" => new DynamicMomentumOscillator(10),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

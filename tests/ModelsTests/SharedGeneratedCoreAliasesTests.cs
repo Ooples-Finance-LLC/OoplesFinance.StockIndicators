@@ -15,7 +15,7 @@ public sealed class SharedGeneratedCoreAliasesTests
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
-        0 => new AverageDirectionalIndex(length), 1 => new MomentumOscillator(length, 3),
+        0 => new AverageDirectionalIndex(length), 1 => new MomentumOscillator(length),
         2 => new VolumePriceTrend(length), 3 => new StandardDevation(length, MovingAvgType.SimpleMovingAverage), _ => new Vhf(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 5)
         from length in new[] { int.MinValue, 1, 2, 20, 65, 1024 } select new object[] { kind, length };
@@ -48,7 +48,7 @@ public sealed class SharedGeneratedCoreAliasesTests
     public async Task MomentumObsoleteSmoothLengthRemainsIgnored()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
-        var shortRoot = new MomentumOscillator(5, 1); var longRoot = new MomentumOscillator(5, int.MaxValue);
+        var shortRoot = new MomentumOscillator(5); var longRoot = new MomentumOscillator(5);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
         for (var i = 0; i < shortRoot.Outputs.Count; i++) Bits(run[shortRoot.Outputs[i]].ToArray(), run[longRoot.Outputs[i]].ToArray());
     }
@@ -58,7 +58,7 @@ public sealed class SharedGeneratedCoreAliasesTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
         foreach (var root in new IIndicator[] { new AverageDirectionalIndex(14, new Sma(3)),
-            new MomentumOscillator(10, 3, new Sma(3)), new VolumePriceTrend(14, new Sma(3)), new StandardDevation(14, MovingAvgType.ExponentialMovingAverage) })
+            new MomentumOscillator(10, new Sma(3)), new VolumePriceTrend(14, new Sma(3)), new StandardDevation(14, MovingAvgType.ExponentialMovingAverage) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
     }
 
@@ -67,7 +67,7 @@ public sealed class SharedGeneratedCoreAliasesTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
         foreach (var root in new IIndicator[] { new AverageDirectionalIndex(14).Of(new Sma(2)),
-            new MomentumOscillator(10, 3).Of(new Sma(2)), new VolumePriceTrend(14).Of(new Sma(2)),
+            new MomentumOscillator(10).Of(new Sma(2)), new VolumePriceTrend(14).Of(new Sma(2)),
             new StandardDevation(14, MovingAvgType.SimpleMovingAverage).Of(new Sma(2)), new Vhf(14).Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
     }

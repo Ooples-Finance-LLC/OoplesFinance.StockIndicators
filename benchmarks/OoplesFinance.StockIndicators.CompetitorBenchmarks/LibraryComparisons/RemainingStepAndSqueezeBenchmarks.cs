@@ -12,7 +12,7 @@ public class RemainingStepAndSqueezeBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "SettingLessTrendStepFiltering" => new SettingLessTrendStepFiltering(14),
+        "SettingLessTrendStepFiltering" => new SettingLessTrendStepFiltering(),
 "SqueezeMomentumIndicator" => new SqueezeMomentumIndicator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

@@ -36,7 +36,7 @@ public sealed class BayesianNumericalTests
         for (var replay = 0; replay < 2; replay++)
         {
             foreach (var bar in Bars(new[] { 9d, -4, 7, 1, -2, 8 })) state.Update(Native(bar), true, false); state.Reset();
-            for (var i = 0; i < bars.Length; i++) { state.Update(Native(Bars(new[] { -91d })[0]), false, false); foreach (var final in new[] { false, false, true }) { var point = state.Update(Native(bars[i]), final, true); Assert.Equal(expected.Outputs["ProbPrime"][i], point.Value); foreach (var key in Keys) Assert.Equal(expected.Outputs[key][i], point.Outputs![key]); } }
+            for (var i = 0; i < bars.Length; i++) { state.Update(Native(Bars(new[] { -91d })[0]), false, false); foreach (var final in new[] { false, false, true }) { var point = state.Update(Native(bars[i]), final, true); Assert.Equal(expected.Outputs["SigmaProbsDown"][i], point.Value); foreach (var key in Keys) Assert.Equal(expected.Outputs[key][i], point.Outputs![key]); } }
         }
         return expected;
     }
@@ -59,7 +59,10 @@ public sealed class BayesianNumericalTests
         for (var i = 0; i < bars.Length; i++)
         {
             var point = native.Update(Native(bars[i]), true, true);
-            Assert.Equal(expected["ProbPrime"][i], point.Value);
+            // The state's value is the series a keyless request names everywhere else (SigmaProbsDown, as the
+            // fast path above and the generated Value answer); ProbPrime is still checked under its own key.
+            Assert.Equal(expected["SigmaProbsDown"][i], point.Value);
+            Assert.Equal(expected["ProbPrime"][i], point.Outputs!["ProbPrime"]);
             Assert.Equal(expected["SigmaProbsDown"][i], point.Outputs!["SigmaProbsDown"]);
         }
     }

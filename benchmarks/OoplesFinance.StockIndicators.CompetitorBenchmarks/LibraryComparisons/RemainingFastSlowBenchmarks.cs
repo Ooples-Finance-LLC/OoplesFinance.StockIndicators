@@ -14,8 +14,8 @@ public class RemainingFastSlowBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "FastSlowKurtosisOscillator" => new FastSlowKurtosisOscillator(14),
         "FastandSlowKurtosisOscillator" => new FastandSlowKurtosisOscillator(14),
-        "FastSlowRsiOscillator" => new FastSlowRsiOscillator(14),
-        "FastSlowStochasticOscillator" => new FastSlowStochasticOscillator(14),
+        "FastSlowRsiOscillator" => new FastSlowRsiOscillator(),
+        "FastSlowStochasticOscillator" => new FastSlowStochasticOscillator(),
         "FastSlowDegreeOscillator" => new FastSlowDegreeOscillator(14),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

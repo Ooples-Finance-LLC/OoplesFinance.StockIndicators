@@ -73,7 +73,7 @@ public sealed class FormulaContractCoverageTests
         foreach (var rule in rules)
             rule.Check(new IndicatorValidationContext("spearman-ties", bars, [[0, 0, 100, -50], [0, 0, 100, -50]], 0));
         bars = new[] { 2d, 3, 1, 2, 4 }.Select((v, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), 2, 4, 0, v, 1)).ToArray();
-        Assert.Single(BuiltInFormulaReferences.For(new DemandIndex(1))).Check(
+        Assert.Single(BuiltInFormulaReferences.For(new DemandIndex())).Check(
             new IndicatorValidationContext("demand-split", bars, [[0, 2, -0.6666666666666667, 0, 0]], 0));
     }
 
@@ -402,7 +402,7 @@ public sealed class FormulaContractCoverageTests
             new IndicatorValidationContext("scalper-hand", bars, [[0, 5, 5, 0, 0, 5]], 0));
         Assert.Single(BuiltInFormulaReferences.For(new TopsAndBottomsFinder(2))).Check(
             new IndicatorValidationContext("tops-bottoms-hand", bars.Take(3).ToArray(), [[0, 1, -1]], 0));
-        Assert.Single(BuiltInFormulaReferences.For(new PivotDetectorOscillator(200))).Check(
+        Assert.Single(BuiltInFormulaReferences.For(new PivotDetectorOscillator())).Check(
             new IndicatorValidationContext("pivot-seed-hand", bars.Take(1).ToArray(), [[130]], 0));
     }
 
@@ -646,7 +646,7 @@ public sealed class FormulaContractCoverageTests
     public void MamaHasEightHandCalculatedInitialOutputs()
     {
         var bars = new[] { new Bar(DateTime.UnixEpoch, 2, 2, 2, 2, 1) };
-        var rules = BuiltInFormulaReferences.For(new EhlersMesaAdaptiveMovingAverage(20, .5, .05)).ToArray();
+        var rules = BuiltInFormulaReferences.For(new EhlersMesaAdaptiveMovingAverage(.5, .05)).ToArray();
         Assert.Equal(8, rules.Length);
         var q = .8 * .0962 * .54 * .0962 * .54;
         foreach (var rule in rules) rule.Check(new IndicatorValidationContext("mama-initial-hand", bars,
@@ -710,7 +710,7 @@ public sealed class FormulaContractCoverageTests
             new IndicatorValidationContext("tillson-hand", bars, [[3, 5, 1]], 0));
         Assert.Single(BuiltInFormulaReferences.For(new TheRangeIndicator(2, 3))).Check(
             new IndicatorValidationContext("range-hand", bars, [[0, 0, 200d / 3]], 0));
-        var turbo = BuiltInFormulaReferences.For(new TurboTrigger(1, 1)).ToArray();
+        var turbo = BuiltInFormulaReferences.For(new TurboTrigger(1)).ToArray();
         Assert.Equal(2, turbo.Length);
         foreach (var rule in turbo) rule.Check(new IndicatorValidationContext("turbo-hand", bars, [[0, 1, 1], [0, 0, 0]], 0));
         Assert.Single(BuiltInFormulaReferences.For(new TradingMadeMoreSimplerOscillator(1))).Check(
@@ -725,7 +725,7 @@ public sealed class FormulaContractCoverageTests
             new IndicatorValidationContext("trend-step-hand", bars, [[2, 4, 4, 8]], 0));
         Assert.Single(BuiltInFormulaReferences.For(new RetrospectiveCandlestickChart(2))).Check(
             new IndicatorValidationContext("retrospective-hand", bars, [[2, 2, 2, 8]], 0));
-        Assert.Single(BuiltInFormulaReferences.For(new SettingLessTrendStepFiltering(1))).Check(
+        Assert.Single(BuiltInFormulaReferences.For(new SettingLessTrendStepFiltering())).Check(
             new IndicatorValidationContext("settingless-hand", bars.Take(3).ToArray(), [[2, 2, 2]], 0));
     }
 
@@ -896,7 +896,7 @@ public sealed class FormulaContractCoverageTests
         var one = new ReferenceFraction(1);
         var gain = (one - radius) * (one - radius)
             + new ReferenceFraction(2) * radius * (one - ReferenceFraction.FromDouble(Math.Cos(angle)));
-        Assert.Single(BuiltInFormulaReferences.For(new EhlersDeviationScaledSuperSmoother(12, 2))).Check(
+        Assert.Single(BuiltInFormulaReferences.For(new EhlersDeviationScaledSuperSmoother(12))).Check(
             new IndicatorValidationContext("deviation-super-hand", bars.Take(1).ToArray(),
                 [[gain.ToDouble()]], 0));
         Assert.Single(BuiltInFormulaReferences.For(new EhlersDeviationScaledMovingAverage())).Check(
@@ -1068,7 +1068,7 @@ public sealed class FormulaContractCoverageTests
     public void SupportUberAndKwanHaveIndependentHandCalculations()
     {
         var rising = new[] { 2d, 4, 6 }.Select((v, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v + 1, v - 1, v, 1)).ToArray();
-        Assert.Single(BuiltInFormulaReferences.For(new SupportAndResistanceOscillator(1))).Check(
+        Assert.Single(BuiltInFormulaReferences.For(new SupportAndResistanceOscillator())).Check(
             new IndicatorValidationContext("support-hand", rising, [[.5, 1d / 3, 1d / 3]], 0));
         Assert.Single(BuiltInFormulaReferences.For(new KwanIndicator(1, 1))).Check(
             new IndicatorValidationContext("kwan-hand", rising, [[0, 0, 25]], 0));
@@ -1220,7 +1220,7 @@ public sealed class FormulaContractCoverageTests
     [Fact]
     public void PriceCoordinateReferencesHaveHandCalculatedCentersAndDelayedWidths()
     {
-        Check(new ValueChartIndicator(1, 8), [new Bar(DateTime.UnixEpoch, 1, 3, 1, 2, 1)], [0], [-12.5], [12.5], [-12.5]);
+        Check(new ValueChartIndicator(1), [new Bar(DateTime.UnixEpoch, 1, 3, 1, 2, 1)], [0], [-12.5], [12.5], [-12.5]);
         Check(new WilsonRelativePriceChannel(1), [new Bar(DateTime.UnixEpoch, 10, 10, 10, 10, 1)], [3], [4.5], [7], [5.5]);
         var bars = new[] { 1d, 1, 2, 2, 2, 2 }.Select((v, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v, v, v, 1)).ToArray();
         Check(new TimeAndMoneyChannel(1, 2), bars, [1, 1, 2, 2, 3, 2], [1, 1, 2, 2, 1, 2],
@@ -2247,7 +2247,7 @@ public sealed class FormulaContractCoverageTests
     [Fact]
     public void CollidingOutputNamesPreserveEverySeriesAndThePrimary()
     {
-        Check(new EhlersChebyshevLowPassFilter(20), 9, 0);
+        Check(new EhlersChebyshevLowPassFilter(), 9, 0);
         Check(new VariableLengthMovingAverage(), 2, 1);
 
         static void Check(IIndicator indicator, int count, int primarySlot)
@@ -2353,11 +2353,11 @@ public sealed class FormulaContractCoverageTests
     public void PriceReferencesUseTheDocumentedFieldsOnAsymmetricBars()
     {
         var bars = new[] { new Bar(new DateTime(2021, 1, 4), 10, 19, 7, 12, 100) };
-        Check(new TypicalPrice(1), 38d / 3);
-        Check(new MedianPrice(1), 13);
-        Check(new WeightedClose(1), 12.5);
-        Check(new AveragePrice(1), 11);
-        Check(new OoplesFinance.StockIndicators.Indicators.Range(1), 12);
+        Check(new TypicalPrice(), 38d / 3);
+        Check(new MedianPrice(), 13);
+        Check(new WeightedClose(), 12.5);
+        Check(new AveragePrice(), 11);
+        Check(new OoplesFinance.StockIndicators.Indicators.Range(), 12);
 
         void Check(IIndicator indicator, double expected) => Assert.Single(BuiltInFormulaReferences.For(indicator))
             .Check(new IndicatorValidationContext("asymmetric", bars,
@@ -2515,8 +2515,8 @@ public sealed class FormulaContractCoverageTests
         Check(new ChandeMomentumOscillatorAbsolute(2), reversal, new[] { 0d, 0, 0 });
         Check(new ChandeMomentumOscillatorFilter(2), reversal, new[] { 0d, 100, 0 }, new[] { 0d, 200d / 3, 100d / 3 });
         // Each window rounds its unit ratio (1/3) before the final scaled mean.
-        Check(new ChandeMomentumOscillatorAverage(2), reversal, new[] { 100d, 100, 33.33333333333333 });
-        Check(new ChandeMomentumOscillatorAbsoluteAverage(2), reversal, new[] { 100d, 100, 33.33333333333333 });
+        Check(new ChandeMomentumOscillatorAverage(), reversal, new[] { 100d, 100, 33.33333333333333 });
+        Check(new ChandeMomentumOscillatorAbsoluteAverage(), reversal, new[] { 100d, 100, 33.33333333333333 });
         Check(new CenterOfLinearity(2), reversal, new[] { 0d, -2, -5 });
         Check(new ChandeKrollRSquaredIndex(2), reversal, new[] { 0d, 0, 2d / 3 });
         Check(new ChartmillValueIndicator(2), reversal,
@@ -2526,7 +2526,7 @@ public sealed class FormulaContractCoverageTests
         Check(new ChandeCompositeMomentumIndex(), compositeTrend, new[] { 0d, 0, 0, 0, 50, 75 }, new[] { 0d, 0, 0, 0, 20, 40 });
         Check(new ConditionalAccumulator(2), reversal, new[] { 0d, 1, 0 }, new[] { 0d, .5, 1d / 6 });
         // The startup mean rounds 4/3 before exact disparity scaling.
-        Check(new ChandeMomentumOscillatorAverageDisparityIndex(2), reversal, new[] { 0d, 25, -33.33333333333333 });
+        Check(new ChandeMomentumOscillatorAverageDisparityIndex(), reversal, new[] { 0d, 25, -33.33333333333333 });
         Check(new ChopZone(2), reversal, new[] { 0d, 81, -77 });
         Check(new ContractHigh(), reversal, new[] { 1d, 2, 2 });
         Check(new ContractLow(), reversal, new[] { 1d, 1, 1 });
@@ -2540,7 +2540,7 @@ public sealed class FormulaContractCoverageTests
         Check(new DeltaMovingAverage(2, 1), reversal, new[] { 1d, 1, -1 }, new[] { 0d, 1, 0 }, new[] { 1d, 0, -1 });
         Check(new Dema2Lines(2, 3), reversal, new[] { 1d, 1.25, 43d / 36 }, new[] { 1d, 1.25, 23d / 18 });
         Check(new FibonacciRetrace(2, 2, .25), reversal, new[] { 1d, 1.75, 1.75 }, new[] { 1d, 1.25, 1.25 });
-        Check(new FullTypicalPrice(14), reversal, new[] { 1d, 2, 1 });
+        Check(new FullTypicalPrice(), reversal, new[] { 1d, 2, 1 });
         Check(new FareySequenceWeightedMovingAverage(2), reversal, new[] { 2d / 3, 5d / 3, 4d / 3 });
         // The alpha correction rounds before adding the breakout correction.
         Check(new FallingRisingFilter(2), reversal, new[] { 0d, (2d / 3) + 1, 19d / 9 });
@@ -2551,13 +2551,13 @@ public sealed class FormulaContractCoverageTests
         Check(new FiniteVolumeElements(2), reversal, new[] { 0d, 50, 0 });
         Check(new FoldedRelativeStrengthIndex(2), reversal, new[] { 100d, 200, 160 }, new[] { 100d, 150, 470d / 3 });
         var fractalPrices = new[] { 1d, 2, 4, 2, 1, 2, 4 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 1)).ToArray();
-        Check(new FractalChaosOscillator(14), fractalPrices, new[] { 0d, 0, 0, 0, 1, 0, -1 });
+        Check(new FractalChaosOscillator(), fractalPrices, new[] { 0d, 0, 0, 0, 1, 0, -1 });
         Check(new BuffAverage(2), reversal, new[] { 1d, 1.5, 1.5 }, new[] { 1d, 1.5, 4d / 3 });
         Check(new BollingerBandsAvgTrueRange(2, 2, 2, MovingAvgType.SimpleMovingAverage), reversal, new[] { 0d, .25, .5 });
         var timingBars = Enumerable.Range(0, 5).Select(_ => new Bar(new DateTime(2021, 1, 4), 10, 11, 9, 10, 100)).ToArray();
         Check(new DailyAveragePriceDelta(2), timingBars, new[] { 11d, 13, 13, 13, 13 }, new[] { 9d, 7, 7, 7, 7 });
         // The range mean and binary64 .2 scale each round before the ratio.
-        Check(new BelkhayateTiming(5), timingBars, new[] { 99.99999999999999, 37.49999999999999, 16.666666666666668, 6.249999999999999, 0 });
+        Check(new BelkhayateTiming(), timingBars, new[] { 99.99999999999999, 37.49999999999999, 16.666666666666668, 6.249999999999999, 0 });
         Check(new AutoLine(3), holdPrices, new[] { 1d, 2, 4, 4 });
         Check(new AutoLineWithDrift(3), holdPrices, new[] { 1d, 2, 4, 25d / 6 });
         // Price and held-step means round separately before centered regression.
@@ -2571,14 +2571,14 @@ public sealed class FormulaContractCoverageTests
         var tiedPrices = new[] { 1d, 2, 2, 1, 3 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
         Check(new PercentRank(2), tiedPrices, new[] { 0d, 0, 50, 0, 100 });
         Check(new ChandeIntradayMomentumIndex(3), bars, new[] { 100d, 100, 200d / 3 });
-        Check(new CumulativeVolumeIndex(3), bars, new[] { 0d, 200, 150 });
+        Check(new CumulativeVolumeIndex(), bars, new[] { 0d, 200, 150 });
         Check(new EhlersCenterofGravityOscillator(3), prices, new[] { 1d, 2d - 4d / 3, 2d - 11d / 7 });
         Check(new EhlersCenterOfGravityOscillator(3), prices, new[] { 1d, 2d - 4d / 3, 2d - 11d / 7 });
         Check(new Atr(2), bars, new[] { 1.5, 3.75, 4.875 });
         Check(new Mfi(2), bars, new[] { 100d, 100, 1175d / 14 });
         Check(new VolumeMomentum(1), bars, new[] { 0d, 100, -150 });
         Check(new NormalizedVolume(2), bars, new[] { 0d, 4d / 3, .4 });
-        Check(new MarketFacilitationIndex(1), bars, new[] { .03, .015, .08 });
+        Check(new MarketFacilitationIndex(), bars, new[] { .03, .015, .08 });
         Check(new TFSVolumeOscillator(2), bars, new[] { 50d, 150, 75 });
         var volumeSlow1 = (new ReferenceFraction(500) / new ReferenceFraction(3)).ToDouble();
         var volumeSlow2 = ((new ReferenceFraction(100) + ReferenceFraction.FromDouble(volumeSlow1)) / new ReferenceFraction(3)).ToDouble();
@@ -2613,7 +2613,7 @@ public sealed class FormulaContractCoverageTests
             .Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
         var tfsRatio = (new ReferenceFraction(100) * (ReferenceFraction.FromDouble(10.4) / ReferenceFraction.FromDouble(10.05) - new ReferenceFraction(1))).ToDouble();
         var tfsRatioSignal = (ReferenceFraction.FromDouble(tfsRatio) / new ReferenceFraction(18)).ToDouble();
-        Check(new TFSMboPercentagePriceOscillator(14), longPrices,
+        Check(new TFSMboPercentagePriceOscillator(), longPrices,
             Enumerable.Repeat(0d, 200).Append(tfsRatio).ToArray(),
             Enumerable.Repeat(0d, 200).Append(tfsRatioSignal).ToArray(),
             Enumerable.Repeat(0d, 200).Append(tfsRatio - tfsRatioSignal).ToArray());
@@ -2640,7 +2640,7 @@ public sealed class FormulaContractCoverageTests
         var diNapoliSlow = ReferenceFraction.FromDouble(2 / (1 + 17.5185));
         var diNapoliFirst = (new ReferenceFraction(100) * (diNapoliFast / diNapoliSlow - new ReferenceFraction(1))).ToDouble();
         var diNapoliSignal = (ReferenceFraction.FromDouble(diNapoliFirst) * ReferenceFraction.FromDouble(2 / (1 + 9.0503))).ToDouble();
-        Check(new DiNapoliPercentagePriceOscillator(14), prices.Take(1).ToArray(),
+        Check(new DiNapoliPercentagePriceOscillator(), prices.Take(1).ToArray(),
             new[] { diNapoliFirst }, new[] { diNapoliSignal }, new[] { diNapoliFirst - diNapoliSignal });
         Check(new TrendDetectionIndex(1, 2), prices, new[] { 0d, 1, 1 }, new[] { 0d, 1, 2 });
         var descending = new[] { 4d, 2, 1 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
@@ -2665,13 +2665,13 @@ public sealed class FormulaContractCoverageTests
                 ((new ReferenceFraction(4) + new ReferenceFraction(2) * rickerLagWeight) / rickerMass).ToDouble() });
         var impulse = new[] { 1d, 0, 0, 0, 0, 0, 0 }
             .Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
-        Check(new EhlersFiniteImpulseResponseFilter(7), impulse, new[] { 2d, 7, 9, 6, 1, -1, -3 }.Select(v => v / 21).ToArray());
-        Check(new EhlersFirFilter(7), impulse, new[] { 2d, 7, 9, 6, 1, -1, -3 }.Select(v => v / 21).ToArray());
+        Check(new EhlersFiniteImpulseResponseFilter(), impulse, new[] { 2d, 7, 9, 6, 1, -1, -3 }.Select(v => v / 21).ToArray());
+        Check(new EhlersFirFilter(), impulse, new[] { 2d, 7, 9, 6, 1, -1, -3 }.Select(v => v / 21).ToArray());
         Check(new EhlersInfiniteImpulseResponseFilter(3), prices, new[] { .5, 1.25, 4.125 });
         Check(new EhlersIirFilter(3), prices, new[] { .5, 1.25, 4.125 });
-        Check(new EhlersOptimumEllipticFilter(3), impulse.Take(3).ToArray(), new[] { .13785, .167539855, .2735318915065 });
+        Check(new EhlersOptimumEllipticFilter(), impulse.Take(3).ToArray(), new[] { .13785, .167539855, .2735318915065 });
         // Binary64 coefficient values, exact products, and a rounded feedback value on each bar.
-        Check(new EhlersModifiedOptimumEllipticFilter(3), prices, new[] { 0.9999999999999999, 1.2756999999999998, 2.02432971 });
+        Check(new EhlersModifiedOptimumEllipticFilter(), prices, new[] { 0.9999999999999999, 1.2756999999999998, 2.02432971 });
         Check(new HendersonWeightedMovingAverage(7), impulse,
             new[] { -42d, 42, 210, 295, 210, 42, -42 }.Select(v => v / 715).ToArray());
         Check(new HendersonWeightedMovingAverage(3), impulse,
@@ -2806,7 +2806,7 @@ public sealed class FormulaContractCoverageTests
             new Bar(new DateTime(2021, 1, 5), 15, 17, 14, 16, 200),
             new Bar(new DateTime(2021, 1, 6), 13, 14, 10, 12, 50)
         };
-        Check(new Vwap(3), asymmetric, new[] { 32d / 3, 14, 96d / 7 });
+        Check(new Vwap(), asymmetric, new[] { 32d / 3, 14, 96d / 7 });
         // Cash-flow observations (100/3, 200/3, 0) round before window normalization.
         var cash1 = ReferenceFraction.FromDouble(100d / 3); var cash2 = ReferenceFraction.FromDouble(200d / 3);
         Check(new Cmf(2), asymmetric, new[] { (cash1 / new ReferenceFraction(100)).ToDouble(),
@@ -3016,9 +3016,9 @@ public sealed class FormulaContractCoverageTests
         var accumulated1 = 1 + (1.4 * 2 + (1 - 1.4) * .5); var lowLag1 = accumulated1 / 2;
         var accumulated2 = accumulated1 + (1.4 * 4 + (1 - 1.4) * lowLag1);
         Check(new ZeroLowLagMovingAverage(2), new[] { 1d, 2, 4 }, new[] { .5, lowLag1, (accumulated2 - 1) / 2 });
-        Check(new Spencer15PointMovingAverage(15), new[] { 1d, 0, 0 }, new[] { -3d / 320, -6d / 320, -5d / 320 });
-        Check(new Spencer21PointMovingAverage(21), new[] { 1d, 0, 0 }, new[] { -1d / 350, -3d / 350, -5d / 350 });
-        Check(new AlphaDecreasingEma(14), new[] { 1d, 2, 4 }, new[] { 2d, 2, (2d / 3) * 4 + (1 - 2d / 3) * 2 });
+        Check(new Spencer15PointMovingAverage(), new[] { 1d, 0, 0 }, new[] { -3d / 320, -6d / 320, -5d / 320 });
+        Check(new Spencer21PointMovingAverage(), new[] { 1d, 0, 0 }, new[] { -1d / 350, -3d / 350, -5d / 350 });
+        Check(new AlphaDecreasingEma(), new[] { 1d, 2, 4 }, new[] { 2d, 2, (2d / 3) * 4 + (1 - 2d / 3) * 2 });
         Check(new AhrensMovingAverage(2), new[] { 1d, 2, 4 }, new[] { .25, .6875, 2.453125 });
         Check(new SharpModifiedMovingAverage(2), new[] { 1d, 2, 4 }, new[] { .5, 2, 4 });
         Check(new SlowSmoothedMovingAverage(3), new[] { 1d, 2, 4 }, new[] { 1d, 2, 4 });
@@ -3288,7 +3288,7 @@ public sealed class FormulaContractCoverageTests
             "Type4" or "Signal" => reversal / 4,
             _ => reversal / 2
         } }).ToArray();
-        var rules = BuiltInFormulaReferences.For(new CCTStochRelativeStrengthIndex(14)).ToArray();
+        var rules = BuiltInFormulaReferences.For(new CCTStochRelativeStrengthIndex()).ToArray();
         Assert.Equal(8, rules.Length);
         foreach (var rule in rules)
             rule.Check(new IndicatorValidationContext("four-bar-reversal", bars, expected, 0));

@@ -12,7 +12,7 @@ public sealed class SharedGeneratedBollingerFamilyTests
     private static IIndicator Create(int family, int period) => family switch
     {
         0 => new BollingerBands(period), 1 => new BollingerBandsWidth(period),
-        2 => new BollingerBandsPercentB(period), 3 => new NarrowSidewaysChannel(period, 3), _ => throw new ArgumentOutOfRangeException(nameof(family))
+        2 => new BollingerBandsPercentB(period), 3 => new NarrowSidewaysChannel(period), _ => throw new ArgumentOutOfRangeException(nameof(family))
     };
 
     [Theory, MemberData(nameof(Cases))]
@@ -64,7 +64,7 @@ public sealed class SharedGeneratedBollingerFamilyTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new BollingerBands(3), new BollingerBandsWidth(3), new BollingerBandsPercentB(3), new NarrowSidewaysChannel(3, 3), new Cci(3), new Wwma(3)];
+        IIndicator[] roots = [new BollingerBands(3), new BollingerBandsWidth(3), new BollingerBandsPercentB(3), new NarrowSidewaysChannel(3), new Cci(3), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);
@@ -105,7 +105,7 @@ public sealed class SharedGeneratedBollingerFamilyTests
     [InlineData(double.NegativeInfinity)]
     public async Task MultiplierBoundariesRetainBitsOrFallbackErrors(double multiplier)
     {
-        foreach (IIndicator indicator in new IIndicator[] { new BollingerBands(3, multiplier), new BollingerBandsPercentB(3, multiplier), new NarrowSidewaysChannel(3, multiplier) })
+        foreach (IIndicator indicator in new IIndicator[] { new BollingerBands(3, multiplier), new BollingerBandsPercentB(3, multiplier), new NarrowSidewaysChannel(3) })
         {
             Assert.Equal(indicator is NarrowSidewaysChannel || double.IsFinite(multiplier), ValuesBarExecution.SupportsOwned([indicator]));
             await CompareValueOrError(indicator);
@@ -147,7 +147,7 @@ public sealed class SharedGeneratedBollingerFamilyTests
                 Assert.Throws<KeyNotFoundException>(() => actual[component].ToArray());
             }
         }
-        foreach (IIndicator indicator in new IIndicator[] { new BollingerBands(3, 2, new Sma(5)), new NarrowSidewaysChannel(3, 2, new Wma(3)) })
+        foreach (IIndicator indicator in new IIndicator[] { new BollingerBands(3, 2, new Sma(5)), new NarrowSidewaysChannel(3, new Wma(3)) })
         {
             Assert.False(ValuesBarExecution.SupportsOwned([indicator]));
             await CompareValueOrError(indicator);

@@ -45,7 +45,7 @@ public sealed class AdaptiveGainLossNumericalTests
     private static async Task CheckAsymmetric(double[] prices, int length, double[] expected)
     {
         var bars = BarsOf(prices);
-        IIndicator[] indicators = [new AsymmetricalRelativeStrengthIndex(length), new AsymmetricalRsi(length, 7)];
+        IIndicator[] indicators = [new AsymmetricalRelativeStrengthIndex(length), new AsymmetricalRsi(length)];
         using var result = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicators).BuildAsync();
         foreach (var indicator in indicators)
         {

@@ -12,7 +12,7 @@ public sealed class SharedGeneratedCctRsiTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new CCTStochRelativeStrengthIndex(length)
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new CCTStochRelativeStrengthIndex()
         : new CCTStochRSI(length, length, length, length, length, length, length, MovingAvgType.ExponentialMovingAverage);
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 2)
         from length in new[] { int.MinValue, 1, 2, 20, 65, 1024 } select new object[] { kind, length };
@@ -58,7 +58,7 @@ public sealed class SharedGeneratedCctRsiTests
     public async Task AliasIgnoresObsoleteLengthAndMatchesDefaults()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
-        var alias = new CCTStochRelativeStrengthIndex(int.MaxValue);
+        var alias = new CCTStochRelativeStrengthIndex();
         var full = new CCTStochRSI(5, 8, 13, 14, 21, 3, 8, MovingAvgType.ExponentialMovingAverage);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(alias, full).BuildAsync();
         for (var i = 0; i < 8; i++) Bits(run[alias.Outputs[i]].ToArray(), run[full.Outputs[i]].ToArray());
@@ -67,14 +67,14 @@ public sealed class SharedGeneratedCctRsiTests
     [Fact]
     public async Task LongHistoryCrossesEveryWindow()
     {
-        await Compare([new CCTStochRelativeStrengthIndex(14), new CCTStochRSI(5, 8, 13, 14, 21, 3, 8, MovingAvgType.ExponentialMovingAverage)],
+        await Compare([new CCTStochRelativeStrengthIndex(), new CCTStochRSI(5, 8, 13, 14, 21, 3, 8, MovingAvgType.ExponentialMovingAverage)],
             ToBars(Enumerable.Range(0, 257).Select(i => 10 + Math.Sin(i * .7)).ToArray()));
     }
 
     [Fact]
     public async Task UnsupportedAverageAndSourceKeepFallback()
     {
-        foreach (var root in new IIndicator[] { new CCTStochRSI(5, 8, 13, 14, 21, 3, 8, MovingAvgType.DoubleExponentialMovingAverage), new CCTStochRelativeStrengthIndex(14).Of(new Sma(2)) })
+        foreach (var root in new IIndicator[] { new CCTStochRSI(5, 8, 13, 14, 21, 3, 8, MovingAvgType.DoubleExponentialMovingAverage), new CCTStochRelativeStrengthIndex().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0])); }
     }
 

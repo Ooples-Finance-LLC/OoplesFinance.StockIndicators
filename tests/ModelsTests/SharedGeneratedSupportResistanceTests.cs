@@ -11,7 +11,7 @@ public sealed class SharedGeneratedSupportResistanceTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => new SupportAndResistanceOscillator(length);
+    private static IIndicator Create(int kind, int length) => new SupportAndResistanceOscillator();
     public static IEnumerable<object[]> Cases => from kind in new[] { 0 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -29,13 +29,13 @@ public sealed class SharedGeneratedSupportResistanceTests
     [Fact]
     public async Task OriginalOhlcAndZeroRangeRetainHandValues()
     {
-        var root=new SupportAndResistanceOscillator(14);
+        var root=new SupportAndResistanceOscillator();
         Bar[] bars=[new(default,2,4,0,3,1),new(default,3,5,1,2,1),new(default,2,2,2,2,1)];await Compare([root],bars);
         using var run=await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits([.625,.375,0],run[root.Value].ToArray());
     }
     [Fact]
-    public void OutputRemainsScalar(){Assert.Single(new SupportAndResistanceOscillator(14).Outputs);}
+    public void OutputRemainsScalar(){Assert.Single(new SupportAndResistanceOscillator().Outputs);}
     [Theory] [InlineData(0)]
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts(int kind)
     {

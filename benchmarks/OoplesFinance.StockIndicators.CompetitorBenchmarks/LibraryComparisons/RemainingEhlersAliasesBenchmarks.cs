@@ -13,7 +13,7 @@ public class RemainingEhlersAliasesBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "ButterworthFilter" => new ButterworthFilter(20),
-        "InverseFisherTransformCore" => new InverseFisherTransformCore(20),
+        "InverseFisherTransformCore" => new InverseFisherTransformCore(),
         "EhlersReflex" => new EhlersReflex(20),
         "EhlersTrendflex" => new EhlersTrendflex(20),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")

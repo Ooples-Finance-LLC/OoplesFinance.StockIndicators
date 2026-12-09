@@ -99,7 +99,7 @@ public sealed class SupportResistanceOscillatorNumericalTests
     public async Task BuilderAndLiveSelectedSourceOutsideCandleRetainRanges()
     {
         var bars = Enumerable.Range(0, 40).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 20 + i % 3, 30, 10, 21 + i % 5, 1)).ToArray();
-        var source = new PriceChange(); var indicator = new SupportAndResistanceOscillator(1).Of(source);
+        var source = new PriceChange(); var indicator = new SupportAndResistanceOscillator().Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(OoplesFinance.StockIndicators.Indicators.Bars.From(bars)).ConfigureIndicators(source, indicator).BuildAsync();
         var selected = run[source].ToArray(); Assert.All(selected, v => Assert.True(v < 10));
         var projected = bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, selected[i], b.Volume)).ToArray(); var expected = BuiltInFormulaReferences.SupportResistanceOscillatorValues(projected).Line;

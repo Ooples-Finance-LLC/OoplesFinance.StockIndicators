@@ -64,6 +64,36 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // up - measured at default parameters. That is the bar a step input settles by, not a promise for every
     // series: the adaptive ones (Ama, the Kaufman and deviation-scaled filters) slow down or speed up with
     // the data, which is why their multiples are the large ones.
+    // Indicators that declare no length but still need bars before their output means anything, keyed by
+    // IndicatorName. Each is derived from the algorithm and then measured the way WarmupRule's recursions are.
+    //
+    // MAMA/FAMA: the Hilbert chain is a 4-bar price smoother feeding three 7-tap FIRs in series (detrender,
+    // quadrature, then the jI/jQ advance), so the deepest term first sees a full history at bar 3 + 6 + 6 + 6
+    // = 21. On a constant series MAMA then stays within 1e-6 from bar 26 and FAMA, which adapts at half
+    // MAMA's alpha, from bar 55; the published pair is ready when its slower output is. On sines of period
+    // 10/20/40 the smoothed period is within 10% of its late value by bars 66/49/49, and MAMA repeats its
+    // late cycle within 1e-2 by bars 35/52/54.
+    private static readonly Dictionary<string, int> FixedWarmup = new(StringComparer.Ordinal)
+    {
+        ["EhlersMotherOfAdaptiveMovingAverages"] = 55,
+
+        // Finite windows, exact: the last tap first reads a real bar at taps - 1.
+        ["EhlersFiniteImpulseResponseFilter"] = 6,
+        ["Spencer15PointMovingAverage"] = 14,
+        ["Spencer21PointMovingAverage"] = 20,
+
+        // The first bar carries alpha 1, so the average is the input from the second bar.
+        ["AlphaDecreasingExponentialMovingAverage"] = 1,
+
+        // Recursions at their fixed coefficients, measured as WarmupRule's are: the bar each first stays
+        // within tolerance of a constant series.
+        ["EhlersChebyshevLowPassFilter"] = 46,
+        ["UltimateMovingAverage"] = 47,
+        ["EhlersOptimumEllipticFilter"] = 50,
+        ["EhlersLeadingIndicator"] = 66,
+        ["DoubleExponentialSmoothing"] = 1761,
+    };
+
     private static readonly Dictionary<string, string> WarmupRule = new(StringComparer.Ordinal)
     {
         // Exact.
@@ -458,6 +488,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
         }
 
+        // An options property marked [Obsolete("Has no effect ...")] is a parameter the batch calculation
+        // never reads. Offering it on the generated type forced every caller to pass a meaningless value,
+        // so it is left off the constructor and the options receive its default instead.
+        var inert = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var member in declaration.Members)
+        {
+            if (member is PropertyDeclarationSyntax property
+                && property.AttributeLists.SelectMany(list => list.Attributes).Any(attribute =>
+                    attribute.Name.ToString().EndsWith("Obsolete", StringComparison.Ordinal)
+                    && attribute.ArgumentList is not null
+                    && attribute.ArgumentList.ToString().Contains("Has no effect")))
+            {
+                inert.Add(property.Identifier.Text);
+            }
+        }
+
         var parameters = new List<ParameterReading>();
         if (widest is not null)
         {
@@ -471,7 +517,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 parameters.Add(new ParameterReading(
                     parameter.Type.ToString(),
                     parameter.Identifier.Text,
-                    parameter.Default?.Value.ToString()));
+                    parameter.Default?.Value.ToString(),
+                    inert.Contains(parameter.Identifier.Text)));
             }
         }
 
@@ -884,16 +931,18 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
 
             var signature = string.Join(", ", options.Parameters.Select((p, i) =>
-                asComponent[i]
+                p.Inert ? null
+                : asComponent[i]
                     ? "IMovingAverage? " + p.Name + " = null"
                     : p.Type + " " + p.Name + (resolved[i] is null ? string.Empty : " = " + resolved[i]))
+                .Where(text => text is not null)
                 .Concat(extraAverages.Select(a => "IMovingAverage? " + a + " = null")));
 
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
                 + (isMulti ? "\n        : base(" + outputKeys.Count + ")" : string.Empty));
             builder.AppendLine("    {");
-            foreach (var parameter in options.Parameters)
+            foreach (var parameter in options.Parameters.Where(p => !p.Inert))
             {
                 builder.AppendLine("        " + Capitalise(parameter.Name) + " = " + parameter.Name + ";");
             }
@@ -995,6 +1044,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             for (var i = 0; i < options.Parameters.Count; i++)
             {
                 var parameter = options.Parameters[i];
+                if (parameter.Inert)
+                {
+                    continue;
+                }
+
                 builder.AppendLine();
                 builder.AppendLine("    /// <summary>The " + Escape(parameter.Name) + ".</summary>");
                 builder.AppendLine("    public " + (asComponent[i] ? "IMovingAverage?" : parameter.Type)
@@ -1005,7 +1059,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             // signalLength in that order, so reading the first said 12 where the indicator needs 26 - an
             // understated warm-up publishes numbers before they mean anything.
             var lengthParameters = options.Parameters
-                .Where(p => p.Type == "int" && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
+                .Where(p => !p.Inert && p.Type == "int" && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
                 .ToList();
             var lengthParameter = lengthParameters.Count == 0 ? null : lengthParameters[0];
             if (lengthParameter is not null)
@@ -1029,6 +1083,12 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
                 builder.AppendLine("    public override int WarmupBars => " + warmup + ";");
             }
+            else if (FixedWarmup.TryGetValue(target.IndicatorName, out var bars))
+            {
+                builder.AppendLine();
+                builder.AppendLine("    /// <inheritdoc/>");
+                builder.AppendLine("    public override int WarmupBars => " + bars + ";");
+            }
 
             builder.AppendLine();
             if (isAverage)
@@ -1045,7 +1105,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             builder.AppendLine("    string? IBuiltInIndicator.BatchOutputKey => "
                 + (target.OutputKey is null ? "null" : "\"" + target.OutputKey + "\"") + ";");
             builder.AppendLine();
-            var arguments = string.Join(", ", options.Parameters.Select((p, i) => asComponent[i]
+            var arguments = string.Join(", ", options.Parameters.Select((p, i) => p.Inert ? "default"
+                : asComponent[i]
                 ? Capitalise(p.Name) + " is IBuiltInMovingAverage __" + p.Name + " ? __" + p.Name
                     + ".AvgType : " + resolved[i]
                 : Capitalise(p.Name)));
@@ -1196,12 +1257,16 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
     private sealed class ParameterReading
     {
-        public ParameterReading(string type, string name, string? defaultValue)
+        public ParameterReading(string type, string name, string? defaultValue, bool inert = false)
         {
             Type = type;
             Name = name;
             Default = defaultValue;
+            Inert = inert;
         }
+
+        /// <summary>The options take it, but the calculation never reads it.</summary>
+        public bool Inert { get; }
 
         public string Type { get; }
 

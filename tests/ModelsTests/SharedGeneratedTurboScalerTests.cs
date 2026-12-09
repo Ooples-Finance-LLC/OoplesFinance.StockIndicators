@@ -11,7 +11,7 @@ public sealed class SharedGeneratedTurboScalerTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => new TurboScaler(length,.5);
+    private static IIndicator Create(int kind, int length) => new TurboScaler(length);
     public static IEnumerable<object[]> Cases => from kind in new[] { 0 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, 1024 } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -28,26 +28,26 @@ public sealed class SharedGeneratedTurboScalerTests
 
     [Fact]
     public async Task CustomAverageKeepsFallback()
-    {var root=new TurboScaler(3,.5,new Ema(2));Assert.False(ValuesBarExecution.SupportsOwned([root]));await Compare([root],ToBars([1,3,2,0,4,8]));}
+    {var root=new TurboScaler(3, new Ema(2));Assert.False(ValuesBarExecution.SupportsOwned([root]));await Compare([root],ToBars([1,3,2,0,4,8]));}
     [Fact]
     public async Task PartialSmaAndExactRangeScalingRetainHandValues()
     {
-        var root=new TurboScaler(2,.5);var bars=ToBars([1,3,2]);await Compare([root],bars);
+        var root=new TurboScaler(2);var bars=ToBars([1,3,2]);await Compare([root],bars);
         using var run=await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits([0,1.25,-1],run[root.Ts].ToArray());Bits([0,4d/3,8d/7],run[root.Trigger].ToArray());
     }
     [Theory] [InlineData(-double.MaxValue)] [InlineData(-1d)] [InlineData(0d)] [InlineData(2d)] [InlineData(double.MaxValue)]
     public async Task FiniteMultipliersKeepBits(double multiplier)
-    {var root=new TurboScaler(3,multiplier);Assert.True(ValuesBarExecution.SupportsOwned([root]));await Compare([root],ToBars([1,3,-2,4,0,7,-9,2]));}
+    {var root=new TurboScaler(3);Assert.True(ValuesBarExecution.SupportsOwned([root]));await Compare([root],ToBars([1,3,-2,4,0,7,-9,2]));}
     [Fact]
     public void NonfiniteMultipliersKeepLegacyRouting()
-    {foreach(var multiplier in new[]{double.NaN,double.PositiveInfinity,double.NegativeInfinity})Assert.False(ValuesBarExecution.SupportsOwned([new TurboScaler(3,multiplier)]));}
+    {foreach(var multiplier in new[]{double.NaN,double.PositiveInfinity,double.NegativeInfinity})Assert.False(ValuesBarExecution.SupportsOwned([new TurboScaler(3)]));}
     [Fact]
     public async Task MaximumPeriodKeepsPartialStartup()
-    {await Compare([new TurboScaler(int.MaxValue,.5)],ToBars([1,3,2]));}
+    {await Compare([new TurboScaler(int.MaxValue)],ToBars([1,3,2]));}
     [Fact]
     public void OutputOrderAndPrimaryStayStable()
-    {var root=new TurboScaler(50,.5);Assert.Equal(2,root.Outputs.Count);Assert.Same(root.Ts,root.Outputs[0]);Assert.Same(root.Trigger,root.Outputs[1]);Assert.Same(root.Ts,root.PrimaryOutput);}
+    {var root=new TurboScaler(50);Assert.Equal(2,root.Outputs.Count);Assert.Same(root.Ts,root.Outputs[0]);Assert.Same(root.Trigger,root.Outputs[1]);Assert.Same(root.Ts,root.PrimaryOutput);}
     [Theory] [InlineData(0)]
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts(int kind)
     {

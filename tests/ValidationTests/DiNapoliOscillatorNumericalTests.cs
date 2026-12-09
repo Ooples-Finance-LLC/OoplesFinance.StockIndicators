@@ -76,7 +76,7 @@ public sealed class DiNapoliOscillatorNumericalTests
     {
         var bars = IndicatorAdversarialCases.Generate(40, 244).Single(f => f.Name.EndsWith("/negative")).Bars;
         var source = new Sma(2);
-        IIndicator indicator = percentage ? new DiNapoliPercentagePriceOscillator(2).Of(source)
+        IIndicator indicator = percentage ? new DiNapoliPercentagePriceOscillator().Of(source)
             : new DiNapoliMovingAverageConvergenceDivergence(2, 3).Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(source, indicator).BuildAsync();
         var selected = run[source].ToArray();

@@ -17,10 +17,10 @@ public class RemainingEhlersFilterBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "EhlersIirFilter" => new EhlersIirFilter(20),
         "EhlersInfiniteImpulseResponseFilter" => new EhlersInfiniteImpulseResponseFilter(20),
-        "EhlersFirFilter" => new EhlersFirFilter(20),
-        "EhlersFiniteImpulseResponseFilter" => new EhlersFiniteImpulseResponseFilter(20),
-        "EhlersOptimumEllipticFilter" => new EhlersOptimumEllipticFilter(20),
-        "EhlersModifiedOptimumEllipticFilter" => new EhlersModifiedOptimumEllipticFilter(20),
+        "EhlersFirFilter" => new EhlersFirFilter(),
+        "EhlersFiniteImpulseResponseFilter" => new EhlersFiniteImpulseResponseFilter(),
+        "EhlersOptimumEllipticFilter" => new EhlersOptimumEllipticFilter(),
+        "EhlersModifiedOptimumEllipticFilter" => new EhlersModifiedOptimumEllipticFilter(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

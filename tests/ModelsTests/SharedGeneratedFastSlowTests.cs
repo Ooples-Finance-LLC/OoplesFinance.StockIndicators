@@ -11,7 +11,7 @@ public sealed class SharedGeneratedFastSlowTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static MultiOutputIndicatorBase Create(int kind, int length) => kind switch { 0 => new FastSlowKurtosisOscillator(length), 1 => new FastandSlowKurtosisOscillator(length), 2 => new FastSlowRsiOscillator(length), 3 => new FastSlowStochasticOscillator(length), _ => new FastSlowDegreeOscillator(length) };
+    private static MultiOutputIndicatorBase Create(int kind, int length) => kind switch { 0 => new FastSlowKurtosisOscillator(length), 1 => new FastandSlowKurtosisOscillator(length), 2 => new FastSlowRsiOscillator(), 3 => new FastSlowStochasticOscillator(), _ => new FastSlowDegreeOscillator(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 5) from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -65,7 +65,7 @@ public sealed class SharedGeneratedFastSlowTests
     [Fact]
     public async Task OriginalRangeAndSeedsKeepHandValues()
     {
-        var stochastic = new FastSlowStochasticOscillator(1); var rsi = new FastSlowRsiOscillator(1); var kurtosis = new FastSlowKurtosisOscillator(); var degree = new FastSlowDegreeOscillator();
+        var stochastic = new FastSlowStochasticOscillator(); var rsi = new FastSlowRsiOscillator(); var kurtosis = new FastSlowKurtosisOscillator(); var degree = new FastSlowDegreeOscillator();
         IIndicator[] roots = [stochastic, rsi, kurtosis, degree]; Bar[] bars = [new(default, 99, 2, 0, 1, 1)]; await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync();
         Bits([10], run[stochastic.Outputs[0]].ToArray()); Bits([2], run[stochastic.Outputs[1]].ToArray()); Bits([100], run[rsi.Outputs[0]].ToArray());

@@ -14,9 +14,9 @@ public sealed class SharedGeneratedChandeMomentumTests
     private static IIndicator Create(int kind, int length) => kind switch
     {
         0 => new ChandeMomentumOscillatorAbsolute(length),
-        1 => new ChandeMomentumOscillatorAbsoluteAverage(length),
-        2 => new ChandeMomentumOscillatorAverage(length),
-        3 => new ChandeMomentumOscillatorAverageDisparityIndex(length),
+        1 => new ChandeMomentumOscillatorAbsoluteAverage(),
+        2 => new ChandeMomentumOscillatorAverage(),
+        3 => new ChandeMomentumOscillatorAverageDisparityIndex(),
         _ => new ChandeMomentumOscillatorFilter(length)
     };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 5)

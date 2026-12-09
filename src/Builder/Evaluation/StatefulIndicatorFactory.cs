@@ -826,6 +826,45 @@ internal static partial class StatefulIndicatorFactory
             VolumeZoneOscillatorSpecOptions vzo => new VolumeZoneOscillatorState(length: vzo.Length),
             TrueRangeAdjustedExponentialMovingAverageSpecOptions trema => new TrueRangeAdjustedExponentialMovingAverageState(length: trema.Length, mult: trema.Mult),
             DonchianChannelSpecOptions dc => new DonchianChannelsState(length: dc.Length),
+            DonchianChannelUpperSpecOptions dcu => new DonchianChannelsState(length: dcu.Length),
+            DonchianChannelLowerSpecOptions dcl => new DonchianChannelsState(length: dcl.Length),
+
+            // Price composites. Their options carry a length the calculation has never read.
+            TypicalPriceSpecOptions => new TypicalPriceState(),
+            HlcAverageSpecOptions => new TypicalPriceState(),
+            MedianPriceSpecOptions => new MedianPriceState(),
+            MidRangeSpecOptions => new MedianPriceState(),
+            WeightedCloseSpecOptions => new WeightedCloseState(),
+            AveragePriceSpecOptions => new AveragePriceState(),
+            FullTypicalPriceSpecOptions => new FullTypicalPriceState(),
+            OhlcAverageSpecOptions => new FullTypicalPriceState(),
+            VwapSpecOptions => new VolumeWeightedAveragePriceState(),
+
+            // Window averages whose state already existed under the generic options only.
+            VwmaSpecOptions vwma => new VolumeWeightedMovingAverageState(length: vwma.Length),
+            WindowedVolumeWeightedMovingAverageSpecOptions wvwma => new WindowedVolumeWeightedMovingAverageState(wvwma.Length),
+            TriangularMovingAverageSpecOptions triangular => new TriangularMovingAverageState(triangular.MaType, triangular.Length),
+            SlowSmoothedMovingAverageSpecOptions ssma => new SlowSmoothedMovingAverageState(ssma.MaType, ssma.Length),
+            SimplifiedWeightedMovingAverageSpecOptions swma => new SimplifiedWeightedMovingAverageState(swma.Length),
+            LinearWeightedMovingAverageCoreSpecOptions lwma => new LinearWeightedMovingAverageState(lwma.Length),
+            TrimeanSpecOptions trimean => new TrimeanState(trimean.Length),
+            PsychologicalLineSpecOptions psychological => new PsychologicalLineState(psychological.Length),
+            ChandeTrendScoreSpecOptions trendScore => new ChandeTrendScoreState(endLength: trendScore.Length),
+            TrendScoreSpecOptions trendScore => new ChandeTrendScoreState(endLength: trendScore.Length),
+            GannSwingOscillatorSpecOptions swing => new GannSwingOscillatorState(swing.Length),
+            GannTrendOscillatorSpecOptions gannTrend => new GannTrendOscillatorState(gannTrend.Length),
+
+            // Ichimoku lines: each options type sets the one length its line reads.
+            IchimokuTenkanSenSpecOptions tenkan => new IchimokuCloudState(tenkanLength: tenkan.Length),
+            IchimokuKijunSenSpecOptions kijun => new IchimokuCloudState(kijunLength: kijun.Length),
+            IchimokuSenkouSpanASpecOptions spanA => new IchimokuCloudState(kijunLength: spanA.Length),
+            IchimokuSenkouSpanBSpecOptions spanB => new IchimokuCloudState(senkouLength: spanB.Length),
+
+            WilliamsFractalsSpecOptions fractals => new WilliamsFractalsState(fractals.Length),
+            WilliamsFractalsUpSpecOptions fractalsUp => new WilliamsFractalsState(fractalsUp.Length),
+            WilliamsFractalsDownSpecOptions fractalsDown => new WilliamsFractalsState(fractalsDown.Length),
+            WilliamsFractalUpSpecOptions fractalUp => new WilliamsFractalsState(fractalUp.Length),
+            WilliamsFractalDownSpecOptions fractalDown => new WilliamsFractalsState(fractalDown.Length),
             SuperTrendSpecOptions st => new SuperTrendState(maType: st.MaType, length: st.Length),
             BalanceOfPowerSpecOptions bop => new BalanceOfPowerState(maType: bop.MaType, length: bop.Length),
 

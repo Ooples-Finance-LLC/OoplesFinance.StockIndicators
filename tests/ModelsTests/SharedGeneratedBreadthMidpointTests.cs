@@ -11,7 +11,7 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new McClellanOscillator(length) : new MidpointOscillator(length);
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new McClellanOscillator() : new MidpointOscillator(length);
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, kind == 1 && length == int.MaxValue ? 1024 : length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -28,11 +28,11 @@ public sealed class SharedGeneratedBreadthMidpointTests
 
     [Theory] [InlineData(0)] [InlineData(1)]
     public async Task CustomAverageKeepsFallback(int kind)
-    { IIndicator root = kind == 0 ? new McClellanOscillator(14, new Sma(2)) : new MidpointOscillator(3, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
+    { IIndicator root = kind == 0 ? new McClellanOscillator(new Sma(2)) : new MidpointOscillator(3, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
     [Fact]
     public async Task BreadthStartsAgainstZeroAndKeepsFixed19BarCounts()
     {
-        var root = new McClellanOscillator(14); var bars = ToBars(Enumerable.Range(1, 42).Select(i => (double)i).ToArray()); await Compare([root], bars);
+        var root = new McClellanOscillator(); var bars = ToBars(Enumerable.Range(1, 42).Select(i => (double)i).ToArray()); await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits(Enumerable.Range(1, 42).Select(i => (double)Math.Min(i, 19)).ToArray(), run[root.AdvSum].ToArray());
         foreach (var output in root.Outputs.Skip(1)) Bits(new double[bars.Length], run[output].ToArray());
@@ -40,7 +40,7 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Fact]
     public async Task ObsoleteBreadthLengthKeepsEveryOutputUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new McClellanOscillator(p)).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
+        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new McClellanOscillator()).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) for (var i = 0; i < root.Outputs.Count; i++) Bits(run[roots[0].Outputs[i]].ToArray(), run[root.Outputs[i]].ToArray());
     }
     [Fact]
@@ -58,7 +58,7 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Fact]
     public void OutputOrderAndPrimaryRemainStable()
     {
-        var breadth = new McClellanOscillator(14); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.AdvSum, breadth.PrimaryOutput);
+        var breadth = new McClellanOscillator(); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.AdvSum, breadth.PrimaryOutput);
         var midpoint = new MidpointOscillator(); Assert.Equal(new[] { midpoint.Value, midpoint.Signal }, midpoint.Outputs); Assert.Same(midpoint.Value, midpoint.PrimaryOutput);
     }
     [Theory] [InlineData(0)] [InlineData(1)]

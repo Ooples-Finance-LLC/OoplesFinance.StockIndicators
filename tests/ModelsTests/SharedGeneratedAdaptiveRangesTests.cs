@@ -14,7 +14,7 @@ public sealed class SharedGeneratedAdaptiveRangesTests
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
-        0 => new Ama(length), 1 => new AdaptiveRsi(length),
+        0 => new Ama(length), 1 => new AdaptiveRsi(),
         2 => new AdaptiveRelativeStrengthIndex(length), 3 => new AsymmetricalRsi(length), _ => new AsymmetricalRelativeStrengthIndex(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 5)
         from length in new[] { int.MinValue, 1, 2, 20, 65, int.MaxValue } select new object[] { kind, length };
@@ -35,8 +35,8 @@ public sealed class SharedGeneratedAdaptiveRangesTests
     public async Task ObsoleteLengthsRetainTheirFixedInterpretation()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
-        IIndicator[] roots = [new AdaptiveRsi(int.MinValue, int.MaxValue), new AdaptiveRsi(100, 1),
-            new AdaptiveRelativeStrengthIndex(14), new AsymmetricalRsi(14, 1), new AsymmetricalRsi(14, int.MaxValue), new AsymmetricalRelativeStrengthIndex(14)];
+        IIndicator[] roots = [new AdaptiveRsi(), new AdaptiveRsi(),
+            new AdaptiveRelativeStrengthIndex(14), new AsymmetricalRsi(14), new AsymmetricalRsi(14), new AsymmetricalRelativeStrengthIndex(14)];
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync();
         foreach (var i in new[] { 1, 2 }) Bits(run[roots[0].Outputs[0]].ToArray(), run[roots[i].Outputs[0]].ToArray());
         foreach (var i in new[] { 4, 5 }) Bits(run[roots[3].Outputs[0]].ToArray(), run[roots[i].Outputs[0]].ToArray());
@@ -54,7 +54,7 @@ public sealed class SharedGeneratedAdaptiveRangesTests
     public async Task ExplicitSourcesRetainFallback()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        foreach (var root in new IIndicator[] { new Ama(14).Of(new Sma(2)), new AdaptiveRsi(14).Of(new Sma(2)),
+        foreach (var root in new IIndicator[] { new Ama(14).Of(new Sma(2)), new AdaptiveRsi().Of(new Sma(2)),
             new AdaptiveRelativeStrengthIndex(14).Of(new Sma(2)), new AsymmetricalRsi(14).Of(new Sma(2)), new AsymmetricalRelativeStrengthIndex(14).Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
     }

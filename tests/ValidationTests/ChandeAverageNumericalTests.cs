@@ -99,7 +99,7 @@ public sealed class ChandeAverageNumericalTests
         foreach (var unusedLength in new[] { 1, 90 })
         foreach (var absolute in new[] { false, true })
         {
-            IndicatorBase indicator = absolute ? new ChandeMomentumOscillatorAbsoluteAverage(unusedLength) : new ChandeMomentumOscillatorAverage(unusedLength);
+            IndicatorBase indicator = absolute ? new ChandeMomentumOscillatorAbsoluteAverage() : new ChandeMomentumOscillatorAverage();
             indicator.Of(source);
             using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(source, indicator).BuildAsync();
             var selected = run[source].ToArray();

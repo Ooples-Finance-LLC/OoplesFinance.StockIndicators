@@ -17,7 +17,7 @@ public class RemainingDecyclerBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "EhlersDecycler" => new EhlersDecycler(20),
         "EhlersHighPassFilterV1" => new EhlersHighPassFilterV1(20),
-        "EhlersLeadingIndicator" => new EhlersLeadingIndicator(20),
+        "EhlersLeadingIndicator" => new EhlersLeadingIndicator(),
         "EhlersSimpleDecycler" => new EhlersSimpleDecycler(20),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

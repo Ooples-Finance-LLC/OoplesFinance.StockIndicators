@@ -130,7 +130,7 @@ public sealed class ResidualVolatilityNumericalTests
     [Fact]
     public async Task GeneratedApiPreservesThreeIndependentAverageSlots()
     {
-        var indicator = new StandardDeviationVolatility(2, 252, new Sma(2), new Wma(2), new Ema(1));
+        var indicator = new StandardDeviationVolatility(2, new Sma(2), new Wma(2), new Ema(1));
         using var run = await new StockIndicatorBuilder().ConfigureSource(OoplesFinance.StockIndicators.Indicators.Bars.From(Bars(2, 4, 2, 8))).ConfigureIndicators(indicator).BuildAsync();
         var variance = new[] { 8d / 3, 2, 1, 19d / 3 }; var roots = variance.Select(Math.Sqrt).ToArray();
         Assert.Equal(variance, run[indicator.Outputs[1]].ToArray()); Assert.Equal(roots, run[indicator.Outputs[0]].ToArray());

@@ -11,8 +11,8 @@ public sealed class SharedGeneratedDemandPairTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new DemandIndex(length)
-        : new DemandOscillator(length);
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new DemandIndex()
+        : new DemandOscillator();
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 2)
         from length in new[] { int.MinValue, 1, 2, 14, 65, int.MaxValue } select new object[] { kind, length };
 
@@ -44,7 +44,7 @@ public sealed class SharedGeneratedDemandPairTests
     public async Task SubnormalSellVolumeGuardAndFirstBarRemainVisible()
     {
         Bar[] bars = [new(default, .5, 1, 0, .75, 1), new(default, .5, 1, 0, .75, double.Epsilon), new(default, .5, 1, 0, .75, 4 * double.Epsilon)];
-        var root = new DemandIndex(14); await Compare([root, new DemandOscillator(14)], bars);
+        var root = new DemandIndex(); await Compare([root, new DemandOscillator()], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits([0, 0, 2], run[root.Outputs[0]].ToArray());
     }
@@ -52,8 +52,8 @@ public sealed class SharedGeneratedDemandPairTests
     [Fact]
     public void ScalarAndPairedOutputsKeepShape()
     {
-        Assert.Single(new DemandIndex(14).Outputs);
-        var root = new DemandOscillator(14); Assert.Equal(2, root.Outputs.Count);
+        Assert.Single(new DemandIndex().Outputs);
+        var root = new DemandOscillator(); Assert.Equal(2, root.Outputs.Count);
         Assert.Same(root.Outputs[0], root.Value); Assert.Same(root.Outputs[1], root.Signal);
     }
 
@@ -61,13 +61,13 @@ public sealed class SharedGeneratedDemandPairTests
     public async Task LongHistoryKeepsOriginalPriceRangesAndVolume()
     {
         var bars = Enumerable.Range(0, 97).Select(i => new Bar(default, 100 + i, 15 + i % 7, 1 + i % 3, 4 + i % 5, i % 4 == 0 ? 0 : i + 1)).ToArray();
-        await Compare([new DemandIndex(14), new DemandOscillator(14)], bars);
+        await Compare([new DemandIndex(), new DemandOscillator()], bars);
     }
 
     [Fact]
     public async Task ExplicitAverageKeepsFallback()
     {
-        var root = new DemandOscillator(14, new Sma(3)); Assert.False(ValuesBarExecution.SupportsOwned([root]));
+        var root = new DemandOscillator(new Sma(3)); Assert.False(ValuesBarExecution.SupportsOwned([root]));
         await Compare([root], ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]));
     }
 
@@ -75,7 +75,7 @@ public sealed class SharedGeneratedDemandPairTests
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        foreach (var root in new IIndicator[] { new DemandIndex(14).Of(new Sma(2)), new DemandOscillator(14).Of(new Sma(2)) })
+        foreach (var root in new IIndicator[] { new DemandIndex().Of(new Sma(2)), new DemandOscillator().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
         var repeated = Create(0, 14); IIndicator[] roots = [repeated, Create(1, 14), new EhlersAdaptiveRelativeStrengthIndexV1(), repeated];
         await Compare(roots, bars); bars[^1] = new(default, 1, 2, 0, 1, double.NaN); await Compare(roots, bars);

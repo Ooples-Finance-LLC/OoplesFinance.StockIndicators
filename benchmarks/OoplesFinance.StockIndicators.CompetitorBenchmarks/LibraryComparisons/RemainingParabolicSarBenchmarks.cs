@@ -13,7 +13,7 @@ public class RemainingParabolicSarBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "ParabolicSar" => new ParabolicSar(100),
+        "ParabolicSar" => new ParabolicSar(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }
