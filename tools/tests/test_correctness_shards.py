@@ -67,6 +67,16 @@ class ContractShardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge(self.paths, 2)
 
+    def test_changed_os_family_fails(self):
+        self.mutate(lambda r: r.set('os', 'Linux'))
+        with self.assertRaises(ValueError):
+            merge(self.paths, 2)
+
+    def test_kernel_build_is_not_identity(self):
+        # Hosted runners of one image label can boot different kernel builds within a run.
+        self.mutate(lambda r: r.set('osVersion', 'Unix 7.0.0.1018'))
+        self.assertEqual(len(merge(self.paths, 2).findall('case')), 3)
+
     def test_changed_inventory_fails(self):
         self.mutate(lambda r: setattr(r.find('./inventory/name'), 'text', 'other'))
         with self.assertRaises(ValueError):
