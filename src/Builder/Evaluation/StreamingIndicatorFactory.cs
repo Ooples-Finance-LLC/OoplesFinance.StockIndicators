@@ -71,7 +71,16 @@ internal static class StreamingIndicatorFactory
             TrendPersistenceRateSpecOptions or
             GuppyCountBackLineSpecOptions or
             GOscillatorSpecOptions or
-            MultiVoteOnBalanceVolumeSpecOptions)
+            MultiVoteOnBalanceVolumeSpecOptions or
+            AroonSpecOptions or AroonUpSpecOptions or AroonDownSpecOptions or DonchianChannelSpecOptions or DonchianChannelUpperSpecOptions or DonchianChannelLowerSpecOptions or
+            HighestHighSpecOptions or LowestLowSpecOptions or RollingMaxSpecOptions or RollingMinSpecOptions or PercentRankSpecOptions or MedianValueSpecOptions or MedianMaSpecOptions or
+            StdDevSpecOptions or StandardDevationSpecOptions or TmaSpecOptions or TriangularMovingAverageSpecOptions or TTMScalperIndicatorSpecOptions or IchimokuChikouSpanSpecOptions or
+            TypicalPriceSpecOptions or HlcAverageSpecOptions or MedianPriceSpecOptions or MidRangeSpecOptions or WeightedCloseSpecOptions or AveragePriceSpecOptions or
+            FullTypicalPriceSpecOptions or OhlcAverageSpecOptions or VwapSpecOptions or VwmaSpecOptions or WindowedVolumeWeightedMovingAverageSpecOptions or
+            SlowSmoothedMovingAverageSpecOptions or SimplifiedWeightedMovingAverageSpecOptions or LinearWeightedMovingAverageCoreSpecOptions or TrimeanSpecOptions or
+            PsychologicalLineSpecOptions or ChandeTrendScoreSpecOptions or TrendScoreSpecOptions or GannSwingOscillatorSpecOptions or GannTrendOscillatorSpecOptions or
+            IchimokuTenkanSenSpecOptions or IchimokuKijunSenSpecOptions or IchimokuSenkouSpanASpecOptions or IchimokuSenkouSpanBSpecOptions or
+            WilliamsFractalsSpecOptions or WilliamsFractalsUpSpecOptions or WilliamsFractalsDownSpecOptions or WilliamsFractalUpSpecOptions or WilliamsFractalDownSpecOptions)
             return StatefulIndicatorFactory.Create(spec);
 
         return spec.Name switch
