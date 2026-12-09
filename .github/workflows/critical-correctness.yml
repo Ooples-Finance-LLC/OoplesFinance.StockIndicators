@@ -11,6 +11,14 @@ on:
 permissions:
   contents: read
 
+# A called workflow does not inherit the caller's workflow-level env, so ci.yml's
+# core.longpaths setting never reached these jobs and every Windows shard failed checkout with
+# "Filename too long" on benchmarks/results evidence paths. Apply it here, before checkout.
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: 'true'
+
 jobs:
   mutation-plan:
     runs-on: ubuntu-latest
