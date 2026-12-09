@@ -35,7 +35,7 @@ public sealed class VolatilityQualityNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys.Concat(new string[] { null! }))
         {
-            using var output = IndicatorCompute.ComputeVolatilityQualityIndexFast(Data(bars), context, fast, slow, kind, Output(key));
+            using var output = IndicatorCompute.ComputeVolatilityQualityIndexFast(Data(bars), context, fast, slow, kind, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key ?? "Vqi"], output.ToArray());
         }
         using var state = new VolatilityQualityIndexState(kind, fast, slow);
@@ -101,7 +101,7 @@ public sealed class VolatilityQualityNumericalTests
         {
             using var armed = ComponentAverage.Arm((values, period) =>
             { Assert.Equal(key == "FastSignal" ? 2 : 3, period); Assert.Equal(new[] { .5, 5d / 6, 7d / 6 }, values); return new[] { .25 }; });
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeVolatilityQualityIndexFast(Data(Hands), context, 2, 3, outputKey: Output(key));
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeVolatilityQualityIndexFast(Data(Hands), context, 2, 3, outputKey: OutputOrNull(key));
             Assert.Equal(key == "Vqi" ? new[] { .5, 5d / 6, 7d / 6 } : new[] { .25, 0, 0 }, output.ToArray());
             Assert.Equal(key == "Vqi" ? 0 : 1, ComponentAverage.Requests); Assert.Equal(ComponentAverage.Requests, ComponentAverage.Substitutions);
         }
@@ -116,7 +116,7 @@ public sealed class VolatilityQualityNumericalTests
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var key in Keys)
         {
-            using var output = IndicatorCompute.ComputeVolatilityQualityIndexFast(data, context, 2, 3, outputKey: Output(key));
+            using var output = IndicatorCompute.ComputeVolatilityQualityIndexFast(data, context, 2, 3, outputKey: OutputOrNull(key));
             Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(selected, data.ChainedValues);
         }
         data.CalculateVolatilityQualityIndex(fastLength: 2, slowLength: 3);

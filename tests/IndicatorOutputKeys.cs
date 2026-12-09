@@ -20,6 +20,9 @@ internal static class IndicatorOutputKeys
             ? output
             : throw new ArgumentException($"No indicator publishes an output named '{key}'.", nameof(key));
 
+    /// <summary>The member published under <paramref name="key"/>, or null for the indicator's own series.</summary>
+    internal static IndicatorOutput? OutputOrNull(string? key) => key is null ? null : Output(key);
+
     /// <summary>The keys <paramref name="name"/> publishes its outputs under, in publication order.</summary>
     internal static string[] PublishedKeys(IndicatorName name) =>
         GeneratedIndicatorOutputs.KeysFor(name).Select(output => output.ToKey()).ToArray();

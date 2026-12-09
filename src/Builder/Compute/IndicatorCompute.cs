@@ -5511,7 +5511,7 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeSwissArmyFast(StockData data, ComputeContext context, int length = 20, double delta = .1, IndicatorOutput? outputKey = null)
     {
-        using var window = new SwissArmyWindow(length, delta); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var slot = Array.IndexOf(SwissArmyWindow.Keys, outputKey ?? IndicatorOutput.SmaFilter); if (slot < 0) slot = 1;
+        using var window = new SwissArmyWindow(length, delta); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var slot = Array.IndexOf(SwissArmyWindow.Keys, (outputKey ?? IndicatorOutput.SmaFilter).ToKey()); if (slot < 0) slot = 1;
         for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = window.Next(input[i], true).Values[slot]; return result;
     }
 
@@ -19344,14 +19344,14 @@ internal static partial class IndicatorCompute
 
     private static ComputeBuffer ComputeProjectedLevelsFast(StockData data,ComputeContext context,int length,IndicatorOutput? outputKey)
     {
-        var slot=outputKey is null?4:Array.IndexOf(ProjectedLevelsWindow.Keys,outputKey);if(slot<0)throw new ArgumentOutOfRangeException(nameof(outputKey));
+        var slot=outputKey is null?4:Array.IndexOf(ProjectedLevelsWindow.Keys,outputKey.Value.ToKey());if(slot<0)throw new ArgumentOutOfRangeException(nameof(outputKey));
         using var window=new ProjectedLevelsWindow(length);var buffer=context.Rent(data.Count);
         for(var i=0;i<data.Count;i++)buffer.WritableSpan[i]=window.Next(data.HighPrices[i],data.LowPrices[i],true)[slot];return buffer;
     }
 
     private static ComputeBuffer ComputeTironeFast(StockData data,ComputeContext context,int length,IndicatorOutput? outputKey)
     {
-        var slot=outputKey is null?3:Array.IndexOf(TironeWindow.Keys,outputKey);
+        var slot=outputKey is null?3:Array.IndexOf(TironeWindow.Keys,outputKey.Value.ToKey());
         if(slot<0)throw new ArgumentOutOfRangeException(nameof(outputKey));
         var close=data.ChainedValues.Count>0?data.ChainedValues:data.InputValues;
         using var window=new TironeWindow(length);var buffer=context.Rent(data.Count);
@@ -19362,7 +19362,7 @@ internal static partial class IndicatorCompute
     private static ComputeBuffer ComputeDailyPivotFast(StockData data, ComputeContext context, bool standard, IndicatorOutput? outputKey)
     {
         var daily = new Streaming.DailyPivotLevels(standard);
-        var slot = outputKey is null ? 0 : Array.IndexOf(daily.Keys, outputKey);
+        var slot = outputKey is null ? 0 : Array.IndexOf(daily.Keys, outputKey.Value.ToKey());
         if (slot < 0) throw new ArgumentOutOfRangeException(nameof(outputKey));
         var buffer = context.Rent(data.Count);
         var close=data.ChainedValues.Count>0?data.ChainedValues:data.InputValues;var high=data.HighPrices;var low=data.LowPrices;var open=data.OpenPrices;
