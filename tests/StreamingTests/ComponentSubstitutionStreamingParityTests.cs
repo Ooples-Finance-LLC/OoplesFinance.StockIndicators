@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Builder;
+using System.Runtime.CompilerServices;
 using OoplesFinance.StockIndicators.Indicators;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.StreamingTests;
@@ -118,6 +119,60 @@ public sealed class ComponentSubstitutionStreamingParityTests
 
         substituted[indicator.Outputs[0]].Skip(40).Should()
             .NotEqual(named.Values.First().Skip(40), "the caller's slow stage is not a simple average");
+    }
+
+    /// <summary>An exponential average that counts every bar its state is asked to take.</summary>
+    private sealed class CountingEma(int length, StrongBox<long> updates) : IndicatorBase, IMovingAverage
+    {
+        public override int WarmupBars => length;
+
+        protected internal override object? CreateState() => new State(2d / (length + 1), updates);
+
+        private sealed class State(double alpha, StrongBox<long> updates) : IIndicatorState
+        {
+            private double _previous;
+            private bool _seeded;
+
+            public void Reset()
+            {
+                _previous = 0;
+                _seeded = false;
+            }
+
+            public double Update(in Bar bar)
+            {
+                updates.Value++;
+                _previous = _seeded ? alpha * bar.Close + (1 - alpha) * _previous : bar.Close;
+                _seeded = true;
+                return _previous;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(10_000)]
+    [InlineData(20_000)]
+    public async Task EachComponentAdvancesOncePerBar(int count)
+    {
+        // An operation count rather than a clock: replaying the history on every bar would make these
+        // n(n+1)/2 per component - 50 million at 10,000 bars - where a bar at a time is exactly n.
+        var slow = new StrongBox<long>();
+        var signal = new StrongBox<long>();
+        var indicator = new Ppo(12, 26, new Ema(12), 9, new CountingEma(26, slow), new CountingEma(9, signal));
+        var bars = Walk(count);
+
+        // Room for every bar, so publishing them all before draining cannot block on a full feed.
+        var feed = new LiveBarSource(count);
+        using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+        var published = 0;
+        await foreach (var _ in live) published++;
+
+        published.Should().Be(count);
+        slow.Value.Should().Be(count, "the slow stage takes each bar once");
+        signal.Value.Should().Be(count, "the signal stage takes each bar once");
     }
 
     private static async Task<Dictionary<IIndicatorOutput, double[]>> BatchAsync(IIndicator indicator,
