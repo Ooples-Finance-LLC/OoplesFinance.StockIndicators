@@ -62,9 +62,9 @@ public sealed class SharedGeneratedMamaPairTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(following, mama).BuildAsync();
         Bits(run[following.Outputs[0]].ToArray(), run[mama.Fama].ToArray());
         // Both took a length their calculation never reads (hence "length-independent values"), and their
-        // warm-up only echoed that argument (2 and 17 here). With the inert parameter gone neither declares
-        // a length, so neither claims a warm-up from one.
-        Assert.Equal(0, following.WarmupBars); Assert.Equal(0, mama.WarmupBars);
+        // warm-up only echoed that argument (2 and 17 here). The warm-up now comes from the algorithm: a
+        // 21-bar Hilbert chain, then FAMA within 1e-6 of a constant from bar 55 (see FixedWarmup).
+        Assert.Equal(55, following.WarmupBars); Assert.Equal(55, mama.WarmupBars);
     }
 
     [Fact]
