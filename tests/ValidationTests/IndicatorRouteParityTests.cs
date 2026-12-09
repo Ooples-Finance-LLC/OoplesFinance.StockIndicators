@@ -161,12 +161,12 @@ public sealed class IndicatorRouteParityTests
 
         // The out-of-scope count is asserted too: an indicator that quietly stops having a stateful twin
         // would otherwise leave the sweep smaller without anything saying so.
-        // Every indicator this sweep can build now has a stateful twin. ZigZag and ComparePriceMomentumOscillator
-        // have none, but neither is reached here (no all-optional constructor): ZigZag redraws earlier bars
-        // once a later extreme confirms a pivot, so no bar-at-a-time state can reproduce it, and the
-        // momentum comparison needs a second, market series that a single-series state never sees.
-        noTwin.Should().BeEmpty("an indicator with no stateful twin is never compared here, and every one "
-            + "this sweep reaches has one: " + string.Join(", ", noTwin));
+        // Exactly the indicators that cannot have a stateful twin, and no others. ZigZag redraws earlier bars
+        // once a later extreme confirms a pivot, so no bar-at-a-time state can reproduce its series. (The
+        // ComparePriceMomentumOscillator also has none - it needs a second, market series - but it has no
+        // all-optional constructor, so it is not reached here.) Inverted: one that gains a twin fails too.
+        noTwin.Should().BeEquivalentTo(new[] { "ZigZag" }, "an indicator with no stateful twin is never "
+            + "compared here, and only ZigZag cannot have one: " + string.Join(", ", noTwin));
 
         compared.Should().BeGreaterThan(100, "the indicators with both routes are what this exists to check");
         disagreed.Should().BeEmpty("which route runs is not something a caller chooses; " + compared

@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentAssertions;
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Builder.Compute;
 using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 
@@ -59,6 +60,10 @@ public sealed class SingleOutputParityTests
             .Where(typeof(IIndicator).IsAssignableFrom)
             .OrderBy(t => t.Name, StringComparer.Ordinal))
         {
+            // A hand-written indicator (a convolution over a caller's kernel) has no v1 batch at all, so it is
+            // out of this comparison whatever its constructor asks for - the same outcome as when it is built.
+            if (!typeof(IBuiltInIndicator).IsAssignableFrom(type)) { continue; }
+
             var constructor = Constructor(type);
             if (constructor is null) { skipped.Add(type.Name); continue; }
 
@@ -83,6 +88,23 @@ public sealed class SingleOutputParityTests
             }
 
             if (!calculations.TryGetValue("Calculate" + builtIn.BatchName, out var method)) { continue; }
+
+            // An option the batch takes under another name, or in another form (a length the batch reads as
+            // alpha), reaches it the way the builder passes it: through the arm's declared argument mapping.
+            // Without this the two sides could not be configured alike and the indicator went unverified.
+            if (BuilderArmTargets.Targets.TryGetValue(builtIn.CreateOptions().GetType(), out var target))
+            {
+                foreach (var argument in target.Arguments)
+                {
+                    var name = supplied.Keys.FirstOrDefault(key =>
+                        string.Equals(key, argument.Property, StringComparison.OrdinalIgnoreCase));
+                    if (name is null) { continue; }
+
+                    var value = supplied[name];
+                    supplied.Remove(name);
+                    supplied[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value);
+                }
+            }
 
             if (supplied.Count > 0
                 && supplied.Keys.Any(name => method.GetParameters().All(p => p.Name != name)))
@@ -142,13 +164,10 @@ public sealed class SingleOutputParityTests
         // A skipped indicator is compared against nothing, so the count of skips is itself a coverage
         // claim and is held here rather than left implicit.
         // An indicator that cannot be paired with its batch is compared against NOTHING, and it is absent
-        // rather than failing, so no count of what was compared reveals it. 43 are in that position today,
-        // all for the same reason: the indicator's only constructor requires a length, and its batch has no
-        // parameter named length (AveragePrice, TypicalPrice, Vwap, TrueRange, ZigZag and the like take none;
-        // EhlersCyberCycle takes alpha, the CMO averages take length1..3). Supplying it to one side only
-        // would configure the two differently and call the difference a defect. The bound is a ratchet -
-        // it may shrink, never grow.
-        skipped.Should().HaveCountLessThanOrEqualTo(43,
+        // rather than failing, so no count of what was compared reveals it. None is in that position: a
+        // required argument reaches the batch under its own name or through the arm's declared mapping,
+        // so a newcomer here is an indicator whose constructor asks for something its batch cannot take.
+        skipped.Should().BeEmpty(
             "an unpaired indicator is verified by nothing: " + string.Join(", ", skipped));
 
         appeared.Should().BeEmpty("these indicators stopped matching the series their batch stands for");
