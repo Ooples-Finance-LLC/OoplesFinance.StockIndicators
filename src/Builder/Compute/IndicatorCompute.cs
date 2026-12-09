@@ -152,12 +152,27 @@ internal static partial class IndicatorCompute
         // A typed arm is served only once BuilderArmTests has shown it computes its batch indicator. Every other
         // typed spec with a batch indicator is computed by that indicator; see BuilderArmBinding.
         var optionsType = spec.Options.GetType();
-        if (BuilderArmTargets.Targets.ContainsKey(optionsType) && !BuilderVerifiedArms.Arms.Contains(optionsType))
+        if (BuilderArmTargets.Targets.TryGetValue(optionsType, out var target))
         {
-            return BuilderArmBinding.TryCompute(data, spec, context);
+            if (!BuilderVerifiedArms.Arms.Contains(optionsType))
+            {
+                return BuilderArmBinding.TryCompute(data, spec, context);
+            }
+
+            // A spec bound to one line of its indicator - AlligatorJaw to "Jaws", StochasticD to "FastD" - has an
+            // arm that computes that line and nothing else, so it answered every other key the caller named with
+            // its own line. The batch call answers the key asked for, so a different key goes there.
+            if (target.OutputKey is not null && spec.OutputKey is not null
+                && !string.Equals(target.OutputKey, spec.OutputKey, StringComparison.Ordinal))
+            {
+                return BuilderArmBinding.TryCompute(data, spec, context);
+            }
         }
 
-        return ComputeArm(data, spec, context);
+        // A verified arm that has nothing for this spec - an average its exact window does not carry, say -
+        // leaves it to the batch call rather than serving nothing.
+        return ComputeArm(data, spec, context)
+            ?? (BuilderArmTargets.Targets.ContainsKey(optionsType) ? BuilderArmBinding.TryCompute(data, spec, context) : null);
     }
 
     /// <summary>
@@ -169,7 +184,29 @@ internal static partial class IndicatorCompute
         {
             // Multi-output indicators, dispatched on the key the caller named. A spec that names none wants the
             // indicator's own series, which is the first key each of these publishes.
-            VolumePositiveNegativeIndicatorSpecOptions => BuilderArmBinding.TryCompute(data, spec, context),
+            VolumePositiveNegativeIndicatorSpecOptions vpni => ComputeVolumePositiveNegativeFast(data, context, vpni.MaType, vpni.Length, vpni.SmoothLength, spec.OutputKey),
+            HerrickPayoffIndexSpecOptions hpi => ComputeHerrickPayoffIndexFast(data, context, hpi.PointValue, spec.OutputKey),
+            InterquartileRangeBandsSpecOptions iqr => ComputeInterquartileRangeBandsFast(data, context, iqr.Length, iqr.Mult, spec.OutputKey),
+            KaufmanAdaptiveBandsSpecOptions kab => ComputeKaufmanAdaptiveBandsFast(data, context, kab.Length, kab.StdDevFactor, spec.OutputKey),
+            KaufmanBinaryWaveSpecOptions kbw => ComputeKaufmanBinaryWaveFast(data, context, kbw.Length, kbw.FastSc, kbw.SlowSc, kbw.FilterPct, spec.OutputKey),
+            LinearChannelsSpecOptions lc => ComputeLinearChannelsFast(data, context, lc.Length, lc.Mult, spec.OutputKey),
+            LinearTrailingStopSpecOptions lts => ComputeLinearTrailingStopFast(data, context, lts.Length, lts.Mult, spec.OutputKey),
+            MeanAbsoluteDeviationBandsSpecOptions madb => ComputeMeanAbsoluteDeviationBandsFast(data, context, madb.Length, madb.StdDevFactor, madb.MaType, spec.OutputKey),
+            MeanAbsoluteErrorBandsSpecOptions maeb => ComputeMeanAbsoluteErrorBandsFast(data, context, maeb.Length, maeb.StdDevFactor, maeb.MaType, spec.OutputKey),
+            MovingAverageAdaptiveFilterSpecOptions maaf => ComputeMovingAverageAdaptiveFilterFast(data, context, maaf.Length, maaf.Filter, maaf.FastAlpha, maaf.SlowAlpha, spec.OutputKey),
+            MovingAverageDisplacedEnvelopeSpecOptions made => ComputeMovingAverageDisplacedEnvelopeFast(data, context, made.Length1, made.Length2, made.Pct, made.MaType, spec.OutputKey),
+            NaturalMarketSlopeSpecOptions nms => ComputeNaturalMarketSlopeFast(data, context, nms.Length, spec.OutputKey),
+            NickRypockTrailingReverseSpecOptions nrtr => ComputeNickRypockTrailingReverseFast(data, context, nrtr.Length, spec.OutputKey),
+            PercentageTrailingStopsSpecOptions pts => ComputePercentageTrailingStopsFast(data, context, pts.Length, pts.Pct, spec.OutputKey),
+            PeriodicChannelSpecOptions pc => ComputePeriodicChannelFast(data, context, pc.Length1, pc.Length2, spec.OutputKey),
+            PrimeNumberBandsSpecOptions pnb => ComputePrimeNumberBandsFast(data, context, pnb.Length, spec.OutputKey),
+            QmaSmaDifferenceSpecOptions qsd => ComputeQmaSmaDifferenceFast(data, context, qsd.Length, spec.OutputKey),
+            RangeBandsSpecOptions rb => ComputeRangeBandsFast(data, context, rb.Length, rb.StdDevFactor, rb.MaType, spec.OutputKey),
+            RangeIdentifierSpecOptions => ComputeRangeIdentifierFast(data, context, spec.OutputKey),
+            TimePriceIndicatorSpecOptions tpi => ComputeTimePriceIndicatorFast(data, context, tpi.Length, spec.OutputKey),
+            TrendForceHistogramSpecOptions tfh => ComputeTrendForceHistogramFast(data, context, tfh.Length, spec.OutputKey),
+            VanillaABCDPatternSpecOptions => ComputeVanillaAbcdPatternFast(data, context, spec.OutputKey),
+            ZweigMarketBreadthIndicatorSpecOptions zmb => ComputeZweigMarketBreadthFast(data, context, zmb.Length, zmb.MaType, spec.OutputKey),
             RetrospectiveCandlestickChartSpecOptions retrospective => ComputeRetrospectiveCandleFast(data, context, retrospective.Length),
             SimplePriceZoneSpecOptions simpleZone => ComputeSimplePriceZoneFast(data, context, simpleZone.Length),
             TechnicalRankSpecOptions rank => ComputeTechnicalRankFast(data,context,rank.Length1,rank.Length2,rank.Length3,rank.Length4,rank.Length5,rank.Length6,rank.Length7,rank.Length8,rank.Length9),
@@ -1932,6 +1969,10 @@ internal static partial class IndicatorCompute
                 => ComputeDiscreteFourierFast(data,context,dft.MinLength,dft.MaxLength,dft.Length),
             EhlersDiscreteFourierTransformSpectralEstimateSpecOptions spectrum when spec.OutputKey is null or "Edftse"
                 => ComputeDftSpectrumFast(data,context,spectrum.Length1,spectrum.Length2),
+            EhlersCombFilterSpectralEstimateSpecOptions comb when spec.OutputKey is null or "Ecfse"
+                => ComputeCombSpectrumFast(data,context,comb.Length1,comb.Length2,comb.Bw),
+            EhlersSpectrumDerivedFilterBankSpecOptions bank when spec.OutputKey is null or "Esdfb"
+                => ComputeSpectrumDerivedFilterBankFast(data,context,bank.MinLength,bank.MaxLength,bank.Length1,bank.Length2),
             EhlersDominantCycleTunedBypassFilterSpecOptions tuned when spec.OutputKey is null or "V1" or "V2"
                 => ComputeTunedBypassFast(data,context,tuned.MinLength,tuned.MaxLength,tuned.Length1,tuned.Length2,spec.OutputKey ?? "V2"),
             VervoortVolatilityBandsSpecOptions vvb => spec.OutputKey switch
@@ -16955,6 +16996,30 @@ internal static partial class IndicatorCompute
     {
         var result=DftSpectrumWindow.Calculate(data,upper,lower);var buffer=context.Rent(result.Values.Count);
         for(var i=0;i<result.Values.Count;i++)buffer.WritableSpan[i]=result.Values[i];return buffer;
+    }
+
+    /// <summary>
+    /// The Ehlers comb filter spectral estimate, through the same window the batch indicator runs.
+    /// </summary>
+    internal static ComputeBuffer ComputeCombSpectrumFast(StockData data,ComputeContext context,int upper,int lower,double bandwidth)
+    {
+        // The batch indicator refuses a non-finite bar in any series it is given, not only the one it reads.
+        foreach (var series in new[] { data.OpenPrices, data.HighPrices, data.LowPrices, data.ClosePrices, data.Volumes })
+            foreach (var value in series) StreamingInputValidation.Finite(value, nameof(data));
+        var input=data.ChainedSpanOrInput;
+        foreach (var value in input) StreamingInputValidation.Finite(value, nameof(data));
+        var window=new CombSpectrumWindow(upper,lower,bandwidth);var buffer=context.Rent(input.Length);var span=buffer.WritableSpan;
+        for(var i=0;i<input.Length;i++)span[i]=window.Next(input[i],true).Value;return buffer;
+    }
+
+    /// <summary>
+    /// The Ehlers spectrum derived filter bank, through the same engine the batch indicator runs.
+    /// </summary>
+    internal static ComputeBuffer ComputeSpectrumDerivedFilterBankFast(StockData data,ComputeContext context,int minimum,int maximum,int cutoff,int smoothing)
+    {
+        var input=data.ChainedSpanOrInput;var buffer=context.Rent(input.Length);var span=buffer.WritableSpan;
+        using var bank=new EhlersSpectrumDerivedFilterBankEngine(minimum,maximum,cutoff,smoothing);
+        for(var i=0;i<input.Length;i++)span[i]=bank.Next(input[i],true);return buffer;
     }
 
     internal static ComputeBuffer ComputeTunedBypassFast(StockData data,ComputeContext context,int minimum,int maximum,int cutoff,int median,string key)

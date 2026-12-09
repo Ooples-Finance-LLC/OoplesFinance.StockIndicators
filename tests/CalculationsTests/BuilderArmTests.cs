@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using FluentAssertions.Execution;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Compute;
@@ -160,7 +160,11 @@ public sealed class BuilderArmTests : GlobalTestData
                         arm = outputKey is null ? Array.Empty<double>() : null;
                     }
 
-                    if (arm is null || (outputKey is not null && primary is not null && Same(primary, arm)))
+                    // A named key whose arm repeats the primary series used to be skipped here as "nothing new". For a
+                    // served arm that is the trap itself: an arm answering a key it does not compute with the primary
+                    // would pass unseen. Only an unserved arm may be skipped, since its served path is the batch call.
+                    if (arm is null || (outputKey is not null && primary is not null && Same(primary, arm)
+                        && !BuilderVerifiedArms.Arms.Contains(type)))
                     {
                         continue;
                     }
