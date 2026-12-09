@@ -169,7 +169,10 @@ internal static partial class IndicatorCompute
             }
         }
 
-        return ComputeArm(data, spec, context);
+        // A verified arm that has nothing for this spec - an average its exact window does not carry, say -
+        // leaves it to the batch call rather than serving nothing.
+        return ComputeArm(data, spec, context)
+            ?? (BuilderArmTargets.Targets.ContainsKey(optionsType) ? BuilderArmBinding.TryCompute(data, spec, context) : null);
     }
 
     /// <summary>
@@ -181,7 +184,30 @@ internal static partial class IndicatorCompute
         {
             // Multi-output indicators, dispatched on the key the caller named. A spec that names none wants the
             // indicator's own series, which is the first key each of these publishes.
-            VolumePositiveNegativeIndicatorSpecOptions => BuilderArmBinding.TryCompute(data, spec, context),
+            VolumePositiveNegativeIndicatorSpecOptions vpni => ComputeVolumePositiveNegativeFast(data, context, vpni.MaType, vpni.Length, vpni.SmoothLength, spec.OutputKey),
+            HerrickPayoffIndexSpecOptions hpi => ComputeHerrickPayoffIndexFast(data, context, hpi.PointValue, spec.OutputKey),
+            InterquartileRangeBandsSpecOptions iqr => ComputeInterquartileRangeBandsFast(data, context, iqr.Length, iqr.Mult, spec.OutputKey),
+            KaufmanAdaptiveBandsSpecOptions kab => ComputeKaufmanAdaptiveBandsFast(data, context, kab.Length, kab.StdDevFactor, spec.OutputKey),
+            KaufmanBinaryWaveSpecOptions kbw => ComputeKaufmanBinaryWaveFast(data, context, kbw.Length, kbw.FastSc, kbw.SlowSc, kbw.FilterPct, spec.OutputKey),
+            LinearChannelsSpecOptions lc => ComputeLinearChannelsFast(data, context, lc.Length, lc.Mult, spec.OutputKey),
+            LinearTrailingStopSpecOptions lts => ComputeLinearTrailingStopFast(data, context, lts.Length, lts.Mult, spec.OutputKey),
+            MeanAbsoluteDeviationBandsSpecOptions madb => ComputeMeanAbsoluteDeviationBandsFast(data, context, madb.Length, madb.StdDevFactor, madb.MaType, spec.OutputKey),
+            MeanAbsoluteErrorBandsSpecOptions maeb => ComputeMeanAbsoluteErrorBandsFast(data, context, maeb.Length, maeb.StdDevFactor, maeb.MaType, spec.OutputKey),
+            MovingAverageAdaptiveFilterSpecOptions maaf => ComputeMovingAverageAdaptiveFilterFast(data, context, maaf.Length, maaf.Filter, maaf.FastAlpha, maaf.SlowAlpha, spec.OutputKey),
+            MovingAverageDisplacedEnvelopeSpecOptions made => ComputeMovingAverageDisplacedEnvelopeFast(data, context, made.Length1, made.Length2, made.Pct, made.MaType, spec.OutputKey),
+            NaturalMarketSlopeSpecOptions nms => ComputeNaturalMarketSlopeFast(data, context, nms.Length, spec.OutputKey),
+            NickRypockTrailingReverseSpecOptions nrtr => ComputeNickRypockTrailingReverseFast(data, context, nrtr.Length, spec.OutputKey),
+            OnBalanceVolumeDisparityIndicatorSpecOptions obvdi => ComputeOnBalanceVolumeDisparityFast(data, context, obvdi.MaType, obvdi.Length, obvdi.SignalLength, obvdi.Top, obvdi.Bottom, spec.OutputKey),
+            PercentageTrailingStopsSpecOptions pts => ComputePercentageTrailingStopsFast(data, context, pts.Length, pts.Pct, spec.OutputKey),
+            PeriodicChannelSpecOptions pc => ComputePeriodicChannelFast(data, context, pc.Length1, pc.Length2, spec.OutputKey),
+            PrimeNumberBandsSpecOptions pnb => ComputePrimeNumberBandsFast(data, context, pnb.Length, spec.OutputKey),
+            QmaSmaDifferenceSpecOptions qsd => ComputeQmaSmaDifferenceFast(data, context, qsd.Length, spec.OutputKey),
+            RangeBandsSpecOptions rb => ComputeRangeBandsFast(data, context, rb.Length, rb.StdDevFactor, rb.MaType, spec.OutputKey),
+            RangeIdentifierSpecOptions => ComputeRangeIdentifierFast(data, context, spec.OutputKey),
+            TimePriceIndicatorSpecOptions tpi => ComputeTimePriceIndicatorFast(data, context, tpi.Length, spec.OutputKey),
+            TrendForceHistogramSpecOptions tfh => ComputeTrendForceHistogramFast(data, context, tfh.Length, spec.OutputKey),
+            VanillaABCDPatternSpecOptions => ComputeVanillaAbcdPatternFast(data, context, spec.OutputKey),
+            ZweigMarketBreadthIndicatorSpecOptions zmb => ComputeZweigMarketBreadthFast(data, context, zmb.Length, zmb.MaType, spec.OutputKey),
             RetrospectiveCandlestickChartSpecOptions retrospective => ComputeRetrospectiveCandleFast(data, context, retrospective.Length),
             SimplePriceZoneSpecOptions simpleZone => ComputeSimplePriceZoneFast(data, context, simpleZone.Length),
             TechnicalRankSpecOptions rank => ComputeTechnicalRankFast(data,context,rank.Length1,rank.Length2,rank.Length3,rank.Length4,rank.Length5,rank.Length6,rank.Length7,rank.Length8,rank.Length9),
