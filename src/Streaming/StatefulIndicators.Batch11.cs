@@ -5,7 +5,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Elf")]
+[PrimaryOutput(IndicatorOutput.Elf)]
 public sealed class EhlersLaguerreFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly LaguerreFilterWindow _window;
@@ -21,7 +21,7 @@ public sealed class EhlersLaguerreFilterState : IStreamingIndicatorState, IDispo
     public void Dispose() { }
 }
 
-[PrimaryOutput("Eri")]
+[PrimaryOutput(IndicatorOutput.Eri)]
 public sealed class EhlersReflexIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendflexWindow _window;
@@ -37,7 +37,7 @@ public sealed class EhlersReflexIndicatorState : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Eiftrsi")]
+[PrimaryOutput(IndicatorOutput.Eiftrsi)]
 public sealed class EhlersRelativeStrengthIndexInverseFisherTransformState : IStreamingIndicatorState, IDisposable
 {
     private readonly RsiState _rsi;
@@ -91,7 +91,7 @@ public sealed class EhlersRelativeStrengthIndexInverseFisherTransformState : ISt
     }
 }
 
-[PrimaryOutput("Ervi")]
+[PrimaryOutput(IndicatorOutput.Ervi)]
 public sealed class EhlersRelativeVigorIndexState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -108,7 +108,7 @@ public sealed class EhlersRelativeVigorIndexState : IStreamingIndicatorState, ID
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rpi")]
+[PrimaryOutput(IndicatorOutput.Rpi)]
 public sealed class EhlersRestoringPullIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersSpectrumDerivedFilterBankEngine _sdfb;
@@ -164,7 +164,7 @@ public sealed class EhlersRestoringPullIndicatorState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Erema")]
+[PrimaryOutput(IndicatorOutput.Erema)]
 public sealed class EhlersReverseExponentialMovingAverageIndicatorV1State : IStreamingIndicatorState
 {
     private readonly ReverseEmaEngine _engine;
@@ -201,7 +201,7 @@ public sealed class EhlersReverseExponentialMovingAverageIndicatorV1State : IStr
     }
 }
 
-[PrimaryOutput("EremaCycle")]
+[PrimaryOutput(IndicatorOutput.EremaCycle)]
 public sealed class EhlersReverseExponentialMovingAverageIndicatorV2State : IStreamingIndicatorState
 {
     private readonly ReverseEmaEngine _trendEngine;
@@ -244,7 +244,7 @@ public sealed class EhlersReverseExponentialMovingAverageIndicatorV2State : IStr
     }
 }
 
-[PrimaryOutput("Errsi")]
+[PrimaryOutput(IndicatorOutput.Errsi)]
 public sealed class EhlersRocketRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly RocketRsiWindow _window;
@@ -260,7 +260,7 @@ public sealed class EhlersRocketRelativeStrengthIndexState : IStreamingIndicator
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Erfi")]
+[PrimaryOutput(IndicatorOutput.Erfi)]
 public sealed class EhlersRoofingFilterIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersRoofingFilterV2Kernel _window;
@@ -276,7 +276,7 @@ public sealed class EhlersRoofingFilterIndicatorState : IStreamingIndicatorState
     public void Dispose() { }
 }
 
-[PrimaryOutput("Erf")]
+[PrimaryOutput(IndicatorOutput.Erf)]
 public sealed class EhlersRoofingFilterV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersRoofingV1Window _window;
@@ -321,7 +321,7 @@ public sealed class EhlersRoofingFilterV1State : IStreamingIndicatorState, IDisp
     }
 }
 
-[PrimaryOutput("Esnr")]
+[PrimaryOutput(IndicatorOutput.Esnr)]
 public sealed class EhlersSignalToNoiseRatioV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly HilbertNoiseWindow _window;
@@ -336,7 +336,7 @@ public sealed class EhlersSignalToNoiseRatioV1State : IStreamingIndicatorState, 
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Esnr")]
+[PrimaryOutput(IndicatorOutput.Esnr)]
 public sealed class EhlersSignalToNoiseRatioV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly MamaNoiseWindow _window;
@@ -351,7 +351,7 @@ public sealed class EhlersSignalToNoiseRatioV2State : IStreamingIndicatorState, 
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Elrsi")]
+[PrimaryOutput(IndicatorOutput.Elrsi)]
 public sealed class EhlersLaguerreRelativeStrengthIndexState : IStreamingIndicatorState
 {
     private readonly LaguerreRsiWindow _window;
@@ -366,7 +366,7 @@ public sealed class EhlersLaguerreRelativeStrengthIndexState : IStreamingIndicat
     }
 }
 
-[PrimaryOutput("Elrsiwsa")]
+[PrimaryOutput(IndicatorOutput.Elrsiwsa)]
 public sealed class EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -384,7 +384,7 @@ public sealed class EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlphaSta
 
 }
 
-[PrimaryOutput("Eli")]
+[PrimaryOutput(IndicatorOutput.Eli)]
 public sealed class EhlersLeadingIndicatorState : IStreamingIndicatorState
 {
     private readonly LeadingWindow _window;
@@ -399,7 +399,7 @@ public sealed class EhlersLeadingIndicatorState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Emsi")]
+[PrimaryOutput(IndicatorOutput.Emsi)]
 public sealed class EhlersMarketStateIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersCorrelationAngleIndicatorState _angleState;
@@ -454,7 +454,7 @@ public sealed class EhlersMarketStateIndicatorState : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Maaf")]
+[PrimaryOutput(IndicatorOutput.Maaf)]
 public sealed class EhlersMedianAverageAdaptiveFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly MedianAdaptiveWindow _window;
@@ -468,7 +468,7 @@ public sealed class EhlersMedianAverageAdaptiveFilterState : IStreamingIndicator
     }
     public void Dispose() { }
 }
-[PrimaryOutput("Predict")]
+[PrimaryOutput(IndicatorOutput.Predict)]
 public sealed class EhlersMesaPredictIndicatorV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly MesaPredictionKernel _kernel;
@@ -488,7 +488,7 @@ public sealed class EhlersMesaPredictIndicatorV1State : IStreamingIndicatorState
     public void Dispose() => _kernel.Dispose();
 }
 
-[PrimaryOutput("Predict")]
+[PrimaryOutput(IndicatorOutput.Predict)]
 public sealed class EhlersMesaPredictIndicatorV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly MesaPredictV2Window? _safe;
@@ -649,7 +649,7 @@ public sealed class EhlersMesaPredictIndicatorV2State : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Emoef")]
+[PrimaryOutput(IndicatorOutput.Emoef)]
 public sealed class EhlersModifiedOptimumEllipticFilterState : IStreamingIndicatorState
 {
     private readonly EllipticWindow _window = new(true);
@@ -663,7 +663,7 @@ public sealed class EhlersModifiedOptimumEllipticFilterState : IStreamingIndicat
     }
 }
 
-[PrimaryOutput("Emrsi")]
+[PrimaryOutput(IndicatorOutput.Emrsi)]
 public sealed class EhlersModifiedRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly ModifiedRsiWindow _window;
@@ -678,7 +678,7 @@ public sealed class EhlersModifiedRelativeStrengthIndexState : IStreamingIndicat
     public void Dispose() { }
 }
 
-[PrimaryOutput("Emsi")]
+[PrimaryOutput(IndicatorOutput.Emsi)]
 public sealed class EhlersModifiedStochasticIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RoofingStochasticWindow _window;
@@ -693,7 +693,7 @@ public sealed class EhlersModifiedStochasticIndicatorState : IStreamingIndicator
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Emad")]
+[PrimaryOutput(IndicatorOutput.Emad)]
 public sealed class EhlersMovingAverageDifferenceIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly AverageGapWindow _window;
@@ -706,7 +706,7 @@ public sealed class EhlersMovingAverageDifferenceIndicatorState : IStreamingIndi
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("Enet")]
+[PrimaryOutput(IndicatorOutput.Enet)]
 public sealed class EhlersNoiseEliminationTechnologyState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -774,7 +774,7 @@ public sealed class EhlersNoiseEliminationTechnologyState : IStreamingIndicatorS
     }
 }
 
-[PrimaryOutput("Emoef")]
+[PrimaryOutput(IndicatorOutput.Emoef)]
 public sealed class EhlersOptimumEllipticFilterState : IStreamingIndicatorState
 {
     private readonly EllipticWindow _window = new(false);
@@ -788,7 +788,7 @@ public sealed class EhlersOptimumEllipticFilterState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Epadc")]
+[PrimaryOutput(IndicatorOutput.Epadc)]
 public sealed class EhlersPhaseAccumulationDominantCycleState : IStreamingIndicatorState, IDisposable
 {
     private readonly HilbertCycleWindow _window;
@@ -803,7 +803,7 @@ public sealed class EhlersPhaseAccumulationDominantCycleState : IStreamingIndica
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Phase")]
+[PrimaryOutput(IndicatorOutput.Phase)]
 public sealed class EhlersPhaseCalculationState : IStreamingIndicatorState, IDisposable
 {
     private readonly FourierPhaseWindow _window;
@@ -818,7 +818,7 @@ public sealed class EhlersPhaseCalculationState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ermf")]
+[PrimaryOutput(IndicatorOutput.Ermf)]
 public sealed class EhlersRecursiveMedianFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly RecursiveMedianWindow _window;
@@ -834,7 +834,7 @@ public sealed class EhlersRecursiveMedianFilterState : IStreamingIndicatorState,
 }
 
 
-[PrimaryOutput("Ermo")]
+[PrimaryOutput(IndicatorOutput.Ermo)]
 public sealed class EhlersRecursiveMedianOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RecursiveMedianOscillatorWindow _window;
@@ -850,7 +850,7 @@ public sealed class EhlersRecursiveMedianOscillatorState : IStreamingIndicatorSt
 }
 
 
-[PrimaryOutput("Esci")]
+[PrimaryOutput(IndicatorOutput.Esci)]
 public sealed class EhlersSimpleClipIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersClipWindow _window;
@@ -867,7 +867,7 @@ public sealed class EhlersSimpleClipIndicatorState : IStreamingIndicatorState, I
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Esci")]
+[PrimaryOutput(IndicatorOutput.Esci)]
 public sealed class EhlersSimpleCycleIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly SimpleCycleIndicatorWindow _window; private readonly StreamingInputResolver _input = new(InputName.Close, null);
@@ -882,7 +882,7 @@ public sealed class EhlersSimpleCycleIndicatorState : IStreamingIndicatorState, 
     public void Dispose() { }
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class EhlersSimpleDecyclerState : IStreamingIndicatorState, IDisposable
 {
     private readonly SimpleDecyclerWindow _window;
@@ -898,7 +898,7 @@ public sealed class EhlersSimpleDecyclerState : IStreamingIndicatorState, IDispo
     public void Dispose() { }
 }
 
-[PrimaryOutput("Esdi")]
+[PrimaryOutput(IndicatorOutput.Esdi)]
 public sealed class EhlersSimpleDerivIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersDerivWindow _window;
@@ -915,7 +915,7 @@ public sealed class EhlersSimpleDerivIndicatorState : IStreamingIndicatorState, 
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Etwi")]
+[PrimaryOutput(IndicatorOutput.Etwi)]
 public sealed class EhlersSimpleWindowIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersSimpleWindow _window;
@@ -932,7 +932,7 @@ public sealed class EhlersSimpleWindowIndicatorState : IStreamingIndicatorState,
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Sine")]
+[PrimaryOutput(IndicatorOutput.Sine)]
 public sealed class EhlersSineWaveIndicatorV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly MamaDerivedWindow _window = new(0);
@@ -947,7 +947,7 @@ public sealed class EhlersSineWaveIndicatorV1State : IStreamingIndicatorState, I
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Sine")]
+[PrimaryOutput(IndicatorOutput.Sine)]
 public sealed class EhlersSineWaveIndicatorV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly CyberSineWindow _window;
@@ -962,7 +962,7 @@ public sealed class EhlersSineWaveIndicatorV2State : IStreamingIndicatorState, I
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Esam")]
+[PrimaryOutput(IndicatorOutput.Esam)]
 public sealed class EhlersSmoothedAdaptiveMomentumIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly SmoothedAdaptiveMomentumWindow _window;
@@ -982,7 +982,7 @@ public sealed class EhlersSmoothedAdaptiveMomentumIndicatorState : IStreamingInd
     public void Dispose() => _fallback?.Dispose();
 }
 
-[PrimaryOutput("Erf")]
+[PrimaryOutput(IndicatorOutput.Erf)]
 public sealed class EhlersSnakeUniversalTradingFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly UniversalTradingWindow _window;
@@ -997,7 +997,7 @@ public sealed class EhlersSnakeUniversalTradingFilterState : IStreamingIndicator
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Esri")]
+[PrimaryOutput(IndicatorOutput.Esri)]
 public sealed class EhlersSpearmanRankIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -1053,7 +1053,7 @@ public sealed class EhlersSpearmanRankIndicatorState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Esdfb")]
+[PrimaryOutput(IndicatorOutput.Esdfb)]
 public sealed class EhlersSpectrumDerivedFilterBankState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersSpectrumDerivedFilterBankEngine _engine;
@@ -1095,7 +1095,7 @@ public sealed class EhlersSpectrumDerivedFilterBankState : IStreamingIndicatorSt
     }
 }
 
-[PrimaryOutput("Esi")]
+[PrimaryOutput(IndicatorOutput.Esi)]
 public sealed class EhlersSquelchIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly SquelchWindow _window;
@@ -1110,7 +1110,7 @@ public sealed class EhlersSquelchIndicatorState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Escog")]
+[PrimaryOutput(IndicatorOutput.Escog)]
 public sealed class EhlersStochasticCenterOfGravityOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly StochasticGravityWindow _window;
@@ -1123,7 +1123,7 @@ public sealed class EhlersStochasticCenterOfGravityOscillatorState : IStreamingI
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("Ezmrf")]
+[PrimaryOutput(IndicatorOutput.Ezmrf)]
 public sealed class EhlersZeroMeanRoofingFilterState : IStreamingIndicatorState
 {
     private readonly HpLpRoofingWindow _window; private readonly StreamingInputResolver _input = new(InputName.Close, null);
@@ -1137,7 +1137,7 @@ public sealed class EhlersZeroMeanRoofingFilterState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Eti")]
+[PrimaryOutput(IndicatorOutput.Eti)]
 public sealed class EhlersTrendflexIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendflexWindow _window;
@@ -1153,7 +1153,7 @@ public sealed class EhlersTrendflexIndicatorState : IStreamingIndicatorState, ID
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Trend")]
+[PrimaryOutput(IndicatorOutput.Trend)]
 public sealed class EhlersTrendExtractionState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendExtractionWindow _window;
@@ -1168,7 +1168,7 @@ public sealed class EhlersTrendExtractionState : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Eutf")]
+[PrimaryOutput(IndicatorOutput.Eutf)]
 public sealed class EhlersUniversalTradingFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly UniversalTradingWindow _window;
@@ -1183,7 +1183,7 @@ public sealed class EhlersUniversalTradingFilterState : IStreamingIndicatorState
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Espf")]
+[PrimaryOutput(IndicatorOutput.Espf)]
 public sealed class EhlersSuperPassbandFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly SuperPassbandWindow _window;
@@ -1199,7 +1199,7 @@ public sealed class EhlersSuperPassbandFilterState : IStreamingIndicatorState, I
     public void Dispose() { }
 }
 
-[PrimaryOutput("Essf")]
+[PrimaryOutput(IndicatorOutput.Essf)]
 public sealed class EhlersSuperSmootherFilterState : IStreamingIndicatorState
 {
     private readonly EhlersSuperSmootherFilterEngine _engine;
@@ -1236,7 +1236,7 @@ public sealed class EhlersSuperSmootherFilterState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Etma")]
+[PrimaryOutput(IndicatorOutput.Etma)]
 public sealed class EhlersTriangleMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersTriangleMovingAverageSmoother _smoother;
@@ -1278,7 +1278,7 @@ public sealed class EhlersTriangleMovingAverageState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Etwi")]
+[PrimaryOutput(IndicatorOutput.Etwi)]
 public sealed class EhlersTriangleWindowIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly TriangleIndicatorWindow _window;
@@ -1295,7 +1295,7 @@ public sealed class EhlersTriangleWindowIndicatorState : IStreamingIndicatorStat
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Etbpf")]
+[PrimaryOutput(IndicatorOutput.Etbpf)]
 public sealed class EhlersTruncatedBandPassFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly TruncatedBandPassWindow _window;
@@ -1310,7 +1310,7 @@ public sealed class EhlersTruncatedBandPassFilterState : IStreamingIndicatorStat
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Euo")]
+[PrimaryOutput(IndicatorOutput.Euo)]
 public sealed class EhlersUniversalOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly UniversalOscillatorWindow _window;
@@ -1326,7 +1326,7 @@ public sealed class EhlersUniversalOscillatorState : IStreamingIndicatorState, I
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ezcdc")]
+[PrimaryOutput(IndicatorOutput.Ezcdc)]
 public sealed class EhlersZeroCrossingsDominantCycleState : IStreamingIndicatorState
 {
     private readonly ZeroCrossingCycleWindow _window;
@@ -1340,7 +1340,7 @@ public sealed class EhlersZeroCrossingsDominantCycleState : IStreamingIndicatorS
     }
 }
 
-[PrimaryOutput("Escc")]
+[PrimaryOutput(IndicatorOutput.Escc)]
 public sealed class EhlersStochasticCyberCycleState : IStreamingIndicatorState, IDisposable
 {
     private readonly StochasticCyberWindow _window;
@@ -1356,7 +1356,7 @@ public sealed class EhlersStochasticCyberCycleState : IStreamingIndicatorState, 
 }
 
 
-[PrimaryOutput("Es")]
+[PrimaryOutput(IndicatorOutput.Es)]
 public sealed class EhlersStochasticState : IStreamingIndicatorState, IDisposable
 {
     private readonly RoofingStochasticWindow _window;
@@ -1371,7 +1371,7 @@ public sealed class EhlersStochasticState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Etdld")]
+[PrimaryOutput(IndicatorOutput.Etdld)]
 public sealed class EhlersTripleDelayLineDetrenderState : IStreamingIndicatorState, IDisposable
 {
     private readonly TripleDelayWindow _window;
@@ -1387,7 +1387,7 @@ public sealed class EhlersTripleDelayLineDetrenderState : IStreamingIndicatorSta
 }
 
 
-[PrimaryOutput("Evidya")]
+[PrimaryOutput(IndicatorOutput.Evidya)]
 public sealed class EhlersVariableIndexDynamicAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersVidyaWindow? _wide;
@@ -1475,7 +1475,7 @@ public sealed class EhlersVariableIndexDynamicAverageState : IStreamingIndicator
     }
 }
 
-[PrimaryOutput("Ezlema")]
+[PrimaryOutput(IndicatorOutput.Ezlema)]
 public sealed class EhlersZeroLagExponentialMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly EhlersZeroLagWindow _window;
@@ -1491,7 +1491,7 @@ public sealed class EhlersZeroLagExponentialMovingAverageState : IStreamingIndic
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Voss")]
+[PrimaryOutput(IndicatorOutput.Voss)]
 public sealed class EhlersVossPredictiveFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly VossPredictiveWindow _window;
@@ -1506,7 +1506,7 @@ public sealed class EhlersVossPredictiveFilterState : IStreamingIndicatorState, 
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("SmaFilter")]
+[PrimaryOutput(IndicatorOutput.SmaFilter)]
 public sealed class EhlersSwissArmyKnifeIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly SwissArmyWindow _window;

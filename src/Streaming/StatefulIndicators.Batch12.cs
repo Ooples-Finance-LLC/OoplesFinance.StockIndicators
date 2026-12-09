@@ -5,7 +5,7 @@ using OoplesFinance.StockIndicators.Enums;
 using OoplesFinance.StockIndicators.Helpers;
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Evwma")]
+[PrimaryOutput(IndicatorOutput.Evwma)]
 public sealed class ElasticVolumeWeightedMovingAverageV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly ElasticVolumeAverageWindow _window;
@@ -21,7 +21,7 @@ public sealed class ElasticVolumeWeightedMovingAverageV1State : IStreamingIndica
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Evwma")]
+[PrimaryOutput(IndicatorOutput.Evwma)]
 public sealed class ElasticVolumeWeightedMovingAverageV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly ElasticVolumeWindow _window;
@@ -37,7 +37,7 @@ public sealed class ElasticVolumeWeightedMovingAverageV2State : IStreamingIndica
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Emt")]
+[PrimaryOutput(IndicatorOutput.Emt)]
 public sealed class ElderMarketThermometerState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -56,7 +56,7 @@ public sealed class ElderMarketThermometerState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Eszs")]
+[PrimaryOutput(IndicatorOutput.Eszs)]
 public sealed class ElderSafeZoneStopsState : IStreamingIndicatorState, IDisposable
 {
     private readonly ElderSafeZoneWindow _window;
@@ -71,7 +71,7 @@ public sealed class ElderSafeZoneStopsState : IStreamingIndicatorState, IDisposa
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ewo")]
+[PrimaryOutput(IndicatorOutput.Ewo)]
 public sealed class ElliottWaveOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _fastSmoother;
@@ -132,7 +132,7 @@ public sealed class ElliottWaveOscillatorState : IStreamingIndicatorState, IDisp
     }
 }
 
-[PrimaryOutput("Wa")]
+[PrimaryOutput(IndicatorOutput.Wa)]
 public sealed class EmaWaveIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly ResidualAverageWindow _a, _b, _c;
@@ -156,7 +156,7 @@ public sealed class EmaWaveIndicatorState : IStreamingIndicatorState, IDisposabl
     public void Dispose() { _a.Dispose(); _b.Dispose(); _c.Dispose(); }
 }
 
-[PrimaryOutput("Epma")]
+[PrimaryOutput(IndicatorOutput.Epma)]
 public sealed class EndPointMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly AffineAverageWindow _window;
@@ -183,7 +183,7 @@ public sealed class EndPointMovingAverageState : IStreamingIndicatorState, IDisp
     public void Dispose() { _window.Dispose(); }
 }
 
-[PrimaryOutput("Ei")]
+[PrimaryOutput(IndicatorOutput.Ei)]
 public sealed class EnhancedIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly EnhancedIndexWindow _window;
@@ -198,7 +198,7 @@ public sealed class EnhancedIndexState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ewr")]
+[PrimaryOutput(IndicatorOutput.Ewr)]
 public sealed class EnhancedWilliamsRState : IStreamingIndicatorState, IDisposable
 {
     private readonly EnhancedWilliamsWindow _window;
@@ -213,7 +213,7 @@ public sealed class EnhancedWilliamsRState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Eqma")]
+[PrimaryOutput(IndicatorOutput.Eqma)]
 public sealed class EquityMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly EquityWindow _window;
@@ -229,7 +229,7 @@ public sealed class EquityMovingAverageState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Eco")]
+[PrimaryOutput(IndicatorOutput.Eco)]
 public sealed class ErgodicCandlestickOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -246,7 +246,7 @@ public sealed class ErgodicCandlestickOscillatorState : IStreamingIndicatorState
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ecsi")]
+[PrimaryOutput(IndicatorOutput.Ecsi)]
 public sealed class ErgodicCommoditySelectionIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly ErgodicSelectionWindow _window;
@@ -261,7 +261,7 @@ public sealed class ErgodicCommoditySelectionIndexState : IStreamingIndicatorSta
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Emdi")]
+[PrimaryOutput(IndicatorOutput.Emdi)]
 public sealed class ErgodicMeanDeviationIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly ResidualAverageWindow? _exact;
@@ -290,7 +290,7 @@ public sealed class ErgodicMeanDeviationIndicatorState : IStreamingIndicatorStat
     public void Dispose() { _exact?.Dispose(); if (_fallback is not null) foreach (var stage in _fallback) stage.Dispose(); }
 }
 
-[PrimaryOutput("Macd")]
+[PrimaryOutput(IndicatorOutput.Macd)]
 public sealed class ErgodicMovingAverageConvergenceDivergenceState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _ema1;
@@ -352,7 +352,7 @@ public sealed class ErgodicMovingAverageConvergenceDivergenceState : IStreamingI
     }
 }
 
-[PrimaryOutput("Ppo")]
+[PrimaryOutput(IndicatorOutput.Ppo)]
 public sealed class ErgodicPercentagePriceOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _ema1;
@@ -414,7 +414,7 @@ public sealed class ErgodicPercentagePriceOscillatorState : IStreamingIndicatorS
     }
 }
 
-[PrimaryOutput("Etsi")]
+[PrimaryOutput(IndicatorOutput.Etsi)]
 public sealed class ErgodicTrueStrengthIndexV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly StrengthWindow? _strength;
@@ -517,7 +517,7 @@ public sealed class ErgodicTrueStrengthIndexV1State : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Etsi2")]
+[PrimaryOutput(IndicatorOutput.Etsi2)]
 public sealed class ErgodicTrueStrengthIndexV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly StrengthWindow? _strength1, _strength2;
@@ -659,7 +659,7 @@ public sealed class ErgodicTrueStrengthIndexV2State : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Frf")]
+[PrimaryOutput(IndicatorOutput.Frf)]
 public sealed class FallingRisingFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly FallingRisingWindow _window; private readonly StreamingInputResolver _input;
@@ -674,7 +674,7 @@ public sealed class FallingRisingFilterState : IStreamingIndicatorState, IDispos
     public void Dispose() { }
 }
 
-[PrimaryOutput("Fswma")]
+[PrimaryOutput(IndicatorOutput.Fswma)]
 public sealed class FareySequenceWeightedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly FareyWindowMean _mean;
@@ -716,7 +716,7 @@ public sealed class FareySequenceWeightedMovingAverageState : IStreamingIndicato
     }
 }
 
-[PrimaryOutput("Fsk")]
+[PrimaryOutput(IndicatorOutput.Fsk)]
 public sealed class FastandSlowKurtosisOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FastSlowKurtosisWindow _window;

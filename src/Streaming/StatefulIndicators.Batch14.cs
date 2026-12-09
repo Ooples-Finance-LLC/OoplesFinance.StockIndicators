@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Top")]
+[PrimaryOutput(IndicatorOutput.Top)]
 public sealed class GatorOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly AlligatorLineWindow _jaw, _teeth, _lips;
@@ -26,7 +26,7 @@ public sealed class GatorOscillatorState : IStreamingIndicatorState, IDisposable
     public void Dispose() { _jaw.Dispose(); _teeth.Dispose(); _lips.Dispose(); }
 }
 
-[PrimaryOutput("Gfe")]
+[PrimaryOutput(IndicatorOutput.Gfe)]
 public sealed class GeneralFilterEstimatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly GeneralFilterWindow _window; private readonly StreamingInputResolver _input = new(InputName.Close, null);
@@ -41,7 +41,7 @@ public sealed class GeneralFilterEstimatorState : IStreamingIndicatorState, IDis
     public void Dispose() { }
 }
 
-[PrimaryOutput("Gdema")]
+[PrimaryOutput(IndicatorOutput.Gdema)]
 public sealed class GeneralizedDoubleExponentialMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly GeneralizedDoubleWindow _window;
@@ -58,7 +58,7 @@ public sealed class GeneralizedDoubleExponentialMovingAverageState : IStreamingI
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("GOsc")]
+[PrimaryOutput(IndicatorOutput.GOsc)]
 public sealed class GOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -114,7 +114,7 @@ public void Dispose()
 }
 }
 
-[PrimaryOutput("Gtf")]
+[PrimaryOutput(IndicatorOutput.Gtf)]
 public sealed class GrandTrendForecastingState : IStreamingIndicatorState, IDisposable
 {
     private readonly GrandForecastWindow _window;
@@ -129,7 +129,7 @@ public sealed class GrandTrendForecastingState : IStreamingIndicatorState, IDisp
     public void Dispose() { }
 }
 
-[PrimaryOutput("Gla")]
+[PrimaryOutput(IndicatorOutput.Gla)]
 public sealed class GroverLlorensActivatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly GroverWindow? _wide;
@@ -205,7 +205,7 @@ public sealed class GroverLlorensActivatorState : IStreamingIndicatorState, IDis
     }
 }
 
-[PrimaryOutput("Glco")]
+[PrimaryOutput(IndicatorOutput.Glco)]
 public sealed class GroverLlorensCycleOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly GroverWindow? _wide;
@@ -288,7 +288,7 @@ public sealed class GroverLlorensCycleOscillatorState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Cbl")]
+[PrimaryOutput(IndicatorOutput.Cbl)]
 public sealed class GuppyCountBackLineState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -365,7 +365,7 @@ public sealed class GuppyCountBackLineState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("FastDistance")]
+[PrimaryOutput(IndicatorOutput.FastDistance)]
 public sealed class GuppyDistanceIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _ema1;
@@ -470,7 +470,7 @@ public sealed class GuppyDistanceIndicatorState : IStreamingIndicatorState, IDis
     }
 }
 
-[PrimaryOutput("SuperGmmaOsc")]
+[PrimaryOutput(IndicatorOutput.SuperGmmaOsc)]
 public sealed class GuppyMultipleMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _ema3;
@@ -671,7 +671,7 @@ public sealed class GuppyMultipleMovingAverageState : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Ht")]
+[PrimaryOutput(IndicatorOutput.Ht)]
 public sealed class HalfTrendState : IStreamingIndicatorState, IDisposable
 {
     private readonly HalfTrendWindow _window;
@@ -683,7 +683,7 @@ public sealed class HalfTrendState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Hf")]
+[PrimaryOutput(IndicatorOutput.Hf)]
 public sealed class HampelFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly HampelWindow _window;
@@ -698,7 +698,7 @@ public sealed class HampelFilterState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Up")]
+[PrimaryOutput(IndicatorOutput.Up)]
 public sealed class HawkeyeVolumeIndicatorState : IStreamingIndicatorState, ICustomInputConsumer
 {
     private readonly HawkeyeWindow _window;
@@ -716,7 +716,7 @@ public sealed class HawkeyeVolumeIndicatorState : IStreamingIndicatorState, ICus
     }
 }
 
-[PrimaryOutput("Hwma")]
+[PrimaryOutput(IndicatorOutput.Hwma)]
 public sealed class HendersonWeightedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly HendersonWindow _window;
@@ -732,7 +732,7 @@ public sealed class HendersonWeightedMovingAverageState : IStreamingIndicatorSta
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Hpi")]
+[PrimaryOutput(IndicatorOutput.Hpi)]
 public sealed class HerrickPayoffIndexState : IStreamingIndicatorState, ICustomInputConsumer
 {
     private readonly HerrickPayoffWindow _window;
@@ -749,7 +749,7 @@ public sealed class HerrickPayoffIndexState : IStreamingIndicatorState, ICustomI
     }
 }
 
-[PrimaryOutput("Zmbti")]
+[PrimaryOutput(IndicatorOutput.Zmbti)]
 public sealed class HighLowIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -834,7 +834,7 @@ public sealed class HighLowIndexState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class HirashimaSugitaRSState : IStreamingIndicatorState, IDisposable
 {
     private readonly HirashimaWindow? _wide;
@@ -930,7 +930,7 @@ public sealed class HirashimaSugitaRSState : IStreamingIndicatorState, IDisposab
     }
 }
 
-[PrimaryOutput("Hema")]
+[PrimaryOutput(IndicatorOutput.Hema)]
 public sealed class HoltExponentialMovingAverageState : IStreamingIndicatorState
 {
     private readonly HoltWindow _window;
@@ -945,7 +945,7 @@ public sealed class HoltExponentialMovingAverageState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("He")]
+[PrimaryOutput(IndicatorOutput.He)]
 public sealed class HullEstimateState : IStreamingIndicatorState, IDisposable
 {
     private readonly HullEstimateWindow _window;
@@ -961,7 +961,7 @@ public sealed class HullEstimateState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class HurstBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly HurstBandWindow _window;
@@ -976,7 +976,7 @@ public sealed class HurstBandsState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("FastMiddleBand")]
+[PrimaryOutput(IndicatorOutput.FastMiddleBand)]
 public sealed class HurstCycleChannelState : IStreamingIndicatorState, IDisposable
 {
     private readonly HurstCycleWindow _window;
@@ -991,7 +991,7 @@ public sealed class HurstCycleChannelState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Hcf")]
+[PrimaryOutput(IndicatorOutput.Hcf)]
 public sealed class HybridConvolutionFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -1056,7 +1056,7 @@ public sealed class HybridConvolutionFilterState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("TenkanSen")]
+[PrimaryOutput(IndicatorOutput.TenkanSen)]
 public sealed class IchimokuCloudState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _tenkanHigh;
@@ -1130,7 +1130,7 @@ public sealed class IchimokuCloudState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("IIRLse")]
+[PrimaryOutput(IndicatorOutput.IIRLse)]
 public sealed class IIRLeastSquaresEstimateState : IStreamingIndicatorState
 {
     private readonly IirLeastSquaresWindow _window;
@@ -1145,7 +1145,7 @@ public sealed class IIRLeastSquaresEstimateState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Macd")]
+[PrimaryOutput(IndicatorOutput.Macd)]
 public sealed class ImpulseMovingAverageConvergenceDivergenceState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly int _signalLength;

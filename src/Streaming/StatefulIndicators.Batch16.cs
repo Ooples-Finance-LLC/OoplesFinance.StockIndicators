@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Kalsma")]
+[PrimaryOutput(IndicatorOutput.Kalsma)]
 public sealed class KaufmanAdaptiveLeastSquaresMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _srcMa = null!;
@@ -87,7 +87,7 @@ public sealed class KaufmanAdaptiveLeastSquaresMovingAverageState : IStreamingIn
     }
 }
 
-[PrimaryOutput("Kama")]
+[PrimaryOutput(IndicatorOutput.Kama)]
 public sealed class KaufmanAdaptiveMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly RoundedKaufmanWindow _mean;
@@ -113,7 +113,7 @@ public sealed class KaufmanAdaptiveMovingAverageState : IStreamingIndicatorState
     public void Dispose() => _mean.Dispose();
 }
 
-[PrimaryOutput("Kbw")]
+[PrimaryOutput(IndicatorOutput.Kbw)]
 public sealed class KaufmanBinaryWaveState : IStreamingIndicatorState, IDisposable
 {
     private readonly CertifiedKaufmanBinaryWindow _window;
@@ -273,7 +273,7 @@ public sealed class KaufmanStressIndicatorState : IMultiSeriesIndicatorState, ID
     }
 }
 
-[PrimaryOutput("Krcc")]
+[PrimaryOutput(IndicatorOutput.Krcc)]
 public sealed class KendallRankCorrelationCoefficientState : IStreamingIndicatorState, IDisposable
 {
     private readonly KendallCorrelationWindow _window;
@@ -290,7 +290,7 @@ public sealed class KendallRankCorrelationCoefficientState : IStreamingIndicator
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class KirshenbaumBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly KirshenbaumWindow _window;
@@ -305,7 +305,7 @@ public sealed class KirshenbaumBandsState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Kvo")]
+[PrimaryOutput(IndicatorOutput.Kvo)]
 public sealed class KlingerVolumeOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -330,7 +330,7 @@ public sealed class KlingerVolumeOscillatorState : IStreamingIndicatorState, IDi
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Kst")]
+[PrimaryOutput(IndicatorOutput.Kst)]
 public sealed class KnowSureThingState : IStreamingIndicatorState, IDisposable
 {
     private readonly RocBankWindow? _wide;
@@ -437,7 +437,7 @@ public sealed class KnowSureThingState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Fk")]
+[PrimaryOutput(IndicatorOutput.Fk)]
 public sealed class KurtosisIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly KurtosisWindow _window;
@@ -450,7 +450,7 @@ public sealed class KurtosisIndicatorState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ki")]
+[PrimaryOutput(IndicatorOutput.Ki)]
 public sealed class KwanIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly KwanWindow _window;
@@ -467,7 +467,7 @@ public sealed class KwanIndicatorState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Aatr")]
+[PrimaryOutput(IndicatorOutput.Aatr)]
 public sealed class LBRPaintBarsState : IStreamingIndicatorState, IDisposable
 {
     private readonly LbrPaintWindow _window;
@@ -483,7 +483,7 @@ public sealed class LBRPaintBarsState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Lsma")]
+[PrimaryOutput(IndicatorOutput.Lsma)]
 public sealed class LeastSquaresMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly WmaState _wma;
@@ -531,7 +531,7 @@ public sealed class LeastSquaresMovingAverageState : IStreamingIndicatorState, I
     }
 }
 
-[PrimaryOutput("Lma")]
+[PrimaryOutput(IndicatorOutput.Lma)]
 public sealed class LeoMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly WmaState _wma;
@@ -579,7 +579,7 @@ public sealed class LeoMovingAverageState : IStreamingIndicatorState, IDisposabl
     }
 }
 
-[PrimaryOutput("Llsma")]
+[PrimaryOutput(IndicatorOutput.Llsma)]
 public sealed class LightLeastSquaresMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly LightLeastSquaresWindow _window;
@@ -595,7 +595,7 @@ public sealed class LightLeastSquaresMovingAverageState : IStreamingIndicatorSta
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("LindaMacd")]
+[PrimaryOutput(IndicatorOutput.LindaMacd)]
 public sealed class LindaRaschke3_10OscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _fastSmoother;
@@ -673,7 +673,7 @@ public sealed class LindaRaschke3_10OscillatorState : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("LinExt")]
+[PrimaryOutput(IndicatorOutput.LinExt)]
 public sealed class LinearExtrapolationState : IStreamingIndicatorState, IDisposable
 {
     private readonly LinearExtrapolationWindow _window;
@@ -689,7 +689,7 @@ public sealed class LinearExtrapolationState : IStreamingIndicatorState, IDispos
     public void Dispose() { }
 }
 
-[PrimaryOutput("Lqcdo")]
+[PrimaryOutput(IndicatorOutput.Lqcdo)]
 public sealed class LinearQuadraticConvergenceDivergenceOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly LinearQuadraticWindow? _wide;
@@ -754,7 +754,7 @@ public sealed class LinearQuadraticConvergenceDivergenceOscillatorState : IStrea
     }
 }
 
-[PrimaryOutput("LinReg")]
+[PrimaryOutput(IndicatorOutput.LinReg)]
 public sealed class LinearRegressionLineState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -783,7 +783,7 @@ public sealed class LinearRegressionLineState : IStreamingIndicatorState, IDispo
     public void Dispose() { _regression.Dispose(); _priceMean.Dispose(); _timeMean.Dispose(); }
 }
 
-[PrimaryOutput("Ts")]
+[PrimaryOutput(IndicatorOutput.Ts)]
 public sealed class LinearTrailingStopState : IStreamingIndicatorState
 {
     private readonly double _s;
@@ -856,7 +856,7 @@ public sealed class LinearTrailingStopState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Lwma")]
+[PrimaryOutput(IndicatorOutput.Lwma)]
 public sealed class LinearWeightedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly WmaState _wma;
@@ -897,7 +897,7 @@ public sealed class LinearWeightedMovingAverageState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Lrsi")]
+[PrimaryOutput(IndicatorOutput.Lrsi)]
 public sealed class LiquidRelativeStrengthIndexState : IStreamingIndicatorState
 {
     private readonly LiquidRsiWindow _window;
@@ -911,7 +911,7 @@ public sealed class LiquidRelativeStrengthIndexState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("LogCorr")]
+[PrimaryOutput(IndicatorOutput.LogCorr)]
 public sealed class LogisticCorrelationState : IStreamingIndicatorState, IDisposable
 {
     private readonly LogisticCorrelationWindow _window;
@@ -928,7 +928,7 @@ public sealed class LogisticCorrelationState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Macz")]
+[PrimaryOutput(IndicatorOutput.Macz)]
 public sealed class MacZIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly MacZWindow _window;
@@ -946,7 +946,7 @@ public sealed class MacZIndicatorState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Macz")]
+[PrimaryOutput(IndicatorOutput.Macz)]
 public sealed class MacZVwapIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly MacZVwapWindow _window;
@@ -964,7 +964,7 @@ public sealed class MacZVwapIndicatorState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Mdi")]
+[PrimaryOutput(IndicatorOutput.Mdi)]
 public sealed class MarketDirectionIndicatorState : IStreamingIndicatorState
 {
     private readonly MarketDirectionWindow _window;

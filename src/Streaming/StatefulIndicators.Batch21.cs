@@ -5,7 +5,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Rrsi")]
+[PrimaryOutput(IndicatorOutput.Rrsi)]
 public sealed class RapidRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly RapidGainLossWindow _window;
@@ -29,7 +29,7 @@ public sealed class RapidRelativeStrengthIndexState : IStreamingIndicatorState, 
     public void Dispose() { _window.Dispose(); _wideSignal?.Dispose(); _signal.Dispose(); }
 }
 
-[PrimaryOutput("Rochla")]
+[PrimaryOutput(IndicatorOutput.Rochla)]
 public sealed class RatioOCHLAveragerState : IStreamingIndicatorState
 {
     private readonly RatioOchlWindow _window=new();
@@ -43,7 +43,7 @@ public sealed class RatioOCHLAveragerState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Rsi")]
+[PrimaryOutput(IndicatorOutput.Rsi)]
 public sealed class ReallySimpleIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -62,7 +62,7 @@ public sealed class ReallySimpleIndicatorState : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rd")]
+[PrimaryOutput(IndicatorOutput.Rd)]
 public sealed class RecursiveDifferenciatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RecursiveDifferenciatorWindow _window;
@@ -79,7 +79,7 @@ public sealed class RecursiveDifferenciatorState : IStreamingIndicatorState, IDi
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rmta")]
+[PrimaryOutput(IndicatorOutput.Rmta)]
 public sealed class RecursiveMovingTrendAverageState : IStreamingIndicatorState
 {
     private readonly RecursiveTrendWindow _window;
@@ -94,7 +94,7 @@ public sealed class RecursiveMovingTrendAverageState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Rrsi")]
+[PrimaryOutput(IndicatorOutput.Rrsi)]
 public sealed class RecursiveRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly RecursiveRsiWindow _window;
@@ -111,7 +111,7 @@ public sealed class RecursiveRelativeStrengthIndexState : IStreamingIndicatorSta
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rsto")]
+[PrimaryOutput(IndicatorOutput.Rsto)]
 public sealed class RecursiveStochasticState : IStreamingIndicatorState, IDisposable
 {
     private readonly RecursiveStochasticWindow _window;
@@ -124,7 +124,7 @@ public sealed class RecursiveStochasticState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Rosc")]
+[PrimaryOutput(IndicatorOutput.Rosc)]
 public sealed class RegressionOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly ExactLinearFitWindow _linReg;
@@ -167,7 +167,7 @@ public sealed class RegressionOscillatorState : IStreamingIndicatorState, IDispo
     }
 }
 
-[PrimaryOutput("Rema")]
+[PrimaryOutput(IndicatorOutput.Rema)]
 public sealed class RegularizedExponentialMovingAverageState : IStreamingIndicatorState
 {
     private readonly RegularizedWindow _window;
@@ -182,7 +182,7 @@ public sealed class RegularizedExponentialMovingAverageState : IStreamingIndicat
     }
 }
 
-[PrimaryOutput("Rdos")]
+[PrimaryOutput(IndicatorOutput.Rdos)]
 public sealed class RelativeDifferenceOfSquaresOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowSum _aSum;
@@ -252,7 +252,7 @@ public sealed class RelativeDifferenceOfSquaresOscillatorState : IStreamingIndic
     }
 }
 
-[PrimaryOutput("Rmi")]
+[PrimaryOutput(IndicatorOutput.Rmi)]
 public sealed class RelativeMomentumIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly RelativeMomentumWindow? _wide;
@@ -475,7 +475,7 @@ public sealed class RelativeNormalizedVolatilityState : IMultiSeriesIndicatorSta
     }
 }
 
-[PrimaryOutput("Rss")]
+[PrimaryOutput(IndicatorOutput.Rss)]
 public sealed class RelativeSpreadStrengthState : IStreamingIndicatorState, IDisposable
 {
     private readonly RelativeSpreadKernel _kernel;
@@ -625,7 +625,7 @@ public sealed class RelativeStrength3DIndicatorState : IMultiSeriesIndicatorStat
     }
 }
 
-[PrimaryOutput("Rvi")]
+[PrimaryOutput(IndicatorOutput.Rvi)]
 public sealed class RelativeVigorIndexState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -642,7 +642,7 @@ public sealed class RelativeVigorIndexState : IStreamingIndicatorState, IDisposa
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rvi")]
+[PrimaryOutput(IndicatorOutput.Rvi)]
 public sealed class RelativeVolatilityIndexV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly RelativeVolatilityWindow _window;
@@ -659,7 +659,7 @@ public sealed class RelativeVolatilityIndexV1State : IStreamingIndicatorState, I
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rvi")]
+[PrimaryOutput(IndicatorOutput.Rvi)]
 public sealed class RelativeVolatilityIndexV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly RelativeVolatilityIndexV1State _rviHigh;
@@ -706,7 +706,7 @@ public sealed class RelativeVolatilityIndexV2State : IStreamingIndicatorState, I
     }
 }
 
-[PrimaryOutput("Rvi")]
+[PrimaryOutput(IndicatorOutput.Rvi)]
 public sealed class RelativeVolumeIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RelativeVolumeWindow _window;
@@ -723,7 +723,7 @@ public sealed class RelativeVolumeIndicatorState : IStreamingIndicatorState, IDi
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Repulse")]
+[PrimaryOutput(IndicatorOutput.Repulse)]
 public sealed class RepulseState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -742,7 +742,7 @@ public sealed class RepulseState : IStreamingIndicatorState, IDisposable, ICusto
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rma")]
+[PrimaryOutput(IndicatorOutput.Rma)]
 public sealed class RepulsionMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly RepulsionWindow _window;
@@ -758,7 +758,7 @@ public sealed class RepulsionMovingAverageState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Raf")]
+[PrimaryOutput(IndicatorOutput.Raf)]
 public sealed class RetentionAccelerationFilterState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => false;
@@ -775,7 +775,7 @@ public sealed class RetentionAccelerationFilterState : IStreamingIndicatorState,
     public void Dispose() => Reset();
 }
 
-[PrimaryOutput("Rcc")]
+[PrimaryOutput(IndicatorOutput.Rcc)]
 public sealed class RetrospectiveCandlestickChartState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -792,7 +792,7 @@ public sealed class RetrospectiveCandlestickChartState : IStreamingIndicatorStat
     public void Dispose()=>_window.Reset();
 }
 
-[PrimaryOutput("Rp")]
+[PrimaryOutput(IndicatorOutput.Rp)]
 public sealed class ReversalPointsState : IStreamingIndicatorState, IDisposable
 {
     private readonly ReversalPointsWindow _window;
@@ -809,7 +809,7 @@ public sealed class ReversalPointsState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Rersi")]
+[PrimaryOutput(IndicatorOutput.Rersi)]
 public sealed class ReverseEngineeringRelativeStrengthIndexState : IStreamingIndicatorState
 {
     private readonly ReverseRsiWindow _window;
@@ -823,7 +823,7 @@ public sealed class ReverseEngineeringRelativeStrengthIndexState : IStreamingInd
     }
 }
 
-[PrimaryOutput("Rmacd")]
+[PrimaryOutput(IndicatorOutput.Rmacd)]
 public sealed class ReverseMovingAverageConvergenceDivergenceState : IStreamingIndicatorState, IDisposable
 {
     private readonly double _fastAlpha;

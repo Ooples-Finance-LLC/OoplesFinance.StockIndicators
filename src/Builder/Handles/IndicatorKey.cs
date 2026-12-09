@@ -1,3 +1,6 @@
+using OoplesFinance.StockIndicators.Builder.Specs;
+using OoplesFinance.StockIndicators.Enums;
+
 namespace OoplesFinance.StockIndicators.Builder;
 
 /// <summary>
@@ -11,41 +14,51 @@ namespace OoplesFinance.StockIndicators.Builder;
 /// could not separate them would have the second quietly overwrite the first.
 /// </para>
 /// <para>
-/// It used to carry an <c>IndicatorOutput</c> slot for that. The slots were assigned positionally and ran out,
-/// so they could not name every output; the published key does. See issue #219.
+/// It used to carry a positional output slot for that, and then the published key as a string. The slots ran
+/// out, so they could not name every output (issue #219), and the string could name an output the indicator
+/// does not publish. It now carries an <see cref="IndicatorOutput"/>, and refuses one the indicator does not
+/// publish when the label is made.
 /// </para>
 /// </remarks>
 public readonly struct IndicatorKey : IEquatable<IndicatorKey>
 {
-    public IndicatorKey(IndicatorName name, string? outputKey = null)
+    /// <summary>Labels an indicator, or one of its published outputs.</summary>
+    /// <exception cref="ArgumentException">The indicator does not publish <paramref name="output"/>.</exception>
+    public IndicatorKey(IndicatorName name, IndicatorOutput? output = null)
     {
+        if (output is { } named)
+        {
+            IndicatorSpec.RequirePublished(name, named, nameof(output));
+        }
+
         Name = name;
-        OutputKey = outputKey;
+        Output = output;
     }
 
     public IndicatorName Name { get; }
 
     /// <summary>The published output this label stands for, or null for the indicator's own series.</summary>
-    public string? OutputKey { get; }
+    public IndicatorOutput? Output { get; }
 
-    public static IndicatorKey From(IndicatorName name, string? outputKey = null)
+    /// <inheritdoc cref="IndicatorKey(IndicatorName, IndicatorOutput?)"/>
+    public static IndicatorKey From(IndicatorName name, IndicatorOutput? output = null)
     {
-        return new IndicatorKey(name, outputKey);
+        return new IndicatorKey(name, output);
     }
 
     // Common built-in labels for convenience
     public static IndicatorKey Sma => new(IndicatorName.SimpleMovingAverage);
     public static IndicatorKey Rsi => new(IndicatorName.RelativeStrengthIndex);
-    public static IndicatorKey Macd => new(IndicatorName.MovingAverageConvergenceDivergence, "Macd");
-    public static IndicatorKey MacdSignal => new(IndicatorName.MovingAverageConvergenceDivergence, "Signal");
-    public static IndicatorKey MacdHistogram => new(IndicatorName.MovingAverageConvergenceDivergence, "Histogram");
-    public static IndicatorKey BollingerUpper => new(IndicatorName.BollingerBands, "UpperBand");
-    public static IndicatorKey BollingerMiddle => new(IndicatorName.BollingerBands, "MiddleBand");
-    public static IndicatorKey BollingerLower => new(IndicatorName.BollingerBands, "LowerBand");
+    public static IndicatorKey Macd => new(IndicatorName.MovingAverageConvergenceDivergence, IndicatorOutput.Macd);
+    public static IndicatorKey MacdSignal => new(IndicatorName.MovingAverageConvergenceDivergence, IndicatorOutput.Signal);
+    public static IndicatorKey MacdHistogram => new(IndicatorName.MovingAverageConvergenceDivergence, IndicatorOutput.Histogram);
+    public static IndicatorKey BollingerUpper => new(IndicatorName.BollingerBands, IndicatorOutput.UpperBand);
+    public static IndicatorKey BollingerMiddle => new(IndicatorName.BollingerBands, IndicatorOutput.MiddleBand);
+    public static IndicatorKey BollingerLower => new(IndicatorName.BollingerBands, IndicatorOutput.LowerBand);
 
     public bool Equals(IndicatorKey other)
     {
-        return Name == other.Name && string.Equals(OutputKey, other.OutputKey, StringComparison.Ordinal);
+        return Name == other.Name && Output == other.Output;
     }
 
     public override bool Equals(object? obj)
@@ -59,14 +72,14 @@ public readonly struct IndicatorKey : IEquatable<IndicatorKey>
         {
             var hash = 17;
             hash = (hash * 31) + (int)Name;
-            hash = (hash * 31) + (OutputKey is null ? 0 : StringComparer.Ordinal.GetHashCode(OutputKey));
+            hash = (hash * 31) + (Output is { } output ? (int)output + 1 : 0);
             return hash;
         }
     }
 
     public override string ToString()
     {
-        return OutputKey is null ? Name.ToString() : $"{Name}/{OutputKey}";
+        return Output is { } output ? $"{Name}/{output.ToKey()}" : Name.ToString();
     }
 
     public static bool operator ==(IndicatorKey left, IndicatorKey right)

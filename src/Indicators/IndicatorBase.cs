@@ -19,9 +19,9 @@ namespace OoplesFinance.StockIndicators.Indicators;
 /// Constructed only by <see cref="IndicatorBase"/> and <see cref="MultiOutputIndicatorBase"/>, so the only way a
 /// caller obtains one is through a typed member of the indicator that publishes it.
 /// </remarks>
-internal sealed class IndicatorOutput : IIndicatorOutput
+internal sealed class IndicatorOutputHandle : IIndicatorOutput
 {
-    internal IndicatorOutput(IIndicator indicator, int slot)
+    internal IndicatorOutputHandle(IIndicator indicator, int slot)
     {
         Indicator = indicator;
         Slot = slot;
@@ -49,7 +49,7 @@ internal interface IBuiltInIndicator
     IndicatorName BatchName { get; }
 
     /// <summary>The single output this stands for, when it stands for one of several.</summary>
-    string? BatchOutputKey { get; }
+    IndicatorOutput? BatchOutput { get; }
 
     /// <summary>Builds the options the compute layer dispatches on.</summary>
     IIndicatorSpecOptions CreateOptions();
@@ -76,7 +76,7 @@ public abstract class IndicatorBase : IIndicator
     {
         // A single-output indicator is its own output. That is what lets run[rsi] work without naming one,
         // and it is why "no primary declared" is not a mistake this shape can make.
-        _outputs = [new IndicatorOutput(this, 0)];
+        _outputs = [new IndicatorOutputHandle(this, 0)];
     }
 
     /// <inheritdoc/>
@@ -182,7 +182,7 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
         _outputs = new IIndicatorOutput[outputCount];
         for (var i = 0; i < outputCount; i++)
         {
-            _outputs[i] = new IndicatorOutput(this, i);
+            _outputs[i] = new IndicatorOutputHandle(this, i);
         }
     }
 

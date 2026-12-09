@@ -35,7 +35,7 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
     private readonly IBarSource _source;
     private readonly IReadOnlyList<IIndicator> _ordered;
     private readonly Dictionary<IIndicator, object> _states;
-    private readonly Dictionary<IIndicator, IReadOnlyList<string>> _outputKeys;
+    private readonly Dictionary<IIndicator, IReadOnlyList<IndicatorOutput>> _outputKeys;
     private readonly Dictionary<IIndicatorOutput, List<double>> _series = [];
     private readonly Dictionary<IIndicator, double[]> _current;
     private Bar _latestBar;
@@ -53,7 +53,7 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
         IBarSource source,
         IReadOnlyList<IIndicator> ordered,
         Dictionary<IIndicator, object> states,
-        Dictionary<IIndicator, IReadOnlyList<string>> outputKeys,
+        Dictionary<IIndicator, IReadOnlyList<IndicatorOutput>> outputKeys,
         IReadOnlyList<IIndicator> configured)
     {
         _source = source;
@@ -235,7 +235,7 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
                         {
                             for (var i = 0; i < slots.Length && i < keys.Count; i++)
                             {
-                                slots[i] = result.Outputs.TryGetValue(keys[i], out var value)
+                                slots[i] = result.Outputs.TryGetValue(keys[i].ToKey(), out var value)
                                     ? value
                                     : result.Value;
                             }

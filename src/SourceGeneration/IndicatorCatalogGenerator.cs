@@ -256,7 +256,7 @@ public class IndicatorCatalogGenerator : IIncrementalGenerator
                 // was exactly that: its Chikou span handle resolved to Senkou Span A. See issue #219.
                 foreach (var output in outputs)
                 {
-                    sb.AppendLine($"        var {output.ToLowerInvariant()} = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.{indicatorName}, opts, \"{output}\"), series, seriesKey, null);");
+                    sb.AppendLine($"        var {output.ToLowerInvariant()} = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.{indicatorName}, opts, IndicatorOutput.{IndicatorOutputMapGenerator.MemberName(output)}), series, seriesKey, null);");
                 }
 
                 var outputArgs = string.Join(", ", outputs.Select(o => o.ToLowerInvariant()));

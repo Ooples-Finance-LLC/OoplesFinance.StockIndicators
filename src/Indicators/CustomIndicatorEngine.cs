@@ -63,7 +63,7 @@ internal sealed class CustomIndicatorEngine
     // takes a component the evaluator has no handle for - is driven here instead, through the same
     // streaming state the live run drives it with. Component substitution needs no path of its own: a
     // component is another node in this graph, which is what the graph was for.
-    private readonly Func<IIndicator, (object? State, IReadOnlyList<string>? Keys)>? _createBuiltInState;
+    private readonly Func<IIndicator, (object? State, IReadOnlyList<IndicatorOutput>? Keys)>? _createBuiltInState;
 
     // Runs a built-in's own calculation with the one average it asks for answered by a caller's series,
     // and reports how many averages it asked for - one means the substitution was unambiguous.
@@ -110,7 +110,7 @@ internal sealed class CustomIndicatorEngine
     }
 
     internal CustomIndicatorEngine(IReadOnlyList<Bar> bars, Func<IIndicator, double[][]?> resolveBuiltIn,
-        Func<IIndicator, (object? State, IReadOnlyList<string>? Keys)>? createBuiltInState = null,
+        Func<IIndicator, (object? State, IReadOnlyList<IndicatorOutput>? Keys)>? createBuiltInState = null,
         Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
             (double[][]? Values, int Requests)>? computeWithAverage = null,
         bool finiteInputValidated = false)
@@ -186,7 +186,7 @@ internal sealed class CustomIndicatorEngine
         // component the options type cannot name supplies a composed state that reads that component, and
         // that is the whole answer; only one with nothing of its own falls through to the streaming state
         // the batch calculation is held to.
-        IReadOnlyList<string>? streamingKeys = null;
+        IReadOnlyList<IndicatorOutput>? streamingKeys = null;
         var state = indicator switch
         {
             IndicatorBase single => single.CreateState(),
@@ -298,7 +298,7 @@ internal sealed class CustomIndicatorEngine
                         {
                             for (var i = 0; i < outputCount && i < streamingKeys.Count; i++)
                             {
-                                results[i][bar] = streamed.Outputs.TryGetValue(streamingKeys[i], out var v)
+                                results[i][bar] = streamed.Outputs.TryGetValue(streamingKeys[i].ToKey(), out var v)
                                     ? v
                                     : streamed.Value;
                             }

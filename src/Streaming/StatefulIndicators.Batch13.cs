@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Fsrsi")]
+[PrimaryOutput(IndicatorOutput.Fsrsi)]
 public sealed class FastandSlowRelativeStrengthIndexOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FastSlowCompositeWindow _window;
@@ -18,7 +18,7 @@ public sealed class FastandSlowRelativeStrengthIndexOscillatorState : IStreaming
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Fsst")]
+[PrimaryOutput(IndicatorOutput.Fsst)]
 public sealed class FastandSlowStochasticOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FastSlowCompositeWindow _window;
@@ -30,7 +30,7 @@ public sealed class FastandSlowStochasticOscillatorState : IStreamingIndicatorSt
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Fsdo")]
+[PrimaryOutput(IndicatorOutput.Fsdo)]
 public sealed class FastSlowDegreeOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FastSlowDegreeWindow _window;
@@ -46,7 +46,7 @@ public sealed class FastSlowDegreeOscillatorState : IStreamingIndicatorState, ID
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Fgi")]
+[PrimaryOutput(IndicatorOutput.Fgi)]
 public sealed class FearAndGreedIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FearGreedWindow _window;
@@ -62,7 +62,7 @@ public sealed class FearAndGreedIndicatorState : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Pivot")]
+[PrimaryOutput(IndicatorOutput.Pivot)]
 public sealed class FibonacciPivotPointsState : IStreamingIndicatorState, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -86,7 +86,7 @@ public sealed class FibonacciPivotPointsState : IStreamingIndicatorState, ICusto
     }
 }
 
-[PrimaryOutput("UpperBand")]
+[PrimaryOutput(IndicatorOutput.UpperBand)]
 public sealed class FibonacciRetraceState : IStreamingIndicatorState, IDisposable
 {
     private readonly FibonacciRetraceWindow _window;
@@ -102,7 +102,7 @@ public sealed class FibonacciRetraceState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Fwma")]
+[PrimaryOutput(IndicatorOutput.Fwma)]
 public sealed class FibonacciWeightedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly FibonacciWindowMean _mean;
@@ -128,7 +128,7 @@ public sealed class FibonacciWeightedMovingAverageState : IStreamingIndicatorSta
     public void Dispose() => _mean.Dispose();
 }
 
-[PrimaryOutput("Fve")]
+[PrimaryOutput(IndicatorOutput.Fve)]
 public sealed class FiniteVolumeElementsState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -147,7 +147,7 @@ public sealed class FiniteVolumeElementsState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Fo")]
+[PrimaryOutput(IndicatorOutput.Fo)]
 public sealed class FireflyOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FireflyWindow _window;
@@ -163,7 +163,7 @@ public sealed class FireflyOscillatorState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Flsma")]
+[PrimaryOutput(IndicatorOutput.Flsma)]
 public sealed class FisherLeastSquaresMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly FisherLeastSquaresWindow _window;
@@ -178,7 +178,7 @@ public sealed class FisherLeastSquaresMovingAverageState : IStreamingIndicatorSt
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ftso")]
+[PrimaryOutput(IndicatorOutput.Ftso)]
 public sealed class FisherTransformStochasticOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly FisherStochasticWindow _window;
@@ -194,7 +194,7 @@ public sealed class FisherTransformStochasticOscillatorState : IStreamingIndicat
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class FlaggingBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly FlaggingBandWindow _window;
@@ -209,7 +209,7 @@ public sealed class FlaggingBandsState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Pivot")]
+[PrimaryOutput(IndicatorOutput.Pivot)]
 public sealed class FloorPivotPointsState : IStreamingIndicatorState, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -235,7 +235,7 @@ public sealed class FloorPivotPointsState : IStreamingIndicatorState, ICustomInp
     }
 }
 
-[PrimaryOutput("Frsi")]
+[PrimaryOutput(IndicatorOutput.Frsi)]
 public sealed class FoldedRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -295,7 +295,7 @@ public sealed class FoldedRelativeStrengthIndexState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Fi")]
+[PrimaryOutput(IndicatorOutput.Fi)]
 public sealed class ForceIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly ForceWindow _window;
@@ -313,7 +313,7 @@ public sealed class ForceIndexState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Fo")]
+[PrimaryOutput(IndicatorOutput.Fo)]
 public sealed class ForecastOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly OneBarReturnWindow _window;
@@ -395,7 +395,7 @@ internal static class StreamingFractal
     }
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class FractalChaosBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly PooledRingBuffer<double> _highs;
@@ -459,7 +459,7 @@ public sealed class FractalChaosBandsState : IStreamingIndicatorState, IDisposab
     }
 }
 
-[PrimaryOutput("Fco")]
+[PrimaryOutput(IndicatorOutput.Fco)]
 public sealed class FractalChaosOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PooledRingBuffer<double> _highs;
@@ -526,7 +526,7 @@ public sealed class FractalChaosOscillatorState : IStreamingIndicatorState, IDis
     }
 }
 
-[PrimaryOutput("Fom")]
+[PrimaryOutput(IndicatorOutput.Fom)]
 public sealed class FreedomOfMovementState : IStreamingIndicatorState, IDisposable
 {
     private readonly FreedomWindow _window;
@@ -541,7 +541,7 @@ public sealed class FreedomOfMovementState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Close")]
+[PrimaryOutput(IndicatorOutput.Close)]
 public sealed class FunctionToCandlesState : IStreamingIndicatorState, IDisposable
 {
     private readonly FunctionCandleRsi[]? _wide;
@@ -605,7 +605,7 @@ public sealed class FunctionToCandlesState : IStreamingIndicatorState, IDisposab
     }
 }
 
-[PrimaryOutput("FXSniper")]
+[PrimaryOutput(IndicatorOutput.FXSniper)]
 public sealed class FXSniperIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly FxSniperWindow _window; private bool _readClose;
@@ -623,7 +623,7 @@ public sealed class FXSniperIndicatorState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Glma")]
+[PrimaryOutput(IndicatorOutput.Glma)]
 public sealed class GainLossMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly GainLossAverageWindow _window;
@@ -639,7 +639,7 @@ public sealed class GainLossMovingAverageState : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ghla")]
+[PrimaryOutput(IndicatorOutput.Ghla)]
 public sealed class GannHiLoActivatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _highMa;
@@ -707,7 +707,7 @@ public sealed class GannHiLoActivatorState : IStreamingIndicatorState, IDisposab
     }
 }
 
-[PrimaryOutput("Gso")]
+[PrimaryOutput(IndicatorOutput.Gso)]
 public sealed class GannSwingOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _highWindow;
@@ -781,7 +781,7 @@ public sealed class GannSwingOscillatorState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("Gto")]
+[PrimaryOutput(IndicatorOutput.Gto)]
 public sealed class GannTrendOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _highWindow;

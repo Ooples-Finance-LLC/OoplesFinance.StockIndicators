@@ -27,27 +27,47 @@ public sealed class IndicatorSpec
     }
 
     /// <summary>
-    /// Creates a specification that continues from a published output, named directly.
+    /// Creates a specification that continues from one of the indicator's published outputs.
     /// </summary>
     /// <remarks>
-    /// This used to sit beside a constructor taking one of six <c>IndicatorOutput</c> slots. The slots were
-    /// assigned positionally and ran out, so 14 indicators published keys no slot could address -
-    /// CamarillaPivotPoints publishes 17, of which 11 were unreachable - and the fill inverted band meanings
-    /// where it did reach, answering UpperBand with a lower channel. See issues #201 and #219.
+    /// This used to sit beside a constructor taking one of six positional output slots, and then took the
+    /// published key as a string. The slots ran out - CamarillaPivotPoints publishes 17 keys, of which 11
+    /// were unreachable - and the string could name anything, so a misspelt or foreign key compiled and
+    /// failed only once the series was computed. Each key is now an <see cref="IndicatorOutput"/> member, and
+    /// one the indicator does not publish is refused here, when the spec is made. See issues #201 and #219.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when options is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when the output key is blank.</exception>
-    public IndicatorSpec(IndicatorName name, IIndicatorSpecOptions options, string outputKey)
+    /// <exception cref="ArgumentException">Thrown when the indicator does not publish the output.</exception>
+    public IndicatorSpec(IndicatorName name, IIndicatorSpecOptions options, IndicatorOutput output)
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
-        if (string.IsNullOrWhiteSpace(outputKey))
-        {
-            throw new ArgumentException("An output key is required.", nameof(outputKey));
-        }
+        RequirePublished(name, output, nameof(output));
 
         Name = name;
         Options = options;
-        OutputKey = outputKey;
+        Output = output;
+    }
+
+    /// <summary>
+    /// Refuses an output the indicator does not publish, naming the ones it does.
+    /// </summary>
+    /// <remarks>
+    /// Answering such a request with the indicator's own series instead is the defect this guards: it is how
+    /// a request for a signal line came back as the line itself, with nothing to say anything was wrong.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when the indicator does not publish the output.</exception>
+    internal static void RequirePublished(IndicatorName name, IndicatorOutput output, string parameterName)
+    {
+        if (GeneratedIndicatorOutputs.Publishes(name, output))
+        {
+            return;
+        }
+
+        var published = GeneratedIndicatorOutputs.KeysFor(name);
+        throw new ArgumentException(
+            $"{name} does not publish an output named '{output}'. Available outputs: "
+            + (published.Count == 0 ? "none" : string.Join(", ", published)) + ".",
+            parameterName);
     }
 
     /// <summary>
@@ -64,10 +84,9 @@ public sealed class IndicatorSpec
     /// Gets the published output this spec continues from, or null for the indicator's own series.
     /// </summary>
     /// <remarks>
-    /// The resolver reads this key straight out of the indicator's published outputs. A key it does not
-    /// publish is refused rather than answered with a different series.
+    /// Always one the indicator publishes: the constructor refuses any other.
     /// </remarks>
-    public string? OutputKey { get; }
+    public IndicatorOutput? Output { get; }
 }
 
 /// <summary>
@@ -102,18 +121,18 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates a MACD specification.
     /// </summary>
-    public static IndicatorSpec Macd(int fastLength, int slowLength, int signalLength, string outputKey)
+    public static IndicatorSpec Macd(int fastLength, int slowLength, int signalLength, IndicatorOutput output)
     {
         return new IndicatorSpec(IndicatorName.MovingAverageConvergenceDivergence,
-            new MacdSpecOptions(fastLength, slowLength, signalLength), outputKey);
+            new MacdSpecOptions(fastLength, slowLength, signalLength), output);
     }
 
     /// <summary>
     /// Creates a Bollinger Bands specification.
     /// </summary>
-    public static IndicatorSpec BollingerBands(int length, double stdDevMult, string outputKey)
+    public static IndicatorSpec BollingerBands(int length, double stdDevMult, IndicatorOutput output)
     {
-        return new IndicatorSpec(IndicatorName.BollingerBands, new BollingerBandsSpecOptions(length, stdDevMult), outputKey);
+        return new IndicatorSpec(IndicatorName.BollingerBands, new BollingerBandsSpecOptions(length, stdDevMult), output);
     }
 
     /// <summary>
@@ -127,9 +146,9 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates a Stochastic specification.
     /// </summary>
-    public static IndicatorSpec Stochastic(int kLength, int dLength, string outputKey)
+    public static IndicatorSpec Stochastic(int kLength, int dLength, IndicatorOutput output)
     {
-        return new IndicatorSpec(IndicatorName.StochasticOscillator, new StochasticSpecOptions(kLength, dLength), outputKey);
+        return new IndicatorSpec(IndicatorName.StochasticOscillator, new StochasticSpecOptions(kLength, dLength), output);
     }
 
     /// <summary>
@@ -295,9 +314,9 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates an Aroon specification.
     /// </summary>
-    public static IndicatorSpec Aroon(int length, string outputKey)
+    public static IndicatorSpec Aroon(int length, IndicatorOutput output)
     {
-        return new IndicatorSpec(IndicatorName.AroonOscillator, new AroonSpecOptions(length), outputKey);
+        return new IndicatorSpec(IndicatorName.AroonOscillator, new AroonSpecOptions(length), output);
     }
 
     /// <summary>
@@ -367,9 +386,9 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates a generic indicator specification that continues from a named published output.
     /// </summary>
-    public static IndicatorSpec Create(IndicatorName name, IIndicatorSpecOptions options, string outputKey)
+    public static IndicatorSpec Create(IndicatorName name, IIndicatorSpecOptions options, IndicatorOutput output)
     {
-        return new IndicatorSpec(name, options, outputKey);
+        return new IndicatorSpec(name, options, output);
     }
 
     /// <summary>
