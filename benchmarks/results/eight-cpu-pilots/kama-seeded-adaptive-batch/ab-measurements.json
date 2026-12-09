@@ -1,0 +1,163 @@
+{
+ "baseline": "origin/master fe5bbe0c4",
+ "candidate": "perf/kama-seeded-adaptive-batch (port of 9e9fbb08c KAMA batch)",
+ "indicator": "SeededAdaptiveAverage(20,2,30,resetFlat:true) via StockIndicatorBuilder.BuildAsync",
+ "harness": "BenchmarkDotNet 0.15.8 InProcessEmit, warmup 5, iterations 15, min iteration 100 ms; KamaTimingHarness.cs.txt",
+ "protocol": "3 rounds interleaved master,branch per round on the same machine; median of per-round BDN means",
+ "machine": "32 logical CPUs; 4 testhost + 13 dotnet processes from other jobs running; CPU load 56-86% sampled after each run",
+ "cpu_load_samples_pct": [
+  86,
+  72,
+  80,
+  66,
+  80,
+  56
+ ],
+ "identity": "384/384 cases bit-identical (SHA-256 of all 4 published outputs): Exact+Fast x 6 shapes x 1k/8192/10k/100k x 8 parameter sets",
+ "results": {
+  "Exact/1000": {
+   "master_us": [
+    473.78,
+    465.81,
+    507.34
+   ],
+   "branch_us": [
+    462.35,
+    472.74,
+    496.18
+   ],
+   "master_median_us": 473.78,
+   "branch_median_us": 472.74,
+   "master_range_us": [
+    465.81,
+    507.34
+   ],
+   "branch_range_us": [
+    462.35,
+    496.18
+   ],
+   "median_speedup_pct": 0.2,
+   "ranges_overlap": true
+  },
+  "Fast/1000": {
+   "master_us": [
+    10.88,
+    10.86,
+    12.7
+   ],
+   "branch_us": [
+    11.33,
+    11.48,
+    12.09
+   ],
+   "master_median_us": 10.88,
+   "branch_median_us": 11.48,
+   "master_range_us": [
+    10.86,
+    12.7
+   ],
+   "branch_range_us": [
+    11.33,
+    12.09
+   ],
+   "median_speedup_pct": -5.5,
+   "ranges_overlap": true
+  },
+  "Exact/10000": {
+   "master_us": [
+    4709.25,
+    4774.7,
+    5223.63
+   ],
+   "branch_us": [
+    3775.85,
+    3834.24,
+    4103.14
+   ],
+   "master_median_us": 4774.7,
+   "branch_median_us": 3834.24,
+   "master_range_us": [
+    4709.25,
+    5223.63
+   ],
+   "branch_range_us": [
+    3775.85,
+    4103.14
+   ],
+   "median_speedup_pct": 19.7,
+   "ranges_overlap": false
+  },
+  "Fast/10000": {
+   "master_us": [
+    106.33,
+    97.72,
+    110.19
+   ],
+   "branch_us": [
+    100.02,
+    98.53,
+    107.66
+   ],
+   "master_median_us": 106.33,
+   "branch_median_us": 100.02,
+   "master_range_us": [
+    97.72,
+    110.19
+   ],
+   "branch_range_us": [
+    98.53,
+    107.66
+   ],
+   "median_speedup_pct": 5.9,
+   "ranges_overlap": true
+  },
+  "Exact/100000": {
+   "master_us": [
+    47732.11,
+    47109.2,
+    51367.38
+   ],
+   "branch_us": [
+    40588.46,
+    39649.74,
+    43304.47
+   ],
+   "master_median_us": 47732.11,
+   "branch_median_us": 40588.46,
+   "master_range_us": [
+    47109.2,
+    51367.38
+   ],
+   "branch_range_us": [
+    39649.74,
+    43304.47
+   ],
+   "median_speedup_pct": 15.0,
+   "ranges_overlap": false
+  },
+  "Fast/100000": {
+   "master_us": [
+    2067.27,
+    1844.61,
+    2051.69
+   ],
+   "branch_us": [
+    1933.59,
+    1853.25,
+    2058.23
+   ],
+   "master_median_us": 2051.69,
+   "branch_median_us": 1933.59,
+   "master_range_us": [
+    1844.61,
+    2067.27
+   ],
+   "branch_range_us": [
+    1853.25,
+    2058.23
+   ],
+   "median_speedup_pct": 5.8,
+   "ranges_overlap": true
+  }
+ }
+}

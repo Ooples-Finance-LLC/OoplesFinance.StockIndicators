@@ -1,0 +1,69 @@
+using System.Security.Cryptography;
+using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Indicators;
+
+ulong state = 0x9E3779B97F4A7C15UL;
+double Next() { state ^= state << 13; state ^= state >> 7; state ^= state << 17; return (state >> 11) * (1.0 / (1UL << 53)); }
+Bar[] Make(string kind, int n)
+{
+    var bars = new Bar[n]; double p = 100; var t = new DateTime(2000, 1, 1);
+    for (int i = 0; i < n; i++)
+    {
+        double r = Next();
+        p = kind switch
+        {
+            "walk" => p + (r - 0.5),
+            "cents" => Math.Round(p + (r - 0.5), 2),
+            "int" => Math.Max(1, Math.Round(p + (r - 0.5) * 4)),
+            "flat" => (i / 50) % 2 == 0 ? 42 : Math.Round(p + (r - 0.5), 2),
+            "huge" => Math.Round(1e15 + r * 1e15),
+            "tiny" => 1e-300 * (1 + r),
+            _ => throw new ArgumentException(kind)
+        };
+        bars[i] = new Bar(t.AddMinutes(i), p, p, p, p, 1000);
+    }
+    return bars;
+}
+var parms = new (string, Func<SeededAdaptiveAverage>)[]
+{
+    ("default", () => new SeededAdaptiveAverage()),
+    ("p20-quan", () => new SeededAdaptiveAverage(20, 2, 30, true, true, false)),
+    ("p20-skender", () => new SeededAdaptiveAverage(20, 2, 30, false, false, true)),
+    ("p5-f3-s15", () => new SeededAdaptiveAverage(5, 3, 15)),
+    ("p14-talib", () => new SeededAdaptiveAverage(14, 2, 30, false, false, false, true, 1)),
+    ("p50-f4-s60-startup", () => new SeededAdaptiveAverage(50, 4, 60, true)),
+    ("p2-f1-s1", () => new SeededAdaptiveAverage(2, 1, 1)),
+    ("p30-delay7", () => new SeededAdaptiveAverage(30, 2, 30, false, false, true, false, 7)),
+};
+int cases = 0;
+foreach (var numerics in new[] { IndicatorNumerics.Exact, IndicatorNumerics.Fast })
+foreach (var kind in new[] { "walk", "cents", "int", "flat", "huge", "tiny" })
+foreach (int n in new[] { 1000, 8192, 10000, 100000 })
+{
+    state = 0x9E3779B97F4A7C15UL ^ (ulong)(n * 31 + kind.Length);
+    var bars = Make(kind, n);
+    foreach (var (name, make) in parms)
+    {
+        var ind = make();
+        string line;
+        try
+        {
+            using var run = await new StockIndicatorBuilder().ConfigureNumerics(numerics)
+                .ConfigureSource(Bars.From(bars)).ConfigureIndicators(ind).BuildAsync();
+            using var sha = SHA256.Create();
+            var parts = new List<string>();
+            foreach (var o in ind.Outputs)
+            {
+                var span = run[o];
+                var buf = new byte[span.Length * 8];
+                for (int i = 0; i < span.Length; i++) BitConverter.TryWriteBytes(buf.AsSpan(i * 8), BitConverter.DoubleToInt64Bits(span[i]));
+                parts.Add(o.Slot + ":" + span.Length + ":" + Convert.ToHexString(SHA256.HashData(buf))[..16]);
+            }
+            line = string.Join(" ", parts);
+        }
+        catch (Exception e) { line = "EXC " + e.GetType().Name; }
+        Console.WriteLine($"{numerics} {kind} {n} {name} {line}");
+        cases++;
+    }
+}
+Console.Error.WriteLine("cases=" + cases);
