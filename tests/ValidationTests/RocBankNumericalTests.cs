@@ -51,7 +51,7 @@ public sealed class RocBankNumericalTests
     {
         var prices = Enumerable.Range(0, 600).Select(i => 10d + i % 37).ToArray();
         var bars = prices.Select((v, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v, v, v, 1)).ToArray();
-        var expected = BuiltInFormulaReferences.RocBankOutputs(bars, new SpecialK(14))["PringSpecialK"];
+        var expected = BuiltInFormulaReferences.RocBankOutputs(bars, new SpecialK())["PringSpecialK"];
         var actual = new double[prices.Length];
         OoplesFinance.StockIndicators.Core.OscillatorCore.SpecialK(prices, actual);
         Assert.Equal(expected, actual);

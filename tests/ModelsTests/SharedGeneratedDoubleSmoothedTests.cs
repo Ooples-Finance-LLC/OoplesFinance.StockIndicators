@@ -12,7 +12,7 @@ public sealed class SharedGeneratedDoubleSmoothedTests
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind == 0 ? new DoubleSmoothedMomenta(length)
-        : new DoubleSmoothedRelativeStrengthIndex(length);
+        : new DoubleSmoothedRelativeStrengthIndex();
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 2)
         from length in new[] { int.MinValue, 1, 2, 14, 65, 1024 } select new object[] { kind, length };
 
@@ -49,7 +49,7 @@ public sealed class SharedGeneratedDoubleSmoothedTests
     [Fact]
     public void PairedOutputsKeepPrimaryAndSignalOrder()
     {
-        var momenta = new DoubleSmoothedMomenta(); var strength = new DoubleSmoothedRelativeStrengthIndex(14);
+        var momenta = new DoubleSmoothedMomenta(); var strength = new DoubleSmoothedRelativeStrengthIndex();
         Assert.Equal(2, momenta.Outputs.Count); Assert.Equal(2, strength.Outputs.Count);
         Assert.Same(momenta.Outputs[0], momenta.Value); Assert.Same(momenta.Outputs[1], momenta.Signal);
         Assert.Same(strength.Outputs[0], strength.Value); Assert.Same(strength.Outputs[1], strength.Signal);
@@ -58,7 +58,7 @@ public sealed class SharedGeneratedDoubleSmoothedTests
     [Fact]
     public async Task StrengthAliasIgnoresObsoletePeriod()
     {
-        var first = new DoubleSmoothedRelativeStrengthIndex(int.MinValue); var second = new DoubleSmoothedRelativeStrengthIndex(int.MaxValue);
+        var first = new DoubleSmoothedRelativeStrengthIndex(); var second = new DoubleSmoothedRelativeStrengthIndex();
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(ToBars([1, 3, -2, 4, 0]))).ConfigureIndicators(first, second).BuildAsync();
         for (var i = 0; i < 2; i++) Bits(run[first.Outputs[i]].ToArray(), run[second.Outputs[i]].ToArray());
     }
@@ -80,7 +80,7 @@ public sealed class SharedGeneratedDoubleSmoothedTests
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        foreach (var root in new IIndicator[] { new DoubleSmoothedMomenta().Of(new Sma(2)), new DoubleSmoothedRelativeStrengthIndex(14).Of(new Sma(2)) })
+        foreach (var root in new IIndicator[] { new DoubleSmoothedMomenta().Of(new Sma(2)), new DoubleSmoothedRelativeStrengthIndex().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
         var repeated = Create(0, 3); IIndicator[] roots = [repeated, Create(1, 14), repeated];
         await Compare(roots, bars); bars[^1] = new(default, 1, 2, 0, 1, double.NaN); await Compare(roots, bars);

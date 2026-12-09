@@ -13,7 +13,7 @@ public class RemainingZigZagBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "ZigZag" => new ZigZag(14, 5),
+        "ZigZag" => new ZigZag(5),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

@@ -53,7 +53,7 @@ public sealed class VolumeNormalizationNumericalTests
             var core = new double[bars.Count];
             if (normalized) VolumeCore.NormalizedVolume(values, core, length); else VolumeCore.NetVolume(bars.Select(b => b.Close).ToArray(), values, core);
             Assert.Equal(expected, core);
-            IIndicator indicator = normalized ? new NormalizedVolume(length) : new NetVolume(length);
+            IIndicator indicator = normalized ? new NormalizedVolume(length) : new NetVolume();
             if (expected.Any(double.IsInfinity))
                 await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder()
                     .ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync());
@@ -89,7 +89,7 @@ public sealed class VolumeNormalizationNumericalTests
         var bars = new[] { 100d, 120, 110, 150 }.Select((v, i) =>
             new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v, v, v, Math.Pow(2, i))).ToArray();
         var source = new Sma(2);
-        var net = new NetVolume(14).Of(source);
+        var net = new NetVolume().Of(source);
         var normalized = new NormalizedVolume(3).Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators(source, net, normalized).BuildAsync();

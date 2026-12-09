@@ -13,7 +13,7 @@ public class RemainingTurboFollowupsBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "TurboTrigger" => new TurboTrigger(100, 1),
+        "TurboTrigger" => new TurboTrigger(100),
         "TurboStochasticsFast" => new TurboStochasticsFast(100, 75, 2),
         "TurboStochasticsSlow" => new TurboStochasticsSlow(100, 75, 2),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")

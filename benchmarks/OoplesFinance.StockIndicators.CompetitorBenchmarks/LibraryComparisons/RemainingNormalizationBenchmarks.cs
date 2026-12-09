@@ -14,7 +14,7 @@ public class RemainingNormalizationBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "BayesianOscillator" => new BayesianOscillator(20),
         "AverageAbsoluteErrorNormalization" => new AverageAbsoluteErrorNormalization(20),
-        "BelkhayateTiming" => new BelkhayateTiming(20),
+        "BelkhayateTiming" => new BelkhayateTiming(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

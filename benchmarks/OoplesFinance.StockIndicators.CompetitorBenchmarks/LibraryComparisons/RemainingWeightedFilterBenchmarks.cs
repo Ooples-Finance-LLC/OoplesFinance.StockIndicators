@@ -15,8 +15,8 @@ public class RemainingWeightedFilterBenchmarks : RemainingIndicatorBenchmarkBase
 
     protected override IIndicator Create() => Operation switch
     {
-        "Spencer15PointMovingAverage" => new Spencer15PointMovingAverage(20),
-        "Spencer21PointMovingAverage" => new Spencer21PointMovingAverage(20),
+        "Spencer15PointMovingAverage" => new Spencer15PointMovingAverage(),
+        "Spencer21PointMovingAverage" => new Spencer21PointMovingAverage(),
         "DampedSineWaveWeightedFilter" => new DampedSineWaveWeightedFilter(20),
         "HendersonWeightedMovingAverage" => new HendersonWeightedMovingAverage(20),
         "RightSidedRickerMovingAverage" => new RightSidedRickerMovingAverage(20),

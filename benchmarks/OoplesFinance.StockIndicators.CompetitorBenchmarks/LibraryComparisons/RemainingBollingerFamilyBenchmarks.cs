@@ -18,7 +18,7 @@ public class RemainingBollingerFamilyBenchmarks : RemainingIndicatorBenchmarkBas
         "BollingerBands" => new BollingerBands(),
         "BollingerBandsWidth" => new BollingerBandsWidth(),
         "BollingerBandsPercentB" => new BollingerBandsPercentB(),
-        "NarrowSidewaysChannel" => new NarrowSidewaysChannel(14, 3),
+        "NarrowSidewaysChannel" => new NarrowSidewaysChannel(14),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

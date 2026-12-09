@@ -23,7 +23,7 @@ public sealed class DoubleSmoothingNumericalTests
             new[] { double.Epsilon, 0d, -double.Epsilon, 3 * double.Epsilon, 0, 0 },
             Enumerable.Repeat(double.MaxValue, 10).ToArray() })
         {
-            var bars = BarsOf(prices); IBuiltInIndicator indicator = new DoubleExponentialSmoothing(length);
+            var bars = BarsOf(prices); IBuiltInIndicator indicator = new DoubleExponentialSmoothing();
             var expected = BuiltInFormulaReferences.DoubleSmoothingOutputs(bars).Values.Single();
             var batch = Data(bars).CalculateDoubleExponentialSmoothing();
             Assert.Equal(expected, batch.CustomValuesList);

@@ -13,7 +13,7 @@ public sealed class SharedGeneratedRangeChannelTests
     private static IIndicator Create(int family, int period) => family switch
     {
         0 => new AverageTrueRangeChannel(period), 1 => new StollerAverageRangeChannels(period),
-        2 => new KeltnerChannelWidth(period, MovingAvgType.ExponentialMovingAverage), _ => throw new ArgumentOutOfRangeException(nameof(family))
+        2 => new KeltnerChannelWidth(period), _ => throw new ArgumentOutOfRangeException(nameof(family))
     };
 
     [Theory, MemberData(nameof(Cases))]
@@ -65,7 +65,7 @@ public sealed class SharedGeneratedRangeChannelTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new AverageTrueRangeChannel(3), new StollerAverageRangeChannels(3), new KeltnerChannelWidth(3, MovingAvgType.ExponentialMovingAverage), new Cci(3), new Wwma(3)];
+        IIndicator[] roots = [new AverageTrueRangeChannel(3), new StollerAverageRangeChannels(3), new KeltnerChannelWidth(3), new Cci(3), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);
@@ -140,7 +140,7 @@ public sealed class SharedGeneratedRangeChannelTests
     [InlineData(1)]
     public async Task WidthRetainsIgnoredAverageOption(int kind)
     {
-        var indicator = new KeltnerChannelWidth(3, (MovingAvgType)kind);
+        var indicator = new KeltnerChannelWidth(3);
         Assert.True(ValuesBarExecution.SupportsOwned([indicator]));
         await CompareValueOrError(indicator);
     }

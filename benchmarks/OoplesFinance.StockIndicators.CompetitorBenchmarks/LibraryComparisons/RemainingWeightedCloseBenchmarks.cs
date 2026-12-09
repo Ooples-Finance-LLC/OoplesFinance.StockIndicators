@@ -15,7 +15,7 @@ public class RemainingWeightedCloseBenchmarks : RemainingIndicatorBenchmarkBase
 
     protected override IIndicator Create() => Operation switch
     {
-        "WeightedClose" => new WeightedClose(14),
+        "WeightedClose" => new WeightedClose(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

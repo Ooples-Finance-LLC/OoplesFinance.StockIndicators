@@ -12,7 +12,7 @@ public class RemainingSupportResistanceBenchmarks : RemainingIndicatorBenchmarkB
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "SupportAndResistanceOscillator" => new SupportAndResistanceOscillator(14),
+        "SupportAndResistanceOscillator" => new SupportAndResistanceOscillator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

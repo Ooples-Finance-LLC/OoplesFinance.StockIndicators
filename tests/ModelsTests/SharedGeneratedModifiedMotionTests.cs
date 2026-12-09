@@ -11,7 +11,7 @@ public sealed class SharedGeneratedModifiedMotionTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind switch { 0 => new ModifiedGannHiloActivator(3, length), 1 => new MorphedSineWave(length), _ => new MoveTracker(length) };
+    private static IIndicator Create(int kind, int length) => kind switch { 0 => new ModifiedGannHiloActivator(length), 1 => new MorphedSineWave(length), _ => new MoveTracker() };
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1, 2 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -29,22 +29,22 @@ public sealed class SharedGeneratedModifiedMotionTests
     [Fact]
     public async Task ObsoleteGannLookbackKeepsValuesUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new ModifiedGannHiloActivator(p, 3)).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
+        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new ModifiedGannHiloActivator(3)).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray());
     }
     [Fact]
     public async Task ObsoleteTrackerLengthKeepsBothValuesUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new MoveTracker(p)).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
+        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new MoveTracker()).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) { Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray()); Bits(run[roots[0].Signal].ToArray(), run[root.Signal].ToArray()); }
     }
     [Fact]
     public async Task GannCustomAverageKeepsFallback()
-    { var root = new ModifiedGannHiloActivator(3, 2, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
+    { var root = new ModifiedGannHiloActivator(2, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
     [Fact]
     public async Task GannStartupAndDirectionKeepOriginalCandleHand()
     {
-        var root = new ModifiedGannHiloActivator(3, 2); Bar[] bars = [new(default, 1, 2, 0, 1, 1), new(default, 3, 4, 2, 3, 1), new(default, 2, 3, 1, 2, 1)]; await Compare([root], bars);
+        var root = new ModifiedGannHiloActivator(2); Bar[] bars = [new(default, 1, 2, 0, 1, 1), new(default, 3, 4, 2, 3, 1), new(default, 2, 3, 1, 2, 1)]; await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync(); Bits([0, 3, 4], run[root.Value].ToArray());
     }
     [Fact]
@@ -56,7 +56,7 @@ public sealed class SharedGeneratedModifiedMotionTests
     [Fact]
     public async Task TrackerHandKeepsTwoSubtractions()
     {
-        var root = new MoveTracker(14); var bars = ToBars([1, 3, 2, 2]); await Compare([root], bars);
+        var root = new MoveTracker(); var bars = ToBars([1, 3, 2, 2]); await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync(); Bits([0, 2, -1, 0], run[root.Value].ToArray()); Bits([0, 2, -3, 1], run[root.Signal].ToArray());
     }
     [Theory] [InlineData(1)] [InlineData(2)]
@@ -67,7 +67,7 @@ public sealed class SharedGeneratedModifiedMotionTests
     }
     [Fact]
     public void OutputOrderRemainsStable()
-    { Assert.Single(new ModifiedGannHiloActivator(3).Outputs); Assert.Single(new MorphedSineWave().Outputs); var root = new MoveTracker(14); Assert.Equal(new[] { root.Value, root.Signal }, root.Outputs); Assert.Same(root.Value, root.PrimaryOutput); }
+    { Assert.Single(new ModifiedGannHiloActivator().Outputs); Assert.Single(new MorphedSineWave().Outputs); var root = new MoveTracker(); Assert.Equal(new[] { root.Value, root.Signal }, root.Outputs); Assert.Same(root.Value, root.PrimaryOutput); }
     [Theory] [InlineData(0)] [InlineData(1)] [InlineData(2)]
     public async Task RollingAndPhaseBoundariesKeepLongHistory(int kind)
     { await Compare([Create(kind, 11)], ToBars(Enumerable.Range(0, 257).Select(i => 2 + Math.Sin(i * .7)).ToArray())); }

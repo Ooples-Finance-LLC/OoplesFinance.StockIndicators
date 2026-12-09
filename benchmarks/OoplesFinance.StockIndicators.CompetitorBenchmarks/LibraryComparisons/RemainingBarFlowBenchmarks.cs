@@ -17,7 +17,7 @@ public class RemainingBarFlowBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "Emv" => new Emv(20),
-        "Vwap" => new Vwap(20),
+        "Vwap" => new Vwap(),
         "AroonUp" => new AroonUp(20),
         "AroonDown" => new AroonDown(20),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")

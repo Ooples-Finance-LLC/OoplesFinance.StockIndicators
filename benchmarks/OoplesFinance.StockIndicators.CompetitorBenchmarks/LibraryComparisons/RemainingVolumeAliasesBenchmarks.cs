@@ -14,7 +14,7 @@ public class RemainingVolumeAliasesBenchmarks : RemainingIndicatorBenchmarkBase
     {
         "ElderForceIndex" => new ElderForceIndex(20),
         "MfiCore" => new MfiCore(20),
-        "WilliamsAD" => new WilliamsAD(20),
+        "WilliamsAD" => new WilliamsAD(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

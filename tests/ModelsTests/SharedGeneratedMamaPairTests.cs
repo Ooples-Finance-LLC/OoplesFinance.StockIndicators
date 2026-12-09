@@ -25,7 +25,7 @@ public sealed class SharedGeneratedMamaPairTests
     [Theory, MemberData(nameof(Cases))]
     public async Task LengthMetadataAndEveryOutputRetainBits(bool following, int length)
     {
-        IIndicator root = following ? new FollowingAdaptiveMovingAverage(length) : new EhlersMesaAdaptiveMovingAverage(length);
+        IIndicator root = following ? new FollowingAdaptiveMovingAverage() : new EhlersMesaAdaptiveMovingAverage();
         Assert.True(ValuesBarExecution.SupportsOwned([root]));
         foreach (var prices in Prices()) await Compare([root], ToBars(prices));
     }
@@ -36,7 +36,7 @@ public sealed class SharedGeneratedMamaPairTests
     [InlineData(.5, -double.MaxValue)] [InlineData(-double.MaxValue, double.MaxValue)]
     public async Task AllFiniteCoefficientPairsRetainValidationAndArithmetic(double fast, double slow)
     {
-        var root = new EhlersMesaAdaptiveMovingAverage(20, fast, slow); Assert.True(ValuesBarExecution.SupportsOwned([root]));
+        var root = new EhlersMesaAdaptiveMovingAverage(fast, slow); Assert.True(ValuesBarExecution.SupportsOwned([root]));
         await Compare([root], ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()));
     }
 
@@ -44,18 +44,18 @@ public sealed class SharedGeneratedMamaPairTests
     [InlineData(double.NaN)] [InlineData(double.NegativeInfinity)] [InlineData(double.PositiveInfinity)]
     public async Task NonfiniteCoefficientsKeepFallbackAndValidationPriority(double invalid)
     {
-        foreach (var root in new[] { new EhlersMesaAdaptiveMovingAverage(20, invalid, .05), new EhlersMesaAdaptiveMovingAverage(20, .5, invalid) })
+        foreach (var root in new[] { new EhlersMesaAdaptiveMovingAverage(invalid, .05), new EhlersMesaAdaptiveMovingAverage(.5, invalid) })
         {
             Assert.False(ValuesBarExecution.SupportsOwned([root]));
             await Compare([root], []); await Compare([root], ToBars([1, 3, 2]));
-            await Compare([new FollowingAdaptiveMovingAverage(20), root], [new(default, 1, 2, 0, 1, double.NaN)]);
+            await Compare([new FollowingAdaptiveMovingAverage(), root], [new(default, 1, 2, 0, 1, double.NaN)]);
         }
     }
 
     [Fact]
     public async Task FamaSelectionAndMamaPrimarySlotKeepLengthIndependentValues()
     {
-        var following = new FollowingAdaptiveMovingAverage(2); var mama = new EhlersMesaAdaptiveMovingAverage(17);
+        var following = new FollowingAdaptiveMovingAverage(); var mama = new EhlersMesaAdaptiveMovingAverage();
         Assert.Same(mama.Outputs[0], mama.Fama); Assert.Same(mama.Outputs[1], mama.Value); Assert.Same(mama.Value, mama.PrimaryOutput);
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
         await Compare([following, mama], bars);
@@ -68,11 +68,11 @@ public sealed class SharedGeneratedMamaPairTests
     public async Task SourcesMixedRootsAndCancellationKeepTheirContracts()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        foreach (var selected in new IIndicator[] { new FollowingAdaptiveMovingAverage(20).Of(new Sma(2)),
-            new EhlersMesaAdaptiveMovingAverage(20).Of(new Sma(2)) })
+        foreach (var selected in new IIndicator[] { new FollowingAdaptiveMovingAverage().Of(new Sma(2)),
+            new EhlersMesaAdaptiveMovingAverage().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([selected])); await Compare([selected], bars); }
-        var repeated = new EhlersMesaAdaptiveMovingAverage(20);
-        IIndicator[] roots = [repeated, new FollowingAdaptiveMovingAverage(20), new EhlersAdaptiveRelativeStrengthIndexV1(), repeated];
+        var repeated = new EhlersMesaAdaptiveMovingAverage();
+        IIndicator[] roots = [repeated, new FollowingAdaptiveMovingAverage(), new EhlersAdaptiveRelativeStrengthIndexV1(), repeated];
         await Compare(roots, bars);
         bars[^1] = new(default, 1, 2, 0, 1, double.NaN); await Compare(roots, bars);
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots);

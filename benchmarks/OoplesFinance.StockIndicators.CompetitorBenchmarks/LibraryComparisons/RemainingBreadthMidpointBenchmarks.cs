@@ -12,7 +12,7 @@ public class RemainingBreadthMidpointBenchmarks : RemainingIndicatorBenchmarkBas
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "McClellanOscillator" => new McClellanOscillator(14),
+        "McClellanOscillator" => new McClellanOscillator(),
         "MidpointOscillator" => new MidpointOscillator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

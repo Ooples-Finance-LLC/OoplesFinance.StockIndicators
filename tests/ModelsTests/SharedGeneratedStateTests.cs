@@ -16,7 +16,7 @@ public sealed class SharedGeneratedStateTests
             double[] values = [-0d, 0d, double.Epsilon, -double.Epsilon, -8, 16, .25];
             var bars = Enumerable.Range(0, count).Select(i => new Bar(default, 0,
                 values[i % values.Length], values[(i + 2) % values.Length], values[(i + 3) % values.Length], 1)).ToArray();
-            var indicator = new TrueRange(1);
+            var indicator = new TrueRange();
             using var expected = await Builder(bars, indicator, IndicatorHistoryMode.Full).ConfigureBehavior(_ => { }).BuildAsync();
             foreach (int dop in new[] { 1, 2, 8 })
             foreach (var history in Enum.GetValues<IndicatorHistoryMode>())
@@ -46,7 +46,7 @@ public sealed class SharedGeneratedStateTests
             AiDotNet.Tensors.Helpers.CpuParallelSettings.MaxDegreeOfParallelism = 8;
             var bars = Enumerable.Repeat(new Bar(default, 0, 1, 0, .5, 1), 10000).ToArray();
             bars[0] = new Bar(default, 0, double.MaxValue, -double.MaxValue, 0, 1);
-            var indicator = new TrueRange(1);
+            var indicator = new TrueRange();
             foreach (bool invalid in new[] { false, true })
             {
                 if (invalid) bars[invalidIndex] = new Bar(default, 0, 1, 0, .5, double.NaN);
@@ -72,7 +72,7 @@ public sealed class SharedGeneratedStateTests
     {
         0 => new HighestHigh(period),
         1 => new LowestLow(period),
-        _ => new TrueRange(period)
+        _ => new TrueRange()
     };
 
     [Theory, MemberData(nameof(Configurations))]

@@ -458,6 +458,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
         }
 
+        // An options property marked [Obsolete("Has no effect ...")] is a parameter the batch calculation
+        // never reads. Offering it on the generated type forced every caller to pass a meaningless value,
+        // so it is left off the constructor and the options receive its default instead.
+        var inert = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var member in declaration.Members)
+        {
+            if (member is PropertyDeclarationSyntax property
+                && property.AttributeLists.SelectMany(list => list.Attributes).Any(attribute =>
+                    attribute.Name.ToString().EndsWith("Obsolete", StringComparison.Ordinal)
+                    && attribute.ArgumentList is not null
+                    && attribute.ArgumentList.ToString().Contains("Has no effect")))
+            {
+                inert.Add(property.Identifier.Text);
+            }
+        }
+
         var parameters = new List<ParameterReading>();
         if (widest is not null)
         {
@@ -471,7 +487,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 parameters.Add(new ParameterReading(
                     parameter.Type.ToString(),
                     parameter.Identifier.Text,
-                    parameter.Default?.Value.ToString()));
+                    parameter.Default?.Value.ToString(),
+                    inert.Contains(parameter.Identifier.Text)));
             }
         }
 
@@ -884,16 +901,18 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
 
             var signature = string.Join(", ", options.Parameters.Select((p, i) =>
-                asComponent[i]
+                p.Inert ? null
+                : asComponent[i]
                     ? "IMovingAverage? " + p.Name + " = null"
                     : p.Type + " " + p.Name + (resolved[i] is null ? string.Empty : " = " + resolved[i]))
+                .Where(text => text is not null)
                 .Concat(extraAverages.Select(a => "IMovingAverage? " + a + " = null")));
 
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
                 + (isMulti ? "\n        : base(" + outputKeys.Count + ")" : string.Empty));
             builder.AppendLine("    {");
-            foreach (var parameter in options.Parameters)
+            foreach (var parameter in options.Parameters.Where(p => !p.Inert))
             {
                 builder.AppendLine("        " + Capitalise(parameter.Name) + " = " + parameter.Name + ";");
             }
@@ -995,6 +1014,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             for (var i = 0; i < options.Parameters.Count; i++)
             {
                 var parameter = options.Parameters[i];
+                if (parameter.Inert)
+                {
+                    continue;
+                }
+
                 builder.AppendLine();
                 builder.AppendLine("    /// <summary>The " + Escape(parameter.Name) + ".</summary>");
                 builder.AppendLine("    public " + (asComponent[i] ? "IMovingAverage?" : parameter.Type)
@@ -1005,7 +1029,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             // signalLength in that order, so reading the first said 12 where the indicator needs 26 - an
             // understated warm-up publishes numbers before they mean anything.
             var lengthParameters = options.Parameters
-                .Where(p => p.Type == "int" && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
+                .Where(p => !p.Inert && p.Type == "int" && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
                 .ToList();
             var lengthParameter = lengthParameters.Count == 0 ? null : lengthParameters[0];
             if (lengthParameter is not null)
@@ -1045,7 +1069,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             builder.AppendLine("    string? IBuiltInIndicator.BatchOutputKey => "
                 + (target.OutputKey is null ? "null" : "\"" + target.OutputKey + "\"") + ";");
             builder.AppendLine();
-            var arguments = string.Join(", ", options.Parameters.Select((p, i) => asComponent[i]
+            var arguments = string.Join(", ", options.Parameters.Select((p, i) => p.Inert ? "default"
+                : asComponent[i]
                 ? Capitalise(p.Name) + " is IBuiltInMovingAverage __" + p.Name + " ? __" + p.Name
                     + ".AvgType : " + resolved[i]
                 : Capitalise(p.Name)));
@@ -1196,12 +1221,16 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
     private sealed class ParameterReading
     {
-        public ParameterReading(string type, string name, string? defaultValue)
+        public ParameterReading(string type, string name, string? defaultValue, bool inert = false)
         {
             Type = type;
             Name = name;
             Default = defaultValue;
+            Inert = inert;
         }
+
+        /// <summary>The options take it, but the calculation never reads it.</summary>
+        public bool Inert { get; }
 
         public string Type { get; }
 

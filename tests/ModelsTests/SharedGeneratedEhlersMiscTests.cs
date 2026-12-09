@@ -13,7 +13,7 @@ public sealed class SharedGeneratedEhlersMiscTests
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
-        0 => new SuperSmoother(length), 1 => new EhlersVariableIndexDynamicAverage(length),
+        0 => new SuperSmoother(length), 1 => new EhlersVariableIndexDynamicAverage(),
         2 => new EhlersSquelchIndicator(length, length, length), _ => new EhlersSwissArmyKnife(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 4)
         from length in new[] { int.MinValue, 1, 2, 20, 65, int.MaxValue } select new object[] { kind, length };
@@ -65,7 +65,7 @@ public sealed class SharedGeneratedEhlersMiscTests
     [Fact]
     public async Task VidyaObsoleteLengthKeepsFixedCalculationPeriods()
     {
-        var shortRoot = new EhlersVariableIndexDynamicAverage(1); var longRoot = new EhlersVariableIndexDynamicAverage(int.MaxValue);
+        var shortRoot = new EhlersVariableIndexDynamicAverage(); var longRoot = new EhlersVariableIndexDynamicAverage();
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
         await Compare([shortRoot, longRoot], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
@@ -76,8 +76,8 @@ public sealed class SharedGeneratedEhlersMiscTests
     public async Task VidyaExplicitAveragesRetainBothComponentPaths()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        foreach (var root in new IIndicator[] { new EhlersVariableIndexDynamicAverage(9, new Sma(3)),
-            new EhlersVariableIndexDynamicAverage(9, new Sma(3), new Wma(5)) })
+        foreach (var root in new IIndicator[] { new EhlersVariableIndexDynamicAverage(new Sma(3)),
+            new EhlersVariableIndexDynamicAverage(new Sma(3), new Wma(5)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
     }
 
@@ -92,7 +92,7 @@ public sealed class SharedGeneratedEhlersMiscTests
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        foreach (var root in new IIndicator[] { new SuperSmoother(10).Of(new Sma(2)), new EhlersVariableIndexDynamicAverage(9).Of(new Sma(2)),
+        foreach (var root in new IIndicator[] { new SuperSmoother(10).Of(new Sma(2)), new EhlersVariableIndexDynamicAverage().Of(new Sma(2)),
             new EhlersSquelchIndicator().Of(new Sma(2)), new EhlersSwissArmyKnife().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
         var repeated = Create(3, 20);

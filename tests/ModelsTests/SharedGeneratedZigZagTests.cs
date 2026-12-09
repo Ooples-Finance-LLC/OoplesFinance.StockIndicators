@@ -5,7 +5,7 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 
 public sealed class SharedGeneratedZigZagTests
 {
-    private static IndicatorBase Create(int operation, double length) => new ZigZag(14, length);
+    private static IndicatorBase Create(int operation, double length) => new ZigZag(length);
     public static IEnumerable<object[]> Cases => from operation in new[] { 0 } from length in new[] { 0d, double.Epsilon, 1, 5, 10, double.MaxValue } select new object[] { operation, length };
     [Theory, MemberData(nameof(Cases))]
     public async Task PeriodsKeepBitsErrorsAndOwnership(int operation, double length)
@@ -38,7 +38,7 @@ public sealed class SharedGeneratedZigZagTests
         {
             foreach (var prices in new double[][] { [10, 12, 11], [10, 12, 11, 14] })
             {
-                var root = new ZigZag(14, 10);
+                var root = new ZigZag(10);
                 var bars = prices.Select(p => new Bar(default, p, p, p, p, 1)).ToArray();
                 using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).ConfigureHistory(history).BuildAsync();
                 Bits(prices.Length == 3 ? [10, 12, 12] : [10, 34d / 3, 38d / 3, 14], run[root].ToArray());
@@ -49,14 +49,14 @@ public sealed class SharedGeneratedZigZagTests
     [Fact]
     public async Task MixedRootsPreserveIndependentRetrospectiveOutputs()
     {
-        await Compare([new ZigZag(int.MinValue, 0), new Sma(2), new ZigZag(int.MaxValue, 10)], BarsOf([10, 12, 14, 13, 10, 8, 9, 11]));
+        await Compare([new ZigZag(0), new Sma(2), new ZigZag(10)], BarsOf([10, 12, 14, 13, 10, 8, 9, 11]));
     }
     [Fact]
     public async Task InvalidDeviationKeepsLegacyErrors()
     {
         foreach (var deviation in new[] { -1d, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
         {
-            var root = new ZigZag(14, deviation); Assert.False(ValuesBarExecution.SupportsOwned([root]));
+            var root = new ZigZag(deviation); Assert.False(ValuesBarExecution.SupportsOwned([root]));
             await Compare([root], BarsOf([1, 2, 3]));
         }
     }

@@ -12,8 +12,8 @@ public class RemainingMamaPairBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "FollowingAdaptiveMovingAverage" => new FollowingAdaptiveMovingAverage(20),
-        "EhlersMesaAdaptiveMovingAverage" => new EhlersMesaAdaptiveMovingAverage(20),
+        "FollowingAdaptiveMovingAverage" => new FollowingAdaptiveMovingAverage(),
+        "EhlersMesaAdaptiveMovingAverage" => new EhlersMesaAdaptiveMovingAverage(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

@@ -19,7 +19,7 @@ public sealed class SharedGeneratedDeviationFamilyTests
     {
         0 => new EhlersDeviationScaledMovingAverage(length),
         1 => new EhlersFisherizedDeviationScaledOscillator(length),
-        _ => new EhlersDeviationScaledSuperSmoother(length, 2)
+        _ => new EhlersDeviationScaledSuperSmoother(length)
     };
 
     [Theory, MemberData(nameof(Cases))]
@@ -52,8 +52,8 @@ public sealed class SharedGeneratedDeviationFamilyTests
     {
         var bars = ToBars([.01, .02, -.03, .05, -.02, 0, .04]);
         foreach (var poles in new[] { int.MinValue, 0, 1, 2, 3, int.MaxValue })
-            await Compare([new EhlersDeviationScaledSuperSmoother(3, poles)], bars);
-        foreach (var root in new IIndicator[] { new EhlersDeviationScaledMovingAverage(3).Of(new Sma(2)), new EhlersFisherizedDeviationScaledOscillator(3).Of(new Sma(2)), new EhlersDeviationScaledSuperSmoother(3, 2).Of(new Sma(2)) })
+            await Compare([new EhlersDeviationScaledSuperSmoother(3)], bars);
+        foreach (var root in new IIndicator[] { new EhlersDeviationScaledMovingAverage(3).Of(new Sma(2)), new EhlersFisherizedDeviationScaledOscillator(3).Of(new Sma(2)), new EhlersDeviationScaledSuperSmoother(3).Of(new Sma(2)) })
         {
             Assert.False(ValuesBarExecution.SupportsOwned([root]));
             await Compare([root], bars);

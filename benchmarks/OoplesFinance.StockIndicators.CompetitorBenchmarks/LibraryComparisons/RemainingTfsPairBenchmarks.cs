@@ -13,7 +13,7 @@ public class RemainingTfsPairBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "TFSMboIndicator" => new TFSMboIndicator(),
-"TFSMboPercentagePriceOscillator" => new TFSMboPercentagePriceOscillator(25),
+"TFSMboPercentagePriceOscillator" => new TFSMboPercentagePriceOscillator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

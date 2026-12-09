@@ -12,9 +12,9 @@ public class RemainingBasicVolumeBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "NetVolume" => new NetVolume(14),
-        "Range" => new Indicators.Range(14),
-        "MarketFacilitationIndex" => new MarketFacilitationIndex(14),
+        "NetVolume" => new NetVolume(),
+        "Range" => new Indicators.Range(),
+        "MarketFacilitationIndex" => new MarketFacilitationIndex(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

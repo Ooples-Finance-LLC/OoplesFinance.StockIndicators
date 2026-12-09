@@ -13,7 +13,7 @@ public sealed class SharedGeneratedChandeCoreTests
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch
     {
-        0 => new ChandeCompositeMomentumIndex(length, length),
+        0 => new ChandeCompositeMomentumIndex(),
         1 => new ChandeForecastOscillator(length),
         _ => new ChandeKrollRSquaredIndex(length)
     };
@@ -35,7 +35,7 @@ public sealed class SharedGeneratedChandeCoreTests
     [Fact]
     public async Task CompositeIgnoresBothObsoletePeriods()
     {
-        var first = new ChandeCompositeMomentumIndex(int.MinValue, int.MaxValue); var second = new ChandeCompositeMomentumIndex();
+        var first = new ChandeCompositeMomentumIndex(); var second = new ChandeCompositeMomentumIndex();
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
         await Compare([first, second], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first, second).BuildAsync();

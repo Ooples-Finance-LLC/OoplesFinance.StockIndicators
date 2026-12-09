@@ -11,7 +11,7 @@ public sealed class SharedGeneratedIchimokuTests
         1 => new IchimokuKijunSen(length),
         2 => new IchimokuSenkouSpanA(length),
         3 => new IchimokuSenkouSpanB(length),
-        4 => new IchimokuChikouSpan(length),
+        4 => new IchimokuChikouSpan(),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1, 2, 3, 4 } from length in new[] { int.MinValue, 0, 1, 2, 14, 32 } select new object[] { kind, length };

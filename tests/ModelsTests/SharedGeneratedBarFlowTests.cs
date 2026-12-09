@@ -10,7 +10,7 @@ public sealed class SharedGeneratedBarFlowTests
         from period in new[] { -3, 1, 2, 3, 20, int.MaxValue }
         select new object[] { family, period };
 
-    private static IIndicator Create(int family, int period) => family switch { 0 => new Emv(period), 1 => new Vwap(period), 2 => new AroonUp(period), _ => new AroonDown(period) };
+    private static IIndicator Create(int family, int period) => family switch { 0 => new Emv(period), 1 => new Vwap(), 2 => new AroonUp(period), _ => new AroonDown(period) };
 
     [Theory, MemberData(nameof(Cases))]
     public async Task StagedRoundingOwnershipAndExceptionalValuesMatchLegacy(int family, int period)
@@ -60,7 +60,7 @@ public sealed class SharedGeneratedBarFlowTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new Emv(3), new Vwap(7), new AroonUp(5), new AroonDown(3), new Wwma(3)];
+        IIndicator[] roots = [new Emv(3), new Vwap(), new AroonUp(5), new AroonDown(3), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);

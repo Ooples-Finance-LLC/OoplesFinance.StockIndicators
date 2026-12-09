@@ -17,7 +17,7 @@ public sealed class SharedGeneratedSignalNoiseTests
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
         0 => new EhlersSignalToNoiseRatioV1(length),
-        1 => new EhlersSignalToNoiseRatioV2(length, MovingAvgType.ExponentialMovingAverage),
+        1 => new EhlersSignalToNoiseRatioV2(length),
         2 => new EhlersAlternateSignalToNoiseRatio(length), _ => new EhlersEnhancedSignalToNoiseRatio(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 4)
         from length in new[] { int.MinValue, 1, 2, 7, 48, int.MaxValue } select new object[] { kind, length };
@@ -39,7 +39,7 @@ public sealed class SharedGeneratedSignalNoiseTests
     [InlineData(MovingAvgType.WeightedMovingAverage)] [InlineData((MovingAvgType)int.MaxValue)]
     public async Task V2RetainsIgnoredAverageMetadata(MovingAvgType average)
     {
-        var root = new EhlersSignalToNoiseRatioV2(6, average); Assert.True(ValuesBarExecution.SupportsOwned([root]));
+        var root = new EhlersSignalToNoiseRatioV2(6); Assert.True(ValuesBarExecution.SupportsOwned([root]));
         foreach (var prices in Prices()) await Compare([root], ToBars(prices));
     }
 
@@ -67,7 +67,7 @@ public sealed class SharedGeneratedSignalNoiseTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
         foreach (var selected in new IIndicator[] { new EhlersSignalToNoiseRatioV1().Of(new Sma(2)),
-            new EhlersSignalToNoiseRatioV2(6, MovingAvgType.ExponentialMovingAverage).Of(new Sma(2)),
+            new EhlersSignalToNoiseRatioV2(6).Of(new Sma(2)),
             new EhlersAlternateSignalToNoiseRatio().Of(new Sma(2)), new EhlersEnhancedSignalToNoiseRatio().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([selected])); await Compare([selected], bars); }
         var repeated = Create(3, 6);

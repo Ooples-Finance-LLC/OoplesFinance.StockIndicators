@@ -10,7 +10,7 @@ public sealed class SharedGeneratedDecyclerTests
         from period in new[] { int.MinValue, -3, 1, 2, 3, 20, int.MaxValue }
         select new object[] { family, period };
 
-    private static IIndicator Create(int family, int period) => family switch { 0 => new EhlersDecycler(period), 1 => new EhlersHighPassFilterV1(period), 2 => new EhlersLeadingIndicator(period), _ => new EhlersSimpleDecycler(period) };
+    private static IIndicator Create(int family, int period) => family switch { 0 => new EhlersDecycler(period), 1 => new EhlersHighPassFilterV1(period), 2 => new EhlersLeadingIndicator(), _ => new EhlersSimpleDecycler(period) };
 
     [Theory, MemberData(nameof(Cases))]
     public async Task StagedRoundingOwnershipAndExceptionalValuesMatchLegacy(int family, int period)
@@ -60,7 +60,7 @@ public sealed class SharedGeneratedDecyclerTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new EhlersDecycler(2), new EhlersHighPassFilterV1(3), new EhlersLeadingIndicator(4), new EhlersSimpleDecycler(5), new Wwma(3)];
+        IIndicator[] roots = [new EhlersDecycler(2), new EhlersHighPassFilterV1(3), new EhlersLeadingIndicator(), new EhlersSimpleDecycler(5), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);

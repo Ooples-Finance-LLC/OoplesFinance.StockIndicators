@@ -23,7 +23,7 @@ public sealed class AlphaDecreasingNumericalTests
         foreach (var length in new[] { 1, 2, 3, 7 })
         {
             var bars = BarsOf(prices);
-            IBuiltInIndicator indicator = new AlphaDecreasingEma(length);
+            IBuiltInIndicator indicator = new AlphaDecreasingEma();
             var expected = BuiltInFormulaReferences.AlphaDecreasingOutput(bars);
             Assert.Equal(expected, Data(bars).CalculateAlphaDecreasingExponentialMovingAverage().CustomValuesList);
             var core = new double[bars.Length];

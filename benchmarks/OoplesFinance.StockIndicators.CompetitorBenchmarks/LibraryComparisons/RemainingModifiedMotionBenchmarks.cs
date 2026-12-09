@@ -12,9 +12,9 @@ public class RemainingModifiedMotionBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "ModifiedGannHiloActivator" => new ModifiedGannHiloActivator(3),
+        "ModifiedGannHiloActivator" => new ModifiedGannHiloActivator(),
 "MorphedSineWave" => new MorphedSineWave(),
-"MoveTracker" => new MoveTracker(14),
+"MoveTracker" => new MoveTracker(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

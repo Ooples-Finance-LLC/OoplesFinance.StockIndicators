@@ -83,10 +83,10 @@ public class SharedPriceProjectionBenchmarks
 
     private IIndicator Create() => Operation switch
     {
-        "AvgPrice" => new FullTypicalPrice(1),
-        "MedPrice" => new MedianPrice(1),
-        "TypPrice" => new TypicalPrice(1),
-        "WclPrice" => new WeightedClose(1),
+        "AvgPrice" => new FullTypicalPrice(),
+        "MedPrice" => new MedianPrice(),
+        "TypPrice" => new TypicalPrice(),
+        "WclPrice" => new WeightedClose(),
         "Bop" => new BalanceOfPower(1),
         _ => throw new InvalidOperationException("Unknown price projection.")
     };

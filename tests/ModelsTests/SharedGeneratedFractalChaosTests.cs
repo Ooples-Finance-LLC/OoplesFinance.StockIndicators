@@ -20,7 +20,7 @@ public sealed class SharedGeneratedFractalChaosTests
         {
             var bars = Enumerable.Range(0, count).Select(i => new Bar(default, -0d,
                 (i * 7 % 13) * scale, -(i * 11 % 13) * scale, -0d, i)).ToArray();
-            IIndicator[] roots = [new FractalChaosBands(), new FractalChaosOscillator(period)];
+            IIndicator[] roots = [new FractalChaosBands(), new FractalChaosOscillator()];
             Assert.True(ValuesBarExecution.SupportsOwned(roots));
             StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
                 .ConfigureIndicators([.. roots, roots[0]]).ConfigureHistory(history);
@@ -52,7 +52,7 @@ public sealed class SharedGeneratedFractalChaosTests
             var prices = new[] { 2d, 3, 5, 3, 2 };
             if (tiedNeighbor >= 0) prices[tiedNeighbor] = 5;
             var bars = prices.Select(v => new Bar(default, 0, v, -v, 0, 1)).ToArray();
-            var bands = new FractalChaosBands(); var oscillator = new FractalChaosOscillator(999);
+            var bands = new FractalChaosBands(); var oscillator = new FractalChaosOscillator();
             using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
                 .ConfigureIndicators(bands, oscillator).BuildAsync();
             var confirmed = tiedNeighbor < 0;
@@ -66,11 +66,11 @@ public sealed class SharedGeneratedFractalChaosTests
     [Fact]
     public async Task SourcesFallbackAndInvalidInputRetainErrorPriorityAndCancellation()
     {
-        foreach (IIndicator root in new IIndicator[] { new FractalChaosBands().Of(new Sma(2)), new FractalChaosOscillator(5).Of(new Sma(2)) })
+        foreach (IIndicator root in new IIndicator[] { new FractalChaosBands().Of(new Sma(2)), new FractalChaosOscillator().Of(new Sma(2)) })
             Assert.False(ValuesBarExecution.SupportsOwned([root]));
         var bars = new[] { new Bar(default, 0, 5, -5, 0, 1), new Bar(default, 0, 0, 0, 0, double.NaN) };
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
-            .ConfigureIndicators(new FractalChaosBands(), new FractalChaosOscillator(5));
+            .ConfigureIndicators(new FractalChaosBands(), new FractalChaosOscillator());
         var expected = await Record.ExceptionAsync(() => Builder().ConfigureBehavior(_ => { }).BuildAsync());
         var builder = Builder();
         var actual = await Record.ExceptionAsync(() => builder.BuildAsync());

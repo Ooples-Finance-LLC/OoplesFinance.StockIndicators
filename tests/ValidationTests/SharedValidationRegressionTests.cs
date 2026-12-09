@@ -110,7 +110,7 @@ public sealed class SharedValidationRegressionTests
             await CompareRoutes(new SentimentZoneOscillator(period), Stock(bars).CalculateSentimentZoneOscillator(fastLength: period),
                 new SentimentZoneOscillatorState(fastLength: period), bars);
         }
-        await CompareRoutes(new DemandIndex(1), Stock(gap).CalculateDemandIndex(), new DemandIndexState(), gap);
+        await CompareRoutes(new DemandIndex(), Stock(gap).CalculateDemandIndex(), new DemandIndexState(), gap);
     }
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class SharedValidationRegressionTests
                 new EhlersEnhancedSignalToNoiseRatioState(period), bars);
             await CompareRoutes(new EhlersSignalToNoiseRatioV1(period), Stock(bars).CalculateEhlersSignalToNoiseRatioV1(length: period),
                 new EhlersSignalToNoiseRatioV1State(length: period), bars);
-            await CompareRoutes(new EhlersSignalToNoiseRatioV2(period, MovingAvgType.ExponentialMovingAverage), Stock(bars).CalculateEhlersSignalToNoiseRatioV2(period),
+            await CompareRoutes(new EhlersSignalToNoiseRatioV2(period), Stock(bars).CalculateEhlersSignalToNoiseRatioV2(period),
                 new EhlersSignalToNoiseRatioV2State(period), bars);
         }
         await CompareRoutes(new EhlersInstantaneousTrendlineV1(), Stock(bars).CalculateEhlersInstantaneousTrendlineV1(),
@@ -387,7 +387,7 @@ public sealed class SharedValidationRegressionTests
         var bars = Market(180);
         foreach (var fast in new[] { .2, .5, .8 })
             foreach (var slow in new[] { .01, .05 })
-                await CompareRoutes(new EhlersMesaAdaptiveMovingAverage(20, fast, slow), Stock(bars).CalculateEhlersMotherOfAdaptiveMovingAverages(fast, slow),
+                await CompareRoutes(new EhlersMesaAdaptiveMovingAverage(fast, slow), Stock(bars).CalculateEhlersMotherOfAdaptiveMovingAverages(fast, slow),
                     new EhlersMotherOfAdaptiveMovingAveragesState(fast, slow), bars);
     }
 
@@ -627,7 +627,7 @@ public sealed class SharedValidationRegressionTests
         var bars = Market(240);
         foreach (var multiplier in new[] { 0d, 1, 2 })
         {
-            var indicator = new VervoortSmoothedOscillator(14, band, range, cascade, smooth, multiplier);
+            var indicator = new VervoortSmoothedOscillator(band, range, cascade, smooth, multiplier);
             var batch = Stock(bars).CalculateVervoortSmoothedOscillator(band, range, cascade, smooth, multiplier);
             await CompareRoutes(indicator, batch, new VervoortSmoothedOscillatorState(band, range, cascade, smooth, multiplier), bars);
             var rules = BuiltInFormulaReferences.For(indicator).ToArray();
@@ -715,7 +715,7 @@ public sealed class SharedValidationRegressionTests
     {
         foreach (var bars in new[] { Market(180), Market(180).Select(b => new Bar(b.Time, -b.Open, -b.Low, -b.High, -b.Close, b.Volume)).ToArray() })
         {
-            var indicator = new ZigZag(14, deviation);
+            var indicator = new ZigZag(deviation);
             var batch = Stock(bars).CalculateZigZag(deviation);
             using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
             var actual = run[indicator.Outputs[0]].ToArray();
@@ -731,7 +731,7 @@ public sealed class SharedValidationRegressionTests
         var bars = prices.Select((v, i) => new Bar(DateTime.UnixEpoch.AddDays(i), v, v, v, v, 1)).ToArray();
         var expected = new[] { 10d, 12, 14, 12, 10, 8, 9.5, 11 };
         Assert.Equal(expected, Stock(bars).CalculateZigZag(10).CustomValuesList);
-        var indicator = new ZigZag(14, 10);
+        var indicator = new ZigZag(10);
         Assert.Single(BuiltInFormulaReferences.For(indicator)).Check(new IndicatorValidationContext("zigzag-hand", bars, [expected], 0));
         var increasing = bars.Take(3).ToArray();
         Assert.Equal(new[] { 10d, 12, 14 }, Stock(increasing).CalculateZigZag(10).CustomValuesList);
@@ -863,7 +863,7 @@ public sealed class SharedValidationRegressionTests
         foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.ExponentialMovingAverage, MovingAvgType.WeightedMovingAverage })
         {
             IMovingAverage average = kind == MovingAvgType.SimpleMovingAverage ? new Sma() : kind == MovingAvgType.ExponentialMovingAverage ? new Ema() : new Wma();
-            var gann = new ModifiedGannHiloActivator(3, period, average);
+            var gann = new ModifiedGannHiloActivator(period, average);
             var gannBatch = Stock(bars).CalculateModifiedGannHiloActivator(kind, period);
             await CompareRoutes(gann, gannBatch, new ModifiedGannHiloActivatorState(kind, period), bars);
             Assert.Single(BuiltInFormulaReferences.For(gann)).Check(new IndicatorValidationContext("gann-envelope", bars, [gannBatch.CustomValuesList], 0));
@@ -1125,7 +1125,7 @@ public sealed class SharedValidationRegressionTests
         foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.ExponentialMovingAverage, MovingAvgType.WeightedMovingAverage })
         {
             IMovingAverage average = kind == MovingAvgType.SimpleMovingAverage ? new Sma() : kind == MovingAvgType.ExponentialMovingAverage ? new Ema() : new Wma();
-            await CompareRoutes(new PivotDetectorOscillator(200, average), Stock(bars).CalculatePivotDetectorOscillator(kind), new PivotDetectorOscillatorState(kind), bars);
+            await CompareRoutes(new PivotDetectorOscillator(average), Stock(bars).CalculatePivotDetectorOscillator(kind), new PivotDetectorOscillatorState(kind), bars);
             foreach (var period in new[] { 1, 2, 5, 50 })
                 await CompareRoutes(new TopsAndBottomsFinder(period, average), Stock(bars).CalculateTopsAndBottomsFinder(kind, period), new TopsAndBottomsFinderState(kind, period), bars);
         }
@@ -1383,7 +1383,7 @@ public sealed class SharedValidationRegressionTests
                 new TillsonIE2State(length: period), bars);
             await CompareRoutes(new TheRangeIndicator(period, 3), Stock(bars).CalculateTheRangeIndicator(length: period),
                 new TheRangeIndicatorState(length: period), bars);
-            await CompareRoutes(new TurboTrigger(period, 1), Stock(bars).CalculateTurboTrigger(length: period),
+            await CompareRoutes(new TurboTrigger(period), Stock(bars).CalculateTurboTrigger(length: period),
                 new TurboTriggerState(length: period), bars);
             await CompareRoutes(new TradingMadeMoreSimplerOscillator(period), Stock(bars).CalculateTradingMadeMoreSimplerOscillator(length1: period),
                 new TradingMadeMoreSimplerOscillatorState(length1: period), bars);
@@ -1401,7 +1401,7 @@ public sealed class SharedValidationRegressionTests
             await CompareRoutes(new TrendImpulseFilter(period, 3), Stock(bars).CalculateTrendImpulseFilter(length1: period, length2: 3),
                 new TrendImpulseFilterState(length1: period, length2: 3), bars);
         }
-        await CompareRoutes(new SettingLessTrendStepFiltering(1), Stock(bars).CalculateSettingLessTrendStepFiltering(),
+        await CompareRoutes(new SettingLessTrendStepFiltering(), Stock(bars).CalculateSettingLessTrendStepFiltering(),
             new SettingLessTrendStepFilteringState(), bars);
     }
 
@@ -1603,7 +1603,7 @@ public sealed class SharedValidationRegressionTests
         var bars = Market(160);
         foreach (var period in new[] { 1, 2, 20 })
         {
-            await CompareRoutes(new EhlersDeviationScaledSuperSmoother(period, 2),
+            await CompareRoutes(new EhlersDeviationScaledSuperSmoother(period),
                 Stock(bars).CalculateEhlersDeviationScaledSuperSmoother(length1: period),
                 new EhlersDeviationScaledSuperSmootherState(length1: period), bars);
             await CompareRoutes(new EhlersDeviationScaledMovingAverage(period),
@@ -1805,7 +1805,7 @@ public sealed class SharedValidationRegressionTests
     public async Task SupportUberAndKwanMatchAllRoutes()
     {
         var bars = Market(90);
-        await CompareRoutes(new SupportAndResistanceOscillator(1), Stock(bars).CalculateSupportAndResistanceOscillator(),
+        await CompareRoutes(new SupportAndResistanceOscillator(), Stock(bars).CalculateSupportAndResistanceOscillator(),
             new SupportAndResistanceOscillatorState(), bars);
         foreach (var period in new[] { 1, 2, 14 })
         {
@@ -1993,7 +1993,7 @@ public sealed class SharedValidationRegressionTests
         var bars = Market(100);
         foreach (var period in new[] { 1, 2, 5 })
         {
-            await CompareRoutes(new ValueChartIndicator(period, 8), Stock(bars).CalculateValueChartIndicator(length: period),
+            await CompareRoutes(new ValueChartIndicator(period), Stock(bars).CalculateValueChartIndicator(length: period),
                 new ValueChartIndicatorState(length: period), bars);
             await CompareRoutes(new WilsonRelativePriceChannel(period, 2), Stock(bars).CalculateWilsonRelativePriceChannel(length: period, smoothLength: 2),
                 new WilsonRelativePriceChannelState(length: period, smoothLength: 2), bars);
@@ -2471,7 +2471,7 @@ public sealed class SharedValidationRegressionTests
         var batch = Stock(bars).CalculateEhlersVariableIndexDynamicAverage();
         batch.CustomValuesList.Should().OnlyContain(v => v == price);
         using var state = new EhlersVariableIndexDynamicAverageState();
-        await CompareRoutes(new EhlersVariableIndexDynamicAverage(14), batch, state, bars);
+        await CompareRoutes(new EhlersVariableIndexDynamicAverage(), batch, state, bars);
     }
 
     [Fact]
@@ -2479,7 +2479,7 @@ public sealed class SharedValidationRegressionTests
     {
         var bars = Market(150);
         using var state = new EhlersVariableIndexDynamicAverageState();
-        await CompareRoutes(new EhlersVariableIndexDynamicAverage(14),
+        await CompareRoutes(new EhlersVariableIndexDynamicAverage(),
             Stock(bars).CalculateEhlersVariableIndexDynamicAverage(), state, bars);
     }
 
@@ -2493,7 +2493,7 @@ public sealed class SharedValidationRegressionTests
         foreach (var output in batch.OutputValues.Values)
             Assert.All(output.Skip(3000), value => Assert.True(Math.Abs(value - price) < 1e-6));
         var state = new EhlersChebyshevLowPassFilterState();
-        await CompareRoutes(new EhlersChebyshevLowPassFilter(14), batch, state, bars);
+        await CompareRoutes(new EhlersChebyshevLowPassFilter(), batch, state, bars);
     }
 
     [Theory]
@@ -2519,7 +2519,7 @@ public sealed class SharedValidationRegressionTests
             Close(Average(deviations, i), batch.OutputValues["Signal"][i]);
         }
         using var state = new StandardDeviationVolatilityState(maType, length);
-        await CompareRoutes(new StandardDeviationVolatility(length, 252, weighted ? new Wma(length) : null), batch, state, bars);
+        await CompareRoutes(new StandardDeviationVolatility(length, weighted ? new Wma(length) : null), batch, state, bars);
 
         double Average(IReadOnlyList<double> values, int end)
         {
@@ -2578,7 +2578,7 @@ public sealed class SharedValidationRegressionTests
         for (var i = 1; i < bars.Length; i++) Close(100, batch.OutputValues["Dsrsi"][i] + opposite.OutputValues["Dsrsi"][i]);
         Assert.InRange(batch.OutputValues["Dsrsi"].Last(), 50.001, 99.999);
         using var state = new DoubleSmoothedRelativeStrengthIndexState(length1: rangeLength);
-        await CompareRoutes(new DoubleSmoothedRelativeStrengthIndex(2), batch, state, bars);
+        await CompareRoutes(new DoubleSmoothedRelativeStrengthIndex(), batch, state, bars);
         var core = new double[bars.Length];
         OscillatorCore.DoubleSmoothedRelativeStrengthIndex(prices, core, length1: rangeLength);
         for (var i = 0; i < core.Length; i++) Close(batch.OutputValues["Dsrsi"][i], core[i]);
@@ -2596,7 +2596,7 @@ public sealed class SharedValidationRegressionTests
         foreach (var key in batch.OutputValues.Keys)
             for (var i = 0; i < bars.Length; i++) Close(batch.OutputValues[key][i], other.OutputValues[key][i]);
         using var state = new DynamicMomentumIndexState();
-        await CompareRoutes(new DynamicMomentumIndex(14), other, state, scaled);
+        await CompareRoutes(new DynamicMomentumIndex(), other, state, scaled);
         var core = new double[bars.Length];
         OscillatorCore.DynamicMomentumIndex(scaled.Select(b => b.Close).ToArray(), core);
         for (var i = 0; i < core.Length; i++) Close(other.OutputValues["Dmi"][i], core[i]);
@@ -3032,7 +3032,7 @@ public sealed class SharedValidationRegressionTests
             Close(absolute ? .2 : .2 * middle, middle - batch.OutputValues["LowerBand"][i]);
         }
         foreach (var indicator in new IIndicator[] { channel, new AdaptivePriceZoneIndicator(7),
-            new NarrowSidewaysChannel(7, .03), new TrendTraderBands(7), new MovingAverageEnvelope(7) })
+            new NarrowSidewaysChannel(7), new TrendTraderBands(7), new MovingAverageEnvelope(7) })
         {
             Assert.Equal(3, indicator.Outputs.Count);
             Assert.Same(indicator.Outputs[1], ((IPrimaryOutputIndicator)indicator).PrimaryOutput);

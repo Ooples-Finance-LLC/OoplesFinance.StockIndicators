@@ -11,7 +11,7 @@ public sealed class SharedGeneratedTfsPairTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new TFSMboIndicator(length,3,2) : new TFSMboPercentagePriceOscillator(length);
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new TFSMboIndicator(length,3,2) : new TFSMboPercentagePriceOscillator();
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, 1024 } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -31,7 +31,7 @@ public sealed class SharedGeneratedTfsPairTests
     public async Task AllCustomAverageSlotsKeepFallback(int kind,int slot)
     {
         IMovingAverage? first=slot>=0?new Ema(2):null,second=slot>=1?new Ema(2):null,third=slot>=2?new Ema(2):null;
-        IIndicator root=kind==0?new TFSMboIndicator(2,3,2,first,second,third):new TFSMboPercentagePriceOscillator(3,first,second,third);
+        IIndicator root=kind==0?new TFSMboIndicator(2,3,2,first,second,third):new TFSMboPercentagePriceOscillator(first, second, third);
         Assert.False(ValuesBarExecution.SupportsOwned([root]));await Compare([root],ToBars([1,3,2,0,4,1]));
     }
     [Fact]
@@ -81,7 +81,7 @@ public sealed class SharedGeneratedTfsPairTests
     [Fact]
     public async Task PercentageFacadeLengthKeepsFixedPeriods()
     {
-        var first=new TFSMboPercentagePriceOscillator(1);var second=new TFSMboPercentagePriceOscillator(int.MaxValue);
+        var first=new TFSMboPercentagePriceOscillator();var second=new TFSMboPercentagePriceOscillator();
         var bars=ToBars(Enumerable.Range(1,220).Select(i=>(double)i).ToArray());await Compare([first,second],bars);
         using var run=await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first,second).BuildAsync();
         for(var slot=0;slot<3;slot++)Bits(run[first.Outputs[slot]].ToArray(),run[second.Outputs[slot]].ToArray());

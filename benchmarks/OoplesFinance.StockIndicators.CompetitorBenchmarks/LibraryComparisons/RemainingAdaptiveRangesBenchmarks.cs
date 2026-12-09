@@ -13,7 +13,7 @@ public class RemainingAdaptiveRangesBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "Ama" => new Ama(20),
-        "AdaptiveRsi" => new AdaptiveRsi(20),
+        "AdaptiveRsi" => new AdaptiveRsi(),
         "AdaptiveRelativeStrengthIndex" => new AdaptiveRelativeStrengthIndex(20),
         "AsymmetricalRsi" => new AsymmetricalRsi(20),
         "AsymmetricalRelativeStrengthIndex" => new AsymmetricalRelativeStrengthIndex(20),

@@ -17,7 +17,7 @@ public class RemainingIchimokuBenchmarks : RemainingIndicatorBenchmarkBase
         "IchimokuKijunSen" => new IchimokuKijunSen(100),
         "IchimokuSenkouSpanA" => new IchimokuSenkouSpanA(100),
         "IchimokuSenkouSpanB" => new IchimokuSenkouSpanB(100),
-        "IchimokuChikouSpan" => new IchimokuChikouSpan(100),
+        "IchimokuChikouSpan" => new IchimokuChikouSpan(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

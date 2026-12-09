@@ -348,9 +348,8 @@ public sealed class ComponentAverageParityTests
     public void TurboTriggerExposesBothOutputsAndEightAverageStages()
     {
         var bars = Walk(90);
-        var builtIn = new TurboTrigger(5, 1, maType: new Wma());
-        var custom = new TurboTrigger(5, 1, new MirrorWma(2), new MirrorWma(2), new MirrorWma(2), new MirrorWma(2),
-            new MirrorWma(5), new MirrorWma(5), new MirrorWma(5), new MirrorWma(5));
+        var builtIn = new TurboTrigger(5, maType: new Wma());
+        var custom = new TurboTrigger(5, new MirrorWma(2), new MirrorWma(2), new MirrorWma(2), new MirrorWma(2), new MirrorWma(5), new MirrorWma(5), new MirrorWma(5), new MirrorWma(5));
         using var expected = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(builtIn).BuildAsync().GetAwaiter().GetResult();
         using var actual = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(custom).BuildAsync().GetAwaiter().GetResult();
         Assert.Equal(2, builtIn.Outputs.Count);

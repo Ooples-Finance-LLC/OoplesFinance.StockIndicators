@@ -13,7 +13,7 @@ public sealed class SharedGeneratedEhlersAliasesTests
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
-        0 => new ButterworthFilter(length), 1 => new InverseFisherTransformCore(length),
+        0 => new ButterworthFilter(length), 1 => new InverseFisherTransformCore(),
         2 => new EhlersReflex(length), _ => new EhlersTrendflex(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 4)
         from length in new[] { int.MinValue, 1, 2, 20, 65, int.MaxValue } select new object[] { kind, length };
@@ -34,7 +34,7 @@ public sealed class SharedGeneratedEhlersAliasesTests
     public async Task InverseFisherObsoletePeriodRemainsIgnored()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        var shortRoot = new InverseFisherTransformCore(1); var longRoot = new InverseFisherTransformCore(int.MaxValue);
+        var shortRoot = new InverseFisherTransformCore(); var longRoot = new InverseFisherTransformCore();
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
         Bits(run[shortRoot.Outputs[0]].ToArray(), run[longRoot.Outputs[0]].ToArray());
     }
@@ -44,7 +44,7 @@ public sealed class SharedGeneratedEhlersAliasesTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
         foreach (var root in new IIndicator[] { new ButterworthFilter(10).Of(new Sma(2)),
-            new InverseFisherTransformCore(20).Of(new Sma(2)), new EhlersReflex(20).Of(new Sma(2)), new EhlersTrendflex(20).Of(new Sma(2)) })
+            new InverseFisherTransformCore().Of(new Sma(2)), new EhlersReflex(20).Of(new Sma(2)), new EhlersTrendflex(20).Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
     }
 

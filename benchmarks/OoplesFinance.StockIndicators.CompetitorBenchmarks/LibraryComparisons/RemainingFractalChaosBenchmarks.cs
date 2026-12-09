@@ -16,7 +16,7 @@ public class RemainingFractalChaosBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "FractalChaosBands" => new FractalChaosBands(),
-        "FractalChaosOscillator" => new FractalChaosOscillator(5),
+        "FractalChaosOscillator" => new FractalChaosOscillator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

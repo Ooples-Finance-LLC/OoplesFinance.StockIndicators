@@ -14,7 +14,7 @@ public class RemainingSignalNoiseBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "EhlersSignalToNoiseRatioV1" => new EhlersSignalToNoiseRatioV1(),
-        "EhlersSignalToNoiseRatioV2" => new EhlersSignalToNoiseRatioV2(6, MovingAvgType.ExponentialMovingAverage),
+        "EhlersSignalToNoiseRatioV2" => new EhlersSignalToNoiseRatioV2(6),
         "EhlersAlternateSignalToNoiseRatio" => new EhlersAlternateSignalToNoiseRatio(),
         "EhlersEnhancedSignalToNoiseRatio" => new EhlersEnhancedSignalToNoiseRatio(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")

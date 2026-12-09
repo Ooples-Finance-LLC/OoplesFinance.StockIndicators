@@ -15,7 +15,7 @@ public class RemainingVolatilityGeometryBenchmarks : RemainingIndicatorBenchmark
     protected override IIndicator Create() => Operation switch
     {
         "TypicalPriceVolatility" => new TypicalPriceVolatility(),
-        "StandardDeviationVolatility" => new StandardDeviationVolatility(14, 252),
+        "StandardDeviationVolatility" => new StandardDeviationVolatility(14),
         "ClosedFormDistanceVolatility" => new ClosedFormDistanceVolatility(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

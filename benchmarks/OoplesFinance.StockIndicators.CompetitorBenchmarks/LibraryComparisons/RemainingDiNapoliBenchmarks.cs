@@ -13,7 +13,7 @@ public class RemainingDiNapoliBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "DiNapoliMovingAverageConvergenceDivergence" => new DiNapoliMovingAverageConvergenceDivergence(),
-        "DiNapoliPercentagePriceOscillator" => new DiNapoliPercentagePriceOscillator(14),
+        "DiNapoliPercentagePriceOscillator" => new DiNapoliPercentagePriceOscillator(),
         "DiNapoliPreferredStochasticOscillator" => new DiNapoliPreferredStochasticOscillator(8),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

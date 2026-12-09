@@ -13,9 +13,9 @@ public class RemainingChandeMomentumBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "ChandeMomentumOscillatorAbsolute" => new ChandeMomentumOscillatorAbsolute(14),
-        "ChandeMomentumOscillatorAbsoluteAverage" => new ChandeMomentumOscillatorAbsoluteAverage(14),
-        "ChandeMomentumOscillatorAverage" => new ChandeMomentumOscillatorAverage(14),
-        "ChandeMomentumOscillatorAverageDisparityIndex" => new ChandeMomentumOscillatorAverageDisparityIndex(14),
+        "ChandeMomentumOscillatorAbsoluteAverage" => new ChandeMomentumOscillatorAbsoluteAverage(),
+        "ChandeMomentumOscillatorAverage" => new ChandeMomentumOscillatorAverage(),
+        "ChandeMomentumOscillatorAverageDisparityIndex" => new ChandeMomentumOscillatorAverageDisparityIndex(),
         "ChandeMomentumOscillatorFilter" => new ChandeMomentumOscillatorFilter(14),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

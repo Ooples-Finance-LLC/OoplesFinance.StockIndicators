@@ -51,8 +51,8 @@ public sealed class PriceMeanExtremeTests
     {
         IIndicator Create() => kind switch
         {
-            0 => new AveragePrice(14), 1 => new MedianPrice(14), 2 => new TypicalPrice(14),
-            3 => new FullTypicalPrice(14), 4 => new WeightedClose(14),
+            0 => new AveragePrice(), 1 => new MedianPrice(), 2 => new TypicalPrice(),
+            3 => new FullTypicalPrice(), 4 => new WeightedClose(),
             5 => new MidRange(), 6 => new OhlcAverage(), _ => new HlcAverage()
         };
         var report = await IndicatorValidation.ValidateAsync(new(Create().GetType(), "numerical-classes", Create));

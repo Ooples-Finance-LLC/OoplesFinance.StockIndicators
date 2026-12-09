@@ -54,7 +54,7 @@ public sealed class RangeGainLossNumericalTests
     {
         var prices = Enumerable.Range(0, 80).Select(i => (double)(i % 13 - 5)).ToArray();
         var bars = prices.Select((v, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v, v, v, 1)).ToArray();
-        var expected = BuiltInFormulaReferences.RangeGainLossOutputs(bars, new DoubleSmoothedRelativeStrengthIndex(14))["Dsrsi"];
+        var expected = BuiltInFormulaReferences.RangeGainLossOutputs(bars, new DoubleSmoothedRelativeStrengthIndex())["Dsrsi"];
         var actual = new double[prices.Length]; OscillatorCore.DoubleSmoothedRelativeStrengthIndex(prices, actual); Assert.Equal(expected, actual);
         OscillatorCore.DoubleSmoothedRelativeStrengthIndex(Array.Empty<double>(), Array.Empty<double>());
     }

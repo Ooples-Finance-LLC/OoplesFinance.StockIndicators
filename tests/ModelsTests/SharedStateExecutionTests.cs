@@ -156,7 +156,7 @@ public sealed class SharedStateExecutionTests
             new Bar(default, 0, 1, -1, double.MaxValue, 1),
             new Bar(default, 0, 1, -1, 0, invalidTail ? double.NaN : 1)
         };
-        IIndicator[] roots = [new RollingPriceSum(2), new TrueRange(1)];
+        IIndicator[] roots = [new RollingPriceSum(2), new TrueRange()];
         if (reverseRoots) Array.Reverse(roots);
         foreach (var history in Enum.GetValues<IndicatorHistoryMode>())
         {

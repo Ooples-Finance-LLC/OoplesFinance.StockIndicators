@@ -11,7 +11,7 @@ public sealed class SharedGeneratedDynamicMomentumTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new DynamicMomentumIndex(length)
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new DynamicMomentumIndex()
         : new DynamicMomentumOscillator(length);
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 2)
         from length in new[] { int.MinValue, 1, 2, 14, 65, 1024 } select new object[] { kind, length };
@@ -31,7 +31,7 @@ public sealed class SharedGeneratedDynamicMomentumTests
     [Fact]
     public async Task IndexIgnoresObsoleteLengthAndKeepsThreeSlots()
     {
-        var first = new DynamicMomentumIndex(int.MinValue); var second = new DynamicMomentumIndex(int.MaxValue);
+        var first = new DynamicMomentumIndex(); var second = new DynamicMomentumIndex();
         Assert.Equal(3, first.Outputs.Count); Assert.Same(first.Outputs[0], first.Value);
         Assert.Same(first.Outputs[1], first.Signal); Assert.Same(first.Outputs[2], first.Histogram);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(ToBars([1, 3, -2, 4, 0]))).ConfigureIndicators(first, second).BuildAsync();
@@ -41,7 +41,7 @@ public sealed class SharedGeneratedDynamicMomentumTests
     [Fact]
     public async Task FirstBarKeepsOriginalRangeAndNeutralIndex()
     {
-        var index = new DynamicMomentumIndex(14); var oscillator = new DynamicMomentumOscillator(1);
+        var index = new DynamicMomentumIndex(); var oscillator = new DynamicMomentumOscillator(1);
         Bar[] bars = [new(default, 999, 2, 0, 1, 1)];
         await Compare([index, oscillator], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(index, oscillator).BuildAsync();
@@ -53,7 +53,7 @@ public sealed class SharedGeneratedDynamicMomentumTests
     [InlineData(false)] [InlineData(true)]
     public async Task ExplicitAverageKeepsFallback(bool index)
     {
-        IIndicator root = index ? new DynamicMomentumIndex(3, new Ema(10)) : new DynamicMomentumOscillator(3, new Ema(3));
+        IIndicator root = index ? new DynamicMomentumIndex(new Ema(10)) : new DynamicMomentumOscillator(3, new Ema(3));
         Assert.False(ValuesBarExecution.SupportsOwned([root]));
         await Compare([root], ToBars([1, 2, -3, 4, 0, 2, -2, 0, 1, 3, -1, 4]));
     }
@@ -70,14 +70,14 @@ public sealed class SharedGeneratedDynamicMomentumTests
     public async Task LongHistoryCrossesDynamicPeriodsAndRunningExtrema()
     {
         var bars = Enumerable.Range(0, 129).Select(i => new Bar(default, 100 + i, 15 + i % 7, 1 + i % 3, 4 + i % 5, i + 1)).ToArray();
-        await Compare([new DynamicMomentumIndex(14), new DynamicMomentumOscillator(10)], bars);
+        await Compare([new DynamicMomentumIndex(), new DynamicMomentumOscillator(10)], bars);
     }
 
     [Fact]
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        foreach (var root in new IIndicator[] { new DynamicMomentumIndex(14).Of(new Sma(2)), new DynamicMomentumOscillator(3).Of(new Sma(2)) })
+        foreach (var root in new IIndicator[] { new DynamicMomentumIndex().Of(new Sma(2)), new DynamicMomentumOscillator(3).Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
         var repeated = Create(0, 3); IIndicator[] roots = [repeated, Create(1, 14), repeated];
         await Compare(roots, bars); bars[^1] = new(default, 1, 2, 0, 1, double.NaN); await Compare(roots, bars);

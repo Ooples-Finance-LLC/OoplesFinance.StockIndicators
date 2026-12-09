@@ -11,7 +11,7 @@ public sealed class SharedGeneratedCumulativeTests
         from volume in new[] { false, true }
         from period in new[] { int.MinValue, 0, 1, 14, int.MaxValue }
         select new object[] { volume, period };
-    private static IIndicator Create(bool volume, int period) => volume ? new CumulativeVolumeIndex(period) : new CumulativeSum();
+    private static IIndicator Create(bool volume, int period) => volume ? new CumulativeVolumeIndex() : new CumulativeSum();
 
     [Theory, MemberData(nameof(Cases))]
     public async Task StagedRoundingOwnershipAndExceptionalValuesMatchLegacy(bool volume, int period)
@@ -62,7 +62,7 @@ public sealed class SharedGeneratedCumulativeTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new CumulativeSum(), new CumulativeVolumeIndex(3), new Cci(3), new Wwma(3)];
+        IIndicator[] roots = [new CumulativeSum(), new CumulativeVolumeIndex(), new Cci(3), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);
