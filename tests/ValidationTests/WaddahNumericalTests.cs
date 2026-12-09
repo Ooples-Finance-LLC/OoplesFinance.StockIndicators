@@ -37,7 +37,7 @@ public sealed class WaddahNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys)
         {
-            using var output = IndicatorCompute.ComputeWaddahAttarExplosionFast(data, context, fast, slow, sensitivity, Output(key));
+            using var output = IndicatorCompute.ComputeWaddahAttarExplosionFast(data, context, fast, slow, sensitivity, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(selected, data.ChainedValues);
         }
         data.CalculateWaddahAttarExplosion(fast, slow, sensitivity);
@@ -52,7 +52,7 @@ public sealed class WaddahNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys.Concat(new string[] { null! }))
         {
-            using var output = IndicatorCompute.ComputeWaddahAttarExplosionFast(Data(bars), context, fast, slow, sensitivity, Output(key));
+            using var output = IndicatorCompute.ComputeWaddahAttarExplosionFast(Data(bars), context, fast, slow, sensitivity, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key ?? "T1"], output.ToArray());
         }
         using var native = new WaddahAttarExplosionState(fast, slow, sensitivity); var kernel = new WaddahWindow(fast, slow, sensitivity);
