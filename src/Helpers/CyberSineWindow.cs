@@ -9,7 +9,8 @@ internal sealed class CyberSineWindow
     private double _price1, _price2, _price3, _sine, _lead;
     private Scaled _smooth1, _smooth2, _cycle1, _cycle2;
     private int _startup;
-    internal CyberSineWindow(int length, double alpha) => _period = new(length, alpha);
+    private readonly double _alpha;
+    internal CyberSineWindow(int length, double alpha) { _period = new(length, alpha); _alpha = alpha; }
     private readonly struct Scaled
     {
         internal readonly double Mantissa; internal readonly int Shift;
@@ -34,12 +35,21 @@ internal sealed class CyberSineWindow
         var gain = (2 * one - a) * (2 * one - a); var feedback1 = 8 * one * (one - a); var feedback2 = -4 * (one - a) * (one - a);
         var sum = new ExactMeanAccumulator(); current.Add(ref sum, gain); previous.Add(ref sum, -2 * gain); older.Add(ref sum, gain); first.Add(ref sum, feedback1); second.Add(ref sum, feedback2); sum.ScaleByPowerOfTwo(-2150); return Scaled.Round(sum);
     }
+    /// <summary>
+    /// Cybernetic Analysis, sinewave indicator: DCPeriod = IntPortion(Period). A period within
+    /// round-off of an integer counts as that integer, so 15 - 1e-12 still spans 15 bars.
+    /// </summary>
+    internal static int DominantCycleBars(double period)
+    {
+        var nearest = Math.Round(period);
+        return Math.Abs(period - nearest) <= 1e-9 * Math.Max(1, Math.Abs(period)) ? (int)nearest : (int)Math.Floor(period);
+    }
     internal (double Sine, double Lead, Signal Signal) Next(double price, bool commit)
     {
-        var period = _period.Next(price, commit).Period; var count = Math.Max(1, MathHelper.CeilingCycle(period));
+        var period = _period.Next(price, commit).Period; var count = Math.Max(1, DominantCycleBars(period));
         var sum = new ExactMeanAccumulator(); sum.Add(price); sum.Add(_price1, 2); sum.Add(_price2, 2); sum.Add(_price3); var smooth = Scaled.Round(sum, 6);
         var initial = new ExactMeanAccumulator(); initial.Add(price); initial.Add(_price1, -2); initial.Add(_price2); initial.ScaleByPowerOfTwo(-2);
-        var cycle = _startup < 7 ? Scaled.Round(initial) : Filter(smooth, _smooth1, _smooth2, _cycle1, _cycle2, .07);
+        var cycle = _startup < 7 ? Scaled.Round(initial) : Filter(smooth, _smooth1, _smooth2, _cycle1, _cycle2, _alpha);
         var real = new ExactMeanAccumulator(); var imaginary = new ExactMeanAccumulator(); var scale = new ExactMeanAccumulator();
         for (var lag = 0; lag < count && lag <= _history.Count; lag++)
         {
