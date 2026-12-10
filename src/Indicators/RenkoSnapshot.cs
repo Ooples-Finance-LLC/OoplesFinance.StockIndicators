@@ -1,6 +1,7 @@
 using BigInteger = OoplesFinance.StockIndicators.Helpers.ExactInteger;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Indicators.Fast;
 using OoplesFinance.StockIndicators.Helpers;
@@ -35,114 +36,168 @@ public static class RenkoSnapshot
         Validate(bars);
         if (!FrameworkCompatibility.IsFinite(brickSize) || brickSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(brickSize));
-        return numerics == IndicatorNumerics.Fast ? FastSnapshots.Renko(bars, brickSize, highLow) : Enumerate();
-        IEnumerable<RenkoBrick> Enumerate()
+        return numerics == IndicatorNumerics.Fast
+            ? FastSnapshots.Renko(bars, brickSize, highLow)
+            : Exact(bars, brickSize, highLow, BigInteger.Zero, null);
+    }
+
+    /// <summary>
+    /// The most bricks a materialized chart can hold: the smallest array length limit of the supported
+    /// runtimes (.NET Framework's 0x7FEFFFFF; later runtimes allow 0x7FFFFFC7). The fast route builds its
+    /// bricks into one list, so a chart with more bricks fails that call with an
+    /// <see cref="OverflowException"/>. The exact route stays lazy and has no such limit.
+    /// </summary>
+    internal const long MaxMaterializedBricks = 0x7FEFFFFF;
+
+    /// <summary>The exact route's total brick count, found without creating any brick.</summary>
+    internal static BigInteger ExactBrickCount(IReadOnlyList<Bar> bars, double brickSize, bool highLow)
+    {
+        Validate(bars);
+        if (!FrameworkCompatibility.IsFinite(brickSize) || brickSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(brickSize));
+        var total = new StrongBox<BigInteger>(BigInteger.Zero);
+        foreach (var _ in Exact(bars, brickSize, highLow, BigInteger.Zero, total)) { }
+        return total.Value;
+    }
+
+    /// <summary>
+    /// The exact route's bricks from index <paramref name="skip"/> on. Skipped bricks are stepped over in
+    /// one move along the lattice, so the tail of an astronomically long chart is reachable lazily.
+    /// </summary>
+    internal static IEnumerable<RenkoBrick> ExactFrom(IReadOnlyList<Bar> bars, double brickSize, bool highLow, BigInteger skip)
+    {
+        Validate(bars);
+        if (!FrameworkCompatibility.IsFinite(brickSize) || brickSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(brickSize));
+        if (skip < BigInteger.Zero) throw new ArgumentOutOfRangeException(nameof(skip));
+        return Exact(bars, brickSize, highLow, skip, null);
+    }
+
+    // With a counter, no brick is produced: each bar's count is added to it and the lattice position moves on.
+    private static IEnumerable<RenkoBrick> Exact(IReadOnlyList<Bar> bars, double brickSize, bool highLow, BigInteger skip,
+        StrongBox<BigInteger>? counter)
+    {
+        if (bars.Count == 0)
+            yield break;
+        var text = brickSize.ToString("R", CultureInfo.InvariantCulture).Split('E', 'e');
+        var dot = text[0].IndexOf('.');
+        var digits = Math.Max(
+            0,
+            (dot < 0 ? 0 : text[0].Length - dot - 1)
+                - (text.Length == 1 ? 0 : int.Parse(text[1], CultureInfo.InvariantCulture))
+                - 1
+        );
+        var scale = BigInteger.Pow(10, digits);
+        var grid = BigInteger.One << 1074;
+        BigInteger U(double v) => ExactVarianceWindow.Units(v);
+        var n = U(bars[0].Close) * scale;
+        var rounded = BigInteger.DivRem(BigInteger.Abs(n), grid, out var remainder);
+        if (2 * remainder > grid || 2 * remainder == grid && !rounded.IsEven)
+            rounded++;
+        // Remove only a proven common binary factor. The initial rounded
+        // coordinate is integral; every later price can lower this shift
+        // before it is consumed, preserving deferred input reads.
+        int priceShift = PriceShift(brickSize);
+        var close = rounded * n.Sign * (grid >> priceShift);
+        // Cancel only after decimal seed rounding. Every later price and
+        // step contains scale, so this factor divides all coordinates.
+        var commonScale = BigInteger.GreatestCommonDivisor(close, scale);
+        if (commonScale > BigInteger.One)
         {
-            if (bars.Count == 0)
-                yield break;
-            var text = brickSize.ToString("R", CultureInfo.InvariantCulture).Split('E', 'e');
-            var dot = text[0].IndexOf('.');
-            var digits = Math.Max(
-                0,
-                (dot < 0 ? 0 : text[0].Length - dot - 1)
-                    - (text.Length == 1 ? 0 : int.Parse(text[1], CultureInfo.InvariantCulture))
-                    - 1
-            );
-            var scale = BigInteger.Pow(10, digits);
-            var grid = BigInteger.One << 1074;
-            BigInteger U(double v) => ExactVarianceWindow.Units(v);
-            var n = U(bars[0].Close) * scale;
-            var rounded = BigInteger.DivRem(BigInteger.Abs(n), grid, out var remainder);
-            if (2 * remainder > grid || 2 * remainder == grid && !rounded.IsEven)
-                rounded++;
-            // Remove only a proven common binary factor. The initial rounded
-            // coordinate is integral; every later price can lower this shift
-            // before it is consumed, preserving deferred input reads.
-            int priceShift = PriceShift(brickSize);
-            var close = rounded * n.Sign * (grid >> priceShift);
-            // Cancel only after decimal seed rounding. Every later price and
-            // step contains scale, so this factor divides all coordinates.
-            var commonScale = BigInteger.GreatestCommonDivisor(close, scale);
-            if (commonScale > BigInteger.One)
+            close /= commonScale;
+            scale /= commonScale;
+        }
+        var open = close;
+        var step = PriceUnits(brickSize, priceShift) * scale;
+        double high = 0,
+            low = 0;
+        var volume = new ExactMeanAccumulator();
+        var reset = true;
+        double Price(BigInteger value)
+        {
+            var published = ExactMeanAccumulator.ScaledRatio(value, scale, priceShift - 1074);
+            if (!FrameworkCompatibility.IsFinite(published))
+                throw new OverflowException("Renko price is not representable.");
+            return published;
+        }
+        for (var i = 1; i < bars.Count; i++)
+        {
+            var bar = bars[i];
+            int shift = highLow
+                ? Math.Min(PriceShift(bar.High), PriceShift(bar.Low))
+                : PriceShift(bar.Close);
+            if (shift < priceShift)
             {
-                close /= commonScale;
-                scale /= commonScale;
+                int expansion = priceShift - shift;
+                open <<= expansion;
+                close <<= expansion;
+                step <<= expansion;
+                priceShift = shift;
             }
-            var open = close;
-            var step = PriceUnits(brickSize, priceShift) * scale;
-            double high = 0,
-                low = 0;
-            var volume = new ExactMeanAccumulator();
-            var reset = true;
-            double Price(BigInteger value)
+            high = reset ? bar.High : Math.Max(high, bar.High);
+            low = reset ? bar.Low : Math.Min(low, bar.Low);
+            var barVolume = bar.Volume;
+            // Preserve the original deferred exception before compact addition.
+            if (!FrameworkCompatibility.IsFinite(barVolume)) _ = U(barVolume);
+            if (reset) volume = default;
+            volume.Add(barVolume);
+            var upper = BigInteger.Max(open, close);
+            var lower = BigInteger.Min(open, close);
+            BigInteger count;
+            if (highLow)
             {
-                var published = ExactMeanAccumulator.ScaledRatio(value, scale, priceShift - 1074);
-                if (!FrameworkCompatibility.IsFinite(published))
-                    throw new OverflowException("Renko price is not representable.");
-                return published;
+                var up = PriceUnits(bar.High, priceShift) * scale - upper;
+                var down = lower - PriceUnits(bar.Low, priceShift) * scale;
+                count = (up >= down ? up : -down) / step;
             }
-            for (var i = 1; i < bars.Count; i++)
+            else
             {
-                var bar = bars[i];
-                int shift = highLow
-                    ? Math.Min(PriceShift(bar.High), PriceShift(bar.Low))
-                    : PriceShift(bar.Close);
-                if (shift < priceShift)
-                {
-                    int expansion = priceShift - shift;
-                    open <<= expansion;
-                    close <<= expansion;
-                    step <<= expansion;
-                    priceShift = shift;
-                }
-                high = reset ? bar.High : Math.Max(high, bar.High);
-                low = reset ? bar.Low : Math.Min(low, bar.Low);
-                var barVolume = bar.Volume;
-                // Preserve the original deferred exception before compact addition.
-                if (!FrameworkCompatibility.IsFinite(barVolume)) _ = U(barVolume);
-                if (reset) volume = default;
-                volume.Add(barVolume);
-                var upper = BigInteger.Max(open, close);
-                var lower = BigInteger.Min(open, close);
-                BigInteger count;
-                if (highLow)
-                {
-                    var up = PriceUnits(bar.High, priceShift) * scale - upper;
-                    var down = lower - PriceUnits(bar.Low, priceShift) * scale;
-                    count = (up >= down ? up : -down) / step;
-                }
-                else
-                {
-                    var price = PriceUnits(bar.Close, priceShift) * scale;
-                    count =
-                        price > upper ? (price - upper) / step
-                        : price < lower ? (price - lower) / step
-                        : 0;
-                }
-                var quantity = BigInteger.Abs(count);
-                reset = quantity > 0;
-                if (quantity.IsZero)
-                    continue;
-                var divisor = new ExactMeanAccumulator();
-                divisor.Add(1, quantity);
-                var share = volume.Ratio(divisor);
-                if (!FrameworkCompatibility.IsFinite(share))
-                    throw new OverflowException("Renko volume is not representable.");
-                for (BigInteger j = 0; j < quantity; j++)
-                {
-                    open =
-                        count.Sign > 0 ? BigInteger.Max(open, close) : BigInteger.Min(open, close);
-                    close = open + count.Sign * step;
-                    yield return new(
-                        bar.Time,
-                        Price(open),
-                        high,
-                        low,
-                        Price(close),
-                        share,
-                        count.Sign > 0
-                    );
-                }
+                var price = PriceUnits(bar.Close, priceShift) * scale;
+                count =
+                    price > upper ? (price - upper) / step
+                    : price < lower ? (price - lower) / step
+                    : 0;
+            }
+            var quantity = BigInteger.Abs(count);
+            reset = quantity > 0;
+            if (quantity.IsZero)
+                continue;
+            // After k bricks of one bar, the last opens k - 1 steps and closes k steps past the edge the
+            // first one opens from; each later brick opens where the one before closed.
+            var counted = counter is not null ? quantity : BigInteger.Min(skip, quantity);
+            if (!counted.IsZero)
+            {
+                var first = count.Sign > 0 ? BigInteger.Max(open, close) : BigInteger.Min(open, close);
+                open = first + (counted - 1) * count.Sign * step;
+                close = first + counted * count.Sign * step;
+            }
+            if (counter is not null)
+            {
+                counter.Value += quantity;
+                continue;
+            }
+            skip -= counted;
+            if (counted == quantity)
+                continue;
+            var divisor = new ExactMeanAccumulator();
+            divisor.Add(1, quantity);
+            var share = volume.Ratio(divisor);
+            if (!FrameworkCompatibility.IsFinite(share))
+                throw new OverflowException("Renko volume is not representable.");
+            for (var j = counted; j < quantity; j++)
+            {
+                open =
+                    count.Sign > 0 ? BigInteger.Max(open, close) : BigInteger.Min(open, close);
+                close = open + count.Sign * step;
+                yield return new(
+                    bar.Time,
+                    Price(open),
+                    high,
+                    low,
+                    Price(close),
+                    share,
+                    count.Sign > 0
+                );
             }
         }
     }
@@ -192,15 +247,19 @@ public static class RenkoSnapshot
                 throw new ArgumentOutOfRangeException(nameof(bars));
             return FastSnapshots.Renko(bars, fastSize, highLow);
         }
+        return ExactAtrBrickSize(bars, period) is double size ? Calculate(bars, size, highLow) : [];
+    }
+
+    /// <summary>The exact route's ATR brick size, or null when the chart has no bricks (no average, or zero).</summary>
+    internal static double? ExactAtrBrickSize(IReadOnlyList<Bar> bars, int period)
+    {
         var window = new SeededAtrWindow(period);
         foreach (var bar in BarRun.Of(bars))
             window.Add(bar);
         if (!window.HasAverage)
-            return [];
+            return null;
         var size = window.Average.Publish();
-        if (size == 0)
-            return [];
-        return Calculate(bars, size, highLow);
+        return size == 0 ? null : size;
     }
 
     /// <summary>
