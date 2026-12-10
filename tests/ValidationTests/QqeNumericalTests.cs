@@ -28,17 +28,22 @@ public sealed class QqeNumericalTests
         var direct = QqeWindow.Calculate(Data(bars), kind, length, smooth, fast, slow, true);
         Assert.Equal(expected.Outputs["FastAtrRsi"], direct.Fast); Assert.Equal(expected.Outputs["SlowAtrRsi"], direct.Slow);
         using var state = new QuantitativeQualitativeEstimationState(kind, length, smooth, fast, slow);
+        // EMA and Wilder states certify these bars themselves, so only an exact-only window exercises the wide means.
+        using var exact = new QqeWindow(kind, length, smooth, fast, slow, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
-            foreach (var b in Bars(3, -1, 8)) state.Update(Native(b), true, false); state.Reset();
+            foreach (var b in Bars(3, -1, 8)) { state.Update(Native(b), true, false); exact.Next(b.Close, true); }
+            state.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
-                state.Update(Native(Bars(double.MaxValue)[0]), false, false);
+                state.Update(Native(Bars(double.MaxValue)[0]), false, false); exact.Next(double.MaxValue, false);
                 foreach (var final in new[] { false, false, true })
                 {
                     var point = state.Update(Native(bars[i]), final, true);
                     Assert.Equal(expected.Outputs["FastAtrRsi"][i], point.Value); Assert.Equal(point.Value, point.Outputs!["FastAtrRsi"]);
                     Assert.Equal(expected.Outputs["SlowAtrRsi"][i], point.Outputs!["SlowAtrRsi"]);
+                    var wide = exact.Next(bars[i].Close, final);
+                    Assert.Equal(expected.Outputs["FastAtrRsi"][i], wide.Fast); Assert.Equal(expected.Outputs["SlowAtrRsi"][i], wide.Slow); Assert.Equal(expected.Signals[i], wide.Trade);
                 }
             }
         }
