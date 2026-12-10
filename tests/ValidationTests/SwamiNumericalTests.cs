@@ -28,17 +28,21 @@ public sealed class SwamiNumericalTests
         Assert.Equal(expected.Line, batch.OutputValues["Ss"]); Assert.Equal(expected.Line, batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeSwamiStochasticsFast(Data(bars), context, fast, slow); Assert.Equal(expected.Line, output.ToArray());
         using var native = new SwamiStochasticsState(fast, slow); using var direct = new SwamiWindow(fast, slow);
+        // The certified window never reads the exact recurrence state on these bars, so an exact-only window
+        // is what proves Reset clears that state.
+        using var exact = new SwamiWindow(fast, slow, allowCertified: false);
         for (var pass = 0; pass < 2; pass++)
         {
-            foreach (var seed in Hand().Append(Candle(100, 2, 0))) { native.Update(Native(seed), true, true); direct.Next(seed.Close, seed.High, seed.Low, true); }
-            native.Reset(); direct.Reset();
+            foreach (var seed in Hand().Append(Candle(100, 2, 0))) { native.Update(Native(seed), true, true); direct.Next(seed.Close, seed.High, seed.Low, true); exact.Next(seed.Close, seed.High, seed.Low, true); }
+            native.Reset(); direct.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
-                var alternate = Candle(-double.MaxValue, double.MaxValue, -double.MaxValue); native.Update(Native(alternate), false, false); direct.Next(alternate.Close, alternate.High, alternate.Low, false);
+                var alternate = Candle(-double.MaxValue, double.MaxValue, -double.MaxValue); native.Update(Native(alternate), false, false); direct.Next(alternate.Close, alternate.High, alternate.Low, false); exact.Next(alternate.Close, alternate.High, alternate.Low, false);
                 foreach (var final in new[] { false, false, true })
                 {
-                    var b = bars[i]; var point = native.Update(Native(b), final, true); var raw = direct.Next(b.Close, b.High, b.Low, final);
+                    var b = bars[i]; var point = native.Update(Native(b), final, true); var raw = direct.Next(b.Close, b.High, b.Low, final); var wide = exact.Next(b.Close, b.High, b.Low, final);
                     Assert.Equal(expected.Line[i], point.Value); Assert.Equal(expected.Line[i], point.Outputs!["Ss"]); Assert.Equal(expected.Line[i], raw.Line); Assert.Equal(expected.Signals[i], raw.Trade);
+                    Assert.Equal(expected.Line[i], wide.Line); Assert.Equal(expected.Signals[i], wide.Trade);
                 }
             }
         }
