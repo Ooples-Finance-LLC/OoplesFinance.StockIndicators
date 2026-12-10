@@ -51,7 +51,7 @@ public sealed class WaveTrendNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys.Concat(new string[] { null! }))
         {
-            using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(Data(bars), context, channel, average, signal, kind, Output(key));
+            using var output = IndicatorCompute.ComputeWaveTrendOscillatorFast(Data(bars), context, channel, average, signal, kind, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key ?? "Wto"], output.ToArray());
         }
         using var native = new WaveTrendOscillatorState(kind, channel, average, signal); using var kernel = new WaveTrendWindow(kind, channel, average, signal);
