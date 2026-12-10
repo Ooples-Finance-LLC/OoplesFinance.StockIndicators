@@ -27,13 +27,18 @@ public sealed class VolumePositiveNegativeNumericalTests
         var data = Data(bars).CalculateVolumePositiveNegativeIndicator(kind, length, smooth);
         foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], data.OutputValues[key]); Assert.Equal(expected.Signals, data.SignalsList);
         using var state = new VolumePositiveNegativeIndicatorState(kind, length, smooth);
+        // The certified window handles these bars itself, so only an exact-only window exercises the wide recurrence.
+        using var exact = new VolumePositiveNegativeWindow(kind, length, smooth, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
-            state.Reset();
+            state.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
                 state.Update(Native(B(999, 81)), false, false); var preview = state.Update(Native(bars[i]), false, true); var point = state.Update(Native(bars[i]), true, true);
                 foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key][i], point.Outputs![key]); Assert.Equal(point.Outputs[key], preview.Outputs![key]); }
+                var b = bars[i]; exact.Next(999, 999, 999, 81, false); exact.Next(b.High, b.Low, b.Close, b.Volume, false);
+                var wide = exact.Next(b.High, b.Low, b.Close, b.Volume, true);
+                Assert.Equal(expected.Outputs["Vpni"][i], wide.Line); Assert.Equal(expected.Outputs["Signal"][i], wide.Signal);
             }
         }
         return data;
