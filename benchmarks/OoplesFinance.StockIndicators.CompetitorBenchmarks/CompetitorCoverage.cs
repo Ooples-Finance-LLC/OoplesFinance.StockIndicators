@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 
 namespace OoplesFinance.StockIndicators.CompetitorBenchmarks;
@@ -11,7 +12,7 @@ public enum CompetitorLibrary
     /// <summary>This library, through the v1 batch extension methods.</summary>
     OoplesV1,
 
-    /// <summary>Skender.Stock.Indicators 2.7.3.</summary>
+    /// <summary>Skender.Stock.Indicators, at the version the project references.</summary>
     Skender,
 
     /// <summary>TALib.NETCore 0.5.0.</summary>
@@ -90,7 +91,7 @@ internal static class CompetitorCoverage
             { (BenchmarkedIndicator.Macd, CompetitorLibrary.OoplesV1), IndicatorSupport.Batch },
             { (BenchmarkedIndicator.Stochastic, CompetitorLibrary.OoplesV1), IndicatorSupport.Batch },
 
-            // Skender 2.7.3 is batch-only; the streaming API arrived in 3.x.
+            // Skender 2.x is batch-only; the streaming API arrived in 3.x.
             { (BenchmarkedIndicator.Sma, CompetitorLibrary.Skender), IndicatorSupport.Batch },
             { (BenchmarkedIndicator.Ema, CompetitorLibrary.Skender), IndicatorSupport.Batch },
             { (BenchmarkedIndicator.Rsi, CompetitorLibrary.Skender), IndicatorSupport.Batch },
@@ -170,12 +171,21 @@ internal static class CompetitorCoverage
     {
         CompetitorLibrary.OoplesV2 => "This library (v2)",
         CompetitorLibrary.OoplesV1 => "This library (v1)",
-        CompetitorLibrary.Skender => "Skender 2.7.3",
+        CompetitorLibrary.Skender => "Skender " + PackageVersion(typeof(Skender.Stock.Indicators.Indicator)),
         CompetitorLibrary.TaLib => "TA-Lib 0.5.0",
         CompetitorLibrary.Trady => "Trady 3.2.8",
         CompetitorLibrary.QuanTAlib => "QuanTAlib 1.0.0",
         _ => library.ToString()
     };
+
+    // The referenced package's version, so the label cannot fall behind a package bump.
+    private static string PackageVersion(Type type)
+    {
+        var informational = type.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational) && informational is not null)
+            return informational.Split('+')[0];
+        return type.Assembly.GetName().Version is { } version ? version.ToString(3) : "unknown";
+    }
 
     private static string Describe(IndicatorSupport support) => support switch
     {
