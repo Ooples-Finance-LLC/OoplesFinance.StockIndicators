@@ -66,7 +66,9 @@ public sealed class QqeNumericalTests
     {
         foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage, MovingAvgType.ExponentialMovingAverage, MovingAvgType.WildersSmoothingMethod })
         foreach (var scale in new[] { double.Epsilon, 1d, Math.Pow(2, 1020) })
-            Check(Bars(new[] { 0d, 3, -2, 1, 1, -4, 2, 0, 0, 3 }.Select(v => v * scale).ToArray()), 3, 2, kind, .5, 2);
+        // The bear band is negative only when both factors exceed one, so the second pair reaches the sell signals.
+        foreach (var (fast, slow) in new[] { (.5, 2d), (2.618, 4.236) })
+            Check(Bars(new[] { 0d, 3, -2, 1, 1, -4, 2, 0, 0, 3 }.Select(v => v * scale).ToArray()), 3, 2, kind, fast, slow);
         Check(Bars(-double.MaxValue, double.MaxValue, 0, double.Epsilon, -double.Epsilon), fast: double.MaxValue, slow: 0);
     }
     [Fact]
