@@ -55,19 +55,23 @@ public sealed class WaveTrendNumericalTests
             Assert.Equal(expected.Outputs[key ?? "Wto"], output.ToArray());
         }
         using var native = new WaveTrendOscillatorState(kind, channel, average, signal); using var kernel = new WaveTrendWindow(kind, channel, average, signal);
+        // The certified kernel handles these bars itself, so only an exact-only kernel exercises the wide averages.
+        using var exact = new WaveTrendWindow(kind, channel, average, signal, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
-            native.Reset(); kernel.Reset();
+            native.Reset(); kernel.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
-                _ = native.Update(Native(B(-17)), false, false); _ = kernel.Next(MacZWindow.Number.Of(-17), false);
+                _ = native.Update(Native(B(-17)), false, false); _ = kernel.Next(MacZWindow.Number.Of(-17), false); _ = exact.Next(MacZWindow.Number.Of(-17), false);
                 foreach (var final in new[] { false, false, true })
                 {
                     var point = native.Update(Native(bars[i]), final, true);
                     var b = bars[i]; var raw = kernel.Next(WaveTrendWindow.Price(b.Open, b.High, b.Low, b.Close), final);
+                    var wide = exact.Next(WaveTrendWindow.Price(b.Open, b.High, b.Low, b.Close), final);
                     Assert.Equal(expected.Outputs["Wto"][i], point.Value); Assert.Equal(point.Value, raw.Line);
                     foreach (var key in Keys) { Assert.False(double.IsNaN(point.Outputs![key])); Assert.Equal(expected.Outputs[key][i], point.Outputs[key]); }
                     Assert.Equal(expected.Outputs["Signal"][i], raw.SignalLine); Assert.Equal(expected.Signals[i], raw.Trade);
+                    Assert.Equal(expected.Outputs["Wto"][i], wide.Line); Assert.Equal(expected.Outputs["Signal"][i], wide.SignalLine); Assert.Equal(expected.Signals[i], wide.Trade);
                 }
             }
         }
