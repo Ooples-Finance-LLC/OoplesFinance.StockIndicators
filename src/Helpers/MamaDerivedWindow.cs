@@ -11,6 +11,8 @@ internal sealed class MamaDerivedWindow
     private Scaled _mean1, _mean2, _mean3, _trend, _real, _imaginary;
     private double _price, _sine, _lead;
     internal MamaDerivedWindow(int mode) => _mode = mode;
+    /// <summary>Rocket Science for Traders, Fig. 9.3: DCPeriod = IntPortion(SmoothPeriod + .5).</summary>
+    internal static int SinewaveCycleBars(double smoothPeriod) => Math.Max(1, (int)Math.Floor(smoothPeriod + .5));
     private readonly struct Scaled
     {
         internal readonly double Mantissa; internal readonly int Shift;
@@ -36,6 +38,7 @@ internal sealed class MamaDerivedWindow
         var current = new ExactMeanAccumulator(); var previous = new ExactMeanAccumulator(); Scaled mean = default, trend = default, quadrature = default, real = default, imaginary = default; double first, second;
         if (_mode == 0)
         {
+            count = SinewaveCycleBars(period);
             var re = new ExactMeanAccumulator(); var im = new ExactMeanAccumulator(); var scale = new ExactMeanAccumulator();
             for (var lag = 0; lag < count && lag <= _smooth.Count; lag++) { var value = lag == 0 ? mama.Smooth : _smooth[_smooth.Count - lag]; var angle = 2 * Math.PI * ((double)lag / count); re.AddProduct(value, Math.Sin(angle)); im.AddProduct(value, Math.Cos(angle)); scale.Add(Math.Abs(value)); }
             if (!scale.IsExactlyZero) { if (Math.Abs(re.Ratio(scale)) <= 64 * 2.2204460492503131e-16) re = default; if (Math.Abs(im.Ratio(scale)) <= 64 * 2.2204460492503131e-16) im = default; }

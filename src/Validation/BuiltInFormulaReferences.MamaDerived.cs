@@ -22,6 +22,8 @@ internal static partial class BuiltInFormulaReferences
             var count = Math.Max(1, (int)Math.Ceiling(periods[i] + .5)); ReferenceFraction current, previous;
             if (mode == 0)
             {
+                // Rocket Science for Traders, Fig. 9.3: DCPeriod = IntPortion(SmoothPeriod + .5).
+                count = Math.Max(1, (int)Math.Floor(periods[i] + .5));
                 var real = R(0); var imaginary = R(0); var scale = R(0);
                 for (var lag = 0; lag < Math.Min(count, i + 1); lag++) { var angle = 2 * Math.PI * ((double)lag / count); real += R(Math.Sin(angle)) * R(smooth[i - lag]); imaginary += R(Math.Cos(angle)) * R(smooth[i - lag]); scale += R(smooth[i - lag]).Abs(); }
                 if (scale.Sign != 0) { if (Math.Abs((real / scale).ToDouble()) <= 64 * Math.Pow(2, -52)) real = R(0); if (Math.Abs((imaginary / scale).ToDouble()) <= 64 * Math.Pow(2, -52)) imaginary = R(0); }
