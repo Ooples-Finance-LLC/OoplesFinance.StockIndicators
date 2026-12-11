@@ -27,13 +27,18 @@ public sealed class VolumePositiveNegativeNumericalTests
         var data = Data(bars).CalculateVolumePositiveNegativeIndicator(kind, length, smooth);
         foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], data.OutputValues[key]); Assert.Equal(expected.Signals, data.SignalsList);
         using var state = new VolumePositiveNegativeIndicatorState(kind, length, smooth);
+        // The certified window handles these bars itself, so only an exact-only window exercises the wide recurrence.
+        using var exact = new VolumePositiveNegativeWindow(kind, length, smooth, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
-            state.Reset();
+            state.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
                 state.Update(Native(B(999, 81)), false, false); var preview = state.Update(Native(bars[i]), false, true); var point = state.Update(Native(bars[i]), true, true);
                 foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key][i], point.Outputs![key]); Assert.Equal(point.Outputs[key], preview.Outputs![key]); }
+                var b = bars[i]; exact.Next(999, 999, 999, 81, false); exact.Next(b.High, b.Low, b.Close, b.Volume, false);
+                var wide = exact.Next(b.High, b.Low, b.Close, b.Volume, true);
+                Assert.Equal(expected.Outputs["Vpni"][i], wide.Line); Assert.Equal(expected.Outputs["Signal"][i], wide.Signal);
             }
         }
         return data;
@@ -109,11 +114,23 @@ public sealed class VolumePositiveNegativeNumericalTests
         firstData.CalculateVolumePositiveNegativeIndicator(length: 1, smoothLength: 1); Assert.Equal(100, firstData.OutputValues["Vpni"][0]);
         using (var selectedState = new CustomInputState(new VolumePositiveNegativeIndicatorState(length: 1, smoothLength: 1), bar => bar.Close))
             Assert.Equal(100, selectedState.Update(Native(first), true, true).Value);
+        // The state certifies EMA itself, so the opening range must also come from the price in an uncertified window.
+        using (var exact = new VolumePositiveNegativeWindow(MovingAvgType.ExponentialMovingAverage, 1, 1, allowCertified: false))
+            Assert.Equal(100, exact.Next(first.High, first.Low, first.Close, first.Volume, true, selected: true).Line);
         var bars = new[] { B(100, 2), B(101, 4), B(99, 8) }; var selected = new[] { 1d, -2, 3 };
         var projected = bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, selected[i], b.Volume)).ToArray();
         var expected = BuiltInFormulaReferences.VolumePositiveNegativeValues(projected, length: 2, smooth: 3, selected: true);
         var data = Data(bars); data.SetCustomValues(selected.ToList()); data.CalculateVolumePositiveNegativeIndicator(length: 2, smoothLength: 3);
         foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], data.OutputValues[key]); Assert.Equal(bars.Select(b => b.Close), data.ClosePrices);
+        // EMA and Wilder batches are certified, so SMA and WMA are what reach the uncertified selected-price batch.
+        foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage })
+        {
+            var opening = Data(new[] { first }); opening.SetCustomValues(new List<double> { 100 }); opening.CalculateVolumePositiveNegativeIndicator(kind, 1, 1);
+            Assert.Equal(100, opening.OutputValues["Vpni"][0]);
+            var reference = BuiltInFormulaReferences.VolumePositiveNegativeValues(projected, kind, length: 2, smooth: 3, selected: true);
+            var chosen = Data(bars); chosen.SetCustomValues(selected.ToList()); chosen.CalculateVolumePositiveNegativeIndicator(kind, 2, 3);
+            foreach (var key in reference.Outputs.Keys) Assert.Equal(reference.Outputs[key], chosen.OutputValues[key]);
+        }
         using var state = new VolumePositiveNegativeIndicatorState(); using var control = new VolumePositiveNegativeIndicatorState();
         state.Update(Native(B(2)), true, false); control.Update(Native(B(2)), true, false);
         foreach (var bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity }) foreach (var field in Enumerable.Range(0, 5)) foreach (var final in new[] { false, true })

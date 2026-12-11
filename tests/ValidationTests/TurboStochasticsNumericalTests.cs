@@ -63,6 +63,11 @@ public sealed class TurboStochasticsNumericalTests
         Assert.Equal(new[] { 0d, 50, 175d / 3, 50, 425d / 6, 575d / 12 }, fast.Outputs["Signal"]); Assert.Equal(fast.Outputs["Signal"], slow.Outputs["Tsf"]);
         foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage, MovingAvgType.ExponentialMovingAverage, MovingAvgType.WildersSmoothingMethod, MovingAvgType.DoubleExponentialMovingAverage })
         foreach (var variant in new[] { false, true }) Check(Bars(0, 4, 2, 1, 3, 2, 0, 4, 1, 2, 2, 2), variant, 3, 4, -1, kind);
+        // Bars() fixes every range at [0,4], the same range Check() previews, so only moving ranges show whether a
+        // preview leaks into the rolling high and low extrema.
+        var ranged = new[] { (2d, 3d, 1d), (5d, 6d, 4d), (1d, 2d, 0d), (3d, 7d, 2d), (4d, 5d, 3d), (2d, 4d, 1d) }
+            .Select((t, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), t.Item1, t.Item2, t.Item3, t.Item1, 1)).ToArray();
+        foreach (var variant in new[] { false, true }) Check(ranged, variant);
     }
     [Fact]
     public void WideSubnormalAndReversedRangesPreserveOrientation()
