@@ -85383,7 +85383,7 @@
     "file": "src/Streaming/StatefulIndicators.Batch27.cs",
     "scope": "public sealed class VolumePositiveNegativeIndicatorState",
     "before": "bar.Volume, isFinal, _selected",
-    "after": "bar.Volume, isFinal, false",
+    "after": "bar.Volume, isFinal, _selected && false",
     "filter": "FullyQualifiedName~VolumePositiveNegativeNumericalTests.SelectedPricesRetainVolumesAndRangePolicy"
   },
   {
