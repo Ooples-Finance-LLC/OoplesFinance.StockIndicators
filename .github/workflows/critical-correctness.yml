@@ -7,6 +7,23 @@ on:
         type: string
         required: false
         default: ''
+      # full runs every manifest fault. pull-request runs only the faults the change can reach,
+      # unless it touches the manifest, mutation tooling, this workflow or shared build files.
+      scope:
+        type: string
+        required: false
+        default: full
+      base-sha:
+        type: string
+        required: false
+        default: ''
+    outputs:
+      mode:
+        value: ${{ jobs.mutation-plan.outputs.mode }}
+      selected:
+        value: ${{ jobs.mutation-plan.outputs.selected }}
+      shards:
+        value: ${{ jobs.mutation-plan.outputs.shards }}
 
 permissions:
   contents: read
@@ -24,24 +41,39 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      selected: ${{ steps.plan.outputs.selected }}
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.source-ref }}
           persist-credentials: false
+          # A pull-request plan diffs against the base commit, so it needs the history.
+          fetch-depth: ${{ inputs.scope == 'full' && 1 || 0 }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Verify mutation evidence accounting
         run: python -m unittest discover -s tools/tests -v
       - id: plan
+        name: Select the faults this run must kill
         shell: bash
+        env:
+          SCOPE: ${{ inputs.scope }}
+          BASE_SHA: ${{ inputs.base-sha }}
         run: |
-          matrix=$(python tools/run_critical_mutations.py --list-shards)
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          python tools/plan_critical_mutations.py --scope "$SCOPE" --base "$BASE_SHA" \
+            --output artifacts/correctness/selection/mutation-selection.json --github-output "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: critical-mutation-selection
+          path: artifacts/correctness/selection
+          if-no-files-found: error
 
   mutation-shards:
     needs: mutation-plan
+    if: needs.mutation-plan.outputs.selected != '0'
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -61,8 +93,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Require every critical fault to be detected
-        run: python tools/run_critical_mutations.py --output artifacts/correctness/mutations --shard-index ${{ matrix.shard }} --shard-count ${{ matrix.count }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: critical-mutation-selection
+          path: artifacts/correctness/selection
+      - name: Require every selected critical fault to be detected
+        run: python tools/run_critical_mutations.py --output artifacts/correctness/mutations --selection artifacts/correctness/selection/mutation-selection.json --shard-index ${{ matrix.shard }} --shard-count ${{ matrix.count }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -85,6 +121,12 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@v8
+        if: needs.mutation-plan.result == 'success'
+        with:
+          name: critical-mutation-selection
+          path: artifacts/correctness/selection
+      - uses: actions/download-artifact@v8
+        if: needs.mutation-plan.outputs.selected != '0'
         with:
           pattern: critical-mutation-shard-*
           path: artifacts/correctness/shards
@@ -92,9 +134,11 @@ jobs:
         env:
           PLAN_RESULT: ${{ needs.mutation-plan.result }}
           SHARD_RESULT: ${{ needs.mutation-shards.result }}
-        run: test "$PLAN_RESULT" = success && test "$SHARD_RESULT" = success
-      - name: Verify complete mutation coverage and source identity
-        run: python tools/merge_critical_mutations.py --input artifacts/correctness/shards --output artifacts/correctness/mutations/evidence.json
+          SELECTED: ${{ needs.mutation-plan.outputs.selected }}
+        # Shards are skipped only when the plan selected no faults; the merge then confirms that.
+        run: test "$PLAN_RESULT" = success && { test "$SHARD_RESULT" = success || { test "$SHARD_RESULT" = skipped && test "$SELECTED" = 0; }; }
+      - name: Verify coverage of the planned faults and source identity
+        run: python tools/merge_critical_mutations.py --input artifacts/correctness/shards --selection artifacts/correctness/selection/mutation-selection.json --output artifacts/correctness/mutations/evidence.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -25,11 +25,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests run only the faults their change can reach; the schedule and manual runs sweep
+  # the whole manifest. Pushes to master are covered by the nightly sweep.
   critical-correctness:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     uses: ./.github/workflows/critical-correctness.yml
     permissions:
       contents: read
+    with:
+      scope: ${{ github.event_name == 'pull_request' && 'pull-request' || 'full' }}
+      base-sha: ${{ github.event.pull_request.base.sha || '' }}
+
+  # A full sweep on the default branch that leaves any fault alive opens or updates one issue.
+  critical-mutations-report:
+    needs: critical-correctness
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: critical-mutation-shard-*
+          path: artifacts/correctness/shards
+      - name: Summarise faults that were not killed
+        id: report
+        env:
+          GATE_RESULT: ${{ needs.critical-correctness.result }}
+          SHARDS: ${{ needs.critical-correctness.outputs.shards || '256' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          status=$(python tools/report_critical_mutations.py --input artifacts/correctness/shards \
+            --expected-shards "$SHARDS" --gate-result "$GATE_RESULT" --run-url "$RUN_URL" --output report.md)
+          echo "$status"
+          echo "clean=$([ "$status" = clean ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Open or update the sweep issue
+        if: steps.report.outputs.clean == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Nightly critical-mutation sweep: faults not killed'
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file report.md
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Updated from ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file report.md
+          fi
 
   correctness-package:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
