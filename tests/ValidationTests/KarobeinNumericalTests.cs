@@ -27,6 +27,9 @@ public sealed class KarobeinNumericalTests
         var data = Data(bars).CalculateKarobeinOscillator(kind, length); Assert.Equal(expected, data.OutputValues["Ko"]);
         using var state = new KarobeinOscillatorState(kind, length);
         for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], state.Update(Native(bars[i]), true, true).Value);
+        // The state certifies supported kinds itself, so only an uncertified window exercises the wide recurrence.
+        using var exact = new KarobeinWindow(kind, length, certify: false);
+        for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], exact.Next(prices[i], true).Line);
         using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeKarobeinOscillatorFast(Data(bars), context, length, kind); Assert.Equal(expected, fast.ToArray());
         return data;
     }
