@@ -26,6 +26,9 @@ public sealed class VolumePositiveNegativeNumericalTests
         var expected = BuiltInFormulaReferences.VolumePositiveNegativeValues(bars, kind, length, smooth);
         var data = Data(bars).CalculateVolumePositiveNegativeIndicator(kind, length, smooth);
         foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], data.OutputValues[key]); Assert.Equal(expected.Signals, data.SignalsList);
+        // EMA and Wilder batches are certified, so only an uncertified batch reaches the wide vote window and signal hands.
+        var uncertified = VolumePositiveNegativeWindow.Calculate(Data(bars), kind, length, smooth, allowCertified: false);
+        foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], uncertified.Outputs[key]); Assert.Equal(expected.Signals, uncertified.Signals);
         using var state = new VolumePositiveNegativeIndicatorState(kind, length, smooth);
         // The certified window handles these bars itself, so only an exact-only window exercises the wide recurrence.
         using var exact = new VolumePositiveNegativeWindow(kind, length, smooth, allowCertified: false);
