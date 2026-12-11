@@ -75272,12 +75272,12 @@
     "filter": "FullyQualifiedName~RsingNumericalTests.HandVolumeRangeAndLagProduct"
   },
   {
-    "id": "rsing-wide-simple-ready",
+    "id": "rsing-wide-simple-late",
     "module": "numerical",
     "file": "src/Helpers/RsingWindow.cs",
     "scope": "internal sealed class RsingWindow : IDisposable",
     "before": "_count + 1 < _length ? default",
-    "after": "_count + 1 <= _length ? default",
+    "after": "_count < _length + 1 ? default",
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
