@@ -61,26 +61,93 @@ def stop_process_tree(process, log):
     process.wait(timeout=30)
 
 
-def run_tests(worktree, directory, test_filter, timeout):
-    directory.mkdir(parents=True, exist_ok=True)
-    args = ["dotnet", "test", "tests/OoplesFinance.StockIndicators.Tests.Unit.csproj", "-c", "Release",
-            "-f", "net10.0", "-p:TargetFrameworks=net10.0", "-p:GeneratePackageOnBuild=false", "--no-restore", "--disable-build-servers", "--filter", test_filter,
-            "--settings", "tests/critical-mutations.runsettings",
-            "--logger", "trx;LogFileName=results.trx", "--results-directory", str(directory), "--verbosity", "quiet"]
-    env = dict(os.environ, MSBUILDDISABLENODEREUSE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0")
-    started = time.monotonic()
-    with (directory / "run.log").open("w", encoding="utf-8") as log:
-        process = subprocess.Popen(args, cwd=worktree, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                   start_new_session=os.name != "nt")
+TEST_PROJECT = "tests/OoplesFinance.StockIndicators.Tests.Unit.csproj"
+LIBRARY_PROJECT = "src/OoplesFinance.StockIndicators.csproj"
+LIBRARY_OUTPUT = "src/bin/Release/net10.0"
+TEST_OUTPUT = "tests/bin/Release/net10.0"
+# The files a library build replaces in the test output; the test assembly itself never changes.
+LIBRARY_FILES = ("OoplesFinance.StockIndicators.dll", "OoplesFinance.StockIndicators.pdb")
+BUILD_PROPERTIES = ["-c", "Release", "-f", "net10.0", "-p:TargetFrameworks=net10.0", "-p:GeneratePackageOnBuild=false",
+                    "--no-restore", "--disable-build-servers"]
+DOTNET_ENV = {"MSBUILDDISABLENODEREUSE": "1", "DOTNET_CLI_USE_MSBUILD_SERVER": "0"}
+
+
+def run_logged(args, worktree, log_path, timeout):
+    """Run one dotnet step into its own log. Returns the exit code, or None after a timeout."""
+    with log_path.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(args, cwd=worktree, env=dict(os.environ, **DOTNET_ENV), stdout=log,
+                                   stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
         try:
-            exit_code = process.wait(timeout=timeout)
+            return process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             stop_process_tree(process, log)
-            return {"outcome": "inconclusive", "reason": "timeout", "seconds": time.monotonic() - started}
+            return None
+
+
+def build_tests(worktree, log_path, timeout):
+    """Compile the test project and everything it references once, before any test runs."""
+    return run_logged(["dotnet", "build", TEST_PROJECT, *BUILD_PROPERTIES], worktree, log_path, timeout)
+
+
+def build_library(worktree, log_path, timeout):
+    """Recompile only the mutated library. Its references and generator were built with the tests."""
+    return run_logged(["dotnet", "build", LIBRARY_PROJECT, *BUILD_PROPERTIES, "--no-dependencies"],
+                      worktree, log_path, timeout)
+
+
+def library_digest(directory):
+    return hashlib.sha256(b"".join(hashlib.sha256((directory / name).read_bytes()).digest()
+                                   for name in LIBRARY_FILES)).hexdigest()
+
+
+def install_library(worktree, source):
+    """Copy a built library over the one the test project loads, and return its digest."""
+    target = worktree / TEST_OUTPUT
+    for name in LIBRARY_FILES:
+        shutil.copy2(source / name, target / name)
+    return library_digest(target)
+
+
+def run_tests(worktree, directory, test_filter, timeout):
+    """Run already-built tests against whatever library is installed in the test output."""
+    directory.mkdir(parents=True, exist_ok=True)
+    args = ["dotnet", "test", TEST_PROJECT, *BUILD_PROPERTIES, "--no-build", "--filter", test_filter,
+            "--settings", "tests/critical-mutations.runsettings",
+            "--logger", "trx;LogFileName=results.trx", "--results-directory", str(directory), "--verbosity", "quiet"]
+    started = time.monotonic()
+    exit_code = run_logged(args, worktree, directory / "run.log", timeout)
+    if exit_code is None:
+        return {"outcome": "inconclusive", "reason": "timeout", "seconds": time.monotonic() - started}
     outcome = test_outcome(directory / "results.trx")
     if exit_code not in (0, 1) or (exit_code == 0) != (outcome == "passed"):
         outcome = "inconclusive"
     return {"outcome": outcome, "exitCode": exit_code, "seconds": time.monotonic() - started}
+
+
+def run_mutant(worktree, directory, entry, baseline, timeout):
+    """Build the mutated library alone, test it with --no-build, then reinstall the baseline library.
+
+    A mutant counts only when its build succeeds and yields a library that differs from the
+    baseline, so a stale or unchanged binary can never be credited with a kill.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    try:
+        built = build_library(worktree, directory / "build.log", timeout)
+        build_seconds = time.monotonic() - started
+        if built != 0:
+            return {"outcome": "inconclusive", "reason": "timeout" if built is None else "build-failed",
+                    "buildSeconds": build_seconds, "seconds": build_seconds}
+        digest = install_library(worktree, worktree / LIBRARY_OUTPUT)
+        if digest == baseline:
+            return {"outcome": "inconclusive", "reason": "library-unchanged", "buildSeconds": build_seconds,
+                    "seconds": time.monotonic() - started}
+        result = run_tests(worktree, directory, entry["filter"], max(1, timeout - int(build_seconds)))
+        return {**result, "libraryDigest": digest, "buildSeconds": build_seconds,
+                "testSeconds": result["seconds"], "seconds": time.monotonic() - started}
+    finally:
+        if install_library(worktree, worktree / "baseline-library") != baseline:
+            raise RuntimeError("Could not reinstall the baseline library into the test output.")
 
 
 def select_entries(entries, identifiers):
@@ -116,13 +183,38 @@ def shard_matrix(entries):
     return {"include": [{"shard": index, "count": count} for index in range(count)]}
 
 
+def load_manifest(repo):
+    entries = json.loads((repo / "tools/critical-mutations.json").read_text(encoding="utf-8-sig"))
+    if not entries or len({m["id"] for m in entries}) != len(entries):
+        raise ValueError("Critical faults must be nonempty and uniquely named.")
+    return entries
+
+
+def manifest_digest(entries):
+    return hashlib.sha256(json.dumps(entries, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def load_selection(path, entries):
+    """A planned selection must name distinct faults from this exact manifest."""
+    selection = json.loads(Path(path).read_text(encoding="utf-8"))
+    if selection.get("manifestSha256") != manifest_digest(entries):
+        raise ValueError("The selection was planned against a different manifest.")
+    identifiers = selection.get("mutationIds")
+    if not isinstance(identifiers, list) or not identifiers:
+        raise ValueError("A selection with no faults has nothing to run.")
+    if selection.get("mode") == "full" and identifiers != [entry["id"] for entry in entries]:
+        raise ValueError("A full selection must name every manifest fault in manifest order.")
+    return selection, select_entries(entries, identifiers)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="artifacts/correctness/mutations")
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--baseline-timeout", type=int, default=1800,
-                        help="Seconds for the initial build and union of all selected test filters.")
+                        help="Seconds for the one test build, and again for the union of all selected test filters.")
     parser.add_argument("--only", nargs="+", help="Run selected faults; a subset cannot satisfy the full release gate.")
+    parser.add_argument("--selection", help="A plan_critical_mutations.py record; shards then partition its faults.")
     parser.add_argument("--shard-index", type=int)
     parser.add_argument("--shard-count", type=int)
     parser.add_argument("--list-shards", action="store_true", help="Print the complete CI matrix without executing tests.")
@@ -130,16 +222,18 @@ def main():
     if args.timeout <= 0 or args.baseline_timeout <= 0:
         raise ValueError("The per-run timeout must be positive.")
     repo = Path(__file__).resolve().parent.parent
-    entries = json.loads((repo / "tools/critical-mutations.json").read_text(encoding="utf-8-sig"))
-    if not entries or len({m["id"] for m in entries}) != len(entries):
-        raise ValueError("Critical faults must be nonempty and uniquely named.")
-    all_entries = entries
+    all_entries = load_manifest(repo)
     if args.list_shards:
         print(json.dumps(shard_matrix(all_entries)))
         return 0
-    if args.only is not None and (args.shard_index is not None or args.shard_count is not None):
-        raise ValueError("Do not combine a selected subset with CI sharding.")
-    entries = select_shard(select_entries(all_entries, args.only), args.shard_index, args.shard_count)
+    if args.only is not None and (args.selection is not None or args.shard_index is not None or args.shard_count is not None):
+        raise ValueError("Do not combine a selected subset with a planned selection or CI sharding.")
+    selection = None
+    if args.selection is not None:
+        selection, chosen = load_selection(args.selection, all_entries)
+    else:
+        chosen = select_entries(all_entries, args.only)
+    entries = select_shard(chosen, args.shard_index, args.shard_count)
     output = Path(args.output).resolve()
     if output.exists() and any(output.iterdir()):
         raise ValueError("Use a new output directory so stale test results cannot satisfy the gate.")
@@ -148,8 +242,9 @@ def main():
         ["git", "ls-files", "-c", "-o", "--exclude-standard", "-z"], cwd=repo).decode("utf-8").split("\0") if p))
     temp_root = Path(tempfile.gettempdir()).resolve()
     worktree = Path(tempfile.mkdtemp(prefix="si-critical-", dir=temp_root)).resolve()
-    evidence = {"scope": "reviewed-critical-faults" if len(entries) == len(all_entries) else "selected-critical-faults",
-                "requiredKillRate": 1.0, "manifest": all_entries,
+    full = len(chosen) == len(all_entries)
+    evidence = {"scope": "reviewed-critical-faults" if full else "selected-critical-faults",
+                "requiredKillRate": 1.0, "manifest": all_entries, "selection": selection,
                 "selectedMutationIds": [entry["id"] for entry in entries], "sourceFiles": [], "mutations": []}
     try:
         snapshot = hashlib.sha256()
@@ -181,8 +276,22 @@ def main():
                 sources[path] = path.read_text(encoding="utf-8")
             mutate(sources[path], entry)
         with (output / "restore.log").open("w", encoding="utf-8") as log:
-            subprocess.run(["dotnet", "restore", "tests/OoplesFinance.StockIndicators.Tests.Unit.csproj"],
+            subprocess.run(["dotnet", "restore", TEST_PROJECT],
                            cwd=worktree, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=args.timeout)
+        # Build the tests once. Each fault then recompiles only the library and runs with --no-build.
+        started = time.monotonic()
+        built = build_tests(worktree, output / "build.log", args.baseline_timeout)
+        evidence["testBuild"] = {"exitCode": built, "seconds": time.monotonic() - started}
+        if built != 0:
+            raise RuntimeError("The unchanged snapshot did not build. No mutation kills can be credited.")
+        baseline_library = worktree / "baseline-library"
+        baseline_library.mkdir()
+        for name in LIBRARY_FILES:
+            shutil.copy2(worktree / TEST_OUTPUT / name, baseline_library / name)
+        baseline_digest = library_digest(baseline_library)
+        if library_digest(worktree / LIBRARY_OUTPUT) != baseline_digest:
+            raise RuntimeError("The test output does not hold the library the build produced.")
+        evidence["baselineLibraryDigest"] = baseline_digest
         baseline_filter = "|".join(sorted({e["filter"] for e in entries}))
         baseline = run_tests(worktree, output / "baseline", baseline_filter, args.baseline_timeout)
         evidence["baseline"] = baseline
@@ -193,7 +302,7 @@ def main():
             original = path.read_bytes()
             try:
                 path.write_text(mutate(original.decode("utf-8").replace("\r\n", "\n"), entry), encoding="utf-8")
-                result = run_tests(worktree, output / entry["id"], entry["filter"], args.timeout)
+                result = run_mutant(worktree, output / entry["id"], entry, baseline_digest, args.timeout)
             finally:
                 path.write_bytes(original)
             disposition = {"failed": "killed", "passed": "survived"}.get(result["outcome"], "inconclusive")
