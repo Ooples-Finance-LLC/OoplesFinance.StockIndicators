@@ -119,6 +119,15 @@ public sealed class VolumePositiveNegativeNumericalTests
         var expected = BuiltInFormulaReferences.VolumePositiveNegativeValues(projected, length: 2, smooth: 3, selected: true);
         var data = Data(bars); data.SetCustomValues(selected.ToList()); data.CalculateVolumePositiveNegativeIndicator(length: 2, smoothLength: 3);
         foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], data.OutputValues[key]); Assert.Equal(bars.Select(b => b.Close), data.ClosePrices);
+        // EMA and Wilder batches are certified, so SMA and WMA are what reach the uncertified selected-price batch.
+        foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage })
+        {
+            var opening = Data(new[] { first }); opening.SetCustomValues(new List<double> { 100 }); opening.CalculateVolumePositiveNegativeIndicator(kind, 1, 1);
+            Assert.Equal(100, opening.OutputValues["Vpni"][0]);
+            var reference = BuiltInFormulaReferences.VolumePositiveNegativeValues(projected, kind, length: 2, smooth: 3, selected: true);
+            var chosen = Data(bars); chosen.SetCustomValues(selected.ToList()); chosen.CalculateVolumePositiveNegativeIndicator(kind, 2, 3);
+            foreach (var key in reference.Outputs.Keys) Assert.Equal(reference.Outputs[key], chosen.OutputValues[key]);
+        }
         using var state = new VolumePositiveNegativeIndicatorState(); using var control = new VolumePositiveNegativeIndicatorState();
         state.Update(Native(B(2)), true, false); control.Update(Native(B(2)), true, false);
         foreach (var bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity }) foreach (var field in Enumerable.Range(0, 5)) foreach (var final in new[] { false, true })
