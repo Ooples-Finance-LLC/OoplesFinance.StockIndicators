@@ -85176,7 +85176,7 @@
     "file": "src/Helpers/VolumePositiveNegativeWindow.cs",
     "scope": "internal sealed class VolumePositiveNegativeWindow",
     "before": "_started ? _previousClose : price",
-    "after": "_previousClose",
+    "after": "(_started || true) ? _previousClose : price",
     "filter": "FullyQualifiedName~VolumePositiveNegativeNumericalTests.DirectSelectedPricesAndRejectedCandlesPreserveState"
   },
   {
