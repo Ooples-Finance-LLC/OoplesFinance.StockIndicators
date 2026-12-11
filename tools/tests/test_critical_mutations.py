@@ -58,6 +58,9 @@ class MutationEvidenceTests(unittest.TestCase):
             command = start.call_args.args[0]
             self.assertEqual(["dotnet", "build", "src/OoplesFinance.StockIndicators.csproj"], command[:3])
             self.assertIn("--no-dependencies", command)
+            # The shard's own warm compiler server, never a server shared with another shard.
+            self.assertIn("-p:UseSharedCompilation=true", command)
+            self.assertIn(f"-p:SharedCompilationId={path.name}", command)
             self.assertEqual("net10.0", command[command.index("-f") + 1])
             self.assertIn("-p:TargetFrameworks=net10.0", command)
 
@@ -173,11 +176,13 @@ class MutationEvidenceTests(unittest.TestCase):
                  patch("sys.argv", ["mutations", "--output", str(root / "evidence"), "--only", "selected"]), \
                  patch.object(mutations.subprocess, "check_output", return_value=b"source.cs\0"), \
                  patch.object(mutations.subprocess, "run") as restore, \
+                 patch.object(mutations, "stop_compiler_server") as stop, \
                  patch.object(mutations, "run_tests") as run:
                 with self.assertRaisesRegex(ValueError, "unselected: expected one mutation site"):
                     mutations.main()
                 restore.assert_not_called()
                 run.assert_not_called()
+                stop.assert_called_once()
 
     def test_every_current_manifest_site_applies_uniquely(self):
         repo = Path(__file__).resolve().parents[2]

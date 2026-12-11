@@ -68,7 +68,7 @@ TEST_OUTPUT = "tests/bin/Release/net10.0"
 # The files a library build replaces in the test output; the test assembly itself never changes.
 LIBRARY_FILES = ("OoplesFinance.StockIndicators.dll", "OoplesFinance.StockIndicators.pdb")
 BUILD_PROPERTIES = ["-c", "Release", "-f", "net10.0", "-p:TargetFrameworks=net10.0", "-p:GeneratePackageOnBuild=false",
-                    "--no-restore", "--disable-build-servers"]
+                    "--no-restore"]
 DOTNET_ENV = {"MSBUILDDISABLENODEREUSE": "1", "DOTNET_CLI_USE_MSBUILD_SERVER": "0"}
 
 
@@ -84,14 +84,36 @@ def run_logged(args, worktree, log_path, timeout):
             return None
 
 
+def compiler_server(worktree):
+    """Builds share one compiler server per shard, so the compiler stays warm from one fault to the next.
+
+    A cold compile of the library takes about twice as long as a warm one, and the output is
+    identical. The server is named after the shard's workspace so concurrent shards never share it.
+    """
+    return ["-p:UseSharedCompilation=true", f"-p:SharedCompilationId={worktree.name}"]
+
+
+def stop_compiler_server(worktree):
+    """Stop this shard's compiler server. On Windows it holds the workspace's generator open."""
+    version = subprocess.run(["dotnet", "--version"], cwd=worktree, capture_output=True, text=True, check=False).stdout.strip()
+    sdks = subprocess.run(["dotnet", "--list-sdks"], cwd=worktree, capture_output=True, text=True, check=False).stdout
+    for line in sdks.splitlines():
+        if line.startswith(version + " ["):
+            server = Path(line.split("[", 1)[1].rstrip("]")) / version / "Roslyn/bincore/VBCSCompiler.dll"
+            subprocess.run(["dotnet", str(server), "-shutdown", f"-pipename:{worktree.name}"],
+                           capture_output=True, check=False, timeout=120)
+            return
+
+
 def build_tests(worktree, log_path, timeout):
     """Compile the test project and everything it references once, before any test runs."""
-    return run_logged(["dotnet", "build", TEST_PROJECT, *BUILD_PROPERTIES], worktree, log_path, timeout)
+    return run_logged(["dotnet", "build", TEST_PROJECT, *BUILD_PROPERTIES, *compiler_server(worktree)],
+                      worktree, log_path, timeout)
 
 
 def build_library(worktree, log_path, timeout):
     """Recompile only the mutated library. Its references and generator were built with the tests."""
-    return run_logged(["dotnet", "build", LIBRARY_PROJECT, *BUILD_PROPERTIES, "--no-dependencies"],
+    return run_logged(["dotnet", "build", LIBRARY_PROJECT, *BUILD_PROPERTIES, *compiler_server(worktree), "--no-dependencies"],
                       worktree, log_path, timeout)
 
 
@@ -111,7 +133,7 @@ def install_library(worktree, source):
 def run_tests(worktree, directory, test_filter, timeout):
     """Run already-built tests against whatever library is installed in the test output."""
     directory.mkdir(parents=True, exist_ok=True)
-    args = ["dotnet", "test", TEST_PROJECT, *BUILD_PROPERTIES, "--no-build", "--filter", test_filter,
+    args = ["dotnet", "test", TEST_PROJECT, *BUILD_PROPERTIES, "--no-build", "--disable-build-servers", "--filter", test_filter,
             "--settings", "tests/critical-mutations.runsettings",
             "--logger", "trx;LogFileName=results.trx", "--results-directory", str(directory), "--verbosity", "quiet"]
     started = time.monotonic()
@@ -313,6 +335,7 @@ def main():
         return 0 if evidence["selectedComplete"] else 1
     finally:
         (output / "evidence.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+        stop_compiler_server(worktree)
         # Verify the resolved temporary target before recursive cleanup on Windows or Unix.
         if worktree.parent != temp_root or not worktree.name.startswith("si-critical-"):
             raise RuntimeError("Refusing cleanup outside the verified temporary workspace.")
