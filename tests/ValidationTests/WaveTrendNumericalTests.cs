@@ -88,6 +88,9 @@ public sealed class WaveTrendNumericalTests
         Assert.Equal(new[] { 0d, (one / c).ToDouble(), line2.ToDouble() }, result.Outputs["Wto"]);
         Assert.Equal(new[] { 0d, (one / (new ReferenceFraction(2) * c)).ToDouble(), signal2.ToDouble() }, result.Outputs["Signal"]);
         Assert.Equal(new[] { Signal.None, Signal.StrongBuy, Signal.StrongSell }, result.Signals);
+        // EMA is certified, so the uncertified batch means (and their exact signal input) need a finite-window kind.
+        foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage })
+            Check(new[] { B(0), B(1), B(0), B(3), B(-2), B(1, 5) }, kind);
     }
     [Fact]
     public void EqualLineAndSignalHaveNoDirectionalMargin()
@@ -163,6 +166,10 @@ public sealed class WaveTrendNumericalTests
         {
             var batch = Data(bars).CalculateWaveTrendOscillator(length1: 2, length2: 2, smoothLength: 2);
             foreach (var key in Keys) Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); Assert.Equal(0, ComponentAverage.Requests);
+            // SMA skips the certified route, so this batch reaches the uncertified means and must still ignore the hooks.
+            var simple = BuiltInFormulaReferences.WaveTrendValues(bars, MovingAvgType.SimpleMovingAverage, 2, 2, 2);
+            var uncertified = Data(bars).CalculateWaveTrendOscillator(MovingAvgType.SimpleMovingAverage, 2, 2, 2);
+            foreach (var key in Keys) Assert.Equal(simple.Outputs[key], uncertified.OutputValues[key]); Assert.Equal(0, ComponentAverage.Requests);
         }
         foreach (var signal in new[] { false, true })
         {
