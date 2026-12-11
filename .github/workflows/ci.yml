@@ -249,6 +249,37 @@ jobs:
       - name: Build the library, which builds and loads the source generator
         run: dotnet build src/OoplesFinance.StockIndicators.csproj --configuration Release --framework net10.0
 
+  # The unit project targets net10.0 only. ExactIntegerFrameworks compiles the exact-integer and radical-bound tests
+  # for net8.0 and for net48, which loads the library's net461 build and so its #if NETFRAMEWORK fallbacks.
+  exact-integer-frameworks:
+    name: Exact helpers on ${{ matrix.framework }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, framework: net48 }
+          - { os: ubuntu-latest, framework: net8.0 }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.x
+            10.x
+
+      - name: Restore dependencies
+        run: dotnet restore tests/ExactIntegerFrameworks/ExactIntegerFrameworks.csproj
+
+      - name: Test on ${{ matrix.framework }}
+        run: dotnet test tests/ExactIntegerFrameworks/ExactIntegerFrameworks.csproj --no-restore --configuration Release --framework ${{ matrix.framework }}
+
   unit-build:
     runs-on: windows-latest
 
