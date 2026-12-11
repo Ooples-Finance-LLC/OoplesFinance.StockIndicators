@@ -75281,12 +75281,12 @@
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
-    "id": "rsing-wide-ema-start",
+    "id": "rsing-wide-ema-seed",
     "module": "numerical",
     "file": "src/Helpers/RsingWindow.cs",
     "scope": "internal sealed class RsingWindow : IDisposable",
     "before": "sum.Divide(_count + 1)",
-    "after": "sum.Divide(_length)",
+    "after": "sum.Divide(_count + 2)",
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
