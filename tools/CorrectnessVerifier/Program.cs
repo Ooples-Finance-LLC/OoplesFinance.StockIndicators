@@ -59,7 +59,10 @@ using (var writer = XmlWriter.Create(output, new XmlWriterSettings { Indent = tr
         writer.WriteAttributeString("assemblySha256", BitConverter.ToString(sha.ComputeHash(binary)).Replace("-", ""));
     writer.WriteAttributeString("sourceRevision", Environment.GetEnvironmentVariable("GITHUB_SHA") ?? "local-uncommitted");
     writer.WriteAttributeString("runtime", Environment.Version.ToString());
-    writer.WriteAttributeString("os", Environment.OSVersion.ToString());
+    // Identity is the operating-system family. The kernel build (Environment.OSVersion) varies between hosted runners
+    // of one image label during a rollout, so it made shards of one binary look like different platforms.
+    writer.WriteAttributeString("os", CurrentOsFamily().ToString());
+    writer.WriteAttributeString("osVersion", Environment.OSVersion.ToString());
     writer.WriteAttributeString("pointerBits", (IntPtr.Size * 8).ToString());
     writer.WriteAttributeString("utc", DateTime.UtcNow.ToString("O"));
     if (shardCount > 0)
@@ -114,3 +117,23 @@ using (var writer = XmlWriter.Create(output, new XmlWriterSettings { Indent = tr
 var failed = reports.Count(r => r?.IsValid != true) + errors.Where((e, i) => e is not null && reports[i]?.IsValid == true).Count();
 Console.WriteLine($"{work.Length} configurations; {failed} failed. Evidence: {Path.GetFullPath(output)}");
 return failed == 0 ? 0 : 1;
+
+static OsFamily CurrentOsFamily()
+{
+#if NETFRAMEWORK
+    return Environment.OSVersion.Platform == PlatformID.Win32NT ? OsFamily.Windows : OsFamily.Other;
+#else
+    if (OperatingSystem.IsWindows()) return OsFamily.Windows;
+    if (OperatingSystem.IsLinux()) return OsFamily.Linux;
+    if (OperatingSystem.IsMacOS()) return OsFamily.MacOS;
+    return OsFamily.Other;
+#endif
+}
+
+internal enum OsFamily
+{
+    Other,
+    Windows,
+    Linux,
+    MacOS,
+}

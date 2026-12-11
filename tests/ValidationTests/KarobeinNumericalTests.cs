@@ -27,6 +27,9 @@ public sealed class KarobeinNumericalTests
         var data = Data(bars).CalculateKarobeinOscillator(kind, length); Assert.Equal(expected, data.OutputValues["Ko"]);
         using var state = new KarobeinOscillatorState(kind, length);
         for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], state.Update(Native(bars[i]), true, true).Value);
+        // The state certifies supported kinds itself, so only an uncertified window exercises the wide recurrence.
+        using var exact = new KarobeinWindow(kind, length, certify: false);
+        for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], exact.Next(prices[i], true).Line);
         using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeKarobeinOscillatorFast(Data(bars), context, length, kind); Assert.Equal(expected, fast.ToArray());
         return data;
     }
@@ -40,6 +43,19 @@ public sealed class KarobeinNumericalTests
         Assert.Equal(new[] { 0d, 1, 385d / 1169 }, Check(new[] { 1d, 2, 1 }).OutputValues["Ko"]);
         Assert.Equal(new[] { 0d, 0, 0 }, Check(new[] { 0d, 0, 0 }).OutputValues["Ko"]);
         Assert.Equal(new[] { 0d, 1, 1 }, Check(new[] { 2d, 2, 2 }).OutputValues["Ko"]);
+        // Check() also drives an uncertified window, so runs past the length exercise the exact SMA expiry and WMA aging.
+        foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage })
+            Check(new[] { 3d, 1, 4, 1, 5, 9, 2, 6 }, 3, kind);
+        // Supported kinds take the certified window, so an armed mean is what reaches the batch ratios. Means
+        // [2,4,4,1] give ratios [0,2,1,1/4]: a rise, an exact tie that is neither, then a fall.
+        var requests = new List<double[]>();
+        IReadOnlyList<double> Hook(IReadOnlyList<double> values, int period) { requests.Add(values.ToArray()); return requests.Count == 1 ? new[] { 2d, 4, 4, 1 } : values; }
+        using var context = new ComputeContext();
+        using (ComponentAverage.Arm(new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>[] { Hook, Hook, Hook }))
+        {
+            using var _ = IndicatorCompute.ComputeKarobeinOscillatorFast(Data(new[] { 1d, 2, 3, 4 }.Select((v, i) => B(v, i)).ToArray()), context, 2);
+            Assert.Equal(new[] { 0d, 0, 0, .25 }, requests[1]); Assert.Equal(new[] { 0d, 2, 0, 0 }, requests[2]);
+        }
     }
     [Fact]
     public void SmaWarmupRequiresTheCompleteWindow()
@@ -90,6 +106,14 @@ public sealed class KarobeinNumericalTests
             Assert.Equal(control.Update(Native(B(price)), true, true).Value, state.Update(Native(B(price)), true, true).Value);
         }
         state.Reset(); Assert.Equal(0d, state.Update(Native(B(8)), true, true).Value);
+        // The state certifies EMA itself, so the same previews must also leave an uncertified window uncommitted.
+        using var exact = new KarobeinWindow(MovingAvgType.ExponentialMovingAverage, 3, certify: false);
+        using var exactControl = new KarobeinWindow(MovingAvgType.ExponentialMovingAverage, 3, certify: false);
+        foreach (var price in prices)
+        {
+            exact.Next(double.MaxValue, false);
+            Assert.Equal(exactControl.Next(price, true).Line, exact.Next(price, true).Line);
+        }
         for (var n = 1; n < prices.Length; n++) Assert.Equal(full.Take(n), Check(prices.Take(n).ToArray(), 3).OutputValues["Ko"]);
     }
     [Fact]

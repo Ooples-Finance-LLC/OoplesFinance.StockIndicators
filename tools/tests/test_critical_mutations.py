@@ -39,12 +39,92 @@ class MutationEvidenceTests(unittest.TestCase):
             with patch.object(mutations.subprocess, "Popen", return_value=process) as start:
                 result = mutations.run_tests(path, path, "Example", 1)
             command = start.call_args.args[0]
+            self.assertEqual(["dotnet", "test"], command[:2])
             self.assertEqual("net10.0", command[command.index("-f") + 1])
             self.assertIn("-p:TargetFrameworks=net10.0", command)
             self.assertIn("--no-restore", command)
-            self.assertNotIn("--no-build", command)
+            # The tests were built once for the shard; a test run must not rebuild them.
+            self.assertIn("--no-build", command)
             self.assertEqual("tests/critical-mutations.runsettings", command[command.index("--settings") + 1])
             self.assertEqual("passed", result["outcome"])
+
+    def test_library_build_recompiles_only_the_library_for_the_checked_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            process = Mock()
+            process.wait.return_value = 0
+            with patch.object(mutations.subprocess, "Popen", return_value=process) as start:
+                self.assertEqual(0, mutations.build_library(path, path / "build.log", 1))
+            command = start.call_args.args[0]
+            self.assertEqual(["dotnet", "build", "src/OoplesFinance.StockIndicators.csproj"], command[:3])
+            self.assertIn("--no-dependencies", command)
+            # The shard's own warm compiler server, never a server shared with another shard.
+            self.assertIn("-p:UseSharedCompilation=true", command)
+            self.assertIn(f"-p:SharedCompilationId={path.name}", command)
+            self.assertEqual("net10.0", command[command.index("-f") + 1])
+            self.assertIn("-p:TargetFrameworks=net10.0", command)
+
+    def make_outputs(self, root, library=b"baseline"):
+        for folder in (mutations.LIBRARY_OUTPUT, mutations.TEST_OUTPUT, "baseline-library"):
+            (root / folder).mkdir(parents=True, exist_ok=True)
+            for name in mutations.LIBRARY_FILES:
+                (root / folder / name).write_bytes(library + name.encode())
+        return mutations.library_digest(root / "baseline-library")
+
+    def test_mutant_runs_tests_against_its_own_rebuilt_library_then_restores_the_baseline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = self.make_outputs(root)
+            installed = {}
+
+            def build(worktree, log, timeout):
+                for name in mutations.LIBRARY_FILES:
+                    (worktree / mutations.LIBRARY_OUTPUT / name).write_bytes(b"mutant" + name.encode())
+                return 0
+
+            def test(worktree, out, test_filter, timeout):
+                installed["digest"] = mutations.library_digest(worktree / mutations.TEST_OUTPUT)
+                return {"outcome": "failed", "exitCode": 1, "seconds": 1.0}
+
+            with patch.object(mutations, "build_library", side_effect=build), \
+                 patch.object(mutations, "run_tests", side_effect=test):
+                result = mutations.run_mutant(root, root / "m", {"filter": "Example"}, baseline, 60)
+            self.assertNotEqual(baseline, installed["digest"])
+            self.assertEqual(installed["digest"], result["libraryDigest"])
+            self.assertEqual("failed", result["outcome"])
+            self.assertEqual(baseline, mutations.library_digest(root / mutations.TEST_OUTPUT))
+
+    def test_mutant_build_failure_or_unchanged_library_is_inconclusive_and_never_tested(self):
+        for built, expected in ((1, "build-failed"), (None, "timeout"), (0, "library-unchanged")):
+            with self.subTest(built=built), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                baseline = self.make_outputs(root)
+                with patch.object(mutations, "build_library", return_value=built), \
+                     patch.object(mutations, "run_tests") as test:
+                    result = mutations.run_mutant(root, root / "m", {"filter": "Example"}, baseline, 60)
+                test.assert_not_called()
+                self.assertEqual(("inconclusive", expected), (result["outcome"], result["reason"]))
+                self.assertEqual(baseline, mutations.library_digest(root / mutations.TEST_OUTPUT))
+
+    def test_selection_must_match_the_manifest_and_name_known_faults(self):
+        entries = [{"id": "a"}, {"id": "b"}]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "selection.json"
+            digest = mutations.manifest_digest(entries)
+            cases = [({"mode": "pull-request", "manifestSha256": digest, "mutationIds": ["b"]}, ["b"]),
+                     ({"mode": "full", "manifestSha256": digest, "mutationIds": ["a", "b"]}, ["a", "b"])]
+            for selection, expected in cases:
+                path.write_text(json.dumps(selection), encoding="utf-8")
+                loaded, chosen = mutations.load_selection(path, entries)
+                self.assertEqual(selection, loaded)
+                self.assertEqual(expected, [entry["id"] for entry in chosen])
+            for selection in ({"mode": "pull-request", "manifestSha256": "other", "mutationIds": ["a"]},
+                              {"mode": "pull-request", "manifestSha256": digest, "mutationIds": []},
+                              {"mode": "pull-request", "manifestSha256": digest, "mutationIds": ["missing"]},
+                              {"mode": "full", "manifestSha256": digest, "mutationIds": ["a"]}):
+                path.write_text(json.dumps(selection), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    mutations.load_selection(path, entries)
 
     def test_timeout_stops_children_and_never_credits_partial_failed_tests(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -96,11 +176,13 @@ class MutationEvidenceTests(unittest.TestCase):
                  patch("sys.argv", ["mutations", "--output", str(root / "evidence"), "--only", "selected"]), \
                  patch.object(mutations.subprocess, "check_output", return_value=b"source.cs\0"), \
                  patch.object(mutations.subprocess, "run") as restore, \
+                 patch.object(mutations, "stop_compiler_server") as stop, \
                  patch.object(mutations, "run_tests") as run:
                 with self.assertRaisesRegex(ValueError, "unselected: expected one mutation site"):
                     mutations.main()
                 restore.assert_not_called()
                 run.assert_not_called()
+                stop.assert_called_once()
 
     def test_every_current_manifest_site_applies_uniquely(self):
         repo = Path(__file__).resolve().parents[2]

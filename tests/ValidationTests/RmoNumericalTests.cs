@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Builder.Compute;
+using OoplesFinance.StockIndicators.Helpers;
 using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Streaming;
 using OoplesFinance.StockIndicators.Validation;
@@ -30,16 +31,23 @@ public sealed class RmoNumericalTests
             Assert.Equal(expected.Outputs[series.ToString()], actual.ToArray());
         }
         using var state = new RahulMohindarOscillatorState(first, range, swing, output);
+        // The certified window handles these bars itself, so only an exact-only window exercises the wide cascade.
+        using var exact = new RmoWindow(first, range, swing, output, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
-            foreach (var b in Bars(3, -1, 8)) state.Update(Native(b), true, false); state.Reset();
+            foreach (var b in Bars(3, -1, 8)) { state.Update(Native(b), true, false); exact.Next(b.Close, true); }
+            state.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
-                state.Update(Native(Bars(double.MaxValue)[0]), false, false);
+                state.Update(Native(Bars(double.MaxValue)[0]), false, false); exact.Next(double.MaxValue, false);
                 foreach (var final in new[] { false, false, true })
                 {
                     var point = state.Update(Native(bars[i]), final, true); Assert.Equal(expected.Outputs["Rmo"][i], point.Value);
                     foreach (var entry in expected.Outputs) Assert.Equal(entry.Value[i], point.Outputs![entry.Key]);
+                    var wide = exact.Next(bars[i].Close, final);
+                    Assert.Equal(expected.Outputs["Rmo"][i], wide.Rmo); Assert.Equal(expected.Outputs["SwingTrade1"][i], wide.Swing1);
+                    Assert.Equal(expected.Outputs["SwingTrade2"][i], wide.Swing2); Assert.Equal(expected.Outputs["SwingTrade3"][i], wide.Swing3);
+                    Assert.Equal(expected.Signals[i], wide.Trade);
                 }
             }
         }
