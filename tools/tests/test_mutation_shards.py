@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from unittest.mock import patch
 import merge_critical_mutations
 from merge_critical_mutations import merge_shards
-from run_critical_mutations import select_shard, shard_matrix
+from run_critical_mutations import manifest_digest, select_shard, shard_matrix
 
 
 def trx(outcome):
@@ -44,7 +44,7 @@ class MutationShardTests(unittest.TestCase):
         self.manifest = [{"id": "a"}, {"id": "b"}]
         self.directories = [self.make_shard("a"), self.make_shard("b")]
 
-    def make_shard(self, identifier, source=b"source"):
+    def make_shard(self, identifier, source=b"source", selection=None):
         directory = self.root / identifier
         directory.mkdir(exist_ok=True)
         archive = directory / "source-snapshot.zip"
@@ -55,8 +55,10 @@ class MutationShardTests(unittest.TestCase):
                     "sourceFiles": [{"path": "src/example.cs", "sha256": digest.hex()}],
                     "sourceSnapshotSha256": hashlib.sha256(b"src/example.cs\0" + digest).hexdigest(),
                     "sourceArchiveSha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
-                    "baseline": {"outcome": "passed", "exitCode": 0},
-                    "mutations": [{"id": identifier, "disposition": "killed", "outcome": "failed", "exitCode": 1}]}
+                    "baseline": {"outcome": "passed", "exitCode": 0}, "baselineLibraryDigest": "baseline",
+                    "selection": selection,
+                    "mutations": [{"id": identifier, "disposition": "killed", "outcome": "failed", "exitCode": 1,
+                                   "libraryDigest": "mutant-" + identifier}]}
         (directory / "evidence.json").write_text(json.dumps(evidence))
         for name, outcome in (("baseline", "Passed"), (identifier, "Failed")):
             (directory / name).mkdir(exist_ok=True)
@@ -121,6 +123,56 @@ class MutationShardTests(unittest.TestCase):
         archive.write_bytes(archive.read_bytes() + b"tampered")
         with self.assertRaises(ValueError):
             merge_shards(self.directories, self.manifest)
+
+    def test_kill_requires_tests_against_a_rebuilt_changed_library(self):
+        for digest in (None, "baseline"):
+            with self.subTest(digest=digest):
+                self.change_evidence(lambda data: data["mutations"][0].update(libraryDigest=digest))
+                with self.assertRaises(ValueError):
+                    merge_shards(self.directories, self.manifest)
+
+    def selection(self, identifiers, mode="pull-request"):
+        return {"mode": mode, "reason": "test", "manifestSha256": manifest_digest(self.manifest),
+                "mutationIds": identifiers}
+
+    def test_scoped_merge_checks_only_the_selected_faults_and_says_so(self):
+        selection = self.selection(["b"])
+        directories = [self.make_shard("b", selection=selection)]
+        result = merge_shards(directories, self.manifest, selection)
+        self.assertEqual("pull-request-selected-faults", result["scope"])
+        self.assertFalse(result["complete"])
+        self.assertTrue(result["selectedComplete"])
+        self.assertIn("only the 1 of 2", result["coverage"])
+        self.assertEqual(selection, result["selection"])
+
+    def test_scoped_merge_rejects_missing_extra_or_differently_planned_shards(self):
+        selection = self.selection(["b"])
+        with self.assertRaises(ValueError):
+            merge_shards([], self.manifest, selection)
+        with self.assertRaises(ValueError):
+            merge_shards([self.make_shard("b", selection=self.selection(["a", "b"]))], self.manifest, selection)
+        both = self.selection(["a", "b"])
+        with self.assertRaises(ValueError):
+            merge_shards([self.make_shard("b", selection=both)], self.manifest, both)
+        with self.assertRaises(ValueError):
+            merge_shards([self.make_shard("b", selection=selection)], self.manifest,
+                         {**selection, "manifestSha256": "other"})
+
+    def test_empty_selection_needs_no_shards_and_never_claims_completeness(self):
+        result = merge_shards([], self.manifest, self.selection([]))
+        self.assertEqual("no-selected-faults", result["scope"])
+        self.assertFalse(result["complete"])
+        with self.assertRaises(ValueError):
+            merge_shards(self.directories, self.manifest, self.selection([]))
+
+    def test_full_selection_still_requires_the_whole_manifest(self):
+        full = self.selection(["a", "b"], mode="full")
+        directories = [self.make_shard("a", selection=full), self.make_shard("b", selection=full)]
+        self.assertTrue(merge_shards(directories, self.manifest, full)["complete"])
+        with self.assertRaises(ValueError):
+            merge_shards(directories[:1], self.manifest, full)
+        with self.assertRaises(ValueError):
+            merge_shards(directories, self.manifest, self.selection(["b", "a"], mode="full"))
 
     def test_manifest_mismatch_is_rejected(self):
         self.change_evidence(lambda data: data.update(manifest=[{"id": "a"}]))
