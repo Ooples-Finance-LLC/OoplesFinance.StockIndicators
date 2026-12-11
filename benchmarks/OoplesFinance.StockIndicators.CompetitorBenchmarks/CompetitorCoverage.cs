@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 
 namespace OoplesFinance.StockIndicators.CompetitorBenchmarks;
@@ -11,7 +12,7 @@ public enum CompetitorLibrary
     /// <summary>This library, through the v1 batch extension methods.</summary>
     OoplesV1,
 
-    /// <summary>Skender.Stock.Indicators 2.7.3.</summary>
+    /// <summary>Skender.Stock.Indicators, at the version the project references.</summary>
     Skender,
 
     /// <summary>TALib.NETCore 0.5.0.</summary>
@@ -90,7 +91,7 @@ internal static class CompetitorCoverage
             { (BenchmarkedIndicator.Macd, CompetitorLibrary.OoplesV1), IndicatorSupport.Batch },
             { (BenchmarkedIndicator.Stochastic, CompetitorLibrary.OoplesV1), IndicatorSupport.Batch },
 
-            // Skender 2.7.3 is batch-only; the streaming API arrived in 3.x.
+            // Skender 2.x is batch-only; the streaming API arrived in 3.x.
             { (BenchmarkedIndicator.Sma, CompetitorLibrary.Skender), IndicatorSupport.Batch },
             { (BenchmarkedIndicator.Ema, CompetitorLibrary.Skender), IndicatorSupport.Batch },
             { (BenchmarkedIndicator.Rsi, CompetitorLibrary.Skender), IndicatorSupport.Batch },
@@ -170,12 +171,28 @@ internal static class CompetitorCoverage
     {
         CompetitorLibrary.OoplesV2 => "This library (v2)",
         CompetitorLibrary.OoplesV1 => "This library (v1)",
-        CompetitorLibrary.Skender => "Skender 2.7.3",
-        CompetitorLibrary.TaLib => "TA-Lib 0.5.0",
-        CompetitorLibrary.Trady => "Trady 3.2.8",
-        CompetitorLibrary.QuanTAlib => "QuanTAlib 1.0.0",
+        CompetitorLibrary.Skender => "Skender " + PackageVersion("Skender.Stock.Indicators"),
+        CompetitorLibrary.TaLib => "TA-Lib " + PackageVersion("TALib.NETCore"),
+        CompetitorLibrary.Trady => "Trady " + PackageVersion("Trady.Analysis"),
+        CompetitorLibrary.QuanTAlib => "QuanTAlib " + PackageVersion("QuanTAlib"),
         _ => library.ToString()
     };
+
+    // The PackageReference version the build stamped into this assembly (see the project file), so a
+    // label cannot fall behind a package bump. The packages' own assembly versions are not used:
+    // Skender 2.7.x reports informational version 1.0.0.
+    private static string PackageVersion(string packageId)
+    {
+        var key = "PackageVersion:" + packageId;
+        foreach (var metadata in typeof(CompetitorCoverage).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+        {
+            if (string.Equals(metadata.Key, key, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(metadata.Value)
+                && metadata.Value is not null)
+                return metadata.Value;
+        }
+
+        throw new InvalidOperationException($"The build did not stamp a version for package {packageId}.");
+    }
 
     private static string Describe(IndicatorSupport support) => support switch
     {
