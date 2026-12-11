@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- ExactIntegerTests on the library's other targets: net8.0 and net48, which consumes the net461 build and so runs
-       the #if NETFRAMEWORK paths (TrailingZeros(long), the ToByteArray trailing-zero scan, the double fallback). The
-       main test project targets net10.0 only. The assembly name is the library's InternalsVisibleTo friend. -->
+  <!-- ExactIntegerTests and RadicalZeroQuotientTests on the library's other targets: net8.0 and net48, which consumes
+       the net461 build and so runs the #if NETFRAMEWORK paths (TrailingZeros(long), the ToByteArray trailing-zero scan,
+       the double fallback, and the Newton integer root that a zero radical bound must never reach). The main test
+       project targets net10.0 only. The assembly name is the library's InternalsVisibleTo friend. -->
   <PropertyGroup>
     <TargetFrameworks>net8.0;net48</TargetFrameworks>
     <AssemblyName>OoplesFinance.StockIndicators.Tests.Unit</AssemblyName>
@@ -18,6 +19,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Compile Include="..\ModelsTests\ExactIntegerTests.cs" Link="ExactIntegerTests.cs" />
+    <Compile Include="..\ModelsTests\RadicalZeroQuotientTests.cs" Link="RadicalZeroQuotientTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

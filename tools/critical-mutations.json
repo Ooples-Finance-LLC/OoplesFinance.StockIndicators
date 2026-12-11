@@ -84497,13 +84497,13 @@
     "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.NumericalClassesAreEnrolled"
   },
   {
-    "id": "volatility-average-wide-zero-root-bound",
+    "id": "volatility-average-wide-zero-root-floor",
     "module": "numerical",
     "file": "src/Helpers/VolatilityAverageWindow.cs",
     "scope": "internal sealed class Radical",
     "before": "var lower = quotient.IsZero ? BigInteger.Zero : ExactPopulationDeviation.IntegerRoot(quotient);",
-    "after": "var lower = ExactPopulationDeviation.IntegerRoot(quotient);",
-    "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.SquareClassCancellationAndSubnormalPerturbationsResolveHalfEvenTies"
+    "after": "var lower = quotient.IsZero ? BigInteger.One : ExactPopulationDeviation.IntegerRoot(quotient);",
+    "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.SquareClassCancellationAndSubnormalPerturbationsResolveHalfEvenTies|FullyQualifiedName~RadicalZeroQuotientTests"
   },
   {
     "id": "wilson-wide-zero-loss",
