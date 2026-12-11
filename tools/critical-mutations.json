@@ -86761,7 +86761,7 @@
     "scope": "internal sealed class KarobeinWindow",
     "before": "weighted = weighted - sum + value.Times(_length);",
     "after": "weighted = weighted + value.Times(_length);",
-    "filter": "FullyQualifiedName~KarobeinNumericalTests.EveryRouteMatchesIndependentRationalReference"
+    "filter": "FullyQualifiedName~KarobeinNumericalTests.IndependentRatioAndSmoothingHands"
   },
   {
     "id": "karobein-wide-finite-expiry",
@@ -86770,7 +86770,7 @@
     "scope": "internal sealed class KarobeinWindow",
     "before": "if (_history.Count == _length) sum -= _history.Peek();",
     "after": "if (_history.Count > _length) sum -= _history.Peek();",
-    "filter": "FullyQualifiedName~KarobeinNumericalTests.EveryRouteMatchesIndependentRationalReference"
+    "filter": "FullyQualifiedName~KarobeinNumericalTests.IndependentRatioAndSmoothingHands"
   },
   {
     "id": "karobein-wide-sma-startup",

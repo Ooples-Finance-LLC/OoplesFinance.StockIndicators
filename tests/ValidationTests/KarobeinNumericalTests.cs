@@ -43,6 +43,9 @@ public sealed class KarobeinNumericalTests
         Assert.Equal(new[] { 0d, 1, 385d / 1169 }, Check(new[] { 1d, 2, 1 }).OutputValues["Ko"]);
         Assert.Equal(new[] { 0d, 0, 0 }, Check(new[] { 0d, 0, 0 }).OutputValues["Ko"]);
         Assert.Equal(new[] { 0d, 1, 1 }, Check(new[] { 2d, 2, 2 }).OutputValues["Ko"]);
+        // Check() also drives an uncertified window, so runs past the length exercise the exact SMA expiry and WMA aging.
+        foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage })
+            Check(new[] { 3d, 1, 4, 1, 5, 9, 2, 6 }, 3, kind);
         // Supported kinds take the certified window, so an armed mean is what reaches the batch ratios. Means
         // [2,4,4,1] give ratios [0,2,1,1/4]: a rise, an exact tie that is neither, then a fall.
         var requests = new List<double[]>();
