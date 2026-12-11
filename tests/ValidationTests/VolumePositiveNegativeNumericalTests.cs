@@ -114,6 +114,9 @@ public sealed class VolumePositiveNegativeNumericalTests
         firstData.CalculateVolumePositiveNegativeIndicator(length: 1, smoothLength: 1); Assert.Equal(100, firstData.OutputValues["Vpni"][0]);
         using (var selectedState = new CustomInputState(new VolumePositiveNegativeIndicatorState(length: 1, smoothLength: 1), bar => bar.Close))
             Assert.Equal(100, selectedState.Update(Native(first), true, true).Value);
+        // The state certifies EMA itself, so the opening range must also come from the price in an uncertified window.
+        using (var exact = new VolumePositiveNegativeWindow(MovingAvgType.ExponentialMovingAverage, 1, 1, allowCertified: false))
+            Assert.Equal(100, exact.Next(first.High, first.Low, first.Close, first.Volume, true, selected: true).Line);
         var bars = new[] { B(100, 2), B(101, 4), B(99, 8) }; var selected = new[] { 1d, -2, 3 };
         var projected = bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, selected[i], b.Volume)).ToArray();
         var expected = BuiltInFormulaReferences.VolumePositiveNegativeValues(projected, length: 2, smooth: 3, selected: true);
