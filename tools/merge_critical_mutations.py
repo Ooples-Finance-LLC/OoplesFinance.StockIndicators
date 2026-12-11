@@ -51,7 +51,7 @@ def coverage_statement(manifest, selection, expected):
     if len(expected) == len(manifest):
         return f"Every one of the {len(manifest)} manifest faults was killed exactly once."
     return (f"Pull-request scope: checked only the {len(expected)} of {len(manifest)} manifest faults the plan "
-            f"selected ({selection['reason']}). The full manifest is swept nightly and on release.")
+            f"selected ({selection['reason'].rstrip('.')}). The full manifest is swept nightly and on release.")
 
 
 def merge_shards(directories, manifest, selection=None):

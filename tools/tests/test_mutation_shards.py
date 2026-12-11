@@ -132,7 +132,7 @@ class MutationShardTests(unittest.TestCase):
                     merge_shards(self.directories, self.manifest)
 
     def selection(self, identifiers, mode="pull-request"):
-        return {"mode": mode, "reason": "test", "manifestSha256": manifest_digest(self.manifest),
+        return {"mode": mode, "reason": "Selected by a test.", "manifestSha256": manifest_digest(self.manifest),
                 "mutationIds": identifiers}
 
     def test_scoped_merge_checks_only_the_selected_faults_and_says_so(self):
@@ -143,6 +143,7 @@ class MutationShardTests(unittest.TestCase):
         self.assertFalse(result["complete"])
         self.assertTrue(result["selectedComplete"])
         self.assertIn("only the 1 of 2", result["coverage"])
+        self.assertNotIn(".)", result["coverage"])
         self.assertEqual(selection, result["selection"])
 
     def test_scoped_merge_rejects_missing_extra_or_differently_planned_shards(self):
