@@ -6540,7 +6540,7 @@
     "module": "numerical",
     "file": "src/Helpers/StandardizedScoreWindow.cs",
     "before": "|| variance.IsZero ? 0",
-    "after": "|| variance.IsZero || (_window.Count >= _window.Capacity - 1 && ExactPopulationDeviation.RootRatio(variance, n * n) == 0) ? 0",
+    "after": "|| variance.IsZero || (Count >= _length - 1 && ExactPopulationDeviation.RootRatio(variance, n * n) == 0) ? 0",
     "filter": "FullyQualifiedName~ZScoreNumericalTests.DirectRoutesPreserveExactNormalizationPeriodsAndSelectedInputs"
   },
   {
@@ -6548,7 +6548,7 @@
     "module": "numerical",
     "file": "src/Helpers/StandardizedScoreWindow.cs",
     "before": "var numerator = exactSimpleMean ?",
-    "after": "var numerator = exactSimpleMean && _window.Capacity < 0 ?",
+    "after": "var numerator = exactSimpleMean && _length < 0 ?",
     "filter": "FullyQualifiedName~ZScoreNumericalTests.DirectRoutesPreserveExactNormalizationPeriodsAndSelectedInputs"
   },
   {
