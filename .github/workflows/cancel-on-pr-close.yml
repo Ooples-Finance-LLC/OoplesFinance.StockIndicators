@@ -7,13 +7,16 @@ name: Cancel in-progress runs on PR close
 #
 # Both merged and closed-without-merge leave runs orphaned, so both are handled.
 
-# pull_request_target for the same reason as pr-title-lint.yml: a fork PR's pull_request event
-# grants a read-only token, so actions:write would not be honoured and gh run cancel would 403 -
-# leaving exactly the orphaned runs this exists to kill. Safe here because the job never checks out
-# or executes pull-request content; it only calls the Actions API. Do not add a checkout of the PR
-# ref to this file.
+# pull_request, not pull_request_target: GitHub now restricts pull_request_target on public
+# repositories by default, and from 2026-12-03 this workflow hit startup_failure on every PR.
+#
+# actions: write is what `gh run cancel` needs. A same-repo PR gets it. A fork PR's pull_request
+# event is handed a read-only token whatever this block asks for, so there the cancel calls return
+# 403: the job reports each run it could not cancel as a warning and still succeeds, because the
+# contributor cannot fix the token and the orphaned runs time out on their own. The job never checks
+# out or executes pull-request content; it only calls the Actions API. Keep it that way.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 permissions:
@@ -32,24 +35,42 @@ jobs:
       - name: Cancel in-progress and queued runs for this PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          SELF_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          if [ "$PR_HEAD_REPO" != "$REPO" ]; then
+            echo "::notice::PR #$PR_NUMBER comes from ${PR_HEAD_REPO:-a deleted fork}; its token is read-only, so cancelling may be refused."
+          fi
+          cancelled=0
+          refused=0
           # Queued runs are cancelled as well as in-progress ones: a queued run still holds a slot
           # in the FIFO, so leaving it only moves the waste later.
           for status in in_progress queued; do
             echo "::group::$status runs on $PR_HEAD_REF"
-            gh api "repos/${{ github.repository }}/actions/runs?branch=${PR_HEAD_REF}&status=${status}&per_page=100" \
-              --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.name)"' \
-              | while read -r run_id head_sha run_name; do
-                  # Only cancel runs for this PR's head SHA. Branch names get reused, and a run
-                  # belonging to a later PR on the same branch name must not be killed here.
-                  if [ "$head_sha" = "$PR_HEAD_SHA" ]; then
-                    echo "Cancelling run $run_id ($run_name) for PR #$PR_NUMBER"
-                    gh run cancel "$run_id" --repo "${{ github.repository }}" || true
-                  fi
-                done
+            # Only runs for this PR's head SHA. Branch names get reused, and a run belonging to a
+            # later PR on the same branch name must not be killed here. This job's own run is
+            # skipped too.
+            ids=$(gh api -X GET "repos/$REPO/actions/runs" \
+                    -f branch="$PR_HEAD_REF" -f status="$status" -f head_sha="$PR_HEAD_SHA" -F per_page=100 \
+                    --jq ".workflow_runs[] | select(.id != $SELF_RUN_ID) | .id") || {
+              echo "::warning::Could not list $status runs for $PR_HEAD_REF; skipping."
+              echo "::endgroup::"
+              continue
+            }
+            for run_id in $ids; do
+              if gh run cancel "$run_id" --repo "$REPO"; then
+                echo "Cancelled run $run_id for PR #$PR_NUMBER"
+                cancelled=$((cancelled + 1))
+              else
+                echo "::warning::Could not cancel run $run_id for PR #$PR_NUMBER (it may have just finished, or the token is read-only)."
+                refused=$((refused + 1))
+              fi
+            done
             echo "::endgroup::"
           done
+          echo "Cancelled $cancelled run(s); $refused could not be cancelled." | tee -a "$GITHUB_STEP_SUMMARY"

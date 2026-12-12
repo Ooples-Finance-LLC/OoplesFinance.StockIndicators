@@ -7,24 +7,21 @@ name: Auto-Fix PR Title
 #
 # Rather than fail the PR, this rewrites the title into conventional form and explains what it did.
 
-# pull_request_target, not pull_request. On a fork PR the pull_request event hands the job a
-# READ-ONLY token, so pulls.update returns 403, the script throws, and the advisory comment never
-# posts - the workflow would simply fail on every outside contribution, which is most of what it
-# exists to help with. Two of the currently open PRs come from forks.
+# pull_request, not pull_request_target. GitHub now restricts pull_request_target on public
+# repositories by default, and from 2026-12-03 this workflow hit startup_failure on every PR.
 #
-# pull_request_target is safe HERE specifically because this job never checks out or executes any
-# pull-request content: it reads the title and the changed-file names through the API and writes
-# back a title and a comment. The workflow definition itself is also taken from the base branch, so
-# a pull request cannot alter what runs. Do not add actions/checkout of the PR ref to this file.
+# The trade-off: on a fork PR (and on a Dependabot PR) the pull_request event hands the job a
+# READ-ONLY token, so pulls.update and issues.createComment return 403. The script therefore never
+# attempts the title update on a fork PR, tries the advisory comment only as a best effort, and
+# always writes the suggested conventional title to the job summary. A 403 is reported as a warning,
+# not a failure: an outside contributor cannot fix a missing token scope, and a red check would only
+# read as a broken PR.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
-# Keyed on the pull request, not github.ref. Under pull_request_target github.ref is the BASE branch,
-# so every open PR shared one group and cancel-in-progress cancelled each other's runs: updating
-# four branches from master at once left three of them with a cancelled title check, which reads
-# as a failure. Superseding a run for the SAME PR - a second push, an edited title - is still the
-# intent, and the PR number gives exactly that.
+# Keyed on the pull request number so that a second push or an edited title supersedes the earlier
+# run for the SAME PR, while separate PRs never cancel each other.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -99,13 +96,6 @@ jobs:
             core.info(`Original: ${prTitle}`);
             core.info(`New:      ${newTitle}  (${type}: ${reasoning})`);
 
-            await github.rest.pulls.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.payload.pull_request.number,
-              title: newTitle
-            });
-
             // Version impact, as release-please actually computes it from release-please-config.json:
             // only feat bumps the minor, fix and perf bump the patch, and a "!" or a BREAKING CHANGE
             // footer bumps the major. Everything else lands in the changelog without moving the version.
@@ -114,27 +104,83 @@ jobs:
               (type === 'fix' || type === 'perf') ? 'PATCH version bump' :
               'no version bump (still appears in the changelog)';
 
+            const pr = context.payload.pull_request;
+            const headRepo = pr.head && pr.head.repo ? pr.head.repo.full_name : null;
+            const isFork = headRepo !== `${context.repo.owner}/${context.repo.repo}`;
+            // Statuses that mean "this token may not write here": 403 for a read-only fork or
+            // Dependabot token, 404 when the head repository has gone away. Anything else is a
+            // real failure and still throws.
+            const isPermissionError = e => e && (e.status === 403 || e.status === 404);
+
+            await core.summary
+              .addHeading('Suggested conventional PR title', 3)
+              .addTable([
+                [{ data: 'Original', header: true }, { data: 'Suggested', header: true }, { data: 'Type', header: true }],
+                [prTitle, newTitle, `${type} (${reasoning})`]
+              ])
+              .addRaw(`Version impact: ${bump}`, true)
+              .write();
+
+            let titleUpdated = false;
+            if (isFork) {
+              core.notice(
+                `PR #${pr.number} comes from the fork ${headRepo ?? '(deleted repository)'}, whose ` +
+                `token is read-only, so the title was not changed. Please rename it to: ${newTitle}`);
+            } else {
+              try {
+                await github.rest.pulls.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: pr.number,
+                  title: newTitle
+                });
+                titleUpdated = true;
+              } catch (e) {
+                if (!isPermissionError(e)) throw e;
+                core.warning(
+                  `The token cannot edit PR #${pr.number} (HTTP ${e.status}), so the title was not ` +
+                  `changed. Please rename it to: ${newTitle}`);
+              }
+            }
+
             const comment = [
-              '**PR title auto-fixed**',
+              titleUpdated ? '**PR title auto-fixed**' : '**PR title is not in conventional form**',
               '',
               'This repository squash-merges, so the PR title becomes the commit message on `master`,',
-              'and release-please reads it to decide the next version. The title was rewritten into',
+              'and release-please reads it to decide the next version. ' +
+                (titleUpdated ? 'The title was rewritten into' : 'Please rename it into'),
               '[Conventional Commits](https://www.conventionalcommits.org/) form:',
               '',
               '| | |',
               '|---|---|',
               '| Original | `' + prTitle + '` |',
-              '| New | `' + newTitle + '` |',
+              '| ' + (titleUpdated ? 'New' : 'Suggested') + ' | `' + newTitle + '` |',
               '| Detected type | `' + type + '` (' + reasoning + ') |',
               '| Version impact | ' + bump + ' |',
               '',
-              'If the detected type is wrong, just edit the title - this only rewrites titles that are',
-              'not already valid. Add `!` (for example `feat!:`) for a breaking change.'
+              titleUpdated
+                ? 'If the detected type is wrong, just edit the title - this only rewrites titles that are not already valid.'
+                : 'If the detected type is wrong, pick the right one when you rename the title.',
+              'Add `!` (for example `feat!:`) for a breaking change.'
             ].join('\n');
 
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.payload.pull_request.number,
-              body: comment
-            });
+            // A title this job could not fix stays invalid, so every later push would repeat the
+            // same advice. Comment only on the events where the author is looking at the title.
+            if (!titleUpdated && context.payload.action === 'synchronize') {
+              core.info('Title still not conventional; the suggestion is in the job summary.');
+              return;
+            }
+
+            try {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body: comment
+              });
+            } catch (e) {
+              if (!isPermissionError(e)) throw e;
+              core.warning(
+                `The token cannot comment on PR #${pr.number} (HTTP ${e.status}); the suggested ` +
+                `title is in this run's job summary.`);
+            }
