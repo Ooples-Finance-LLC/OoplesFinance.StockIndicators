@@ -262,25 +262,30 @@ var smaValues = smaBuffer.ToList();
 ### Step 4: Add Signals (New in v2.0)
 
 ```csharp
-// Declare handles at outer scope for cross-lambda access
-SeriesHandle rsi = default;
+// Signals are objects, configured the way indicators are and read back by the same object.
+var rsi = new Rsi(14);
+var overbought = Condition.When(rsi).CrossesAbove(70).Named("overbought");
+var oversold = Condition.When(rsi).CrossesBelow(30).Named("oversold");
 
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(indicators =>
-    {
-        rsi = indicators.Rsi(14);
-    })
-    .ConfigureSignals(signals =>
-    {
-        var overbought = signals.When(rsi).CrossesAbove(70).Emit("overbought");
-        var oversold = signals.When(rsi).CrossesBelow(30).Emit("oversold");
-    })
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(bars))
+    .ConfigureIndicators(rsi)
+    .ConfigureSignals(overbought, oversold)
     .ConfigureNotifications(notify =>
     {
         notify.Console();
         notify.Email(new EmailOptions { To = "alerts@example.com" });
-    });
+    })
+    .BuildAsync();
+
+foreach (var fired in run.Signals) Console.WriteLine($"{fired.Time:d} {fired.Name}");
 ```
+
+`SignalCatalog`, `SignalHandle`, `SignalCondition`, `SignalOptions` and `StockIndicatorBuilder.Backtest()` are
+gone. `signals.When(x).CrossesAbove(70).Emit("name")` becomes `Condition.When(x).CrossesAbove(70).Named("name")`;
+`signals.Group(...).All()` / `.Any()` become `Condition.All(...)` / `Condition.Any(...)`; `.ForBars(n)` is unchanged.
+Notification routes and trade rules take the signal object (`OnSignal(overbought)`) or a name pattern. The backtest
+is `ConfigureBacktesting(options)` and `run.Backtest`, and it simulates the auto-trading rules.
 
 ## API Mapping
 
@@ -721,7 +726,6 @@ No. All v1.x methods remain functional. You'll see deprecation warnings starting
 
 1. Use `IndicatorBuffer<double>.AsSpan()` for zero-allocation access
 2. Dispose `IndicatorRuntime` when done to return buffers to the pool
-3. Use `ConfigureSignals` to enable lazy evaluation - only computed indicators are materialized
 
 ### Q: Can I still use LINQ on results?
 
@@ -735,7 +739,7 @@ var source = IndicatorDataSource.FromStreaming(streamSource);
 
 var builder = new StockIndicatorBuilder(source)
     .ConfigureIndicators(i => i.Sma(20))
-    .ConfigureSignals(s => s.When(sma).CrossesAbove(100).Emit());
+    .ConfigureSignals(Condition.When(sma).CrossesAbove(100));
 
 using var runtime = builder.Build();
 // Runtime will process streaming updates automatically
