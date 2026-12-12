@@ -1,3 +1,4 @@
+using OoplesFinance.StockIndicators.Builder.Signals;
 using OoplesFinance.StockIndicators.Builder.Trading;
 
 namespace OoplesFinance.StockIndicators.Builder.Catalogs;
@@ -73,13 +74,14 @@ public sealed class AutoTradingCatalog
     }
 
     /// <summary>
-    /// Creates a trade rule for a signal by handle.
+    /// Creates a trade rule for a signal object configured on the run.
     /// </summary>
-    /// <param name="signalHandle">The signal handle from ConfigureSignals.</param>
+    /// <param name="signal">A signal passed to ConfigureSignals.</param>
     /// <returns>A builder for configuring the trade rule.</returns>
-    public SignalTradeRuleBuilder OnSignal(SignalHandle signalHandle)
+    public SignalTradeRuleBuilder OnSignal(ISignal signal)
     {
-        return new SignalTradeRuleBuilder(signalHandle, AddExtendedRule);
+        if (signal is null) throw new ArgumentNullException(nameof(signal));
+        return new SignalTradeRuleBuilder(signal, AddExtendedRule);
     }
 
     private void AddExtendedRule(ExtendedAutoTradeRule rule)
@@ -127,8 +129,11 @@ public sealed class AutoTradingCatalog
 
     internal AutoTradingConfiguration Build()
     {
-        // Return singleton empty configuration when no trading configured to avoid allocation
-        if (_rules.Count == 0 && _adapters.Count == 0 && _extendedRules.Count == 0 && _broker is null)
+        // The shared empty configuration only when nothing was configured, settings included: returning it
+        // whenever there were no rules dropped every setting a caller had made.
+        if (_rules.Count == 0 && _adapters.Count == 0 && _extendedRules.Count == 0 && _broker is null
+            && MaxPositions == 10 && MaxPositionSize == 10m && DailyLossLimit == 0.02m && !RequireConfirmation
+            && !EmergencyStop && DefaultSymbol == "SPY")
         {
             return AutoTradingConfiguration.Empty;
         }

@@ -35,6 +35,14 @@ public interface IBarSnapshot
     /// <summary>Where this bar sits in the run, counting from zero.</summary>
     int Index { get; }
 
+    /// <summary>Whether a configured signal fired on this bar.</summary>
+    /// <exception cref="ArgumentNullException">Thrown when signal is null.</exception>
+    /// <exception cref="KeyNotFoundException">Thrown when the signal was not configured.</exception>
+    bool this[Builder.Signals.ISignal signal] { get; }
+
+    /// <summary>The configured signals that fired on this bar; empty on most bars.</summary>
+    IReadOnlyList<Builder.Signals.SignalEvent> Signals { get; }
+
     /// <summary>
     /// Whether every configured indicator has had at least its <see cref="IIndicator.WarmupBars"/> inputs
     /// and every published output is available.
@@ -83,6 +91,12 @@ internal sealed class BarSnapshot : IBarSnapshot
 
     /// <inheritdoc/>
     public int Index { get; }
+
+    /// <inheritdoc/>
+    public bool this[Builder.Signals.ISignal signal] => Builder.Signals.NoSignals.Fired(signal);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<Builder.Signals.SignalEvent> Signals => Builder.Signals.NoSignals.Events;
 
     /// <inheritdoc/>
     public double this[IIndicator indicator]

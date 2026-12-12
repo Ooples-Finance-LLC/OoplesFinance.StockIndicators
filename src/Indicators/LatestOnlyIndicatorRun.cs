@@ -5,6 +5,8 @@ internal sealed class LatestOnlyIndicatorRun(Dictionary<IIndicatorOutput, double
     public bool IsComplete => true;
     public IBarSnapshot Latest => latest ?? throw new InvalidOperationException("No bars have arrived yet.");
     public void Dispose() { }
+    public IReadOnlyList<Builder.Signals.SignalEvent> Signals => Builder.Signals.NoSignals.Events;
+    public Builder.Backtest.BacktestResults Backtest => throw Builder.Signals.NoSignals.NoBacktest();
     public IAsyncEnumerator<IBarSnapshot> GetAsyncEnumerator(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
