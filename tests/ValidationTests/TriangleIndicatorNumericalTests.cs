@@ -35,7 +35,7 @@ public sealed class TriangleIndicatorNumericalTests
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
         foreach (var key in expected.Keys)
-        { using var output = IndicatorCompute.ComputeEhlersTriangleWindowFast(Data(bars), context, length, kind, key); Assert.Equal(expected[key], output.ToArray()); }
+        { using var output = IndicatorCompute.ComputeEhlersTriangleWindowFast(Data(bars), context, length, kind, Output(key)); Assert.Equal(expected[key], output.ToArray()); }
         using var state = new EhlersTriangleWindowIndicatorState(kind, length);
         for (var pass = 0; pass < 2; pass++)
         {
@@ -91,7 +91,7 @@ public sealed class TriangleIndicatorNumericalTests
         {
             Assert.Equal(expected[key], batch.OutputValues[key]);
             var data = Data(original); data.SetCustomValues(prices.ToList());
-            using var output = IndicatorCompute.ComputeEhlersTriangleWindowFast(data, context, 3, outputKey: key);
+            using var output = IndicatorCompute.ComputeEhlersTriangleWindowFast(data, context, 3, outputKey: Output(key));
             Assert.Equal(expected[key], output.ToArray());
         }
     }

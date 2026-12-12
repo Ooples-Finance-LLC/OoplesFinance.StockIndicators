@@ -27,7 +27,7 @@ public sealed class SwissArmyNumericalTests
     private static Dictionary<string, double[]> Check(double[] prices, int length, double delta = .1)
     {
         var bars = Bars(prices); var expected = BuiltInFormulaReferences.SwissArmyValues(bars, length, delta); var data = Data(bars).CalculateEhlersSwissArmyKnifeIndicator(length, delta); Assert.Equal(expected.Outputs.Keys, data.OutputValues.Keys); Assert.Equal(expected.Signals, data.SignalsList); Assert.Equal(expected.Outputs["SmaFilter"], data.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); using var fast = IndicatorCompute.ComputeSwissArmyFast(Data(bars), context, length, delta, key); Assert.Equal(expected.Outputs[key], fast.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); using var fast = IndicatorCompute.ComputeSwissArmyFast(Data(bars), context, length, delta, OutputOrNull(key)); Assert.Equal(expected.Outputs[key], fast.ToArray()); }
         using var state = new EhlersSwissArmyKnifeIndicatorState(length, delta);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -84,7 +84,7 @@ public sealed class SwissArmyNumericalTests
     public void SelectedPricesReachEveryOutputAndSignals()
     {
         var prices = Enumerable.Range(0, 43).Select(i => Math.Sin(i * .31)).ToArray(); var expected = BuiltInFormulaReferences.SwissArmyValues(Bars(prices), 7, .1); var bars = Bars(prices.Select(_ => 42d)); var data = Data(bars); data.SetCustomValues(prices.ToList()); data.CalculateEhlersSwissArmyKnifeIndicator(7); Assert.Equal(expected.Signals, data.SignalsList);
-        foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(prices.ToList()); using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeSwissArmyFast(source, context, 7, .1, key); Assert.Equal(expected.Outputs[key], fast.ToArray()); }
+        foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(prices.ToList()); using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeSwissArmyFast(source, context, 7, .1, OutputOrNull(key)); Assert.Equal(expected.Outputs[key], fast.ToArray()); }
     }
     [Fact]
     public void InvalidCandlesCannotAdvanceFilterHistory()

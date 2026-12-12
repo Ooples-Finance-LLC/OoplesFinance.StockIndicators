@@ -335,9 +335,9 @@ internal static class StreamingIndicatorFactory
         // A named key wins, and is read before the slot: a spec built from a key carries Output = Primary, so
         // the branch below would answer with the state's own value and never look at the named outputs - the
         // batch half of that same mistake is in BuilderArmBinding. See issue #219.
-        if (spec.OutputKey is { } named)
+        if (spec.Output is { } named)
         {
-            return update.Outputs is not null && update.Outputs.TryGetValue(named, out var namedValue)
+            return update.Outputs is not null && update.Outputs.TryGetValue(named.ToKey(), out var namedValue)
                 ? namedValue
                 : double.NaN;
         }

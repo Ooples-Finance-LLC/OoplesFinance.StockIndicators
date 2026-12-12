@@ -5,7 +5,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Maaq")]
+[PrimaryOutput(IndicatorOutput.Maaq)]
 public sealed class MovingAverageAdaptiveQState : IStreamingIndicatorState, IDisposable
 {
     private readonly MovingAverageAdaptiveQWindow _window;
@@ -21,7 +21,7 @@ public sealed class MovingAverageAdaptiveQState : IStreamingIndicatorState, IDis
     public void Dispose() { }
 }
 
-[PrimaryOutput("Mabw")]
+[PrimaryOutput(IndicatorOutput.Mabw)]
 public sealed class MovingAverageBandWidthState : IStreamingIndicatorState, IDisposable
 {
     private readonly MovingAverageBandWindow _window;
@@ -37,7 +37,7 @@ public sealed class MovingAverageBandWidthState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Macd")]
+[PrimaryOutput(IndicatorOutput.Macd)]
 public sealed class MovingAverageConvergenceDivergenceLeaderState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _fastSmoother;
@@ -117,7 +117,7 @@ public sealed class MovingAverageConvergenceDivergenceLeaderState : IStreamingIn
     }
 }
 
-[PrimaryOutput("Mav3")]
+[PrimaryOutput(IndicatorOutput.Mav3)]
 public sealed class MovingAverageV3State : IStreamingIndicatorState, IDisposable
 {
     private readonly MovingAverageV3Window _window;
@@ -132,7 +132,7 @@ public sealed class MovingAverageV3State : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Md2Pole")]
+[PrimaryOutput(IndicatorOutput.Md2Pole)]
 public sealed class MultiDepthZeroLagExponentialMovingAverageState : IStreamingIndicatorState
 {
     private readonly MultiDepthWindow _window;
@@ -148,7 +148,7 @@ public sealed class MultiDepthZeroLagExponentialMovingAverageState : IStreamingI
     }
 }
 
-[PrimaryOutput("Mli")]
+[PrimaryOutput(IndicatorOutput.Mli)]
 public sealed class MultiLevelIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly MultiLevelWindow _window;
@@ -163,7 +163,7 @@ public sealed class MultiLevelIndicatorState : IStreamingIndicatorState, IDispos
     public void Dispose() { }
 }
 
-[PrimaryOutput("Mvo")]
+[PrimaryOutput(IndicatorOutput.Mvo)]
 public sealed class MultiVoteOnBalanceVolumeState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _signalSmoother;
@@ -238,7 +238,7 @@ public sealed class MultiVoteOnBalanceVolumeState : IStreamingIndicatorState, ID
     }
 }
 
-[PrimaryOutput("Nbpf")]
+[PrimaryOutput(IndicatorOutput.Nbpf)]
 public sealed class NarrowBandpassFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly NarrowBandpassWindow _window;
@@ -254,7 +254,7 @@ public sealed class NarrowBandpassFilterState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Nxc")]
+[PrimaryOutput(IndicatorOutput.Nxc)]
 public sealed class NaturalDirectionalComboState : IStreamingIndicatorState, IDisposable
 {
     private readonly NaturalDirectionalIndexState _ndx;
@@ -304,7 +304,7 @@ public sealed class NaturalDirectionalComboState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Ndx")]
+[PrimaryOutput(IndicatorOutput.Ndx)]
 public sealed class NaturalDirectionalIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -375,7 +375,7 @@ public sealed class NaturalDirectionalIndexState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Nmc")]
+[PrimaryOutput(IndicatorOutput.Nmc)]
 public sealed class NaturalMarketComboState : IStreamingIndicatorState, IDisposable
 {
     private readonly NaturalMarketRiverState _nmr;
@@ -430,7 +430,7 @@ public sealed class NaturalMarketComboState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("Nmm")]
+[PrimaryOutput(IndicatorOutput.Nmm)]
 public sealed class NaturalMarketMirrorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -492,7 +492,7 @@ public sealed class NaturalMarketMirrorState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("Nmr")]
+[PrimaryOutput(IndicatorOutput.Nmr)]
 public sealed class NaturalMarketRiverState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -554,7 +554,7 @@ public sealed class NaturalMarketRiverState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("Nms")]
+[PrimaryOutput(IndicatorOutput.Nms)]
 public sealed class NaturalMarketSlopeState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -613,7 +613,7 @@ public sealed class NaturalMarketSlopeState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("Nma")]
+[PrimaryOutput(IndicatorOutput.Nma)]
 public sealed class NaturalMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly NaturalWindowMean _mean;
@@ -634,7 +634,7 @@ public sealed class NaturalMovingAverageState : IStreamingIndicatorState, IDispo
     public void Dispose() => _mean.Dispose();
 }
 
-[PrimaryOutput("Nst")]
+[PrimaryOutput(IndicatorOutput.Nst)]
 public sealed class NaturalStochasticIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -765,7 +765,7 @@ public sealed class NaturalStochasticIndicatorState : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Nvdi")]
+[PrimaryOutput(IndicatorOutput.Nvdi)]
 public sealed class NegativeVolumeDisparityIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly NegativeVolumeDisparityWindow _window;
@@ -783,7 +783,7 @@ public sealed class NegativeVolumeDisparityIndicatorState : IStreamingIndicatorS
     }
 }
 
-[PrimaryOutput("Nvi")]
+[PrimaryOutput(IndicatorOutput.Nvi)]
 public sealed class NegativeVolumeIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolumeIndexWindow _window;
@@ -801,7 +801,7 @@ public sealed class NegativeVolumeIndexState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Nrtr")]
+[PrimaryOutput(IndicatorOutput.Nrtr)]
 public sealed class NickRypockTrailingReverseState : IStreamingIndicatorState
 {
     private readonly double _pct;
@@ -888,7 +888,7 @@ public sealed class NickRypockTrailingReverseState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Nrvi")]
+[PrimaryOutput(IndicatorOutput.Nrvi)]
 public sealed class NormalizedRelativeVigorIndexState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -905,7 +905,7 @@ public sealed class NormalizedRelativeVigorIndexState : IStreamingIndicatorState
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Nodo")]
+[PrimaryOutput(IndicatorOutput.Nodo)]
 public sealed class NthOrderDifferencingOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly NthDifferenceWindow _window;
@@ -920,7 +920,7 @@ public sealed class NthOrderDifferencingOscillatorState : IStreamingIndicatorSta
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Oi")]
+[PrimaryOutput(IndicatorOutput.Oi)]
 public sealed class OceanIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -977,7 +977,7 @@ public sealed class OceanIndicatorState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("OcHistogram")]
+[PrimaryOutput(IndicatorOutput.OcHistogram)]
 public sealed class OCHistogramState : IStreamingIndicatorState, IDisposable
 {
     private readonly OpenCloseHistogramWindow _window;
@@ -993,7 +993,7 @@ public sealed class OCHistogramState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Or")]
+[PrimaryOutput(IndicatorOutput.Or)]
 public sealed class OmegaRatioState : IStreamingIndicatorState, IDisposable
 {
     private readonly TargetReturnWindow _window;
@@ -1009,7 +1009,7 @@ public sealed class OmegaRatioState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Obvdi")]
+[PrimaryOutput(IndicatorOutput.Obvdi)]
 public sealed class OnBalanceVolumeDisparityIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly OnBalanceVolumeDisparityWindow _window;

@@ -32,7 +32,7 @@ public sealed class TurboTriggerNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeTurboTriggerFast(Data(bars), context, length, smoothing, kind, key); Assert.Equal(expected[key], raw.ToArray());
+            using var raw = IndicatorCompute.ComputeTurboTriggerFast(Data(bars), context, length, smoothing, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray());
         }
         using var state = new TurboTriggerState(kind, length, smoothing);
         for (var replay = 0; replay < 2; replay++)
@@ -92,7 +92,7 @@ public sealed class TurboTriggerNumericalTests
             var callbacks = Enumerable.Range(0, 8).Select(index => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, period) => { Assert.Equal(index < 4 ? 2 : 3, period); Assert.Equal(inputs[index], input); return Enumerable.Repeat(outputs[index], input.Count).ToArray(); })).ToArray();
             using var armed = ComponentAverage.Arm(callbacks); using var context = new ComputeContext();
             if (route == "batch") { var result = Data(bars).CalculateTurboTrigger(length: 3); Assert.Equal(new[] { 11d, 11 }, result.OutputValues["BullLine"]); Assert.Equal(new[] { 99d, 99 }, result.OutputValues["Trigger"]); }
-            else { using var raw = IndicatorCompute.ComputeTurboTriggerFast(Data(bars), context, 3, outputKey: route); Assert.Equal(Enumerable.Repeat(route == "Trigger" ? 99d : 11, 2), raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeTurboTriggerFast(Data(bars), context, 3, outputKey: Output(route)); Assert.Equal(Enumerable.Repeat(route == "Trigger" ? 99d : 11, 2), raw.ToArray()); }
             Assert.Equal(8, ComponentAverage.Substitutions);
         }
     }
@@ -106,7 +106,7 @@ public sealed class TurboTriggerNumericalTests
         foreach (var key in expected.Keys)
         {
             var data = Data(original); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeTurboTriggerFast(data, context, 3, outputKey: key); Assert.Equal(expected[key], raw.ToArray());
+            using var raw = IndicatorCompute.ComputeTurboTriggerFast(data, context, 3, outputKey: Output(key)); Assert.Equal(expected[key], raw.ToArray());
         }
         var batchData = Data(original); batchData.SetCustomValues(selected.ToList()); var result = batchData.CalculateTurboTrigger(length: 3);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], result.OutputValues[key]);

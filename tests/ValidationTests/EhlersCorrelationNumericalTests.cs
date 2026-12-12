@@ -31,7 +31,7 @@ public sealed class EhlersCorrelationNumericalTests
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target)); using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                var spec = new IndicatorSpec(indicator.BatchName, options, pair.Key);
+                var spec = new IndicatorSpec(indicator.BatchName, options, Output(pair.Key));
                 Check(pair.Value, BuilderArmBinding.Compute(Data(bars), spec, target).ToArray());
                 using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Check(pair.Value, arm.Value.ToArray());
                 var selected = Data(BarsOf(Enumerable.Repeat(42d, prices.Length).ToArray())); selected.CustomValuesList = prices.ToList();

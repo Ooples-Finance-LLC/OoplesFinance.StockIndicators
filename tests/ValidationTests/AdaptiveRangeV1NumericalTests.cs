@@ -31,7 +31,7 @@ public sealed class AdaptiveRangeV1NumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, bool commodity, double fraction, double constant = .015)
     {
         var expected = BuiltInFormulaReferences.AdaptiveRangeV1Values(bars, fraction, commodity, constant); var batch = Batch(Data(bars), commodity, fraction, constant); Assert.Equal(expected.Outputs.Keys, batch.OutputValues.Keys); Assert.Equal(expected.Signals, batch.SignalsList); var primary = commodity ? "Eacci" : "Easi"; Assert.Equal(expected.Outputs[primary], batch.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeAdaptiveRangeV1Fast(Data(bars), context, fraction, commodity, constant, key); Assert.Equal(expected.Outputs[key], result.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeAdaptiveRangeV1Fast(Data(bars), context, fraction, commodity, constant, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); }
         var state = State(commodity, fraction, constant);
         try
         {
@@ -77,7 +77,7 @@ public sealed class AdaptiveRangeV1NumericalTests
         foreach (var commodity in new[] { false, true })
         {
             var fraction = commodity ? 1 : .5; var expected = BuiltInFormulaReferences.AdaptiveRangeV1Values(projected, fraction, commodity, selected: true); var data = Data(bars); data.SetCustomValues(selected); Batch(data, commodity, fraction, .015); Assert.Equal(expected.Signals, data.SignalsList);
-            foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeAdaptiveRangeV1Fast(source, context, fraction, commodity, .015, key); Assert.Equal(expected.Outputs[key], result.ToArray()); }
+            foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeAdaptiveRangeV1Fast(source, context, fraction, commodity, .015, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); }
             var state = State(commodity, fraction, .015); try { if (state is ICustomInputConsumer custom) custom.ReadCloseAsInput(); for (var i = 0; i < projected.Length; i++) { var point = state.Update(Native(projected[i]), true, true); foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key][i], point.Outputs![key]); } } finally { ((IDisposable)state).Dispose(); }
         }
     }

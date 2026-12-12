@@ -459,7 +459,7 @@ public sealed class IndicatorRuntime : IDisposable
         if (!_nodes.TryGetValue(handle, out var node)) return false;
         if (node.Kind == SeriesNodeKind.Base) return true;
         return node.Kind == SeriesNodeKind.Indicator
-            && node.Spec is { Name: Enums.IndicatorName.SimpleMovingAverage, OutputKey: null,
+            && node.Spec is { Name: Enums.IndicatorName.SimpleMovingAverage, Output: null,
                 Options: Specs.SmaSpecOptions }
             && node.Input is { } input && _nodes.TryGetValue(input, out var parent)
             && parent.Kind == SeriesNodeKind.Base && parent.SeriesKey.Equals(node.SeriesKey);
@@ -532,9 +532,9 @@ public sealed class IndicatorRuntime : IDisposable
             //
             // Checked here rather than before CreateState on purpose: a spec with no streaming state never
             // reaches ExtractValue at all, so refusing one earlier would fail requests that are not broken.
-            if (spec.OutputKey is { } outputKey && !GeneratedIndicatorOutputs.Publishes(spec.Name, outputKey))
+            if (spec.Output is { } output && !GeneratedIndicatorOutputs.Publishes(spec.Name, output))
             {
-                throw BuilderArmBinding.DoesNotPublishKey(spec.Name, outputKey);
+                throw BuilderArmBinding.DoesNotPublishKey(spec.Name, output);
             }
 
             _streamingSession.RegisterStatefulIndicator(key.Symbol.Value, key.Timeframe, state, update =>

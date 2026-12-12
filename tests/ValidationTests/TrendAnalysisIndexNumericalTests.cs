@@ -25,7 +25,7 @@ public sealed class TrendAnalysisIndexNumericalTests
         var expected = BuiltInFormulaReferences.TrendAnalysisIndexOutputs(projected, indicator);
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var pair in expected)
-        { using var actual = IndicatorCompute.ComputeTrendAnalysisIndexFast(data, context, o.Length1, o.Length2, o.MaType, pair.Key); Assert.Equal(pair.Value, actual.ToArray()); }
+        { using var actual = IndicatorCompute.ComputeTrendAnalysisIndexFast(data, context, o.Length1, o.Length2, o.MaType, Output(pair.Key)); Assert.Equal(pair.Value, actual.ToArray()); }
         Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.High), data.HighPrices); Assert.Equal(bars.Select(b => b.Low), data.LowPrices);
     }
     [Theory, MemberData(nameof(Cases))]
@@ -38,7 +38,7 @@ public sealed class TrendAnalysisIndexNumericalTests
         foreach (var pair in expected.Outputs)
         {
             Assert.Equal(pair.Value, batch.OutputValues[pair.Key]); using var context = new ComputeContext();
-            using var fast = IndicatorCompute.ComputeTrendAnalysisIndexFast(Data(bars), context, length1, length2, kind, pair.Key); Assert.Equal(pair.Value, fast.ToArray());
+            using var fast = IndicatorCompute.ComputeTrendAnalysisIndexFast(Data(bars), context, length1, length2, kind, Output(pair.Key)); Assert.Equal(pair.Value, fast.ToArray());
         }
         Assert.Equal(expected.Outputs["Tai"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         using var native = new TrendAnalysisIndexState(kind, length1, length2); using var raw = new TrendAnalysisIndexWindow(kind, length1, length2);
@@ -118,7 +118,7 @@ public sealed class TrendAnalysisIndexNumericalTests
             { var result = data.CalculateTrendAnalysisIndex(length1: 2, length2: 2); Assert.Equal(line, result.CustomValuesList); Assert.Equal(thresholds, result.OutputValues["Signal"]); }
             else
             {
-                using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeTrendAnalysisIndexFast(data, context, 2, 2, outputKey: mode == "partial" ? "Signal" : mode);
+                using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeTrendAnalysisIndexFast(data, context, 2, 2, outputKey: mode == "partial" ? IndicatorOutput.Signal : Output(mode));
                 Assert.Equal(mode == "Tai" ? line : mode == "partial" ? new[] { 0d, 12.5, 37.5, 37.5 } : thresholds, actual.ToArray()); Assert.Equal(selected, data.ChainedValues);
             }
             Assert.Equal(mode == "Tai" ? 1 : 2, ComponentAverage.Requests); Assert.Equal(mode is "Tai" or "partial" ? 1 : 2, ComponentAverage.Substitutions);

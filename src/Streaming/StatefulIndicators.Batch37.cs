@@ -11,7 +11,7 @@ namespace OoplesFinance.StockIndicators.Streaming;
 /// The streaming twin of <c>Calculations.CalculateGeometricMovingAverage</c>. Each value is floored at a
 /// millionth. Exact products and one final root rounding preserve finite means at extreme magnitudes.
 /// </remarks>
-[PrimaryOutput("Gma")]
+[PrimaryOutput(IndicatorOutput.Gma)]
 public sealed class GeometricMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingGeometricMean _mean;
@@ -44,7 +44,7 @@ public sealed class GeometricMovingAverageState : IStreamingIndicatorState, IDis
 /// The streaming twin of <c>Calculations.CalculateGeometricMeanMovingAverage</c>. Products are exact;
 /// nonpositive observations are omitted, and startup copies the source value until the window fills.
 /// </remarks>
-[PrimaryOutput("Gmma")]
+[PrimaryOutput(IndicatorOutput.Gmma)]
 public sealed class GeometricMeanMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingGeometricMean _mean;
@@ -77,7 +77,7 @@ public sealed class GeometricMeanMovingAverageState : IStreamingIndicatorState, 
 /// The streaming twin of <c>Calculations.CalculateHarmonicMeanMovingAverage</c>, summing the reciprocals
 /// from the newest value back, as the batch engine sums them.
 /// </remarks>
-[PrimaryOutput("Hmma")]
+[PrimaryOutput(IndicatorOutput.Hmma)]
 public sealed class HarmonicMeanMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -143,7 +143,7 @@ public sealed class HarmonicMeanMovingAverageState : IStreamingIndicatorState, I
 /// The streaming twin of <c>Calculations.CalculatePpoMovingAverage</c>. Both averages come from the same
 /// <c>EmaState</c> the batch path's exponential average is built on, seeding and all.
 /// </remarks>
-[PrimaryOutput("PpoMa")]
+[PrimaryOutput(IndicatorOutput.PpoMa)]
 public sealed class PpoMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly AverageGapWindow _window;
@@ -165,7 +165,7 @@ public sealed class PpoMovingAverageState : IStreamingIndicatorState, IDisposabl
 /// <remarks>
 /// The streaming twin of <c>Calculations.CalculatePriceMomentum</c>.
 /// </remarks>
-[PrimaryOutput("Pm")]
+[PrimaryOutput(IndicatorOutput.Pm)]
 public sealed class PriceMomentumState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;

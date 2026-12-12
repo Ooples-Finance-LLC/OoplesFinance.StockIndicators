@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Tfh")]
+[PrimaryOutput(IndicatorOutput.Tfh)]
 public sealed class TrendForceHistogramState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -95,7 +95,7 @@ public sealed class TrendForceHistogramState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("Tif")]
+[PrimaryOutput(IndicatorOutput.Tif)]
 public sealed class TrendImpulseFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _signalSmoother;
@@ -167,7 +167,7 @@ public sealed class TrendImpulseFilterState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("Tii")]
+[PrimaryOutput(IndicatorOutput.Tii)]
 public sealed class TrendIntensityIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendIntensityWindow _window;
@@ -184,7 +184,7 @@ public sealed class TrendIntensityIndexState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tpr")]
+[PrimaryOutput(IndicatorOutput.Tpr)]
 public sealed class TrendPersistenceRateState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -261,7 +261,7 @@ public sealed class TrendPersistenceRateState : IStreamingIndicatorState, IDispo
     }
 }
 
-[PrimaryOutput("Ts")]
+[PrimaryOutput(IndicatorOutput.Ts)]
 public sealed class TrendStepState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendStepWindow _window;
@@ -277,7 +277,7 @@ public sealed class TrendStepState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class TrendTraderBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendTraderWindow _window;
@@ -292,7 +292,7 @@ public sealed class TrendTraderBandsState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ttf")]
+[PrimaryOutput(IndicatorOutput.Ttf)]
 public sealed class TrendTriggerFactorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -310,7 +310,7 @@ public sealed class TrendTriggerFactorState : IStreamingIndicatorState, IDisposa
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tr")]
+[PrimaryOutput(IndicatorOutput.Tr)]
 public sealed class TreynorRatioState : IStreamingIndicatorState, IDisposable
 {
     private readonly TargetReturnWindow _window;
@@ -326,7 +326,7 @@ public sealed class TreynorRatioState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("To")]
+[PrimaryOutput(IndicatorOutput.To)]
 public sealed class TrigonometricOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrigonometricWindow _window;
@@ -341,7 +341,7 @@ public sealed class TrigonometricOscillatorState : IStreamingIndicatorState, IDi
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Trimean")]
+[PrimaryOutput(IndicatorOutput.Trimean)]
 public sealed class TrimeanState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -397,7 +397,7 @@ public sealed class TrimeanState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Tema")]
+[PrimaryOutput(IndicatorOutput.Tema)]
 public sealed class TripleExponentialMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _ema1;
@@ -452,7 +452,7 @@ public sealed class TripleExponentialMovingAverageState : IStreamingIndicatorSta
     }
 }
 
-[PrimaryOutput("Tslsma")]
+[PrimaryOutput(IndicatorOutput.Tslsma)]
 public sealed class TStepLeastSquaresMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly TStepLeastSquaresWindow _window;
@@ -468,7 +468,7 @@ public sealed class TStepLeastSquaresMovingAverageState : IStreamingIndicatorSta
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Sbs")]
+[PrimaryOutput(IndicatorOutput.Sbs)]
 public sealed class TTMScalperIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PooledRingBuffer<double> _closes;
@@ -535,7 +535,7 @@ public sealed class TTMScalperIndicatorState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("Ts")]
+[PrimaryOutput(IndicatorOutput.Ts)]
 public sealed class TurboScalerState : IStreamingIndicatorState, IDisposable
 {
     private readonly TurboScalerWindow _window;
@@ -551,7 +551,7 @@ public sealed class TurboScalerState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tsf")]
+[PrimaryOutput(IndicatorOutput.Tsf)]
 public sealed class TurboStochasticsFastState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -568,7 +568,7 @@ public sealed class TurboStochasticsFastState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tsf")]
+[PrimaryOutput(IndicatorOutput.Tsf)]
 public sealed class TurboStochasticsSlowState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -585,7 +585,7 @@ public sealed class TurboStochasticsSlowState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("BullLine")]
+[PrimaryOutput(IndicatorOutput.BullLine)]
 public sealed class TurboTriggerState : IStreamingIndicatorState, IDisposable
 {
     private readonly TurboTriggerWindow _window;
@@ -600,7 +600,7 @@ public sealed class TurboTriggerState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tmf")]
+[PrimaryOutput(IndicatorOutput.Tmf)]
 public sealed class TwiggsMoneyFlowState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -620,7 +620,7 @@ public sealed class TwiggsMoneyFlowState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Uti")]
+[PrimaryOutput(IndicatorOutput.Uti)]
 public sealed class UberTrendIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly UberTrendWindow _window;
@@ -635,7 +635,7 @@ public sealed class UberTrendIndicatorState : IStreamingIndicatorState, IDisposa
     public void Dispose() => Reset();
 }
 
-[PrimaryOutput("Cts")]
+[PrimaryOutput(IndicatorOutput.Cts)]
 public sealed class UhlMaCrossoverSystemState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -716,7 +716,7 @@ public sealed class UhlMaCrossoverSystemState : IStreamingIndicatorState, IDispo
     }
 }
 
-[PrimaryOutput("Utm")]
+[PrimaryOutput(IndicatorOutput.Utm)]
 public sealed class UltimateMomentumIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly UltimateMomentumWindow? _safe;
@@ -813,7 +813,7 @@ public sealed class UltimateMomentumIndicatorState : IStreamingIndicatorState, I
     }
 }
 
-[PrimaryOutput("Uma")]
+[PrimaryOutput(IndicatorOutput.Uma)]
 public sealed class UltimateMovingAverageState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -831,7 +831,7 @@ public sealed class UltimateMovingAverageState : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class UltimateMovingAverageBandsState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -855,7 +855,7 @@ public sealed class UltimateMovingAverageBandsState : IStreamingIndicatorState, 
     public void Dispose() { _average.Dispose(); _bands.Reset(); }
 }
 
-[PrimaryOutput("Uo")]
+[PrimaryOutput(IndicatorOutput.Uo)]
 public sealed class UltimateOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -872,7 +872,7 @@ public sealed class UltimateOscillatorState : IStreamingIndicatorState, IDisposa
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Uto")]
+[PrimaryOutput(IndicatorOutput.Uto)]
 public sealed class UltimateTraderOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;

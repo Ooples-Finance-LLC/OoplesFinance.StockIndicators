@@ -92,7 +92,7 @@ public sealed class LinearRegressionNumericalTests
             var projected = bars.Select((b, i) => new Bar(b.Time, selected[i], selected[i], selected[i], selected[i], b.Volume)).ToArray();
             var expected = BuiltInFormulaReferences.RoundedLinearRegression(projected, 3);
             var builtIn = (IBuiltInIndicator)indicator;
-            var key = builtIn.BatchOutputKey ?? "LinearRegression";
+            var key = builtIn.BatchOutput?.ToKey() ?? "LinearRegression";
             Assert.Equal(expected[key], run[indicator.Outputs[0]].ToArray());
             foreach (var chained in new[] { false, true })
             {

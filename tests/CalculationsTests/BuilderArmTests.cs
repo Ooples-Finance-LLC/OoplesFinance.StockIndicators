@@ -137,7 +137,7 @@ public sealed class BuilderArmTests : GlobalTestData
                 {
                     var spec = outputKey is null
                         ? new IndicatorSpec(target.Name, options)
-                        : new IndicatorSpec(target.Name, options, outputKey);
+                        : new IndicatorSpec(target.Name, options, Output(outputKey));
                     double[]? arm;
                     try
                     {
@@ -463,7 +463,7 @@ public sealed class BuilderArmTests : GlobalTestData
     {
         yield return null;
 
-        foreach (var key in GeneratedIndicatorOutputs.KeysFor(name))
+        foreach (var key in PublishedKeys(name))
         {
             yield return key;
         }

@@ -174,27 +174,27 @@ internal static partial class IndicatorCompute
             SimplePriceZoneSpecOptions simpleZone => ComputeSimplePriceZoneFast(data, context, simpleZone.Length),
             TechnicalRankSpecOptions rank => ComputeTechnicalRankFast(data,context,rank.Length1,rank.Length2,rank.Length3,rank.Length4,rank.Length5,rank.Length6,rank.Length7,rank.Length8,rank.Length9),
             EarningSupportResistanceLevelsSpecOptions => ComputeEarningLevelsFast(data, context),
-            MacdSpecOptions macd => spec.OutputKey switch
+            MacdSpecOptions macd => spec.Output switch
             {
-                null or "Macd" => ComputeMacdLineFast(data, context, macd.FastLength, macd.SlowLength),
-                "Signal" => ComputeMacdSignalFast(data, context, macd.FastLength, macd.SlowLength, macd.SignalLength),
-                "Histogram" => ComputeMacdHistogramFast(data, context, macd.FastLength, macd.SlowLength, macd.SignalLength),
+                null or IndicatorOutput.Macd => ComputeMacdLineFast(data, context, macd.FastLength, macd.SlowLength),
+                IndicatorOutput.Signal => ComputeMacdSignalFast(data, context, macd.FastLength, macd.SlowLength, macd.SignalLength),
+                IndicatorOutput.Histogram => ComputeMacdHistogramFast(data, context, macd.FastLength, macd.SlowLength, macd.SignalLength),
                 _ => null
             },
-            BollingerBandsSpecOptions bb => spec.OutputKey switch
+            BollingerBandsSpecOptions bb => spec.Output switch
             {
-                "UpperBand" => ComputeBollingerUpperFast(data, context, bb.Length, bb.StdDevMult, bb.MaType),
+                IndicatorOutput.UpperBand => ComputeBollingerUpperFast(data, context, bb.Length, bb.StdDevMult, bb.MaType),
                 // Bollinger publishes no single series of its own, so an unnamed request is the middle band -
                 // the same answer the slot path gave for Primary.
-                null or "MiddleBand" => ComputeBollingerMiddleFast(data, context, bb.Length, bb.MaType),
-                "LowerBand" => ComputeBollingerLowerFast(data, context, bb.Length, bb.StdDevMult, bb.MaType),
+                null or IndicatorOutput.MiddleBand => ComputeBollingerMiddleFast(data, context, bb.Length, bb.MaType),
+                IndicatorOutput.LowerBand => ComputeBollingerLowerFast(data, context, bb.Length, bb.StdDevMult, bb.MaType),
                 _ => null
             },
-            StochasticSpecOptions stoch => spec.OutputKey switch
+            StochasticSpecOptions stoch => spec.Output switch
             {
-                null or "FastK" => ComputeStochasticKFast(data, context, stoch.KLength),
-                "FastD" => ComputeStochasticDFast(data, context, stoch.KLength, stoch.DLength, stoch.MaType),
-                "SlowD" => ComputeStochasticOscillatorFast(data, context, stoch.KLength, stoch.DLength, 3, stoch.MaType, StochasticSeries.SlowD),
+                null or IndicatorOutput.FastK => ComputeStochasticKFast(data, context, stoch.KLength),
+                IndicatorOutput.FastD => ComputeStochasticDFast(data, context, stoch.KLength, stoch.DLength, stoch.MaType),
+                IndicatorOutput.SlowD => ComputeStochasticOscillatorFast(data, context, stoch.KLength, stoch.DLength, 3, stoch.MaType, StochasticSeries.SlowD),
                 _ => null
             },
 
@@ -208,115 +208,115 @@ internal static partial class IndicatorCompute
             HmaSpecOptions hma => ComputeHullMovingAverageFast(data, context, hma.Length),
             TmaSpecOptions tma => ComputeTmaFast(data, context, tma.Length, tma.MaType),
             WwmaSpecOptions wwma => ComputeWwmaFast(data, context, wwma.Length),
-            LinRegSpecOptions linreg => ComputeLinRegFast(data, context, linreg.Length, spec.OutputKey switch
+            LinRegSpecOptions linreg => ComputeLinRegFast(data, context, linreg.Length, spec.Output switch
             {
-                "PredictedTomorrow" => LinearRegressionSeries.PredictedTomorrow,
-                "Slope" => LinearRegressionSeries.Slope,
-                "Intercept" => LinearRegressionSeries.Intercept,
+                IndicatorOutput.PredictedTomorrow => LinearRegressionSeries.PredictedTomorrow,
+                IndicatorOutput.Slope => LinearRegressionSeries.Slope,
+                IndicatorOutput.Intercept => LinearRegressionSeries.Intercept,
                 _ => LinearRegressionSeries.Fit
             }),
-            KamaSpecOptions kama => spec.OutputKey switch
+            KamaSpecOptions kama => spec.Output switch
             {
-                null or "Kama" => ComputeKamaFast(data, context, kama.Length),
-                "Er" => ComputeKamaFast(data, context, kama.Length, KamaSeries.EfficiencyRatio),
+                null or IndicatorOutput.Kama => ComputeKamaFast(data, context, kama.Length),
+                IndicatorOutput.Er => ComputeKamaFast(data, context, kama.Length, KamaSeries.EfficiencyRatio),
                 _ => null
             },
             ZlemaSpecOptions zlema => ComputeZlemaFast(data, context, zlema.Length),
 
             // Oscillators
-            RsiSpecOptions rsi => spec.OutputKey switch
+            RsiSpecOptions rsi => spec.Output switch
             {
-                "Signal" => SmoothStrength(data, context, ComputeRsiFast(data, context, rsi.Length, rsi.MaType), 3, rsi.MaType),
-                "Histogram" => RsiHistogram(data, context, ComputeRsiFast(data, context, rsi.Length, rsi.MaType), 3, rsi.MaType),
+                IndicatorOutput.Signal => SmoothStrength(data, context, ComputeRsiFast(data, context, rsi.Length, rsi.MaType), 3, rsi.MaType),
+                IndicatorOutput.Histogram => RsiHistogram(data, context, ComputeRsiFast(data, context, rsi.Length, rsi.MaType), 3, rsi.MaType),
                 _ => ComputeRsiFast(data, context, rsi.Length, rsi.MaType)
             },
             RocSpecOptions roc => ComputeRocFast(data, context, roc.Length),
-            MomentumSpecOptions mom => spec.OutputKey switch
+            MomentumSpecOptions mom => spec.Output switch
             {
-                "Signal" => ComputeMomentumSignalFast(data, context, mom.Length, MovingAvgType.WeightedMovingAverage),
+                IndicatorOutput.Signal => ComputeMomentumSignalFast(data, context, mom.Length, MovingAvgType.WeightedMovingAverage),
                 _ => ComputeMomentumOscillatorFast(data, context, mom.Length)
             },
             WilliamsRSpecOptions willr => ComputeWilliamsRFast(data, context, willr.Length),
             CciSpecOptions cci => ComputeCciFast(data, context, cci.Length),
-            CmoSpecOptions cmo => spec.OutputKey switch
+            CmoSpecOptions cmo => spec.Output switch
             {
-                "Signal" => ComputeChandeMomentumOscillatorSignalFast(data, context, cmo.Length, 3, cmo.MaType),
+                IndicatorOutput.Signal => ComputeChandeMomentumOscillatorSignalFast(data, context, cmo.Length, 3, cmo.MaType),
                 _ => ComputeCmoFast(data, context, cmo.Length)
             },
             PpoSpecOptions ppo => ComputePpoFast(data, context, ppo.FastLength, ppo.SlowLength, ppo.MaType,
-                ppo.SignalLength, spec.OutputKey switch
+                ppo.SignalLength, spec.Output switch
                 {
-                    "Signal" => MacdSeries.Signal,
-                    "Histogram" => MacdSeries.Histogram,
+                    IndicatorOutput.Signal => MacdSeries.Signal,
+                    IndicatorOutput.Histogram => MacdSeries.Histogram,
                     _ => MacdSeries.Line
                 }),
             ApoSpecOptions apo => ComputeApoFast(data, context, apo.FastLength, apo.SlowLength, apo.MaType),
             UltimateOscillatorSpecOptions uo => ComputeUltimateOscillatorFast(data, context, uo.Length1, uo.Length2, uo.Length3),
-            TsiSpecOptions tsi => spec.OutputKey switch
+            TsiSpecOptions tsi => spec.Output switch
             {
-                "Signal" => SmoothStrength(data, context, ComputeTsiFast(data, context, tsi.LongLength, tsi.ShortLength, tsi.MaType), 7, tsi.MaType),
+                IndicatorOutput.Signal => SmoothStrength(data, context, ComputeTsiFast(data, context, tsi.LongLength, tsi.ShortLength, tsi.MaType), 7, tsi.MaType),
                 _ => ComputeTsiFast(data, context, tsi.LongLength, tsi.ShortLength, tsi.MaType)
             },
-            StochRsiSpecOptions srsi => spec.OutputKey switch
+            StochRsiSpecOptions srsi => spec.Output switch
             {
-                "Signal" => ComputeStochasticRsiSignalFast(data, context, srsi.RsiLength, maType: srsi.MaType, stochLength: srsi.StochLength),
+                IndicatorOutput.Signal => ComputeStochasticRsiSignalFast(data, context, srsi.RsiLength, maType: srsi.MaType, stochLength: srsi.StochLength),
                 _ => ComputeStochasticRsiFast(data, context, srsi.RsiLength, maType: srsi.MaType, stochLength: srsi.StochLength)
             },
-            AroonSpecOptions aroon => spec.OutputKey switch
+            AroonSpecOptions aroon => spec.Output switch
             {
-                null or "Aroon" => ComputeAroonOscillatorFast(data, context, aroon.Length),
-                "AroonUp" => ComputeAroonOscillatorFast(data, context, aroon.Length, AroonSeries.Up),
-                "AroonDown" => ComputeAroonOscillatorFast(data, context, aroon.Length, AroonSeries.Down),
+                null or IndicatorOutput.Aroon => ComputeAroonOscillatorFast(data, context, aroon.Length),
+                IndicatorOutput.AroonUp => ComputeAroonOscillatorFast(data, context, aroon.Length, AroonSeries.Up),
+                IndicatorOutput.AroonDown => ComputeAroonOscillatorFast(data, context, aroon.Length, AroonSeries.Down),
                 _ => null
             },
             DpoSpecOptions dpo => ComputeDetrendedPriceOscillatorFast(data, context, dpo.Length),
             TrixSpecOptions trix => ComputeTrixFast(data, context, trix.Length, trix.MaType),
-            MassIndexSpecOptions mi => spec.OutputKey switch
+            MassIndexSpecOptions mi => spec.Output switch
             {
-                "Signal" => ComputeMassIndexFast(data, context, mi.EmaLength, mi.EmaLength, mi.SumLength, mi.MaType, "Signal"),
+                IndicatorOutput.Signal => ComputeMassIndexFast(data, context, mi.EmaLength, mi.EmaLength, mi.SumLength, mi.MaType, IndicatorOutput.Signal),
                 _ => ComputeMassIndexFast(data, context, mi.EmaLength, mi.EmaLength, mi.SumLength, mi.MaType)
             },
             AtrSpecOptions atr => ComputeAtrFast(data, context, atr.Length, atr.MaType),
-            AdxSpecOptions adx => spec.OutputKey switch
+            AdxSpecOptions adx => spec.Output switch
             {
                 // The two directional indicators are what the ADX line is the smoothed spread of, and
                 // DirectionalIndicators already returns both of them.
-                "DiPlus" => ComputeDiPlusFast(data, context, adx.Length, adx.MaType),
-                "DiMinus" => ComputeDiMinusFast(data, context, adx.Length, adx.MaType),
-                null or "Adx" => ComputeAdxFast(data, context, adx.Length, adx.MaType),
+                IndicatorOutput.DiPlus => ComputeDiPlusFast(data, context, adx.Length, adx.MaType),
+                IndicatorOutput.DiMinus => ComputeDiMinusFast(data, context, adx.Length, adx.MaType),
+                null or IndicatorOutput.Adx => ComputeAdxFast(data, context, adx.Length, adx.MaType),
                 _ => null
             },
 
             // Volume
-            ObvSpecOptions obv => spec.OutputKey switch
+            ObvSpecOptions obv => spec.Output switch
             {
-                "ObvSignal" => SmoothFinitePublished(data, context, ComputeObvFast(data, context, obv.Length), obv.Length, obv.MaType),
+                IndicatorOutput.ObvSignal => SmoothFinitePublished(data, context, ComputeObvFast(data, context, obv.Length), obv.Length, obv.MaType),
                 _ => ComputeObvFast(data, context, obv.Length)
             },
-            AdlSpecOptions adl => spec.OutputKey switch
+            AdlSpecOptions adl => spec.Output switch
             {
-                "AdlSignal" => ComputeAccumulationDistributionLineFast(data, context, adl.Length, MovingAvgType.ExponentialMovingAverage, "AdlSignal"),
+                IndicatorOutput.AdlSignal => ComputeAccumulationDistributionLineFast(data, context, adl.Length, MovingAvgType.ExponentialMovingAverage, IndicatorOutput.AdlSignal),
                 _ => ComputeAdlFast(data, context, adl.Length)
             },
             CmfSpecOptions cmf => ComputeCmfFast(data, context, cmf.Length),
             ForceIndexSpecOptions fi => ComputeForceIndexFast(data, context, fi.Length, fi.MaType),
             VrocSpecOptions vroc => ComputeVrocFast(data, context, vroc.Length),
-            NviSpecOptions nvi => ComputeNviFast(data, context, nvi.Length, nvi.MaType, spec.OutputKey),
-            PviSpecOptions pvi => ComputePviFast(data, context, pvi.Length, pvi.MaType, spec.OutputKey),
-            PvtSpecOptions pvt => spec.OutputKey switch
+            NviSpecOptions nvi => ComputeNviFast(data, context, nvi.Length, nvi.MaType, spec.Output),
+            PviSpecOptions pvi => ComputePviFast(data, context, pvi.Length, pvi.MaType, spec.Output),
+            PvtSpecOptions pvt => spec.Output switch
             {
-                "Signal" => ComputePriceVolumeTrendSignalFast(data, context, pvt.Length, pvt.MaType),
+                IndicatorOutput.Signal => ComputePriceVolumeTrendSignalFast(data, context, pvt.Length, pvt.MaType),
                 _ => ComputePvtFast(data, context, pvt.Length, pvt.MaType)
             },
             ChaikinOscillatorSpecOptions co => ComputeChaikinOscillatorFast(data, context, co.FastLength, co.SlowLength, co.MaType),
             EmvSpecOptions => ComputeEmvFast(data, context),
-            KvoSpecOptions kvo => ComputeKlingerVolumeOscillatorFast(data, context, kvo.Length, series: SelectKlingerSeries(spec.OutputKey)),
+            KvoSpecOptions kvo => ComputeKlingerVolumeOscillatorFast(data, context, kvo.Length, series: SelectKlingerSeries(spec.Output)),
             MfiSpecOptions mfi => ComputeMoneyFlowIndexFast(data, context, mfi.Length),
 
             // Volatility
-            StdDevSpecOptions stddev => spec.OutputKey switch
+            StdDevSpecOptions stddev => spec.Output switch
             {
-                "Signal" => SmoothPublished(data, context, ComputeStdDevFast(data, context, stddev.Length),
+                IndicatorOutput.Signal => SmoothPublished(data, context, ComputeStdDevFast(data, context, stddev.Length),
                     stddev.Length, MovingAvgType.SimpleMovingAverage),
                 _ => ComputeStdDevFast(data, context, stddev.Length)
             },
@@ -333,7 +333,7 @@ internal static partial class IndicatorCompute
             PercentageChangeSpecOptions pct => ComputePercentageChangeFast(data, context, pct.Length),
             LinRegSlopeSpecOptions lrs => ComputeLinRegSlopeFast(data, context, lrs.Length),
             RSquaredSpecOptions rsq => ComputeRSquaredFast(data, context, rsq.Length),
-            VhfSpecOptions vhf => spec.OutputKey == "Signal"
+            VhfSpecOptions vhf => spec.Output == IndicatorOutput.Signal
                 ? ComputeVerticalHorizontalFilterFast(data, context, vhf.Length, MovingAvgType.WeightedMovingAverage, 6, true)
                 : ComputeVhfFast(data, context, vhf.Length),
 
@@ -341,26 +341,26 @@ internal static partial class IndicatorCompute
             AwesomeOscillatorSpecOptions ao => ComputeAwesomeOscillatorFast(data, context, ao.Length, ao.MaType),
             AcceleratorOscillatorSpecOptions aco => ComputeAcceleratorOscillatorFast(data, context, aco.Length, aco.MaType),
             // Bound to the stochastic oscillator batch, so its FastD and SlowD are that batch's smoothings.
-            StochasticKSpecOptions sk => spec.OutputKey switch
+            StochasticKSpecOptions sk => spec.Output switch
             {
-                "FastD" => ComputeStochasticOscillatorFast(data, context, sk.Length, sk.SmoothLength1,
+                IndicatorOutput.FastD => ComputeStochasticOscillatorFast(data, context, sk.Length, sk.SmoothLength1,
                     sk.SmoothLength2, sk.MaType, StochasticSeries.FastD),
-                "SlowD" => ComputeStochasticOscillatorFast(data, context, sk.Length, sk.SmoothLength1,
+                IndicatorOutput.SlowD => ComputeStochasticOscillatorFast(data, context, sk.Length, sk.SmoothLength1,
                     sk.SmoothLength2, sk.MaType, StochasticSeries.SlowD),
                 _ => ComputeStochasticKFast(data, context, sk.Length)
             },
             FisherTransformSpecOptions ft => ComputeEhlersFisherTransformFast(data, context, ft.Length),
-            ConnorsRsiSpecOptions crsi => spec.OutputKey switch
+            ConnorsRsiSpecOptions crsi => spec.Output switch
             {
-                null or "ConnorsRsi" => ComputeConnorsRsiFast(data, context, length2: crsi.Length),
-                "Rsi" => ComputeConnorsRsiFast(data, context, length2: crsi.Length, series: ConnorsRsiSeries.PriceStrength),
-                "PctRank" => ComputeConnorsRsiFast(data, context, length2: crsi.Length, series: ConnorsRsiSeries.PercentRank),
-                "StreakRsi" => ComputeConnorsRsiFast(data, context, length2: crsi.Length, series: ConnorsRsiSeries.StreakStrength),
+                null or IndicatorOutput.ConnorsRsi => ComputeConnorsRsiFast(data, context, length2: crsi.Length),
+                IndicatorOutput.Rsi => ComputeConnorsRsiFast(data, context, length2: crsi.Length, series: ConnorsRsiSeries.PriceStrength),
+                IndicatorOutput.PctRank => ComputeConnorsRsiFast(data, context, length2: crsi.Length, series: ConnorsRsiSeries.PercentRank),
+                IndicatorOutput.StreakRsi => ComputeConnorsRsiFast(data, context, length2: crsi.Length, series: ConnorsRsiSeries.StreakStrength),
                 _ => null
             },
             PmoSpecOptions pmo => ComputePriceMomentumOscillatorFast(data, context, pmo.Length, maType: pmo.MaType,
-                signalLength: pmo.SignalLength, outputKey: spec.OutputKey),
-            KstSpecOptions kst => ComputeKstFast(data, context, kst.Length, spec.OutputKey),
+                signalLength: pmo.SignalLength, outputKey: spec.Output),
+            KstSpecOptions kst => ComputeKstFast(data, context, kst.Length, spec.Output),
             PercentRankSpecOptions pr => ComputePercentRankFast(data, context, pr.Length),
             ChoppinessIndexSpecOptions ci => ComputeChoppinessIndexFast(data, context, ci.Length, ci.MaType),
 
@@ -375,16 +375,16 @@ internal static partial class IndicatorCompute
             FramaSpecOptions frama => ComputeFramaFast(data, context, frama.Length),
             AmaSpecOptions ama => ComputeAmaFast(data, context, length: ama.Length),
             JmaSpecOptions jma => ComputeJmaFast(data, context, jma.Length),
-            EhlersSwissArmyKnifeSpecOptions swiss => ComputeSwissArmyFast(data, context, swiss.Length, swiss.Delta, spec.OutputKey),
+            EhlersSwissArmyKnifeSpecOptions swiss => ComputeSwissArmyFast(data, context, swiss.Length, swiss.Delta, spec.Output),
             SuperSmootherSpecOptions ss => ComputeSuperSmootherFast(data, context, ss.Length),
             ButterworthFilterSpecOptions bw => ComputeButterworthFilterFast(data, context, bw.Length),
 
             // Batch 3 - MACD variants
-            MacdLineSpecOptions macdl => spec.OutputKey switch
+            MacdLineSpecOptions macdl => spec.Output switch
             {
-                null or "Macd" => ComputeMacdLineFast(data, context, macdl.FastLength, macdl.SlowLength),
-                "Signal" => ComputeMacdSignalFast(data, context, macdl.FastLength, macdl.SlowLength, 9),
-                "Histogram" => ComputeMacdHistogramFast(data, context, macdl.FastLength, macdl.SlowLength, 9),
+                null or IndicatorOutput.Macd => ComputeMacdLineFast(data, context, macdl.FastLength, macdl.SlowLength),
+                IndicatorOutput.Signal => ComputeMacdSignalFast(data, context, macdl.FastLength, macdl.SlowLength, 9),
+                IndicatorOutput.Histogram => ComputeMacdHistogramFast(data, context, macdl.FastLength, macdl.SlowLength, 9),
                 _ => null
             },
             MacdSignalSpecOptions macds => ComputeMacdSignalFast(data, context, macds.FastLength, macds.SlowLength, macds.SignalLength),
@@ -398,16 +398,16 @@ internal static partial class IndicatorCompute
             ChandelierExitShortSpecOptions ces => ComputeChandelierExitShortFast(data, context, ces.Length, ces.MaType),
 
             // Batch 3 - Volume/Power indicators
-            BalanceOfPowerSpecOptions bop => spec.OutputKey switch
+            BalanceOfPowerSpecOptions bop => spec.Output switch
             {
-                "BopSignal" => SmoothFinitePublished(data, context, ComputeBalanceOfPowerFast(data, context, bop.Length), bop.Length, bop.MaType),
+                IndicatorOutput.BopSignal => SmoothFinitePublished(data, context, ComputeBalanceOfPowerFast(data, context, bop.Length), bop.Length, bop.MaType),
                 _ => ComputeBalanceOfPowerFast(data, context, bop.Length)
             },
-            PvoSpecOptions pvo => spec.OutputKey switch
+            PvoSpecOptions pvo => spec.Output switch
             {
-                "Signal" => SmoothFinitePublished(data, context, ComputePvoFast(data, context, pvo.Length, pvo.MaType),
+                IndicatorOutput.Signal => SmoothFinitePublished(data, context, ComputePvoFast(data, context, pvo.Length, pvo.MaType),
                     pvo.SignalLength, pvo.MaType),
-                "Histogram" => DifferenceFromFiniteSmoothing(data, context,
+                IndicatorOutput.Histogram => DifferenceFromFiniteSmoothing(data, context,
                     ComputePvoFast(data, context, pvo.Length, pvo.MaType), pvo.SignalLength, pvo.MaType),
                 _ => ComputePvoFast(data, context, pvo.Length, pvo.MaType)
             },
@@ -415,19 +415,19 @@ internal static partial class IndicatorCompute
             // Batch 3 - More Oscillators
             CoppockCurveSpecOptions coppock => ComputeCoppockCurveFast(data, context, coppock.Length, coppock.MaType),
             ChandeForecastOscillatorSpecOptions cfo => ComputeChandeForecastOscillatorFast(data, context, cfo.Length),
-            BullPowerSpecOptions bp => spec.OutputKey == "Signal"
+            BullPowerSpecOptions bp => spec.Output == IndicatorOutput.Signal
                 ? ComputeBullPowerFast(data, context, bp.Length, MovingAvgType.ExponentialMovingAverage, signal: true)
                 : ComputeBullPowerFast(data, context, bp.Length),
-            BearPowerSpecOptions bear => spec.OutputKey == "Signal"
+            BearPowerSpecOptions bear => spec.Output == IndicatorOutput.Signal
                 ? ComputeBearPowerFast(data, context, bear.Length, MovingAvgType.ExponentialMovingAverage, signal: true)
                 : ComputeBearPowerFast(data, context, bear.Length),
             ElderForceIndexSpecOptions efi => ComputeElderForceIndexFast(data, context, efi.Length),
             RelativeVolatilityIndexSpecOptions rvi => ComputeRelativeVolatilityIndexFast(data, context, rvi.Length),
             QstickSpecOptions qstick => ComputeQstickFast(data, context, qstick.Length),
-            SpecialKSpecOptions => spec.OutputKey switch
+            SpecialKSpecOptions => spec.Output switch
             {
-                null or "PringSpecialK" => ComputeSpecialKFast(data, context),
-                "Signal" => ComputeSpecialKFast(data, context, MacdSeries.Signal),
+                null or IndicatorOutput.PringSpecialK => ComputeSpecialKFast(data, context),
+                IndicatorOutput.Signal => ComputeSpecialKFast(data, context, MacdSeries.Signal),
                 _ => null
             },
 
@@ -437,7 +437,7 @@ internal static partial class IndicatorCompute
             TrendIntensityIndexSpecOptions tii => ComputeTrendIntensityIndexFast(data, context, tii.Length, tii.MaType),
             AbsoluteStrengthIndexSpecOptions asi => ComputeAbsoluteStrengthIndexFast(data, context, asi.Length),
             RelativeMomentumIndexSpecOptions rmi => ComputeRelativeMomentumIndexFast(data, context,
-                rmi.Length, rmi.Momentum, rmi.MaType, spec.OutputKey ?? "Rmi"),
+                rmi.Length, rmi.Momentum, rmi.MaType, spec.Output ?? IndicatorOutput.Rmi),
             IntradayMomentumIndexSpecOptions imi => ComputeIntradayMomentumIndexFast(data, context, imi.Length),
 
             // Batch 3 - Volume weighted MAs
@@ -445,18 +445,18 @@ internal static partial class IndicatorCompute
             VwapSpecOptions vwap => ComputeVwapFast(data, context, vwap.Length),
 
             // Batch 3 - Complex oscillators
-            ElliottWaveOscillatorSpecOptions ewo => spec.OutputKey switch
+            ElliottWaveOscillatorSpecOptions ewo => spec.Output switch
             {
-                "Signal" => SmoothFinitePublished(data, context,
+                IndicatorOutput.Signal => SmoothFinitePublished(data, context,
                     ComputeElliottWaveOscillatorFast(data, context, ewo.FastLength, ewo.SlowLength, ewo.MaType), ewo.FastLength, ewo.MaType),
-                "Histogram" => DifferenceFromFiniteSmoothing(data, context,
+                IndicatorOutput.Histogram => DifferenceFromFiniteSmoothing(data, context,
                     ComputeElliottWaveOscillatorFast(data, context, ewo.FastLength, ewo.SlowLength, ewo.MaType), ewo.FastLength, ewo.MaType),
                 _ => ComputeElliottWaveOscillatorFast(data, context, ewo.FastLength, ewo.SlowLength, ewo.MaType)
             },
-            GatorOscillatorSpecOptions gator => spec.OutputKey switch
+            GatorOscillatorSpecOptions gator => spec.Output switch
             {
-                null or "Top" => ComputeGatorOscillatorFast(data, context, gator.Length),
-                "Bottom" => ComputeGatorOscillatorFast(data, context, gator.Length, jaw: GatorJaw.Bottom),
+                null or IndicatorOutput.Top => ComputeGatorOscillatorFast(data, context, gator.Length),
+                IndicatorOutput.Bottom => ComputeGatorOscillatorFast(data, context, gator.Length, jaw: GatorJaw.Bottom),
                 _ => null
             },
 
@@ -466,13 +466,13 @@ internal static partial class IndicatorCompute
 
             // Batch 3 - Additional oscillators (ComputeFast methods exist)
             PfeSpecOptions pfe => ComputePolarizedFractalEfficiencyFast(data, context, pfe.Length),
-            SchaffTrendCycleShkSpecOptions shk => spec.OutputKey is null or "Stc" or "Macd" ? ComputeSchaffShkFast(data, context, shk.MaType, shk.FastLength, shk.SlowLength, shk.CycleLength, shk.D1Length, shk.D2Length, spec.OutputKey == "Macd") : null,
+            SchaffTrendCycleShkSpecOptions shk => spec.Output is null or IndicatorOutput.Stc or IndicatorOutput.Macd ? ComputeSchaffShkFast(data, context, shk.MaType, shk.FastLength, shk.SlowLength, shk.CycleLength, shk.D1Length, shk.D2Length, spec.Output == IndicatorOutput.Macd) : null,
             StcSpecOptions stc => ComputeSchaffTrendCycleFast(data, context, stc.Length),
             PzoSpecOptions pzo => ComputePriceZoneOscillatorFast(data, context, pzo.Length),
             PgoSpecOptions pgo => ComputePrettyGoodOscillatorFast(data, context, pgo.Length),
-            RviSpecOptions rvi => spec.OutputKey switch
+            RviSpecOptions rvi => spec.Output switch
             {
-                "Signal" => ComputeRelativeVigorIndexSignalFast(data, context, rvi.Length),
+                IndicatorOutput.Signal => ComputeRelativeVigorIndexSignalFast(data, context, rvi.Length),
                 _ => ComputeRelativeVigorIndexFast(data, context, rvi.Length)
             },
 
@@ -502,7 +502,7 @@ internal static partial class IndicatorCompute
             DisparityIndexSpecOptions di => ComputeDisparityIndexFast(data, context, di.Length, di.MaType),
             // Length is marked as having no effect: CalculateDynamicMomentumIndex chooses its own
             // lookback per bar and has no parameter a single length could set.
-            DynamicMomentumIndexSpecOptions dmi => ComputeDynamicMomentumIndexFast(data, context, dmi.MaType, outputKey: spec.OutputKey),
+            DynamicMomentumIndexSpecOptions dmi => ComputeDynamicMomentumIndexFast(data, context, dmi.MaType, outputKey: spec.Output),
 
             // Batch 4 - More MAs
             SineWmaSpecOptions swma => ComputeSineWmaFast(data, context, swma.Length),
@@ -515,11 +515,11 @@ internal static partial class IndicatorCompute
             NaturalMaSpecOptions nma => ComputeNaturalMaFast(data, context, nma.Length),
 
             // Batch 4 - Volume indicators
-            TradeVolumeIndexSpecOptions tvi => spec.OutputKey switch
+            TradeVolumeIndexSpecOptions tvi => spec.Output switch
             {
-                null or "Tvi" => ComputeTradeVolumeIndexFast(data, context, tvi.Length, tvi.MaType),
-                "Signal" => ComputeTradeVolumeSignalFast(data, context, tvi.Length, tvi.MaType),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Tvi => ComputeTradeVolumeIndexFast(data, context, tvi.Length, tvi.MaType),
+                IndicatorOutput.Signal => ComputeTradeVolumeSignalFast(data, context, tvi.Length, tvi.MaType),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
             VolumeOscillatorSpecOptions vo => ComputeVolumeOscillatorFast(data, context, vo.Length),
             VolumeZoneOscillatorSpecOptions vzo => ComputeVolumeZoneOscillatorFast(data, context, vzo.Length),
@@ -529,50 +529,50 @@ internal static partial class IndicatorCompute
 
             // Batch 4 - Stochastic variants
             StochasticDSpecOptions sd => ComputeStochasticDFast(data, context, sd.Length),
-            DoubleSmoothedStochasticSpecOptions dss => ComputeDoubleSmoothedStochasticFast(data, context, dss.Length, dss.MaType, outputKey: spec.OutputKey),
+            DoubleSmoothedStochasticSpecOptions dss => ComputeDoubleSmoothedStochasticFast(data, context, dss.Length, dss.MaType, outputKey: spec.Output),
             PremierStochasticSpecOptions ps => ComputePremierStochasticFast(data, context, ps.Length),
 
             // Batch 4 - Volatility indicators
             CloseToCloseVolatilitySpecOptions ctc => ComputeCloseToCloseVolatilityFast(data, context, ctc.Length),
             ParkinsonVolatilitySpecOptions pkv => ComputeParkinsonVolatilityFast(data, context, pkv.Length),
-            GarmanKlassVolatilitySpecOptions gkv => spec.OutputKey switch
+            GarmanKlassVolatilitySpecOptions gkv => spec.Output switch
             {
-                "Signal" => SmoothPublished(data, context, ComputeGarmanKlassVolatilityFast(data, context, gkv.Length), 7, gkv.MaType),
+                IndicatorOutput.Signal => SmoothPublished(data, context, ComputeGarmanKlassVolatilityFast(data, context, gkv.Length), 7, gkv.MaType),
                 _ => ComputeGarmanKlassVolatilityFast(data, context, gkv.Length)
             },
 
             // Batch 5 - Price/Range indicators
             AdrSpecOptions adr => ComputeAdrFast(data, context, adr.Length),
             BollingerBandsMiddleSpecOptions bbm => ComputeBollingerBandsFast(data, context, bbm.Length),
-            VpciSpecOptions vpci => spec.OutputKey switch
+            VpciSpecOptions vpci => spec.Output switch
             {
-                null or "Vpci" => ComputeVpciFast(data, context),
-                "Signal" => ComputeVpciSignalFast(data, context, vpci.Length),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Vpci => ComputeVpciFast(data, context),
+                IndicatorOutput.Signal => ComputeVpciSignalFast(data, context, vpci.Length),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
             KeltnerChannelMiddleSpecOptions kcm => ComputeKeltnerChannelMiddleFast(data, context, kcm.Length, kcm.MaType),
-            TrendDetectionSpecOptions => ComputeTrendDetectionIndexFast(data, context, direction: spec.OutputKey == "TdiDirection"),
+            TrendDetectionSpecOptions => ComputeTrendDetectionIndexFast(data, context, direction: spec.Output == IndicatorOutput.TdiDirection),
             PriceChannelMiddleSpecOptions pcm => ComputePriceChannelMiddleFast(data, context, pcm.Length),
             SwingIndexSpecOptions swi => ComputeSwingIndexFast(data, context, swi.LimitMove),
-            AccumulativeSwingIndexSpecOptions asi => spec.OutputKey == "Signal"
+            AccumulativeSwingIndexSpecOptions asi => spec.Output == IndicatorOutput.Signal
                 ? ComputeAccumulativeSwingIndexFast(data, context, asi.LimitMove, asi.Length, asi.MaType, true)
                 : ComputeAccumulativeSwingIndexFast(data, context, asi.LimitMove),
             ZigZagSpecOptions zigzag => ComputeZigZagFast(data, context, zigzag.Deviation),
-            PivotPointSpecOptions _ => spec.OutputKey switch
+            PivotPointSpecOptions _ => spec.Output switch
             {
-                null or "Pivot" => ComputeFloorPivotPointFast(data, context),
-                "S1" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support1),
-                "S2" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support2),
-                "S3" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support3),
-                "R1" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance1),
-                "R2" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance2),
-                "R3" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance3),
-                "M1" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid1),
-                "M2" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid2),
-                "M3" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid3),
-                "M4" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid4),
-                "M5" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid5),
-                "M6" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid6),
+                null or IndicatorOutput.Pivot => ComputeFloorPivotPointFast(data, context),
+                IndicatorOutput.S1 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support1),
+                IndicatorOutput.S2 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support2),
+                IndicatorOutput.S3 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support3),
+                IndicatorOutput.R1 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance1),
+                IndicatorOutput.R2 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance2),
+                IndicatorOutput.R3 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance3),
+                IndicatorOutput.M1 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid1),
+                IndicatorOutput.M2 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid2),
+                IndicatorOutput.M3 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid3),
+                IndicatorOutput.M4 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid4),
+                IndicatorOutput.M5 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid5),
+                IndicatorOutput.M6 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid6),
                 _ => null
             },
             RangeSpecOptions rng => ComputeRangeFast(data, context, rng.Length),
@@ -585,9 +585,9 @@ internal static partial class IndicatorCompute
             DemandIndexSpecOptions dmidx => ComputeDemandIndexFast(data, context, dmidx.Length),
             WilliamsADSpecOptions wad => ComputeWilliamsADFast(data, context, wad.Length),
             CumulativeVolumeIndexSpecOptions cvi => ComputeCumulativeVolumeIndexFast(data, context, cvi.Length),
-            VolumePriceTrendSpecOptions vpt => spec.OutputKey switch
+            VolumePriceTrendSpecOptions vpt => spec.Output switch
             {
-                "Signal" => ComputePriceVolumeTrendSignalFast(data, context, vpt.Length, vpt.MaType),
+                IndicatorOutput.Signal => ComputePriceVolumeTrendSignalFast(data, context, vpt.Length, vpt.MaType),
                 _ => ComputeVolumePriceTrendFast(data, context, vpt.Length, vpt.MaType)
             },
             ElderRayBullPowerSpecOptions erbp => ComputeElderRayBullPowerFast(data, context, erbp.Length),
@@ -599,33 +599,33 @@ internal static partial class IndicatorCompute
                 dti.MaType),
             LinRegInterceptSpecOptions lri => ComputeLinRegInterceptFast(data, context, lri.Length),
             ElderImpulseSystemSpecOptions eis => ComputeElderImpulseSystemFast(data, context, eis.Length),
-            MassThrustSpecOptions mt => spec.OutputKey == "Signal"
+            MassThrustSpecOptions mt => spec.Output == IndicatorOutput.Signal
                 ? ComputeMassThrustSignalFast(data, context, mt.Length, MovingAvgType.ExponentialMovingAverage, false)
                 : ComputeMassThrustFast(data, context, mt.Length),
 
             // Batch 5 - Chande indicators
-            ClosedFormDistanceVolatilitySpecOptions distance => spec.OutputKey is null or "Cfdv" ? ComputeClosedFormDistanceVolatilityFast(data, context, distance.Length, distance.MaType) : null,
-            ChandeVolatilityIndexDynamicAverageIndicatorSpecOptions cvida => spec.OutputKey is null or "Cvida1" or "Cvida2" ? ComputeVolatilityIndexDynamicAverageFast(data, context, cvida.MaType, cvida.Length, cvida.Alpha1, cvida.Alpha2, spec.OutputKey == "Cvida2") : null,
-            VolatilityIndexDynamicAverageIndicatorSpecOptions vida => spec.OutputKey is null or "Vida1" or "Vida2" ? ComputeVolatilityIndexDynamicAverageFast(data, context, vida.MaType, vida.Length, vida.Alpha1, vida.Alpha2, spec.OutputKey == "Vida2") : null,
+            ClosedFormDistanceVolatilitySpecOptions distance => spec.Output is null or IndicatorOutput.Cfdv ? ComputeClosedFormDistanceVolatilityFast(data, context, distance.Length, distance.MaType) : null,
+            ChandeVolatilityIndexDynamicAverageIndicatorSpecOptions cvida => spec.Output is null or IndicatorOutput.Cvida1 or IndicatorOutput.Cvida2 ? ComputeVolatilityIndexDynamicAverageFast(data, context, cvida.MaType, cvida.Length, cvida.Alpha1, cvida.Alpha2, spec.Output == IndicatorOutput.Cvida2) : null,
+            VolatilityIndexDynamicAverageIndicatorSpecOptions vida => spec.Output is null or IndicatorOutput.Vida1 or IndicatorOutput.Vida2 ? ComputeVolatilityIndexDynamicAverageFast(data, context, vida.MaType, vida.Length, vida.Alpha1, vida.Alpha2, spec.Output == IndicatorOutput.Vida2) : null,
             // Both lengths are declared obsolete because ChandeCompositeMomentumIndex has no parameter
             // they could set, so this spec asks for the same series the defaults give.
-            ChandeCompositeMomentumIndexSpecOptions => ComputeChandeCompositeMomentumIndexFast(data, context, signal: spec.OutputKey == "Signal"),
+            ChandeCompositeMomentumIndexSpecOptions => ComputeChandeCompositeMomentumIndexFast(data, context, signal: spec.Output == IndicatorOutput.Signal),
             ChandeKrollRSquaredIndexSpecOptions ckrsi => ComputeChandeKrollRSquaredIndexFast(data, context, ckrsi.Length,
                 ckrsi.MaType),
             ChandeTrendScoreSpecOptions cts => ComputeChandeTrendScoreFast(data, context, endLength: cts.Length),
             ChandeMomentumOscillatorAbsoluteSpecOptions cmoa => ComputeChandeMomentumOscillatorAbsoluteFast(data, context, cmoa.Length),
 
             // Batch 5 - Oscillators
-            ErgodicCandlestickOscillatorSpecOptions eco => ComputeErgodicCandlestickOscillatorFast(data, context, length2: eco.Length, maType: eco.MaType, key: spec.OutputKey),
+            ErgodicCandlestickOscillatorSpecOptions eco => ComputeErgodicCandlestickOscillatorFast(data, context, length2: eco.Length, maType: eco.MaType, key: spec.Output),
             BetterVolumeIndicatorSpecOptions betterVolume => ComputeBetterVolumeFast(data, context, betterVolume.Length, betterVolume.LbLength),
-            BayesianOscillatorSpecOptions bayes => ComputeBayesianOscillatorFast(data, context, bayes.Length, bayes.MaType, key: spec.OutputKey),
-            AnchoredMomentumSpecOptions amom => ComputeAnchoredMomentumFast(data, context, amom.Length, amom.MaType, signal: spec.OutputKey == "Signal"),
+            BayesianOscillatorSpecOptions bayes => ComputeBayesianOscillatorFast(data, context, bayes.Length, bayes.MaType, key: spec.Output),
+            AnchoredMomentumSpecOptions amom => ComputeAnchoredMomentumFast(data, context, amom.Length, amom.MaType, signal: spec.Output == IndicatorOutput.Signal),
             ChartmillValueIndicatorSpecOptions cmvi => ComputeChartmillValueIndicatorFast(data, context, cmvi.Length,
-                cmvi.MaType, spec.OutputKey),
+                cmvi.MaType, spec.Output),
             CenterOfLinearitySpecOptions col => ComputeCenterOfLinearityFast(data, context, col.Length),
             BreakoutRsiSpecOptions brsi => ComputeBreakoutRsiFast(data, context, brsi.Length),
             ChopZoneSpecOptions cz => ComputeChopZoneFast(data, context, cz.Length, cz.MaType),
-            ForecastOscillatorSpecOptions fo => spec.OutputKey == "Signal"
+            ForecastOscillatorSpecOptions fo => spec.Output == IndicatorOutput.Signal
                 ? ComputeForecastOscillatorFast(data, context, fo.Length, fo.MaType, signal: true)
                 : ComputeForecastOscillatorFast(data, context),
 
@@ -640,13 +640,13 @@ internal static partial class IndicatorCompute
             AutoLineSpecOptions al => ComputeAutoLineFast(data, context, al.Length),
             AutoLineWithDriftSpecOptions alwd => ComputeAutoLineWithDriftFast(data, context, alwd.Length),
             AutoFilterSpecOptions af => ComputeAutoFilterFast(data, context, af.Length, af.MaType),
-            BuffAverageSpecOptions ba => ComputeBuffAverageFast(data, context, spec.OutputKey == "SlowBuff" ? 20 : ba.Length),
+            BuffAverageSpecOptions ba => ComputeBuffAverageFast(data, context, spec.Output == IndicatorOutput.SlowBuff ? 20 : ba.Length),
             BryantAdaptiveMovingAverageSpecOptions bama => ComputeBryantAdaptiveMovingAverageFast(data, context, bama.Length),
             CompoundRatioMovingAverageSpecOptions crma => ComputeCompoundRatioMovingAverageFast(data, context,
                 crma.Length, crma.MaType),
             // Length and MaType only smooth the Signal line CalculateConditionalAccumulator publishes
             // beside the accumulator, and this spec is bound to the accumulator itself.
-            ConditionalAccumulatorSpecOptions ca => spec.OutputKey == "Signal"
+            ConditionalAccumulatorSpecOptions ca => spec.Output == IndicatorOutput.Signal
                 ? SmoothPublished(data, context, ComputeConditionalAccumulatorFast(data, context), ca.Length, ca.MaType)
                 : ComputeConditionalAccumulatorFast(data, context),
             AhrensMovingAverageSpecOptions ahma => ComputeAhrensMovingAverageFast(data, context, ahma.Length),
@@ -664,11 +664,11 @@ internal static partial class IndicatorCompute
             RogersSatchellVolatilitySpecOptions rsv => ComputeRogersSatchellVolatilityFast(data, context, rsv.Length),
             YangZhangVolatilitySpecOptions yzv => ComputeYangZhangVolatilityFast(data, context, yzv.Length),
             DownsideDeviationSpecOptions dd => ComputeDownsideDeviationFast(data, context, dd.Length),
-            StandardDeviationChannelSpecOptions sdch => spec.OutputKey switch
+            StandardDeviationChannelSpecOptions sdch => spec.Output switch
             {
-                null or "MiddleBand" => ComputeStandardDeviationChannelFast(data, context, sdch.Length),
-                "UpperBand" => ComputeStandardDeviationChannelFast(data, context, sdch.Length, 2, ChannelBand.Upper),
-                "LowerBand" => ComputeStandardDeviationChannelFast(data, context, sdch.Length, 2, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputeStandardDeviationChannelFast(data, context, sdch.Length),
+                IndicatorOutput.UpperBand => ComputeStandardDeviationChannelFast(data, context, sdch.Length, 2, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputeStandardDeviationChannelFast(data, context, sdch.Length, 2, ChannelBand.Lower),
                 _ => null
             },
             VolatilityRatioSpecOptions vr => ComputeVolatilityRatioFast(data, context, vr.Length),
@@ -678,7 +678,7 @@ internal static partial class IndicatorCompute
                 ats.MaType),
             AtrChannelWidthSpecOptions acw => ComputeAtrChannelWidthFast(data, context, acw.Length, acw.Multiplier),
             AverageTrueRangeChannelSpecOptions atrc => ComputeAverageTrueRangeChannelFast(data, context, atrc.Length,
-                atrc.Multiplier, atrc.MaType, spec.OutputKey),
+                atrc.Multiplier, atrc.MaType, spec.Output),
             VolatilityStopSpecOptions vs => ComputeVolatilityStopFast(data, context, vs.Length, vs.Multiplier),
             BollingerBandsPercentBSpecOptions bbpb => ComputeBollingerBandsPercentBFast(data, context, bbpb.Length, bbpb.Multiplier),
             BollingerBandsAtrSpecOptions bbatr => ComputeBollingerBandsAtrFast(data, context, bbatr.Length, bbatr.Multiplier),
@@ -688,29 +688,29 @@ internal static partial class IndicatorCompute
             LogisticCorrelationSpecOptions lc => ComputeLogisticCorrelation(data, context, lc.Length, lc.K),
             EfficientPriceSpecOptions ep => ComputeEfficientPrice(data, context, ep.Length),
             EfficientAutoLineSpecOptions eal => ComputeEfficientAutoLine(data, context, eal.Length, eal.FastAlpha, eal.SlowAlpha),
-            UtBotAlertsSpecOptions bot => spec.OutputKey switch { null or "TrailingStop" => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 0), "Position" => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 1), "Buy" => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 2), "Sell" => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 3), _ => null },
+            UtBotAlertsSpecOptions bot => spec.Output switch { null or IndicatorOutput.TrailingStop => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 0), IndicatorOutput.Position => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 1), IndicatorOutput.Buy => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 2), IndicatorOutput.Sell => ComputeUtBotAlertsFast(data, context, bot.MaType, bot.Length, bot.KeyValue, 3), _ => null },
             WellesWilderVolatilitySystemSpecOptions wilder => ComputeWellesWilderVolatilitySystemFast(data, context, wilder.MaType, wilder.Length1, wilder.Length2, wilder.Factor),
             CalmarRatioSpecOptions cr => ComputeCalmarRatioFast(data, context, cr.Length),
             CommoditySelectionIndexSpecOptions csi => ComputeCommoditySelectionIndexFast(data, context, csi.Length,
-                csi.MaType, signal: spec.OutputKey == "Signal"),
+                csi.MaType, signal: spec.Output == IndicatorOutput.Signal),
 
             // Batch 5 - Smoothed oscillators
             SmoothedWilliamsRSpecOptions swillr => ComputeSmoothedWilliamsRFast(data, context, swillr.Length, swillr.SmoothLength),
             // Bound to the same batch as PpoSpecOptions, so it is the same three series.
             PriceOscillatorPercentSpecOptions pop => ComputePpoFast(data, context, pop.ShortLength, pop.LongLength,
-                pop.MaType, pop.SignalLength, spec.OutputKey switch
+                pop.MaType, pop.SignalLength, spec.Output switch
                 {
-                    "Signal" => MacdSeries.Signal,
-                    "Histogram" => MacdSeries.Histogram,
+                    IndicatorOutput.Signal => MacdSeries.Signal,
+                    IndicatorOutput.Histogram => MacdSeries.Histogram,
                     _ => MacdSeries.Line
                 }),
             NormalizedMacdSpecOptions nmacd => ComputeNormalizedMacdFast(data, context, nmacd.FastLength, nmacd.SlowLength),
             RelativeVigorIndexSignalSpecOptions rvis => ComputeRelativeVigorIndexSignalFast(data, context, rvis.Length),
             VolumeMomentumOscillatorSpecOptions vmo => ComputeVolumeMomentumOscillatorFast(data, context, vmo.ShortLength, vmo.LongLength),
-            TrendContinuationFactorSpecOptions tcf => spec.OutputKey switch
+            TrendContinuationFactorSpecOptions tcf => spec.Output switch
             {
-                null or "TcfPlus" => ComputeTrendContinuationFactorFast(data, context, tcf.Length),
-                "TcfMinus" => ComputeTrendContinuationFactorFast(data, context, tcf.Length,
+                null or IndicatorOutput.TcfPlus => ComputeTrendContinuationFactorFast(data, context, tcf.Length),
+                IndicatorOutput.TcfMinus => ComputeTrendContinuationFactorFast(data, context, tcf.Length,
                     TrendContinuationLeg.Minus),
                 _ => null
             },
@@ -719,11 +719,11 @@ internal static partial class IndicatorCompute
 
             // Batch 5 - Price calculations
             PercentChangeSpecOptions pchg => ComputePercentChangeFast(data, context, pchg.Length),
-            PriceChangeSpecOptions prc => ComputePriceChangeFast(data, context, spec.OutputKey),
+            PriceChangeSpecOptions prc => ComputePriceChangeFast(data, context, spec.Output),
             MidRangeSpecOptions mr => ComputeMidRangeFast(data, context),
             OhlcAverageSpecOptions ohlc => ComputeOhlcAverageFast(data, context),
             HlcAverageSpecOptions hlc => ComputeHlcAverageFast(data, context),
-            DoubleSmoothedMomentaSpecOptions dsm => ComputeDoubleSmoothedMomentaFast(data, context, dsm.MomentumLength, dsm.MaType, dsm.FirstSmooth, dsm.SecondSmooth, spec.OutputKey),
+            DoubleSmoothedMomentaSpecOptions dsm => ComputeDoubleSmoothedMomentaFast(data, context, dsm.MomentumLength, dsm.MaType, dsm.FirstSmooth, dsm.SecondSmooth, spec.Output),
 
             // Batch 5 - Statistical indicators
             HighLowIndexSpecOptions hli => ComputeHighLowIndexFast(data, context, hli.Length, hli.MaType),
@@ -735,11 +735,11 @@ internal static partial class IndicatorCompute
             CumulativeSumSpecOptions csum => ComputeCumulativeSumFast(data, context),
             RollingMaxSpecOptions rmax => ComputeRollingMaxFast(data, context, rmax.Length),
             RollingMinSpecOptions rmin => ComputeRollingMinFast(data, context, rmin.Length),
-            PricePositionSpecOptions ppos => spec.OutputKey switch
+            PricePositionSpecOptions ppos => spec.Output switch
             {
-                "FastD" => ComputeStochasticOscillatorFast(data, context, ppos.Length, ppos.SmoothLength1,
+                IndicatorOutput.FastD => ComputeStochasticOscillatorFast(data, context, ppos.Length, ppos.SmoothLength1,
                     ppos.SmoothLength2, ppos.MaType, StochasticSeries.FastD),
-                "SlowD" => ComputeStochasticOscillatorFast(data, context, ppos.Length, ppos.SmoothLength1,
+                IndicatorOutput.SlowD => ComputeStochasticOscillatorFast(data, context, ppos.Length, ppos.SmoothLength1,
                     ppos.SmoothLength2, ppos.MaType, StochasticSeries.SlowD),
                 _ => ComputeStochasticOscillatorFast(data, context, ppos.Length, ppos.SmoothLength1,
                     ppos.SmoothLength2, ppos.MaType, StochasticSeries.FastK)
@@ -747,7 +747,7 @@ internal static partial class IndicatorCompute
             AtrPercentSpecOptions atrp => ComputeNormalizedAtrFast(data, context, atrp.Length),
 
             // Batch 5 - Trend/Activator indicators
-            RepulseSpecOptions rep => ComputeRepulseFast(data, context, rep.Length, rep.MaType, spec.OutputKey),
+            RepulseSpecOptions rep => ComputeRepulseFast(data, context, rep.Length, rep.MaType, spec.Output),
             GannHiLoActivatorSpecOptions ghla => ComputeGannHiLoActivatorFast(data, context, ghla.Length, ghla.MaType),
             HalfTrendSpecOptions ht => ComputeHalfTrendFast(data, context, ht.Length, ht.MaType),
 
@@ -763,109 +763,109 @@ internal static partial class IndicatorCompute
             // parameter it could set, so this spec asks for the same series the defaults give.
             ChandeMomentumOscillatorAverageDisparityIndexSpecOptions =>
                 ComputeChandeMomentumOscillatorAverageDisparityIndexFast(data, context),
-            ChandeMomentumOscillatorFilterSpecOptions cmof => spec.OutputKey == "Signal"
+            ChandeMomentumOscillatorFilterSpecOptions cmof => spec.Output == IndicatorOutput.Signal
                 ? ComputeChandeMomentumOscillatorFilterSignalFast(data, context, cmof.Length, cmof.MaType)
                 : ComputeChandeMomentumOscillatorFilterFast(data, context, cmof.Length),
 
             // Batch 6 - Stochastic variants
-            DoubleStochasticOscillatorSpecOptions dso => ComputeDoubleStochasticOscillatorFast(data, context, dso.MaType, dso.Length, outputKey: spec.OutputKey),
+            DoubleStochasticOscillatorSpecOptions dso => ComputeDoubleStochasticOscillatorFast(data, context, dso.MaType, dso.Length, outputKey: spec.Output),
             BilateralStochasticOscillatorSpecOptions bso => ComputeBilateralStochasticOscillatorFast(data, context, bso.Length,
-                bso.MaType, spec.OutputKey),
+                bso.MaType, spec.Output),
             FisherTransformStochasticOscillatorSpecOptions ftso => ComputeFisherTransformStochasticOscillatorFast(data, context, ftso.Length),
-            StochasticCustomOscillatorSpecOptions sco => ComputeStochasticCustomOscillatorFast(data, context, sco.Length, maType: sco.MaType, outputKey: spec.OutputKey),
-            FastSlowStochasticOscillatorSpecOptions => ComputeFastSlowStochasticOscillatorFast(data, context, outputKey: spec.OutputKey),
-            DiNapoliPreferredStochasticOscillatorSpecOptions dnpso => ComputeDiNapoliPreferredStochasticOscillatorFast(data, context, dnpso.Length, outputKey: spec.OutputKey),
+            StochasticCustomOscillatorSpecOptions sco => ComputeStochasticCustomOscillatorFast(data, context, sco.Length, maType: sco.MaType, outputKey: spec.Output),
+            FastSlowStochasticOscillatorSpecOptions => ComputeFastSlowStochasticOscillatorFast(data, context, outputKey: spec.Output),
+            DiNapoliPreferredStochasticOscillatorSpecOptions dnpso => ComputeDiNapoliPreferredStochasticOscillatorFast(data, context, dnpso.Length, outputKey: spec.Output),
             DMIStochasticSpecOptions dmis => ComputeDMIStochasticFast(data, context, dmis.Length, dmis.MaType),
             // Length is declared obsolete because CCTStochRelativeStrengthIndex has no parameter it could
             // set, so this spec asks for the same series the defaults give.
-            CCTStochRelativeStrengthIndexSpecOptions => ComputeCCTStochRelativeStrengthIndexFast(data, context, outputKey: spec.OutputKey),
+            CCTStochRelativeStrengthIndexSpecOptions => ComputeCCTStochRelativeStrengthIndexFast(data, context, outputKey: spec.Output),
 
             // Batch 6 - DT/Dynamic oscillators
-            DTOscillatorSpecOptions dto => ComputeDTOscillatorFast(data, context, dto.Length, dto.MaType, outputKey: spec.OutputKey),
+            DTOscillatorSpecOptions dto => ComputeDTOscillatorFast(data, context, dto.Length, dto.MaType, outputKey: spec.Output),
             DynamicMomentumOscillatorSpecOptions dmo => ComputeDynamicMomentumOscillatorFast(data, context, dmo.Length, dmo.MaType),
 
             // Batch 6 - Price/Momentum oscillators
             ComparePriceMomentumOscillatorSpecOptions cpmo => ComputeComparePriceMomentumOscillatorFast(data, context, cpmo.Length),
             DailyAveragePriceDeltaSpecOptions dapd => ComputeDailyAveragePriceDeltaFast(data, context,
-                dapd.Length, dapd.MaType, spec.OutputKey == "LowerBand"),
+                dapd.Length, dapd.MaType, spec.Output == IndicatorOutput.LowerBand),
             PriceCycleOscillatorSpecOptions pco => ComputePriceCycleOscillatorFast(data, context, pco.Length, pco.MaType),
-            PriceVolumeOscillatorSpecOptions pvo2 => spec.OutputKey switch
+            PriceVolumeOscillatorSpecOptions pvo2 => spec.Output switch
             {
-                null or "Po" => ComputePriceVolumeOscillatorFast(data, context, pvo2.Length),
-                "Vo" => ComputePriceVolumeOscillatorFast(data, context, 14, volume: true),
+                null or IndicatorOutput.Po => ComputePriceVolumeOscillatorFast(data, context, pvo2.Length),
+                IndicatorOutput.Vo => ComputePriceVolumeOscillatorFast(data, context, 14, volume: true),
                 _ => null
             },
-            PercentChangeOscillatorSpecOptions pcco => spec.OutputKey == "Signal"
+            PercentChangeOscillatorSpecOptions pcco => spec.Output == IndicatorOutput.Signal
                 ? ComputePercentChangeOscillatorFast(data, context, pcco.Length, pcco.MaType, signal: true)
                 : ComputePercentChangeOscillatorFast(data, context),
             DecisionPointPriceMomentumOscillatorSpecOptions dppmo => ComputeDecisionPointPriceMomentumOscillatorFast(data, context,
-                (dppmo.Length * 2) + 7, dppmo.Length + 6, spec.OutputKey),
+                (dppmo.Length * 2) + 7, dppmo.Length + 6, spec.Output),
 
             // Batch 6 - Demand/Volume oscillators
             // Length is declared obsolete because CalculateDemandOscillator has no parameter it could
             // set, so this spec asks for the same series the defaults give.
-            DrunkardWalkSpecOptions walk => ComputeDrunkardWalkFast(data, context, walk.Length1, walk.Length2, spec.OutputKey == "DnWalk"),
-            DemandOscillatorSpecOptions demosc => ComputeDemandOscillatorFast(data, context, demosc.MaType, signal: spec.OutputKey == "Signal"),
+            DrunkardWalkSpecOptions walk => ComputeDrunkardWalkFast(data, context, walk.Length1, walk.Length2, spec.Output == IndicatorOutput.DnWalk),
+            DemandOscillatorSpecOptions demosc => ComputeDemandOscillatorFast(data, context, demosc.MaType, signal: spec.Output == IndicatorOutput.Signal),
             AverageMoneyFlowOscillatorSpecOptions amfo => ComputeAverageMoneyFlowOscillatorFast(data, context, amfo.Length,
                 amfo.MaType),
             VolumeAccumulationOscillatorSpecOptions vao => ComputeVolumeAccumulationOscillatorFast(data, context, vao.Length),
             TFSVolumeOscillatorSpecOptions tfsvo => ComputeTFSVolumeOscillatorFast(data, context, tfsvo.Length),
 
             // Batch 6 - RSI variants
-            DoubleSmoothedRelativeStrengthIndexSpecOptions => ComputeDoubleSmoothedRelativeStrengthIndexFast(data, context, outputKey: spec.OutputKey ?? "Dsrsi"),
+            DoubleSmoothedRelativeStrengthIndexSpecOptions => ComputeDoubleSmoothedRelativeStrengthIndexFast(data, context, outputKey: spec.Output ?? IndicatorOutput.Dsrsi),
             MomentaRelativeStrengthIndexSpecOptions rangeRsi => ComputeMomentaRelativeStrengthIndexFast(data, context,
-                rangeRsi.Length1, rangeRsi.Length2, rangeRsi.MaType, spec.OutputKey ?? "Mrsi"),
-            FastSlowRsiOscillatorSpecOptions => ComputeFastSlowRsiOscillatorFast(data, context, outputKey: spec.OutputKey),
+                rangeRsi.Length1, rangeRsi.Length2, rangeRsi.MaType, spec.Output ?? IndicatorOutput.Mrsi),
+            FastSlowRsiOscillatorSpecOptions => ComputeFastSlowRsiOscillatorFast(data, context, outputKey: spec.Output),
 
             // Batch 6 - DiNapoli/Ergodic oscillators
             DiNapoliMovingAverageConvergenceDivergenceSpecOptions diNapoliMacd => ComputeDiNapoliOscillatorFast(data, context,
-                diNapoliMacd.Lc, diNapoliMacd.Sc, diNapoliMacd.Sp, false, spec.OutputKey ?? "Macd"),
+                diNapoliMacd.Lc, diNapoliMacd.Sc, diNapoliMacd.Sp, false, spec.Output ?? IndicatorOutput.Macd),
             DiNapoliPercentagePriceOscillatorSpecOptions => ComputeDiNapoliPercentagePriceOscillatorFast(data, context,
-                series: spec.OutputKey switch { "Signal" => MacdSeries.Signal, "Histogram" => MacdSeries.Histogram, _ => MacdSeries.Line }),
-            ErgodicPercentagePriceOscillatorSpecOptions eppo => spec.OutputKey switch
+                series: spec.Output switch { IndicatorOutput.Signal => MacdSeries.Signal, IndicatorOutput.Histogram => MacdSeries.Histogram, _ => MacdSeries.Line }),
+            ErgodicPercentagePriceOscillatorSpecOptions eppo => spec.Output switch
             {
-                "Signal" => SmoothFinitePublished(data, context,
+                IndicatorOutput.Signal => SmoothFinitePublished(data, context,
                     ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType), 5, eppo.MaType),
-                "Histogram" => DifferenceFromFiniteSmoothing(data, context,
+                IndicatorOutput.Histogram => DifferenceFromFiniteSmoothing(data, context,
                     ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType), 5, eppo.MaType),
                 _ => ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType)
             },
             ImpulseMovingAverageConvergenceDivergenceSpecOptions impulse => ComputeImpulseOscillatorFast(data, context,
-                impulse.Length, impulse.SignalLength, impulse.MaType, false, spec.OutputKey ?? "Macd"),
+                impulse.Length, impulse.SignalLength, impulse.MaType, false, spec.Output ?? IndicatorOutput.Macd),
             ImpulsePercentagePriceOscillatorSpecOptions ippo => ComputeImpulsePercentagePriceOscillatorFast(data, context, ippo.Length,
-                series: spec.OutputKey == "Signal" ? MacdSeries.Signal : spec.OutputKey == "Histogram" ? MacdSeries.Histogram : MacdSeries.Line),
+                series: spec.Output == IndicatorOutput.Signal ? MacdSeries.Signal : spec.Output == IndicatorOutput.Histogram ? MacdSeries.Histogram : MacdSeries.Line),
             _4MovingAverageConvergenceDivergenceSpecOptions fourMacd => ComputeFourOscillatorFast(data, context,
                 new[] { fourMacd.Length1, fourMacd.Length2, fourMacd.Length3, fourMacd.Length4, fourMacd.Length5, fourMacd.Length6 },
-                fourMacd.MaType, false, spec.OutputKey ?? "Macd1"),
+                fourMacd.MaType, false, spec.Output ?? IndicatorOutput.Macd1),
             _4PercentagePriceOscillatorSpecOptions fourPpo => ComputeFourOscillatorFast(data, context,
                 new[] { fourPpo.Length1, fourPpo.Length2, fourPpo.Length3, fourPpo.Length4, fourPpo.Length5, fourPpo.Length6 },
-                fourPpo.MaType, true, spec.OutputKey ?? "Ppo1"),
+                fourPpo.MaType, true, spec.Output ?? IndicatorOutput.Ppo1),
             MirroredMovingAverageConvergenceDivergenceSpecOptions mirroredMacd => ComputeMirroredOscillatorFast(data, context,
-                mirroredMacd.Length, mirroredMacd.MaType, mirroredMacd.SignalLength, false, spec.OutputKey ?? "Macd"),
+                mirroredMacd.Length, mirroredMacd.MaType, mirroredMacd.SignalLength, false, spec.Output ?? IndicatorOutput.Macd),
             MirroredPercentagePriceOscillatorSpecOptions mppo => ComputeMirroredPercentagePriceOscillatorFast(data, context,
-                mppo.Length, mppo.MaType, mppo.SignalLength, spec.OutputKey switch
+                mppo.Length, mppo.MaType, mppo.SignalLength, spec.Output switch
                 {
-                    "Signal" => MirroredPpoSeries.Signal,
-                    "Histogram" => MirroredPpoSeries.Histogram,
-                    "MirrorPpo" => MirroredPpoSeries.MirrorPpo,
-                    "MirrorSignal" => MirroredPpoSeries.MirrorSignal,
-                    "MirrorHistogram" => MirroredPpoSeries.MirrorHistogram,
+                    IndicatorOutput.Signal => MirroredPpoSeries.Signal,
+                    IndicatorOutput.Histogram => MirroredPpoSeries.Histogram,
+                    IndicatorOutput.MirrorPpo => MirroredPpoSeries.MirrorPpo,
+                    IndicatorOutput.MirrorSignal => MirroredPpoSeries.MirrorSignal,
+                    IndicatorOutput.MirrorHistogram => MirroredPpoSeries.MirrorHistogram,
                     _ => MirroredPpoSeries.Ppo
                 }),
             PercentagePriceOscillatorLeaderSpecOptions leader => ComputeLeaderOscillatorFast(data, context, 12, 26,
-                leader.Length, MovingAvgType.ExponentialMovingAverage, true, spec.OutputKey ?? "Ppo"),
+                leader.Length, MovingAvgType.ExponentialMovingAverage, true, spec.Output ?? IndicatorOutput.Ppo),
             MovingAverageConvergenceDivergenceLeaderSpecOptions leader => ComputeLeaderOscillatorFast(data, context, leader.FastLength,
-                leader.SlowLength, leader.SignalLength, leader.MaType, false, spec.OutputKey ?? "Macd"),
-            TFSMboPercentagePriceOscillatorSpecOptions tfsppo => ComputeTfsOscillatorFast(data, context, 25, 200, 18, tfsppo.MaType, true, spec.OutputKey ?? "Ppo"),
+                leader.SlowLength, leader.SignalLength, leader.MaType, false, spec.Output ?? IndicatorOutput.Macd),
+            TFSMboPercentagePriceOscillatorSpecOptions tfsppo => ComputeTfsOscillatorFast(data, context, 25, 200, 18, tfsppo.MaType, true, spec.Output ?? IndicatorOutput.Ppo),
 
             // Batch 6 - Kurtosis/Degree oscillators
-            FastSlowKurtosisOscillatorSpecOptions fsko => ComputeFastAndSlowKurtosisFast(data, context, fsko.Length, outputKey: spec.OutputKey ?? "Fsk"),
-            FastSlowDegreeOscillatorSpecOptions fsdo => spec.OutputKey switch
+            FastSlowKurtosisOscillatorSpecOptions fsko => ComputeFastAndSlowKurtosisFast(data, context, fsko.Length, outputKey: spec.Output ?? IndicatorOutput.Fsk),
+            FastSlowDegreeOscillatorSpecOptions fsdo => spec.Output switch
             {
-                null or "Fsdo" => ComputeFastSlowDegreeOscillatorFast(data, context, fsdo.Length, maType: fsdo.MaType),
-                "Signal" => ComputeFastSlowDegreeOscillatorFast(data, context, fsdo.Length, maType: fsdo.MaType,
+                null or IndicatorOutput.Fsdo => ComputeFastSlowDegreeOscillatorFast(data, context, fsdo.Length, maType: fsdo.MaType),
+                IndicatorOutput.Signal => ComputeFastSlowDegreeOscillatorFast(data, context, fsdo.Length, maType: fsdo.MaType,
                     series: MacdSeries.Signal),
-                "Histogram" => ComputeFastSlowDegreeOscillatorFast(data, context, fsdo.Length, maType: fsdo.MaType,
+                IndicatorOutput.Histogram => ComputeFastSlowDegreeOscillatorFast(data, context, fsdo.Length, maType: fsdo.MaType,
                     series: MacdSeries.Histogram),
                 _ => null
             },
@@ -876,59 +876,59 @@ internal static partial class IndicatorCompute
             GannTrendOscillatorSpecOptions gto => ComputeGannTrendOscillatorFast(data, context, gto.Length),
 
             // Batch 6 - Special oscillators
-            FireflyOscillatorSpecOptions ffo => ComputeFireflyOscillatorFast(data, context, ffo.Length, maType: ffo.MaType, outputKey: spec.OutputKey),
+            FireflyOscillatorSpecOptions ffo => ComputeFireflyOscillatorFast(data, context, ffo.Length, maType: ffo.MaType, outputKey: spec.Output),
             KarobeinOscillatorSpecOptions kbo => ComputeKarobeinOscillatorFast(data, context, kbo.Length, kbo.MaType),
             GroverLlorensCycleOscillatorSpecOptions glco => ComputeGroverLlorensCycleOscillatorFast(data, context, glco.Length,
                 maType: glco.MaType),
             LindaRaschke310OscillatorSpecOptions lr310 => ComputeLindaRaschke310OscillatorFast(data, context, lr310.FastLength,
-                lr310.SlowLength, lr310.MaType, lr310.SmoothLength, spec.OutputKey switch
+                lr310.SlowLength, lr310.MaType, lr310.SmoothLength, spec.Output switch
                 {
-                    "LindaMacdSignal" => LindaRaschkeSeries.MacdSignal,
-                    "LindaMacdHistogram" => LindaRaschkeSeries.MacdHistogram,
-                    "LindaPpo" => LindaRaschkeSeries.Ppo,
-                    "LindaPpoSignal" => LindaRaschkeSeries.PpoSignal,
-                    "LindaPpoHistogram" => LindaRaschkeSeries.PpoHistogram,
+                    IndicatorOutput.LindaMacdSignal => LindaRaschkeSeries.MacdSignal,
+                    IndicatorOutput.LindaMacdHistogram => LindaRaschkeSeries.MacdHistogram,
+                    IndicatorOutput.LindaPpo => LindaRaschkeSeries.Ppo,
+                    IndicatorOutput.LindaPpoSignal => LindaRaschkeSeries.PpoSignal,
+                    IndicatorOutput.LindaPpoHistogram => LindaRaschkeSeries.PpoHistogram,
                     _ => LindaRaschkeSeries.Macd
                 }),
-            MidpointOscillatorSpecOptions mpo => spec.OutputKey == "Signal"
+            MidpointOscillatorSpecOptions mpo => spec.Output == IndicatorOutput.Signal
                 ? SmoothPublished(data, context, ComputeMidpointOscillatorFast(data, context, mpo.Length), 9, mpo.MaType)
                 : ComputeMidpointOscillatorFast(data, context, mpo.Length),
-            MobilityOscillatorSpecOptions mobo => spec.OutputKey switch
+            MobilityOscillatorSpecOptions mobo => spec.Output switch
             {
-                null or "Mo" => ComputeMobilityOscillatorFast(data, context, length2: mobo.Length, maType: mobo.MaType),
-                "Signal" => ComputeMobilityOscillatorFast(data, context, length2: mobo.Length, maType: mobo.MaType,
+                null or IndicatorOutput.Mo => ComputeMobilityOscillatorFast(data, context, length2: mobo.Length, maType: mobo.MaType),
+                IndicatorOutput.Signal => ComputeMobilityOscillatorFast(data, context, length2: mobo.Length, maType: mobo.MaType,
                     series: MacdSeries.Signal),
                 _ => null
             },
 
             // Batch 6 - Projection/Regression oscillators
-            ProjectionBandsSpecOptions projectionBands => ComputeProjectionFamilyFast(data,context,IndicatorName.ProjectionBands,projectionBands.Length,MovingAvgType.WeightedMovingAverage,4,spec.OutputKey),
-            ProjectionOscillatorSpecOptions projo => ComputeProjectionFamilyFast(data,context,IndicatorName.ProjectionOscillator,projo.Length,projo.MaType,4,spec.OutputKey),
-            RainbowOscillatorSpecOptions rbo => ComputeRainbowOscillatorFast(data, context, rbo.Length, maType: rbo.MaType, outputKey: spec.OutputKey),
+            ProjectionBandsSpecOptions projectionBands => ComputeProjectionFamilyFast(data,context,IndicatorName.ProjectionBands,projectionBands.Length,MovingAvgType.WeightedMovingAverage,4,spec.Output),
+            ProjectionOscillatorSpecOptions projo => ComputeProjectionFamilyFast(data,context,IndicatorName.ProjectionOscillator,projo.Length,projo.MaType,4,spec.Output),
+            RainbowOscillatorSpecOptions rbo => ComputeRainbowOscillatorFast(data, context, rbo.Length, maType: rbo.MaType, outputKey: spec.Output),
             RegressionOscillatorSpecOptions regro => ComputeRegressionOscillatorFast(data, context, regro.Length),
-            NormalizedRelativeVigorIndexSpecOptions nv => ComputeNormalizedVigorFast(data, context, nv.Length, nv.MaType, spec.OutputKey),
-            RexOscillatorSpecOptions rexo => spec.OutputKey == "Signal"
+            NormalizedRelativeVigorIndexSpecOptions nv => ComputeNormalizedVigorFast(data, context, nv.Length, nv.MaType, spec.Output),
+            RexOscillatorSpecOptions rexo => spec.Output == IndicatorOutput.Signal
                 ? ComputeRexOscillatorFast(data, context, rexo.Length, rexo.MaType, true)
                 : ComputeRexOscillatorFast(data, context, rexo.Length, rexo.MaType),
 
             // Batch 6 - Sentiment/Zone oscillators
             SentimentZoneOscillatorSpecOptions szo => ComputeSentimentZoneOscillatorFast(data, context, szo.Length, szo.MaType),
-            WaveTrendOscillatorSpecOptions wto => ComputeWaveTrendOscillatorFast(data, context, wto.Length, outputKey: spec.OutputKey),
+            WaveTrendOscillatorSpecOptions wto => ComputeWaveTrendOscillatorFast(data, context, wto.Length, outputKey: spec.Output),
             WamiOscillatorSpecOptions wami => ComputeWamiOscillatorFast(data, context, wami.Length, maType: wami.MaType),
 
             // Batch 6 - Kase oscillators
             KasePeakOscillatorV1SpecOptions kpo1 => ComputeKasePeakOscillatorV1Fast(data, context, kpo1.Length, kpo1.SmoothLength,
-                spec.OutputKey == "Pk" ? KasePeakSeries.Pk : KasePeakSeries.Kpo),
+                spec.Output == IndicatorOutput.Pk ? KasePeakSeries.Pk : KasePeakSeries.Kpo),
             KasePeakOscillatorV2SpecOptions kpo2 => ComputeKasePeakOscillatorV2Fast(data, context, kpo2.Length, kpo2.MaType),
 
             // Batch 6 - Mathematical oscillators
             VaradiOscillatorSpecOptions varosc => ComputeVaradiOscillatorFast(data, context, varosc.Length, varosc.MaType),
-            HistoricalVolatilityPercentileSpecOptions percentile => ComputeHistoricalVolatilityRanks(data, context, percentile, spec.OutputKey),
-            QuantitativeQualitativeEstimationSpecOptions qqe => ComputeQqeWidths(data, context, qqe, spec.OutputKey),
+            HistoricalVolatilityPercentileSpecOptions percentile => ComputeHistoricalVolatilityRanks(data, context, percentile, spec.Output),
+            QuantitativeQualitativeEstimationSpecOptions qqe => ComputeQqeWidths(data, context, qqe, spec.Output),
             PrimeNumberOscillatorSpecOptions pno => ComputePrimeNumberOscillatorFast(data, context, pno.Length),
             TrendStepSpecOptions trendStep => ComputeTrendStepFast(data, context, trendStep.Length),
             TrigonometricOscillatorSpecOptions trigo => ComputeTrigonometricOscillatorFast(data, context, trigo.Length),
-            UltimateTraderOscillatorSpecOptions uto => spec.OutputKey == "Signal"
+            UltimateTraderOscillatorSpecOptions uto => spec.Output == IndicatorOutput.Signal
                 ? SmoothPublished(data, context, ComputeUltimateTraderOscillatorFast(data, context, uto.Length, uto.MaType), 4, uto.MaType)
                 : ComputeUltimateTraderOscillatorFast(data, context, uto.Length, uto.MaType),
             SmoothedDeltaRatioOscillatorSpecOptions sdro => ComputeSmoothedDeltaRatioOscillatorFast(data, context, sdro.Length, sdro.MaType),
@@ -945,27 +945,27 @@ internal static partial class IndicatorCompute
 
             // Batch 6 - Ehlers oscillators
             EhlersCenterOfGravityOscillatorSpecOptions ecogo => ComputeEhlersCenterOfGravityOscillatorFast(data, context, ecogo.Length),
-            EhlersDecyclerOscillatorV1SpecOptions edov1 => spec.OutputKey switch
+            EhlersDecyclerOscillatorV1SpecOptions edov1 => spec.Output switch
             {
-                null or "FastEdo" => ComputeEhlersDecyclerOscillatorV1Fast(data, context, edov1.Length),
-                "SlowEdo" => ComputeEhlersDecyclerOscillatorV1Fast(data, context, edov1.Length, 1, 2),
+                null or IndicatorOutput.FastEdo => ComputeEhlersDecyclerOscillatorV1Fast(data, context, edov1.Length),
+                IndicatorOutput.SlowEdo => ComputeEhlersDecyclerOscillatorV1Fast(data, context, edov1.Length, 1, 2),
                 _ => null
             },
             EhlersDecyclerOscillatorV2SpecOptions edov2 => ComputeEhlersDecyclerOscillatorV2Fast(data, context, edov2.FastLength, edov2.MaType, edov2.SlowLength),
-            EhlersAlternateSignalToNoiseRatioSpecOptions alternateNoise => ComputeMamaNoiseFast(data, context, alternateNoise.Length, 0, spec.OutputKey),
-            EhlersEnhancedSignalToNoiseRatioSpecOptions enhancedNoise => ComputeMamaNoiseFast(data, context, enhancedNoise.Length, 2, spec.OutputKey),
-            EhlersAdaptiveStochasticIndicatorV1SpecOptions astoch => ComputeAdaptiveRangeV1Fast(data, context, astoch.CycPart, false, .015, spec.OutputKey),
-            EhlersAdaptiveCommodityChannelIndexV1SpecOptions acci => ComputeAdaptiveRangeV1Fast(data, context, acci.CycPart, true, acci.Constant, spec.OutputKey),
-            EhlersAdaptiveRelativeStrengthIndexV1SpecOptions arsi => ComputeAdaptiveRsiV1Fast(data, context, arsi.CycPart, false, spec.OutputKey),
-            EhlersAdaptiveRsiFisherTransformV1SpecOptions => ComputeAdaptiveRsiV1Fast(data, context, .5, true, spec.OutputKey),
-            EhlersHilbertOscillatorSpecOptions => ComputeMamaDerivedFast(data, context, 1, spec.OutputKey),
-            EhlersSineWaveIndicatorV1SpecOptions => ComputeMamaDerivedFast(data, context, 0, spec.OutputKey),
-            EhlersInstantaneousTrendlineV1SpecOptions => ComputeMamaDerivedFast(data, context, 2, spec.OutputKey),
-            EhlersUniversalOscillatorSpecOptions euo => spec.OutputKey switch
+            EhlersAlternateSignalToNoiseRatioSpecOptions alternateNoise => ComputeMamaNoiseFast(data, context, alternateNoise.Length, 0, spec.Output),
+            EhlersEnhancedSignalToNoiseRatioSpecOptions enhancedNoise => ComputeMamaNoiseFast(data, context, enhancedNoise.Length, 2, spec.Output),
+            EhlersAdaptiveStochasticIndicatorV1SpecOptions astoch => ComputeAdaptiveRangeV1Fast(data, context, astoch.CycPart, false, .015, spec.Output),
+            EhlersAdaptiveCommodityChannelIndexV1SpecOptions acci => ComputeAdaptiveRangeV1Fast(data, context, acci.CycPart, true, acci.Constant, spec.Output),
+            EhlersAdaptiveRelativeStrengthIndexV1SpecOptions arsi => ComputeAdaptiveRsiV1Fast(data, context, arsi.CycPart, false, spec.Output),
+            EhlersAdaptiveRsiFisherTransformV1SpecOptions => ComputeAdaptiveRsiV1Fast(data, context, .5, true, spec.Output),
+            EhlersHilbertOscillatorSpecOptions => ComputeMamaDerivedFast(data, context, 1, spec.Output),
+            EhlersSineWaveIndicatorV1SpecOptions => ComputeMamaDerivedFast(data, context, 0, spec.Output),
+            EhlersInstantaneousTrendlineV1SpecOptions => ComputeMamaDerivedFast(data, context, 2, spec.Output),
+            EhlersUniversalOscillatorSpecOptions euo => spec.Output switch
             {
-                null or "Euo" => ComputeEhlersUniversalOscillatorFast(data, context, euo.Length),
-                "Signal" => ComputeEhlersUniversalSignalFast(data, context, euo.Length, euo.MaType),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Euo => ComputeEhlersUniversalOscillatorFast(data, context, euo.Length),
+                IndicatorOutput.Signal => ComputeEhlersUniversalSignalFast(data, context, euo.Length, euo.MaType),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
             // The oscillator's three lengths are all fixed in the batch, so the spec's single Length has
             // nothing to bind to and is marked as having no effect.
@@ -975,10 +975,10 @@ internal static partial class IndicatorCompute
             EhlersAdaptiveCenterOfGravityOscillatorSpecOptions eacogo => ComputeEhlersAdaptiveCenterOfGravityOscillatorFast(data, context, eacogo.Length),
 
             // Batch 6 - Vervoort oscillators
-            VervoortSmoothedOscillatorSpecOptions vervoort => spec.OutputKey switch
+            VervoortSmoothedOscillatorSpecOptions vervoort => spec.Output switch
             {
-                null or "Vso" => ComputeVervoortSmoothedOscillatorFast(data, context, vervoort.Length1, vervoort.Length2, vervoort.Length3, vervoort.SmoothLength, vervoort.StdDevMult),
-                "Sk" => ComputeVervoortSmoothedOscillatorFast(data, context, vervoort.Length1, vervoort.Length2, vervoort.Length3, vervoort.SmoothLength, vervoort.StdDevMult,
+                null or IndicatorOutput.Vso => ComputeVervoortSmoothedOscillatorFast(data, context, vervoort.Length1, vervoort.Length2, vervoort.Length3, vervoort.SmoothLength, vervoort.StdDevMult),
+                IndicatorOutput.Sk => ComputeVervoortSmoothedOscillatorFast(data, context, vervoort.Length1, vervoort.Length2, vervoort.Length3, vervoort.SmoothLength, vervoort.StdDevMult,
                     series: VervoortSmoothedSeries.Stochastic),
                 _ => null
             },
@@ -992,23 +992,23 @@ internal static partial class IndicatorCompute
                 selo.Length, selo.MaType),
 
             // Batch 6 - Kaufman/MACD oscillators
-            KaufmanAdaptiveCorrelationOscillatorSpecOptions kaco => spec.OutputKey switch
+            KaufmanAdaptiveCorrelationOscillatorSpecOptions kaco => spec.Output switch
             {
-                null or "Kaco" => ComputeKaufmanAdaptiveCorrelationOscillatorFast(data, context, kaco.Length),
-                "IndexSt" => ComputeKaufmanAdaptiveCorrelationOscillatorFast(data, context, kaco.Length,
+                null or IndicatorOutput.Kaco => ComputeKaufmanAdaptiveCorrelationOscillatorFast(data, context, kaco.Length),
+                IndicatorOutput.IndexSt => ComputeKaufmanAdaptiveCorrelationOscillatorFast(data, context, kaco.Length,
                     MovingAvgType.KaufmanAdaptiveMovingAverage, KaufmanCorrelationSeries.IndexStandardised),
-                "SrcSt" => ComputeKaufmanAdaptiveCorrelationOscillatorFast(data, context, kaco.Length,
+                IndicatorOutput.SrcSt => ComputeKaufmanAdaptiveCorrelationOscillatorFast(data, context, kaco.Length,
                     MovingAvgType.KaufmanAdaptiveMovingAverage, KaufmanCorrelationSeries.SourceStandardised),
                 _ => null
             },
-            StochasticMacdOscillatorSpecOptions smo => ComputeStochasticMacdOscillatorFast(data, context, smo.Length, outputKey: spec.OutputKey),
-            McClellanOscillatorSpecOptions mcco => ComputeMcClellanOscillatorFast(data, context, maType: mcco.MaType, outputKey: spec.OutputKey),
+            StochasticMacdOscillatorSpecOptions smo => ComputeStochasticMacdOscillatorFast(data, context, smo.Length, outputKey: spec.Output),
+            McClellanOscillatorSpecOptions mcco => ComputeMcClellanOscillatorFast(data, context, maType: mcco.MaType, outputKey: spec.Output),
 
             // Batch 6 - Decision Point/Swenlin oscillators
-            DecisionPointBreadthSwenlinTradingOscillatorSpecOptions dpbsto => ComputeDecisionPointBreadthSwenlinTradingOscillatorFast(data, context, dpbsto.Length, outputKey: spec.OutputKey),
+            DecisionPointBreadthSwenlinTradingOscillatorSpecOptions dpbsto => ComputeDecisionPointBreadthSwenlinTradingOscillatorFast(data, context, dpbsto.Length, outputKey: spec.Output),
 
             // Batch 6 - Mass Thrust oscillator
-            MassThrustOscillatorSpecOptions mto => spec.OutputKey == "Signal"
+            MassThrustOscillatorSpecOptions mto => spec.Output == IndicatorOutput.Signal
                 ? ComputeMassThrustSignalFast(data, context, mto.Length, mto.MaType, true)
                 : ComputeMassThrustOscillatorFast(data, context, mto.Length),
 
@@ -1062,10 +1062,10 @@ internal static partial class IndicatorCompute
             EhlersInverseFisherTransformSpecOptions eift => ComputeEhlersInverseFisherTransformFast(data, context, eift.Length,
                 maType: eift.MaType),
             DominantCycleTunedRelativeStrengthIndexSpecOptions cycleTunedRsi => ComputeDominantCycleTunedRsiFast(data, context, cycleTunedRsi.Length),
-            EhlersAdaptiveCyberCycleSpecOptions adaptiveCyber => spec.OutputKey switch
+            EhlersAdaptiveCyberCycleSpecOptions adaptiveCyber => spec.Output switch
             {
-                null or "Eacc" => ComputeEhlersAdaptiveCyberCycleFast(data, context, adaptiveCyber.Length, adaptiveCyber.Alpha),
-                "Period" => ComputeEhlersAdaptiveCyberCycleFast(data, context, adaptiveCyber.Length, adaptiveCyber.Alpha, true),
+                null or IndicatorOutput.Eacc => ComputeEhlersAdaptiveCyberCycleFast(data, context, adaptiveCyber.Length, adaptiveCyber.Alpha),
+                IndicatorOutput.Period => ComputeEhlersAdaptiveCyberCycleFast(data, context, adaptiveCyber.Length, adaptiveCyber.Alpha, true),
                 _ => null
             },
             EhlersCyberCycleSpecOptions ecc => ComputeEhlersCyberCycleFast(data, context, ecc.Length),
@@ -1118,17 +1118,17 @@ internal static partial class IndicatorCompute
             PsychologicalLineSpecOptions psyline => ComputePsychologicalLineFast(data, context, psyline.Length),
 
             // Batch 7 - Market indicators
-            MoveTrackerSpecOptions mvtrk => ComputeMoveTrackerFast(data, context, mvtrk.Length, spec.OutputKey),
+            MoveTrackerSpecOptions mvtrk => ComputeMoveTrackerFast(data, context, mvtrk.Length, spec.Output),
             MultiLevelIndicatorSpecOptions mli => ComputeMultiLevelIndicatorFast(data, context, mli.Length, mli.Factor),
             MarketDirectionIndicatorSpecOptions mdi => ComputeMarketDirectionIndicatorFast(data, context, mdi.Length),
             MorphedSineWaveSpecOptions msw => ComputeMorphedSineWaveFast(data, context, msw.Length),
 
             // Batch 7 - Price/Statistical indicators
             FullTypicalPriceSpecOptions ftp => ComputeFullTypicalPriceFast(data, context, ftp.Length),
-            InternalBarStrengthIndicatorSpecOptions ibs => ComputeInternalBarStrengthIndicatorFast(data, context, ibs.Length, spec.OutputKey),
+            InternalBarStrengthIndicatorSpecOptions ibs => ComputeInternalBarStrengthIndicatorFast(data, context, ibs.Length, spec.Output),
             ZScoreSpecOptions zscore => ComputeZScoreFast(data, context, zscore.Length, zscore.MaType),
             FastZScoreSpecOptions fzscore => ComputeFastZScoreFast(data, context, fzscore.Length, fzscore.MaType),
-            KurtosisIndicatorSpecOptions => ComputeKurtosisIndicatorFast(data, context, spec.OutputKey),
+            KurtosisIndicatorSpecOptions => ComputeKurtosisIndicatorFast(data, context, spec.Output),
 
             // Batch 7 - Demark indicators
             DemarkRangeExpansionIndexSpecOptions dmkrei => ComputeDemarkRangeExpansionIndexFast(data, context, dmkrei.Length),
@@ -1138,44 +1138,44 @@ internal static partial class IndicatorCompute
 
             // Batch 8 - Final (Channel widths, Core methods, RMO)
             BollingerBandsWidthSpecOptions bbw => ComputeBollingerBandsWidthFast(data, context, bbw.Length),
-            DonchianChannelWidthSpecOptions dcw => spec.OutputKey switch
+            DonchianChannelWidthSpecOptions dcw => spec.Output switch
             {
-                "Signal" => ComputeDonchianChannelWidthFast(data, context, dcw.Length, dcw.MaType, signalOutput: true),
+                IndicatorOutput.Signal => ComputeDonchianChannelWidthFast(data, context, dcw.Length, dcw.MaType, signalOutput: true),
                 _ => ComputeDonchianChannelWidthFast(data, context, dcw.Length, dcw.MaType)
             },
             KeltnerChannelWidthSpecOptions kcw => ComputeKeltnerChannelWidthFast(data, context, kcw.Length),
-            MassIndexCoreSpecOptions mic => spec.OutputKey switch
+            MassIndexCoreSpecOptions mic => spec.Output switch
             {
-                "Signal" => ComputeMassIndexFast(data, context, length3: mic.Length, outputKey: "Signal"),
+                IndicatorOutput.Signal => ComputeMassIndexFast(data, context, length3: mic.Length, outputKey: IndicatorOutput.Signal),
                 _ => ComputeMassIndexCoreFast(data, context, mic.Length)
             },
             RahulMohindarOscillatorSpecOptions rmo => ComputeRahulMohindarOscillatorFast(data, context, rmo.Length,
-                length1: 2, length3: 30, length4: 81, series: spec.OutputKey switch
+                length1: 2, length3: 30, length4: 81, series: spec.Output switch
                 {
-                    "SwingTrade1" => RahulMohindarSeries.SwingTrade1,
-                    "SwingTrade2" => RahulMohindarSeries.SwingTrade2,
-                    "SwingTrade3" => RahulMohindarSeries.SwingTrade3,
+                    IndicatorOutput.SwingTrade1 => RahulMohindarSeries.SwingTrade1,
+                    IndicatorOutput.SwingTrade2 => RahulMohindarSeries.SwingTrade2,
+                    IndicatorOutput.SwingTrade3 => RahulMohindarSeries.SwingTrade3,
                     _ => RahulMohindarSeries.Rmo
                 }),
             RviVolatilitySpecOptions rviv => ComputeRviVolatilityFast(data, context, rviv.Length),
             StandardErrorCoreSpecOptions sec => ComputeStandardErrorCoreFast(data, context, sec.Length),
 
             // Batch 25 - Additional Moving Averages (Unwired Core Methods)
-            AdaptiveAutonomousRecursiveMovingAverageSpecOptions aarmao => spec.OutputKey switch
+            AdaptiveAutonomousRecursiveMovingAverageSpecOptions aarmao => spec.Output switch
             {
-                null or "Aarma" => ComputeAdaptiveAutonomousRecursiveMovingAverageFast(data, context, aarmao.Length, aarmao.Lambda),
-                "D" => ComputeAdaptiveAutonomousRecursiveMovingAverageFast(data, context, aarmao.Length, aarmao.Lambda, deviation: true),
+                null or IndicatorOutput.Aarma => ComputeAdaptiveAutonomousRecursiveMovingAverageFast(data, context, aarmao.Length, aarmao.Lambda),
+                IndicatorOutput.D => ComputeAdaptiveAutonomousRecursiveMovingAverageFast(data, context, aarmao.Length, aarmao.Lambda, deviation: true),
                 _ => null
             },
             CorrectedMovingAverageSpecOptions cma => ComputeCorrectedMovingAverageFast(data, context, cma.Length,
                 cma.MaType),
             CubedWeightedMovingAverageSpecOptions cwma => ComputeCubedWeightedMovingAverageFast(data, context, cwma.Length),
             DynamicallyAdjustableFilterSpecOptions daf => ComputeDynamicallyAdjustableFilterFast(data, context, daf.Length),
-            EhlersConvolutionIndicatorSpecOptions convolution => ComputeEhlersConvolutionFast(data, context, convolution.Length1, convolution.Length2, convolution.Length3, spec.OutputKey == "Slope"),
-            HawkeyeVolumeIndicatorSpecOptions hawkeye => spec.OutputKey switch
+            EhlersConvolutionIndicatorSpecOptions convolution => ComputeEhlersConvolutionFast(data, context, convolution.Length1, convolution.Length2, convolution.Length3, spec.Output == IndicatorOutput.Slope),
+            HawkeyeVolumeIndicatorSpecOptions hawkeye => spec.Output switch
             {
-                null or "Up" => ComputeHawkeyeVolumeFast(data, context, hawkeye.Length, hawkeye.Divisor),
-                "Dn" => ComputeHawkeyeVolumeFast(data, context, hawkeye.Length, hawkeye.Divisor, true),
+                null or IndicatorOutput.Up => ComputeHawkeyeVolumeFast(data, context, hawkeye.Length, hawkeye.Divisor),
+                IndicatorOutput.Dn => ComputeHawkeyeVolumeFast(data, context, hawkeye.Length, hawkeye.Divisor, true),
                 _ => null
             },
             EhlersHurstCoefficientSpecOptions hurst => ComputeEhlersHurstCoefficientFast(data, context, hurst.Length1, hurst.Length2),
@@ -1193,9 +1193,9 @@ internal static partial class IndicatorCompute
             FareySequenceWeightedMovingAverageSpecOptions fswma => ComputeFareySequenceWeightedMovingAverageFast(data, context, fswma.Length),
             FisherLeastSquaresMovingAverageSpecOptions flsma => ComputeFisherLeastSquaresMovingAverageFast(data, context, flsma.Length,
                 flsma.MaType),
-            FollowingAdaptiveMovingAverageSpecOptions => spec.OutputKey switch
+            FollowingAdaptiveMovingAverageSpecOptions => spec.Output switch
             {
-                null or "Fama" => ComputeFollowingAdaptiveMovingAverageFast(data, context),
+                null or IndicatorOutput.Fama => ComputeFollowingAdaptiveMovingAverageFast(data, context),
                 _ => null
             },
             GeneralFilterEstimatorSpecOptions gfe => ComputeGeneralFilterEstimatorFast(data, context, gfe.Length),
@@ -1225,12 +1225,12 @@ internal static partial class IndicatorCompute
             // Batch 26 - Additional Unwired Core Methods
             ZeroLowLagMovingAverageSpecOptions zllma => ComputeZeroLowLagMovingAverageFast(data, context, zllma.Length),
             RecursiveMovingTrendAverageSpecOptions rmta => ComputeRecursiveMovingTrendAverageFast(data, context, rmta.Length),
-            TrimeanSpecOptions trimean => spec.OutputKey switch
+            TrimeanSpecOptions trimean => spec.Output switch
             {
-                null or "Trimean" => ComputeTrimeanFast(data, context, trimean.Length),
-                "Q1" => ComputeTrimeanFast(data, context, trimean.Length, TrimeanSeries.FirstQuartile),
-                "Median" => ComputeTrimeanFast(data, context, trimean.Length, TrimeanSeries.Median),
-                "Q3" => ComputeTrimeanFast(data, context, trimean.Length, TrimeanSeries.ThirdQuartile),
+                null or IndicatorOutput.Trimean => ComputeTrimeanFast(data, context, trimean.Length),
+                IndicatorOutput.Q1 => ComputeTrimeanFast(data, context, trimean.Length, TrimeanSeries.FirstQuartile),
+                IndicatorOutput.Median => ComputeTrimeanFast(data, context, trimean.Length, TrimeanSeries.Median),
+                IndicatorOutput.Q3 => ComputeTrimeanFast(data, context, trimean.Length, TrimeanSeries.ThirdQuartile),
                 _ => null
             },
             SkewnessSpecOptions skew => ComputeSkewnessFast(data, context, skew.Length),
@@ -1238,27 +1238,27 @@ internal static partial class IndicatorCompute
             ModularFilterSpecOptions modf => ComputeModularFilterFast(data, context, modf.Length, modf.Beta),
             DynamicallyAdjustableMovingAverageSpecOptions dama => ComputeDynamicallyAdjustableMovingAverageFast(data, context, dama.FastLength, dama.SlowLength),
             EquityMovingAverageSpecOptions eqma => ComputeEquityMovingAverageFast(data, context, eqma.Length, eqma.MaType),
-            MultiDepthZeroLagExponentialMovingAverageSpecOptions mdzlema => spec.OutputKey switch
+            MultiDepthZeroLagExponentialMovingAverageSpecOptions mdzlema => spec.Output switch
             {
-                null or "Md2Pole" => ComputeMultiDepthZeroLagExponentialMovingAverageFast(data, context,
+                null or IndicatorOutput.Md2Pole => ComputeMultiDepthZeroLagExponentialMovingAverageFast(data, context,
                     mdzlema.Length),
-                "Md1Pole" => ComputeMultiDepthZeroLagExponentialMovingAverageFast(data, context, mdzlema.Length,
+                IndicatorOutput.Md1Pole => ComputeMultiDepthZeroLagExponentialMovingAverageFast(data, context, mdzlema.Length,
                     MultiDepthPole.OnePole),
-                "Md3Pole" => ComputeMultiDepthZeroLagExponentialMovingAverageFast(data, context, mdzlema.Length,
+                IndicatorOutput.Md3Pole => ComputeMultiDepthZeroLagExponentialMovingAverageFast(data, context, mdzlema.Length,
                     MultiDepthPole.ThreePole),
                 _ => null
             },
             PolynomialLeastSquaresMovingAverageSpecOptions plsma => ComputePolynomialLeastSquaresMovingAverageFast(data, context, plsma.Length),
-            PoweredKaufmanAdaptiveMovingAverageSpecOptions pkama => spec.OutputKey switch
+            PoweredKaufmanAdaptiveMovingAverageSpecOptions pkama => spec.Output switch
             {
-                null or "Pkama" => ComputePoweredKaufmanAdaptiveMovingAverageFast(data, context, pkama.Length),
-                "Per" => ComputePoweredKaufmanAdaptiveMovingAverageFast(data, context, pkama.Length, powered: true),
+                null or IndicatorOutput.Pkama => ComputePoweredKaufmanAdaptiveMovingAverageFast(data, context, pkama.Length),
+                IndicatorOutput.Per => ComputePoweredKaufmanAdaptiveMovingAverageFast(data, context, pkama.Length, powered: true),
                 _ => null
             },
-            QuadraticLeastSquaresMovingAverageSpecOptions qlsma => spec.OutputKey switch
+            QuadraticLeastSquaresMovingAverageSpecOptions qlsma => spec.Output switch
             {
-                null or "Qlma" => ComputeQuadraticLeastSquaresMovingAverageFast(data, context, qlsma.Length),
-                "Forecast" => ComputeQuadraticLeastSquaresMovingAverageFast(data, context, qlsma.Length,
+                null or IndicatorOutput.Qlma => ComputeQuadraticLeastSquaresMovingAverageFast(data, context, qlsma.Length),
+                IndicatorOutput.Forecast => ComputeQuadraticLeastSquaresMovingAverageFast(data, context, qlsma.Length,
                     series: QuadraticFitSeries.Forecast),
                 _ => null
             },
@@ -1285,7 +1285,7 @@ internal static partial class IndicatorCompute
             VariableAdaptiveMovingAverageSpecOptions vama => ComputeVariableAdaptiveMovingAverageFast(data, context, vama.Length,
                 vama.MaType),
             VariableLengthMovingAverageSpecOptions vlma => ComputeVariableLengthMovingAverageFast(data, context,
-                vlma.Length, vlma.MaxLength, vlma.MaType, spec.OutputKey),
+                vlma.Length, vlma.MaxLength, vlma.MaType, spec.Output),
             VerticalHorizontalMovingAverageSpecOptions vhma => ComputeVerticalHorizontalMovingAverageFast(data, context, vhma.Length),
             VolatilityMovingAverageSpecOptions volma => ComputeVolatilityMovingAverageFast(data, context, volma.Length, volma.MaType),
             VolatilityWaveMovingAverageSpecOptions vwma => ComputeVolatilityWaveMovingAverageFast(data, context, vwma.Length,
@@ -1303,47 +1303,47 @@ internal static partial class IndicatorCompute
             VolumeWeightedMovingAverageSpecOptions vwma27 => ComputeVolumeWeightedMovingAverageFast(data, context, vwma27.Length,
                 vwma27.MaType),
             KlingerSignalSpecOptions ksig => ComputeKlingerSignalFast(data, context, ksig.FastLength, ksig.SlowLength, ksig.SignalLength),
-            EhlersChebyshevLowPassFilterSpecOptions => spec.OutputKey switch
+            EhlersChebyshevLowPassFilterSpecOptions => spec.Output switch
             {
-                null or "Eclpf-2" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Minus2),
-                "Eclpf-1" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Minus1),
-                "Eclpf0" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Zero),
-                "Eclpf1" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.One),
-                "Eclpf2" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Two),
-                "Eclpf3" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Three),
-                "Eclpf4" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Four),
-                "Eclpf5" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Five),
-                "Eclpf6" => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Six),
+                null or IndicatorOutput.EclpfMinus2 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Minus2),
+                IndicatorOutput.EclpfMinus1 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Minus1),
+                IndicatorOutput.Eclpf0 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Zero),
+                IndicatorOutput.Eclpf1 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.One),
+                IndicatorOutput.Eclpf2 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Two),
+                IndicatorOutput.Eclpf3 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Three),
+                IndicatorOutput.Eclpf4 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Four),
+                IndicatorOutput.Eclpf5 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Five),
+                IndicatorOutput.Eclpf6 => ComputeEhlersChebyshevLowPassFilterFast(data, context, ChebyshevWave.Six),
                 _ => null
             },
             // CalculateEhlersGaussianFilter computes ALL FOUR pole counts every bar and publishes them as
             // Egf1 to Egf4; its poles argument only chooses which of them the indicator stands for. So each
             // key is the filter at its own pole count, and the primary is the one the caller configured.
-            EhlersGaussianFilterSpecOptions egf => ComputeEhlersGaussianFilterFast(data, context, egf.Length, spec.OutputKey switch
+            EhlersGaussianFilterSpecOptions egf => ComputeEhlersGaussianFilterFast(data, context, egf.Length, spec.Output switch
             {
-                "Egf1" => 1,
-                "Egf2" => 2,
-                "Egf3" => 3,
-                "Egf4" => 4,
+                IndicatorOutput.Egf1 => 1,
+                IndicatorOutput.Egf2 => 2,
+                IndicatorOutput.Egf3 => 3,
+                IndicatorOutput.Egf4 => 4,
                 _ => egf.Poles
             }),
             EhlersMedianAverageAdaptiveFilterSpecOptions emaaf => ComputeEhlersMedianAverageAdaptiveFilterFast(data, context, emaaf.Length, emaaf.Threshold),
-            EhlersMesaAdaptiveMovingAverageSpecOptions emama => spec.OutputKey switch
+            EhlersMesaAdaptiveMovingAverageSpecOptions emama => spec.Output switch
             {
-                null or "Mama" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit),
-                "Fama" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                null or IndicatorOutput.Mama => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit),
+                IndicatorOutput.Fama => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.Fama),
-                "I1" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                IndicatorOutput.I1 => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.InPhase),
-                "Q1" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                IndicatorOutput.Q1 => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.Quadrature),
-                "SmoothPeriod" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                IndicatorOutput.SmoothPeriod => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.SmoothPeriod),
-                "Smooth" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                IndicatorOutput.Smooth => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.Smooth),
-                "Real" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                IndicatorOutput.Real => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.Real),
-                "Imag" => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
+                IndicatorOutput.Imag => ComputeEhlersMesaAdaptiveMovingAverageFast(data, context, emama.FastLimit, emama.SlowLimit,
                     EhlersMamaOutput.Imaginary),
                 _ => null
             },
@@ -1360,10 +1360,10 @@ internal static partial class IndicatorCompute
                 posc.LongLength),
             ReverseEngineeringRsiSpecOptions rersi => ComputeReverseEngineeringRsiFast(data, context, rersi.Length, rersi.RsiLevel),
             ReverseMovingAverageConvergenceDivergenceSpecOptions rmacd => ComputeReverseMovingAverageConvergenceDivergenceFast(data, context,
-                rmacd.FastLength, rmacd.SlowLength, rmacd.MacdLevel, spec.OutputKey ?? "Rmacd"),
-            StochasticRsiOscillatorSpecOptions srsio => spec.OutputKey switch
+                rmacd.FastLength, rmacd.SlowLength, rmacd.MacdLevel, spec.Output ?? IndicatorOutput.Rmacd),
+            StochasticRsiOscillatorSpecOptions srsio => spec.Output switch
             {
-                "Signal" => ComputeStochasticRsiSignalFast(data, context, srsio.RsiLength, stochLength: srsio.StochLength),
+                IndicatorOutput.Signal => ComputeStochasticRsiSignalFast(data, context, srsio.RsiLength, stochLength: srsio.StochLength),
                 _ => ComputeStochasticRsiFast(data, context, srsio.RsiLength, stochLength: srsio.StochLength)
             },
             ElasticVolumeWeightedMovingAverageV2SpecOptions evwma2 => ComputeElasticVolumeWeightedMovingAverageV2Fast(data, context, evwma2.Length),
@@ -1402,7 +1402,7 @@ internal static partial class IndicatorCompute
             EhlersCorrelationTrendIndicatorSpecOptions ecti => ComputeEhlersCorrelationTrendIndicatorFast(data, context, ecti.Length),
             TrendTriggerFactorSpecOptions ttf => ComputeTrendTriggerFactorFast(data, context, ttf.Length),
             TrendDetectionIndexSpecOptions tdi => ComputeTrendDetectionIndexFast(data, context, tdi.Length1, tdi.Length2,
-                spec.OutputKey == "TdiDirection"),
+                spec.Output == IndicatorOutput.TdiDirection),
             UberTrendIndicatorSpecOptions uti => ComputeUberTrendIndicatorFast(data, context, uti.Length),
             PercentageTrendSpecOptions pt => ComputePercentageTrendFast(data, context, pt.Length, pt.Pct),
             LiquidRelativeStrengthIndexSpecOptions lrsi => ComputeLiquidRelativeStrengthIndexFast(data, context, lrsi.Length),
@@ -1415,81 +1415,81 @@ internal static partial class IndicatorCompute
                 ravi.SlowLength, ravi.MaType),
             WilliamsAccumulationDistributionSpecOptions _ => ComputeWilliamsAccumulationDistributionFast(data, context),
             TotalPowerIndicatorSpecOptions tpi => ComputeTotalPowerIndicatorFast(data, context, tpi.Length1, tpi.Length2,
-                tpi.MaType, spec.OutputKey),
-            TurboTriggerSpecOptions tt => ComputeTurboTriggerFast(data, context, tt.Length, maType: tt.MaType, outputKey: spec.OutputKey),
-            TurboScalerSpecOptions ts => ComputeTurboScalerFast(data, context, ts.Length, ts.MaType, outputKey: spec.OutputKey),
+                tpi.MaType, spec.Output),
+            TurboTriggerSpecOptions tt => ComputeTurboTriggerFast(data, context, tt.Length, maType: tt.MaType, outputKey: spec.Output),
+            TurboScalerSpecOptions ts => ComputeTurboScalerFast(data, context, ts.Length, ts.MaType, outputKey: spec.Output),
             TTMScalperIndicatorSpecOptions _ => ComputeTTMScalperIndicatorFast(data, context),
             StrengthOfMovementSpecOptions som => ComputeStrengthOfMovementFast(data, context, som.Length1, som.Length2, som.MaType),
-            ValueChartIndicatorSpecOptions vci => spec.OutputKey switch
+            ValueChartIndicatorSpecOptions vci => spec.Output switch
             {
-                null or "vClose" => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType),
-                "vOpen" => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType, CandleSeries.Open),
-                "vHigh" => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType, CandleSeries.High),
-                "vLow" => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType, CandleSeries.Low),
+                null or IndicatorOutput.VClose => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType),
+                IndicatorOutput.VOpen => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType, CandleSeries.Open),
+                IndicatorOutput.VHigh => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType, CandleSeries.High),
+                IndicatorOutput.VLow => ComputeValueChartIndicatorFast(data, context, vci.Length, vci.MaType, CandleSeries.Low),
                 _ => null
             },
-            SellGravitationIndexSpecOptions sgi => ComputeSellGravitationIndexFast(data, context, sgi.Length, sgi.MaType, spec.OutputKey),
+            SellGravitationIndexSpecOptions sgi => ComputeSellGravitationIndexFast(data, context, sgi.Length, sgi.MaType, spec.Output),
             TFSTetherLineIndicatorSpecOptions tfs => ComputeTFSTetherLineIndicatorFast(data, context, tfs.Length),
             EhlersSimpleCycleIndicatorSpecOptions esci => ComputeEhlersSimpleCycleIndicatorFast(data, context, esci.Alpha),
             EhlersFisherTransformSpecOptions eft => ComputeEhlersFisherTransformFast(data, context, eft.Length),
-            EhlersVossPredictiveFilterSpecOptions evpf => ComputeEhlersVossPredictiveFilterFast(data, context, evpf.Length, evpf.Predict, evpf.Bandwidth, spec.OutputKey),
+            EhlersVossPredictiveFilterSpecOptions evpf => ComputeEhlersVossPredictiveFilterFast(data, context, evpf.Length, evpf.Predict, evpf.Bandwidth, spec.Output),
             EhlersSpearmanRankIndicatorSpecOptions esri => ComputeEhlersSpearmanRankIndicatorFast(data, context, esri.Length),
-            EhlersCorrelationCycleIndicatorSpecOptions ecci => ComputeEhlersCorrelationCycleIndicatorFast(data, context, ecci.Length, spec.OutputKey),
+            EhlersCorrelationCycleIndicatorSpecOptions ecci => ComputeEhlersCorrelationCycleIndicatorFast(data, context, ecci.Length, spec.Output),
             EhlersCorrelationAngleIndicatorSpecOptions ecai => ComputeEhlersCorrelationAngleIndicatorFast(data, context, ecai.Length),
             EhlersTruncatedBandPassFilterSpecOptions etbpf => ComputeEhlersTruncatedBandPassFilterFast(data, context, etbpf.Length1, etbpf.Length2, etbpf.Bandwidth),
-            EhlersSimpleDecyclerSpecOptions esd => spec.OutputKey switch
+            EhlersSimpleDecyclerSpecOptions esd => spec.Output switch
             {
-                null or "MiddleBand" => ComputeEhlersSimpleDecyclerFast(data, context, esd.Length),
-                "UpperBand" => ComputeEhlersSimpleDecyclerFast(data, context, esd.Length, EhlersDecyclerBandPercent),
-                "LowerBand" => ComputeEhlersSimpleDecyclerFast(data, context, esd.Length, -EhlersDecyclerBandPercent),
+                null or IndicatorOutput.MiddleBand => ComputeEhlersSimpleDecyclerFast(data, context, esd.Length),
+                IndicatorOutput.UpperBand => ComputeEhlersSimpleDecyclerFast(data, context, esd.Length, EhlersDecyclerBandPercent),
+                IndicatorOutput.LowerBand => ComputeEhlersSimpleDecyclerFast(data, context, esd.Length, -EhlersDecyclerBandPercent),
                 _ => null
             },
             EhlersEvenBetterSineWaveIndicatorSpecOptions eebsw => ComputeEhlersEvenBetterSineWaveIndicatorFast(data, context, eebsw.Length1, eebsw.Length2),
             EhlersMarketStateIndicatorSpecOptions emsi => ComputeEhlersMarketStateIndicatorFast(data, context, emsi.Length),
-            EhlersInstantaneousTrendlineV2SpecOptions eitv2 => ComputeEhlersInstantaneousTrendlineV2Fast(data, context, eitv2.Alpha, spec.OutputKey),
+            EhlersInstantaneousTrendlineV2SpecOptions eitv2 => ComputeEhlersInstantaneousTrendlineV2Fast(data, context, eitv2.Alpha, spec.Output),
             EhlersCyberCycleOscillatorSpecOptions ecco => ComputeEhlersCyberCycleOscillatorFast(data, context, ecco.Alpha),
-            EhlersBandPassFilterV1SpecOptions ebpfv1 => ComputeEhlersBandPassFilterV1Fast(data, context, ebpfv1.Length, ebpfv1.Bw, spec.OutputKey),
+            EhlersBandPassFilterV1SpecOptions ebpfv1 => ComputeEhlersBandPassFilterV1Fast(data, context, ebpfv1.Length, ebpfv1.Bw, spec.Output),
             EhlersBandPassFilterV2SpecOptions ebpfv2 => ComputeEhlersBandPassFilterV2Fast(data, context, ebpfv2.Length, ebpfv2.Bw),
             EhlersCycleBandPassFilterSpecOptions ecbpf => ComputeEhlersCycleBandPassFilterFast(data, context, ecbpf.Length, ecbpf.Delta),
             EhlersCycleAmplitudeSpecOptions eca => ComputeEhlersCycleAmplitudeFast(data, context, eca.Length, eca.Delta),
             EhlersRoofingFilterIndicatorSpecOptions roofIndicator => ComputeOriginalRoofingFast(data, context, roofIndicator.Length1, roofIndicator.Length2),
             EhlersHpLpRoofingFilterSpecOptions ehplprf => ComputeEhlersHpLpRoofingFilterFast(data, context, ehplprf.Length1, ehplprf.Length2),
             EhlersEarlyOnsetTrendIndicatorSpecOptions eeoti => ComputeEhlersEarlyOnsetTrendIndicatorFast(data, context, eeoti.Length1, eeoti.Length2, eeoti.K),
-            EhlersDetrendedLeadingIndicatorSpecOptions edli => spec.OutputKey switch
+            EhlersDetrendedLeadingIndicatorSpecOptions edli => spec.Output switch
             {
-                null or "Deli" => ComputeEhlersDetrendedLeadingIndicatorFast(data, context, edli.Length),
-                "Dsp" => ComputeEhlersDetrendedLeadingIndicatorFast(data, context, edli.Length, detrendedPrice: true),
+                null or IndicatorOutput.Deli => ComputeEhlersDetrendedLeadingIndicatorFast(data, context, edli.Length),
+                IndicatorOutput.Dsp => ComputeEhlersDetrendedLeadingIndicatorFast(data, context, edli.Length, detrendedPrice: true),
                 _ => null
             },
-            EhlersSineWaveIndicatorV2SpecOptions cyberSine => ComputeCyberSineFast(data, context, cyberSine.Length, cyberSine.Alpha, spec.OutputKey),
+            EhlersSineWaveIndicatorV2SpecOptions cyberSine => ComputeCyberSineFast(data, context, cyberSine.Length, cyberSine.Alpha, spec.Output),
             EhlersDualDifferentiatorDominantCycleSpecOptions hilbertCycle0 => ComputeHilbertCycleFast(data, context, hilbertCycle0.Length1, hilbertCycle0.Length2, hilbertCycle0.Length3, 1, 0),
             EhlersHomodyneDominantCycleSpecOptions hilbertCycle1 => ComputeHilbertCycleFast(data, context, hilbertCycle1.Length1, hilbertCycle1.Length2, hilbertCycle1.Length3, 1, 1),
             EhlersPhaseAccumulationDominantCycleSpecOptions hilbertCycle2 => ComputeHilbertCycleFast(data, context, hilbertCycle2.Length1, hilbertCycle2.Length2, hilbertCycle2.Length3, hilbertCycle2.Length4, 2),
-            EhlersClassicHilbertTransformerSpecOptions echt => spec.OutputKey switch
+            EhlersClassicHilbertTransformerSpecOptions echt => spec.Output switch
             {
-                null or "Real" => ComputeEhlersClassicHilbertTransformerFast(data, context, echt.Length1, echt.Length2),
-                "Imag" => ComputeEhlersClassicHilbertTransformerFast(data, context, echt.Length1, echt.Length2, true),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Real => ComputeEhlersClassicHilbertTransformerFast(data, context, echt.Length1, echt.Length2),
+                IndicatorOutput.Imag => ComputeEhlersClassicHilbertTransformerFast(data, context, echt.Length1, echt.Length2, true),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
             EhlersZeroMeanRoofingFilterSpecOptions ezmrf => ComputeEhlersZeroMeanRoofingFilterFast(data, context, ezmrf.Length1, ezmrf.Length2),
             EhlersSuperPassbandFilterSpecOptions espf => ComputeEhlersSuperPassbandFilterFast(data, context, espf.FastLength,
-                espf.SlowLength, espf.Length1, espf.Length2, spec.OutputKey),
+                espf.SlowLength, espf.Length1, espf.Length2, spec.Output),
             EhlersRoofingFilterV2SpecOptions erfv2 => ComputeEhlersRoofingFilterV2Fast(data, context, erfv2.UpperLength, erfv2.LowerLength),
             EhlersImpulseReactionSpecOptions eir => ComputeEhlersImpulseReactionFast(data, context, eir.Length1, eir.Length2, eir.Q),
             EhlersReverseEmaIndicatorV1SpecOptions erema => ComputeEhlersReverseEmaIndicatorV1Fast(data, context, erema.Alpha),
-            EhlersHilbertTransformerSpecOptions transformer => ComputeHilbertTransformerFast(data, context, transformer.Length1, transformer.Length2, 1, false, spec.OutputKey),
-            EhlersHilbertTransformerIndicatorSpecOptions smoothTransformer => ComputeHilbertTransformerFast(data, context, smoothTransformer.Length1, smoothTransformer.Length2, smoothTransformer.Length3, true, spec.OutputKey),
-            EhlersHilbertTransformIndicatorSpecOptions hilbertPhase => ComputeHilbertPhaseFast(data, context, hilbertPhase.Length, hilbertPhase.IMult, hilbertPhase.QMult, 1, false, spec.OutputKey),
-            EhlersInstantaneousPhaseIndicatorSpecOptions instantPhase => ComputeHilbertPhaseFast(data, context, instantPhase.Length1, .635, .338, instantPhase.Length2, true, spec.OutputKey),
+            EhlersHilbertTransformerSpecOptions transformer => ComputeHilbertTransformerFast(data, context, transformer.Length1, transformer.Length2, 1, false, spec.Output),
+            EhlersHilbertTransformerIndicatorSpecOptions smoothTransformer => ComputeHilbertTransformerFast(data, context, smoothTransformer.Length1, smoothTransformer.Length2, smoothTransformer.Length3, true, spec.Output),
+            EhlersHilbertTransformIndicatorSpecOptions hilbertPhase => ComputeHilbertPhaseFast(data, context, hilbertPhase.Length, hilbertPhase.IMult, hilbertPhase.QMult, 1, false, spec.Output),
+            EhlersInstantaneousPhaseIndicatorSpecOptions instantPhase => ComputeHilbertPhaseFast(data, context, instantPhase.Length1, .635, .338, instantPhase.Length2, true, spec.Output),
             EhlersSquelchIndicatorSpecOptions esqe => ComputeEhlersSquelchIndicatorFast(data, context, esqe.Length1, esqe.Length2, esqe.Length3),
-            EhlersReverseEmaIndicatorV2SpecOptions eremav2 => spec.OutputKey switch
+            EhlersReverseEmaIndicatorV2SpecOptions eremav2 => spec.Output switch
             {
-                null or "EremaCycle" => ComputeEhlersReverseEmaIndicatorV2Fast(data, context, eremav2.TrendAlpha, eremav2.CycleAlpha),
-                "EremaTrend" => ComputeEhlersReverseEmaIndicatorV2Fast(data, context, eremav2.TrendAlpha, eremav2.CycleAlpha,
+                null or IndicatorOutput.EremaCycle => ComputeEhlersReverseEmaIndicatorV2Fast(data, context, eremav2.TrendAlpha, eremav2.CycleAlpha),
+                IndicatorOutput.EremaTrend => ComputeEhlersReverseEmaIndicatorV2Fast(data, context, eremav2.TrendAlpha, eremav2.CycleAlpha,
                     EhlersReverseEmaWave.Trend),
                 _ => null
             },
-            EhlersStochasticCyberCycleSpecOptions escc => ComputeEhlersStochasticCyberCycleFast(data, context, escc.Length, escc.Alpha, spec.OutputKey),
+            EhlersStochasticCyberCycleSpecOptions escc => ComputeEhlersStochasticCyberCycleFast(data, context, escc.Length, escc.Alpha, spec.Output),
             EhlersCenterofGravityOscillatorSpecOptions ecog => ComputeEhlersCenterofGravityOscillatorFast(data, context, ecog.Length),
             EhlersReflexIndicatorSpecOptions eri => ComputeEhlersReflexIndicatorFast(data, context, eri.Length),
             EhlersTrendflexIndicatorSpecOptions eti => ComputeEhlersTrendflexIndicatorFast(data, context, eti.Length),
@@ -1502,21 +1502,21 @@ internal static partial class IndicatorCompute
                 stc.MaType),
             SmoothedRateOfChangeSpecOptions sroc => ComputeSmoothedRateOfChangeFast(data, context, sroc.RocLength,
                 sroc.SmoothLength, sroc.MaType),
-            FloorPivotPointSpecOptions _ => spec.OutputKey switch
+            FloorPivotPointSpecOptions _ => spec.Output switch
             {
-                null or "Pivot" => ComputeFloorPivotPointFast(data, context),
-                "S1" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support1),
-                "S2" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support2),
-                "S3" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support3),
-                "R1" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance1),
-                "R2" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance2),
-                "R3" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance3),
-                "M1" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid1),
-                "M2" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid2),
-                "M3" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid3),
-                "M4" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid4),
-                "M5" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid5),
-                "M6" => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid6),
+                null or IndicatorOutput.Pivot => ComputeFloorPivotPointFast(data, context),
+                IndicatorOutput.S1 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support1),
+                IndicatorOutput.S2 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support2),
+                IndicatorOutput.S3 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support3),
+                IndicatorOutput.R1 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance1),
+                IndicatorOutput.R2 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance2),
+                IndicatorOutput.R3 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance3),
+                IndicatorOutput.M1 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid1),
+                IndicatorOutput.M2 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid2),
+                IndicatorOutput.M3 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid3),
+                IndicatorOutput.M4 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid4),
+                IndicatorOutput.M5 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid5),
+                IndicatorOutput.M6 => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Mid6),
                 _ => null
             },
             // These two publish one level of the Floor pivots on their own, so they take that level from
@@ -1524,76 +1524,76 @@ internal static partial class IndicatorCompute
             // bar, which is the defect 1135048 fixed for FloorPivotPoint without reaching them.
             FloorPivotPointS1SpecOptions _ => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Support1),
             FloorPivotPointR1SpecOptions _ => ComputeFloorPivotPointFast(data, context, series: PivotSeries.Resistance1),
-            CamarillaPivotPointSpecOptions _ => spec.OutputKey switch
+            CamarillaPivotPointSpecOptions _ => spec.Output switch
             {
-                null or "Pivot" => ComputeCamarillaPivotPointFast(data, context),
-                "S1" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support1),
-                "S2" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support2),
-                "S3" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support3),
-                "S4" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support4),
-                "S5" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support5),
-                "R1" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance1),
-                "R2" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance2),
-                "R3" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance3),
-                "R4" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance4),
-                "R5" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance5),
-                "M1" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid1),
-                "M2" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid2),
-                "M3" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid3),
-                "M4" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid4),
-                "M5" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid5),
-                "M6" => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid6),
+                null or IndicatorOutput.Pivot => ComputeCamarillaPivotPointFast(data, context),
+                IndicatorOutput.S1 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support1),
+                IndicatorOutput.S2 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support2),
+                IndicatorOutput.S3 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support3),
+                IndicatorOutput.S4 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support4),
+                IndicatorOutput.S5 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Support5),
+                IndicatorOutput.R1 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance1),
+                IndicatorOutput.R2 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance2),
+                IndicatorOutput.R3 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance3),
+                IndicatorOutput.R4 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance4),
+                IndicatorOutput.R5 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Resistance5),
+                IndicatorOutput.M1 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid1),
+                IndicatorOutput.M2 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid2),
+                IndicatorOutput.M3 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid3),
+                IndicatorOutput.M4 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid4),
+                IndicatorOutput.M5 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid5),
+                IndicatorOutput.M6 => ComputeCamarillaPivotPointFast(data, context, series: CamarillaPivotSeries.Mid6),
                 _ => null
             },
-            WoodiePivotPointSpecOptions _ => spec.OutputKey switch
+            WoodiePivotPointSpecOptions _ => spec.Output switch
             {
-                null or "Pivot" => ComputeWoodiePivotPointFast(data, context),
-                "S1" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support1),
-                "S2" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support2),
-                "S3" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support3),
-                "S4" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support4),
-                "R1" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance1),
-                "R2" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance2),
-                "R3" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance3),
-                "R4" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance4),
-                "M1" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid1),
-                "M2" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid2),
-                "M3" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid3),
-                "M4" => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid4),
+                null or IndicatorOutput.Pivot => ComputeWoodiePivotPointFast(data, context),
+                IndicatorOutput.S1 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support1),
+                IndicatorOutput.S2 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support2),
+                IndicatorOutput.S3 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support3),
+                IndicatorOutput.S4 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Support4),
+                IndicatorOutput.R1 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance1),
+                IndicatorOutput.R2 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance2),
+                IndicatorOutput.R3 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance3),
+                IndicatorOutput.R4 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Resistance4),
+                IndicatorOutput.M1 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid1),
+                IndicatorOutput.M2 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid2),
+                IndicatorOutput.M3 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid3),
+                IndicatorOutput.M4 => ComputeWoodiePivotPointFast(data, context, series: PivotSeries.Mid4),
                 _ => null
             },
-            FibonacciPivotPointSpecOptions _ => spec.OutputKey switch
+            FibonacciPivotPointSpecOptions _ => spec.Output switch
             {
-                null or "Pivot" => ComputeFibonacciPivotPointFast(data, context),
-                "S1" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Support1),
-                "S2" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Support2),
-                "S3" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Support3),
-                "R1" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Resistance1),
-                "R2" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Resistance2),
-                "R3" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Resistance3),
-                "M1" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid1),
-                "M2" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid2),
-                "M3" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid3),
-                "M4" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid4),
-                "M5" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid5),
-                "M6" => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid6),
+                null or IndicatorOutput.Pivot => ComputeFibonacciPivotPointFast(data, context),
+                IndicatorOutput.S1 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Support1),
+                IndicatorOutput.S2 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Support2),
+                IndicatorOutput.S3 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Support3),
+                IndicatorOutput.R1 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Resistance1),
+                IndicatorOutput.R2 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Resistance2),
+                IndicatorOutput.R3 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Resistance3),
+                IndicatorOutput.M1 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid1),
+                IndicatorOutput.M2 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid2),
+                IndicatorOutput.M3 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid3),
+                IndicatorOutput.M4 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid4),
+                IndicatorOutput.M5 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid5),
+                IndicatorOutput.M6 => ComputeFibonacciPivotPointFast(data, context, series: PivotSeries.Mid6),
                 _ => null
             },
-            DemarkPivotPointSpecOptions _ => spec.OutputKey switch
+            DemarkPivotPointSpecOptions _ => spec.Output switch
             {
-                null or "Pivot" => ComputeDemarkPivotPointFast(data, context),
-                "S1" => ComputeDemarkPivotPointFast(data, context, series: DemarkPivotSeries.Support1),
-                "R1" => ComputeDemarkPivotPointFast(data, context, series: DemarkPivotSeries.Resistance1),
+                null or IndicatorOutput.Pivot => ComputeDemarkPivotPointFast(data, context),
+                IndicatorOutput.S1 => ComputeDemarkPivotPointFast(data, context, series: DemarkPivotSeries.Support1),
+                IndicatorOutput.R1 => ComputeDemarkPivotPointFast(data, context, series: DemarkPivotSeries.Resistance1),
                 _ => null
             },
             // This spec is bound to the LINEAR REGRESSION batch, so its named keys are that calculation's
             // slope, intercept and forward reading. Only its own middle series keeps the channel routine,
             // which is what the batch publishes as the primary.
-            LinearChannelMiddleSpecOptions lcm => spec.OutputKey switch
+            LinearChannelMiddleSpecOptions lcm => spec.Output switch
             {
-                "PredictedTomorrow" => ComputeLinRegFast(data, context, lcm.Length, LinearRegressionSeries.PredictedTomorrow),
-                "Slope" => ComputeLinRegFast(data, context, lcm.Length, LinearRegressionSeries.Slope),
-                "Intercept" => ComputeLinRegFast(data, context, lcm.Length, LinearRegressionSeries.Intercept),
+                IndicatorOutput.PredictedTomorrow => ComputeLinRegFast(data, context, lcm.Length, LinearRegressionSeries.PredictedTomorrow),
+                IndicatorOutput.Slope => ComputeLinRegFast(data, context, lcm.Length, LinearRegressionSeries.Slope),
+                IndicatorOutput.Intercept => ComputeLinRegFast(data, context, lcm.Length, LinearRegressionSeries.Intercept),
                 _ => ComputeLinearChannelMiddleFast(data, context, lcm.Length)
             },
             PriceChannelUpperSpecOptions pcu => ComputePriceChannelUpperFast(data, context, pcu.Length),
@@ -1608,8 +1608,8 @@ internal static partial class IndicatorCompute
             WellesWilderSummationSpecOptions wws => ComputeWellesWilderSummationFast(data, context, wws.Length),
             DampingIndexSpecOptions di => ComputeDampingIndexFast(data, context, di.Length, di.MaType),
             DidiIndexSpecOptions didi => ComputeDidiIndexFast(data, context, didi.ShortLength,
-                didi.MediumLength, didi.MaType, didi.LongLength, spec.OutputKey),
-            VerticalHorizontalFilterSpecOptions vhf => spec.OutputKey == "Signal"
+                didi.MediumLength, didi.MaType, didi.LongLength, spec.Output),
+            VerticalHorizontalFilterSpecOptions vhf => spec.Output == IndicatorOutput.Signal
                 ? ComputeVerticalHorizontalFilterFast(data, context, vhf.Length, vhf.MaType, 6, true)
                 : ComputeVerticalHorizontalFilterFast(data, context, vhf.Length),
             LinearRegressionSlopeSpecOptions lrs => ComputeLinearRegressionSlopeFast(data, context, lrs.Length),
@@ -1617,25 +1617,25 @@ internal static partial class IndicatorCompute
 
             // Batch 5 - Indicators with Core methods (23 indicators)
             AbsolutePriceOscillatorSpecOptions apo2 => ComputeApoFast(data, context, apo2.FastLength, apo2.SlowLength, apo2.MaType),
-            AccumulationDistributionLineSpecOptions adl2 => spec.OutputKey switch
+            AccumulationDistributionLineSpecOptions adl2 => spec.Output switch
             {
-                null or "Adl" => ComputeAccumulationDistributionLineFast(data, context, adl2.Length, adl2.MaType),
-                "AdlSignal" => ComputeAccumulationDistributionLineSignalFast(data, context, adl2.Length, adl2.MaType),
+                null or IndicatorOutput.Adl => ComputeAccumulationDistributionLineFast(data, context, adl2.Length, adl2.MaType),
+                IndicatorOutput.AdlSignal => ComputeAccumulationDistributionLineSignalFast(data, context, adl2.Length, adl2.MaType),
                 _ => null
             },
             AdaptiveExponentialMovingAverageSpecOptions aema => ComputeAdaptiveExponentialMovingAverageFast(data, context,
                 aema.Length, aema.MaType),
-            AverageDirectionalIndexSpecOptions adx2 => spec.OutputKey switch
+            AverageDirectionalIndexSpecOptions adx2 => spec.Output switch
             {
-                "DiPlus" => ComputeDiPlusFast(data, context, adx2.Length, adx2.MaType),
-                "DiMinus" => ComputeDiMinusFast(data, context, adx2.Length, adx2.MaType),
-                null or "Adx" => ComputeAverageDirectionalIndexFast(data, context, adx2.Length, adx2.MaType),
+                IndicatorOutput.DiPlus => ComputeDiPlusFast(data, context, adx2.Length, adx2.MaType),
+                IndicatorOutput.DiMinus => ComputeDiMinusFast(data, context, adx2.Length, adx2.MaType),
+                null or IndicatorOutput.Adx => ComputeAverageDirectionalIndexFast(data, context, adx2.Length, adx2.MaType),
                 _ => null
             },
             AverageTrueRangeSpecOptions atr2 => ComputeAverageTrueRangeFast(data, context, atr2.Length, atr2.MaType),
-            ChandeMomentumOscillatorSpecOptions cmo2 => spec.OutputKey switch
+            ChandeMomentumOscillatorSpecOptions cmo2 => spec.Output switch
             {
-                "Signal" => ComputeChandeMomentumOscillatorSignalFast(data, context, cmo2.Length, cmo2.SignalLength, cmo2.MaType),
+                IndicatorOutput.Signal => ComputeChandeMomentumOscillatorSignalFast(data, context, cmo2.Length, cmo2.SignalLength, cmo2.MaType),
                 _ => ComputeChandeMomentumOscillatorFast(data, context, cmo2.Length)
             },
             // Length and MaType govern legacy trading signals, not the raw Eom series
@@ -1645,139 +1645,139 @@ internal static partial class IndicatorCompute
                 ezlema.MaType),
             HullMovingAverageSpecOptions hma2 => ComputeHullMovingAverageFast(data, context, hma2.Length, hma2.MaType),
             KlingerVolumeOscillatorSpecOptions kvo2 => ComputeKlingerVolumeOscillatorFast(data, context, kvo2.FastLength,
-                kvo2.SlowLength, kvo2.SignalLength, kvo2.MaType, SelectKlingerSeries(spec.OutputKey)),
+                kvo2.SlowLength, kvo2.SignalLength, kvo2.MaType, SelectKlingerSeries(spec.Output)),
             KnowSureThingSpecOptions kst2 => ComputeKnowSureThingFast(data, context, kst2.RocLength1, kst2.RocLength2,
                 kst2.RocLength3, kst2.RocLength4, kst2.Length1, kst2.Length2, kst2.Length3, kst2.Length4, kst2.MaType,
-                signalLength: kst2.SignalLength, outputKey: spec.OutputKey),
-            NegativeVolumeIndexSpecOptions nvi2 => ComputeNegativeVolumeIndexFast(data, context, nvi2.InitialValue, nvi2.Length, nvi2.MaType, spec.OutputKey),
-            OnBalanceVolumeSpecOptions obv2 => spec.OutputKey switch
+                signalLength: kst2.SignalLength, outputKey: spec.Output),
+            NegativeVolumeIndexSpecOptions nvi2 => ComputeNegativeVolumeIndexFast(data, context, nvi2.InitialValue, nvi2.Length, nvi2.MaType, spec.Output),
+            OnBalanceVolumeSpecOptions obv2 => spec.Output switch
             {
-                "ObvSignal" => SmoothFinitePublished(data, context, ComputeOnBalanceVolumeFast(data, context), obv2.Length, obv2.MaType),
+                IndicatorOutput.ObvSignal => SmoothFinitePublished(data, context, ComputeOnBalanceVolumeFast(data, context), obv2.Length, obv2.MaType),
                 _ => ComputeOnBalanceVolumeFast(data, context)
             },
             PercentagePriceOscillatorSpecOptions ppo2 => ComputePpoFast(data, context,
-                ppo2.FastLength, ppo2.SlowLength, ppo2.MaType, ppo2.SignalLength, spec.OutputKey switch
+                ppo2.FastLength, ppo2.SlowLength, ppo2.MaType, ppo2.SignalLength, spec.Output switch
                 {
-                    "Signal" => MacdSeries.Signal,
-                    "Histogram" => MacdSeries.Histogram,
+                    IndicatorOutput.Signal => MacdSeries.Signal,
+                    IndicatorOutput.Histogram => MacdSeries.Histogram,
                     _ => MacdSeries.Line
                 }),
-            PercentageVolumeOscillatorSpecOptions pvo2 => spec.OutputKey switch
+            PercentageVolumeOscillatorSpecOptions pvo2 => spec.Output switch
             {
-                "Signal" => SmoothFinitePublished(data, context,
+                IndicatorOutput.Signal => SmoothFinitePublished(data, context,
                     ComputePercentageVolumeOscillatorFast(data, context, pvo2.FastLength, pvo2.SlowLength, pvo2.MaType),
                     pvo2.SignalLength, pvo2.MaType),
-                "Histogram" => DifferenceFromFiniteSmoothing(data, context,
+                IndicatorOutput.Histogram => DifferenceFromFiniteSmoothing(data, context,
                     ComputePercentageVolumeOscillatorFast(data, context, pvo2.FastLength, pvo2.SlowLength, pvo2.MaType),
                     pvo2.SignalLength, pvo2.MaType),
                 _ => ComputePercentageVolumeOscillatorFast(data, context, pvo2.FastLength, pvo2.SlowLength, pvo2.MaType)
             },
-            PositiveVolumeIndexSpecOptions pvi2 => ComputePositiveVolumeIndexFast(data, context, pvi2.InitialValue, pvi2.Length, pvi2.MaType, spec.OutputKey),
+            PositiveVolumeIndexSpecOptions pvi2 => ComputePositiveVolumeIndexFast(data, context, pvi2.InitialValue, pvi2.Length, pvi2.MaType, spec.Output),
             PrettyGoodOscillatorSpecOptions pgo2 => ComputePrettyGoodOscillatorFast(data, context, pgo2.Length, pgo2.MaType),
             PriceMomentumOscillatorSpecOptions pmo2 => ComputePriceMomentumOscillatorFast(data, context, pmo2.Length1, pmo2.Length2,
-                pmo2.MaType, pmo2.SignalLength, spec.OutputKey),
-            PriceVolumeTrendSpecOptions pvt2 => spec.OutputKey switch
+                pmo2.MaType, pmo2.SignalLength, spec.Output),
+            PriceVolumeTrendSpecOptions pvt2 => spec.Output switch
             {
-                "Signal" => ComputePriceVolumeTrendSignalFast(data, context, pvt2.Length, pvt2.MaType),
+                IndicatorOutput.Signal => ComputePriceVolumeTrendSignalFast(data, context, pvt2.Length, pvt2.MaType),
                 _ => ComputePriceVolumeTrendFast(data, context, pvt2.Length, pvt2.MaType)
             },
             PriceZoneOscillatorSpecOptions pzo2 => ComputePriceZoneOscillatorFast(data, context, pzo2.Length, pzo2.MaType),
-            RelativeVigorIndexSpecOptions rvi2 => spec.OutputKey switch
+            RelativeVigorIndexSpecOptions rvi2 => spec.Output switch
             {
-                "Signal" => ComputeRelativeVigorIndexSignalFast(data, context, rvi2.Length, rvi2.MaType),
+                IndicatorOutput.Signal => ComputeRelativeVigorIndexSignalFast(data, context, rvi2.Length, rvi2.MaType),
                 _ => ComputeRelativeVigorIndexFast(data, context, rvi2.Length, rvi2.MaType)
             },
             TriangularMovingAverageSpecOptions tma2 => ComputeTriangularMovingAverageFast(data, context, tma2.Length, tma2.MaType),
-            TrueStrengthIndexSpecOptions tsi2 => spec.OutputKey switch
+            TrueStrengthIndexSpecOptions tsi2 => spec.Output switch
             {
-                "Signal" => SmoothStrength(data, context, ComputeTrueStrengthIndexFast(data, context, tsi2.Length1, tsi2.Length2, tsi2.MaType), tsi2.SignalLength, tsi2.MaType),
+                IndicatorOutput.Signal => SmoothStrength(data, context, ComputeTrueStrengthIndexFast(data, context, tsi2.Length1, tsi2.Length2, tsi2.MaType), tsi2.SignalLength, tsi2.MaType),
                 _ => ComputeTrueStrengthIndexFast(data, context, tsi2.Length1, tsi2.Length2, tsi2.MaType)
             },
 
             // Batch 6 - Additional Oscillators with Core methods
             ChandeQuickStickSpecOptions cqs => ComputeChandeQuickStickFast(data, context, cqs.Length, cqs.MaType),
             // Keep all three outputs on the same unpublished difference/smoothing stages.
-            DeltaMovingAverageSpecOptions dma => spec.OutputKey switch
+            DeltaMovingAverageSpecOptions dma => spec.Output switch
             {
-                "Signal" => ComputeOpenCloseAverageFast(data, context, dma.Length1, dma.MaType, dma.Length2, "Signal"),
-                "Histogram" => ComputeOpenCloseAverageFast(data, context, dma.Length1, dma.MaType, dma.Length2, "Histogram"),
-                _ => ComputeOpenCloseAverageFast(data, context, dma.Length1, dma.MaType, dma.Length2, "Delta")
+                IndicatorOutput.Signal => ComputeOpenCloseAverageFast(data, context, dma.Length1, dma.MaType, dma.Length2, IndicatorOutput.Signal),
+                IndicatorOutput.Histogram => ComputeOpenCloseAverageFast(data, context, dma.Length1, dma.MaType, dma.Length2, IndicatorOutput.Histogram),
+                _ => ComputeOpenCloseAverageFast(data, context, dma.Length1, dma.MaType, dma.Length2, IndicatorOutput.Delta)
             },
-            FoldedRelativeStrengthIndexSpecOptions frsi => spec.OutputKey == "Signal"
+            FoldedRelativeStrengthIndexSpecOptions frsi => spec.Output == IndicatorOutput.Signal
                 ? SmoothStrength(data, context, ComputeFoldedRsiFast(data, context, frsi.Length, frsi.MaType), frsi.Length, frsi.MaType)
                 : ComputeFoldedRsiFast(data, context, frsi.Length, frsi.MaType),
-            EnhancedWilliamsRSpecOptions ewr => ComputeEnhancedWilliamsRFast(data, context, ewr.Length, ewr.MaType, ewr.SignalLength, spec.OutputKey == "Signal"),
-            ConnorsRelativeStrengthIndexSpecOptions crsi2 => spec.OutputKey switch
+            EnhancedWilliamsRSpecOptions ewr => ComputeEnhancedWilliamsRFast(data, context, ewr.Length, ewr.MaType, ewr.SignalLength, spec.Output == IndicatorOutput.Signal),
+            ConnorsRelativeStrengthIndexSpecOptions crsi2 => spec.Output switch
             {
-                null or "ConnorsRsi" => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
+                null or IndicatorOutput.ConnorsRsi => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
                     crsi2.Length3, crsi2.MaType),
-                "Rsi" => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
+                IndicatorOutput.Rsi => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
                     crsi2.Length3, crsi2.MaType, ConnorsRsiSeries.PriceStrength),
-                "PctRank" => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
+                IndicatorOutput.PctRank => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
                     crsi2.Length3, crsi2.MaType, ConnorsRsiSeries.PercentRank),
-                "StreakRsi" => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
+                IndicatorOutput.StreakRsi => ComputeConnorsRsiFast(data, context, crsi2.Length1, crsi2.Length2,
                     crsi2.Length3, crsi2.MaType, ConnorsRsiSeries.StreakStrength),
                 _ => null
             },
-            StochasticRelativeStrengthIndexSpecOptions srsi2 => spec.OutputKey switch
+            StochasticRelativeStrengthIndexSpecOptions srsi2 => spec.Output switch
             {
-                null or "StochRsi" => ComputeStochasticRsiFast(data, context, srsi2.Length,
+                null or IndicatorOutput.StochRsi => ComputeStochasticRsiFast(data, context, srsi2.Length,
                     srsi2.SmoothLength1, srsi2.SmoothLength2, srsi2.MaType),
-                "Signal" => ComputeStochasticRsiSignalFast(data, context, srsi2.Length,
+                IndicatorOutput.Signal => ComputeStochasticRsiSignalFast(data, context, srsi2.Length,
                     srsi2.SmoothLength1, srsi2.SmoothLength2, srsi2.MaType),
                 _ => null
             },
-            StochasticMomentumIndexSpecOptions smi => ComputeStochasticMomentumIndexFast(data, context, smi.Length1, smi.Length2, smi.SmoothLength1, smi.MaType, smi.SmoothLength2, spec.OutputKey),
+            StochasticMomentumIndexSpecOptions smi => ComputeStochasticMomentumIndexFast(data, context, smi.Length1, smi.Length2, smi.SmoothLength1, smi.MaType, smi.SmoothLength2, spec.Output),
 
             // Batch 7 - Additional oscillators and power indicators
             CCTStochRSISpecOptions cctsr => ComputeCCTStochRelativeStrengthIndexFast(data, context, cctsr.Length2,
-                cctsr.Length3, cctsr.Length5, cctsr.MaType, spec.OutputKey, cctsr.Length1, cctsr.Length4,
+                cctsr.Length3, cctsr.Length5, cctsr.MaType, spec.Output, cctsr.Length1, cctsr.Length4,
                 cctsr.SmoothLength1, cctsr.SmoothLength2),
             InertiaIndicatorSpecOptions inertia => ComputeInertiaFast(data, context, inertia.Length, maType: inertia.MaType),
             PremierStochasticOscillatorSpecOptions pso => ComputePremierStochasticFast(data, context, pso.Length, pso.SmoothLength,
                 pso.MaType),
-            BullPowerIndicatorSpecOptions bpi => spec.OutputKey == "Signal"
+            BullPowerIndicatorSpecOptions bpi => spec.Output == IndicatorOutput.Signal
                 ? ComputeBullPowerFast(data, context, bpi.Length, bpi.MaType, signal: true)
                 : ComputeBullPowerFast(data, context, bpi.Length),
-            BearPowerIndicatorSpecOptions beari => spec.OutputKey == "Signal"
+            BearPowerIndicatorSpecOptions beari => spec.Output == IndicatorOutput.Signal
                 ? ComputeBearPowerFast(data, context, beari.Length, beari.MaType, signal: true)
                 : ComputeBearPowerFast(data, context, beari.Length),
-            MomentumOscillatorSpecOptions mosc => spec.OutputKey switch
+            MomentumOscillatorSpecOptions mosc => spec.Output switch
             {
-                "Signal" => ComputeMomentumSignalFast(data, context, mosc.Length, mosc.MaType),
+                IndicatorOutput.Signal => ComputeMomentumSignalFast(data, context, mosc.Length, mosc.MaType),
                 _ => ComputeMomentumOscillatorFast(data, context, mosc.Length)
             },
             StochasticOscillatorSpecOptions stosc => ComputeStochasticOscillatorFast(data, context, stosc.Length,
-                stosc.SmoothLength1, stosc.SmoothLength2, stosc.MaType, spec.OutputKey switch
+                stosc.SmoothLength1, stosc.SmoothLength2, stosc.MaType, spec.Output switch
                 {
-                    "FastD" => StochasticSeries.FastD,
-                    "SlowD" => StochasticSeries.SlowD,
+                    IndicatorOutput.FastD => StochasticSeries.FastD,
+                    IndicatorOutput.SlowD => StochasticSeries.SlowD,
                     _ => StochasticSeries.FastK
                 }),
-            StochasticFastOscillatorSpecOptions stfo => spec.OutputKey switch
+            StochasticFastOscillatorSpecOptions stfo => spec.Output switch
             {
-                "Signal" => ComputeStochasticOscillatorFast(data, context, stfo.Length, stfo.SmoothLength1,
+                IndicatorOutput.Signal => ComputeStochasticOscillatorFast(data, context, stfo.Length, stfo.SmoothLength1,
                     stfo.SmoothLength2, stfo.MaType, StochasticSeries.SlowD),
                 _ => ComputeStochasticFastFast(data, context, stfo.Length, stfo.SmoothLength1, stfo.MaType)
             },
 
             // Multi-output: KeltnerChannels
             KeltnerChannelsSpecOptions kc => ComputeKeltnerChannelBand(data, context, kc.Length1, kc.Length2,
-                kc.MultFactor, kc.MaType, spec.OutputKey),
+                kc.MultFactor, kc.MaType, spec.Output),
 
             // Multi-output: ElderRayIndex
-            ElderRayIndexSpecOptions eri => spec.OutputKey switch
+            ElderRayIndexSpecOptions eri => spec.Output switch
             {
-                null or "BullPower" => ComputeElderRayBullPowerFast(data, context, eri.Length, eri.MaType),
-                "BearPower" => ComputeElderRayBearPowerFast(data, context, eri.Length, eri.MaType),
+                null or IndicatorOutput.BullPower => ComputeElderRayBullPowerFast(data, context, eri.Length, eri.MaType),
+                IndicatorOutput.BearPower => ComputeElderRayBearPowerFast(data, context, eri.Length, eri.MaType),
                 _ => null
             },
 
             // Multi-output: ChandelierExit
-            ChandelierExitSpecOptions ce => spec.OutputKey switch
+            ChandelierExitSpecOptions ce => spec.Output switch
             {
-                null or "ExitLong" => ComputeChandelierExitLongFast(data, context, ce.Length, ce.MaType, ce.Mult),
-                "ExitShort" => ComputeChandelierExitShortFast(data, context, ce.Length, ce.MaType, ce.Mult),
+                null or IndicatorOutput.ExitLong => ComputeChandelierExitLongFast(data, context, ce.Length, ce.MaType, ce.Mult),
+                IndicatorOutput.ExitShort => ComputeChandelierExitShortFast(data, context, ce.Length, ce.MaType, ce.Mult),
                 _ => null
             },
 
@@ -1792,21 +1792,21 @@ internal static partial class IndicatorCompute
             EhlersRoofingFilterV1SpecOptions erf1 => ComputeEhlersRoofingFilterV1Fast(data, context, erf1.Length1, erf1.Length2, erf1.MaType),
 
             // Batch 9 - More oscillators and indicators
-            SpearmanIndicatorSpecOptions spi => spec.OutputKey switch
+            SpearmanIndicatorSpecOptions spi => spec.Output switch
             {
-                null or "Si" => ComputeSpearmanIndicatorFast(data, context, spi.Length, spi.SignalLength, spi.MaType),
-                "Signal" => ComputeSpearmanIndicatorFast(data, context, spi.Length, spi.SignalLength, spi.MaType,
+                null or IndicatorOutput.Si => ComputeSpearmanIndicatorFast(data, context, spi.Length, spi.SignalLength, spi.MaType),
+                IndicatorOutput.Signal => ComputeSpearmanIndicatorFast(data, context, spi.Length, spi.SignalLength, spi.MaType,
                     MacdSeries.Signal),
                 _ => null
             },
             TillsonT3MovingAverageSpecOptions tt3 => ComputeTillsonT3Fast(data, context, tt3.Length, tt3.VFactor, tt3.MaType),
-            UltimateMovingAverageBandsSpecOptions umab => spec.OutputKey switch
+            UltimateMovingAverageBandsSpecOptions umab => spec.Output switch
             {
-                null or "MiddleBand" => ComputeUltimateMovingAverageBandsFast(data, context, umab.MinLength,
+                null or IndicatorOutput.MiddleBand => ComputeUltimateMovingAverageBandsFast(data, context, umab.MinLength,
                     umab.MaxLength, umab.StdDevMult, umab.MaType),
-                "UpperBand" => ComputeUltimateMovingAverageBandsFast(data, context, umab.MinLength,
+                IndicatorOutput.UpperBand => ComputeUltimateMovingAverageBandsFast(data, context, umab.MinLength,
                     umab.MaxLength, umab.StdDevMult, umab.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeUltimateMovingAverageBandsFast(data, context, umab.MinLength,
+                IndicatorOutput.LowerBand => ComputeUltimateMovingAverageBandsFast(data, context, umab.MinLength,
                     umab.MaxLength, umab.StdDevMult, umab.MaType, ChannelBand.Lower),
                 _ => null
             },
@@ -1814,16 +1814,16 @@ internal static partial class IndicatorCompute
             // Batch 10 - Ehlers Window indicators
             // The batch never forwards pedestal to the moving average that produces the bound series,
             // so it cannot change the published values and is not passed here.
-            EhlersHammingWindowIndicatorSpecOptions ehwi => ComputeEhlersHammingWindowFast(data, context, ehwi.Length, ehwi.MaType, spec.OutputKey),
-            EhlersHannWindowIndicatorSpecOptions ehnwi => ComputeEhlersHannWindowFast(data, context, ehnwi.Length, ehnwi.MaType, spec.OutputKey),
-            EhlersTriangleWindowIndicatorSpecOptions etwi => ComputeEhlersTriangleWindowFast(data, context, etwi.Length, etwi.MaType, spec.OutputKey),
+            EhlersHammingWindowIndicatorSpecOptions ehwi => ComputeEhlersHammingWindowFast(data, context, ehwi.Length, ehwi.MaType, spec.Output),
+            EhlersHannWindowIndicatorSpecOptions ehnwi => ComputeEhlersHannWindowFast(data, context, ehnwi.Length, ehnwi.MaType, spec.Output),
+            EhlersTriangleWindowIndicatorSpecOptions etwi => ComputeEhlersTriangleWindowFast(data, context, etwi.Length, etwi.MaType, spec.Output),
             EhlersRelativeStrengthIndexInverseFisherTransformSpecOptions inverseRsi => ComputeOscillatorInverseFisherFast(data, context,
                 inverseRsi.Length, inverseRsi.SignalLength, inverseRsi.MaType, false, .015),
             EhlersCommodityChannelIndexInverseFisherTransformSpecOptions inverseCci => ComputeOscillatorInverseFisherFast(data, context,
                 inverseCci.Length, inverseCci.SignalLength, inverseCci.MaType, true, inverseCci.Constant),
-            EhlersMesaPredictIndicatorV1SpecOptions mesaV1 => ComputeMesaPredictV1Fast(data, context, mesaV1, spec.OutputKey),
+            EhlersMesaPredictIndicatorV1SpecOptions mesaV1 => ComputeMesaPredictV1Fast(data, context, mesaV1, spec.Output),
             EhlersImpulseResponseSpecOptions eir => ComputeEhlersImpulseResponseFast(data, context, eir.Length, eir.Bw, eir.MaType),
-            EhlersModifiedRelativeStrengthIndexSpecOptions modifiedRsi => ComputeModifiedRsiFast(data, context, modifiedRsi, spec.OutputKey),
+            EhlersModifiedRelativeStrengthIndexSpecOptions modifiedRsi => ComputeModifiedRsiFast(data, context, modifiedRsi, spec.Output),
             EhlersModifiedStochasticIndicatorSpecOptions emsi => ComputeEhlersModifiedStochasticFast(data, context,
                 emsi.Length1, emsi.Length2, emsi.Length3, emsi.MaType),
 
@@ -1833,25 +1833,25 @@ internal static partial class IndicatorCompute
             // Batch 12 - New Core Methods for Previously Unimplemented Indicators
             // SignalLength and MaType smooth the oscillator into the Signal line only, so neither can
             // change the bound series. Length2 is not used by the clip indicator's batch at all.
-            EhlersSimpleDerivIndicatorSpecOptions esdi => ComputeEhlersSimpleDerivIndicatorFast(data, context, esdi.Length, esdi.SignalLength, esdi.MaType, spec.OutputKey),
-            EhlersSimpleClipIndicatorSpecOptions esci => ComputeEhlersSimpleClipIndicatorFast(data, context, esci.Length1, esci.Length3, esci.SignalLength, esci.MaType, spec.OutputKey),
-            ElderMarketThermometerSpecOptions emt => ComputeElderMarketThermometerFast(data, context, emt.Length, emt.MaType, spec.OutputKey == "Signal"),
-            EhlersRelativeVigorIndexSpecOptions ervi => ComputeEhlersRelativeVigorIndexFast(data, context, ervi.Length, ervi.MaType, ervi.SignalLength, spec.OutputKey),
+            EhlersSimpleDerivIndicatorSpecOptions esdi => ComputeEhlersSimpleDerivIndicatorFast(data, context, esdi.Length, esdi.SignalLength, esdi.MaType, spec.Output),
+            EhlersSimpleClipIndicatorSpecOptions esci => ComputeEhlersSimpleClipIndicatorFast(data, context, esci.Length1, esci.Length3, esci.SignalLength, esci.MaType, spec.Output),
+            ElderMarketThermometerSpecOptions emt => ComputeElderMarketThermometerFast(data, context, emt.Length, emt.MaType, spec.Output == IndicatorOutput.Signal),
+            EhlersRelativeVigorIndexSpecOptions ervi => ComputeEhlersRelativeVigorIndexFast(data, context, ervi.Length, ervi.MaType, ervi.SignalLength, spec.Output),
             EhlersMovingAverageDifferenceIndicatorSpecOptions emad => ComputeEhlersMovingAverageDifferenceFast(data, context, emad.FastLength, emad.SlowLength, emad.MaType),
-            Dema2LinesSpecOptions d2l => ComputeDema2LinesFast(data, context, spec.OutputKey == "Dema2" ? d2l.SlowLength : d2l.FastLength, d2l.SlowLength, d2l.MaType),
-            GainLossMovingAverageSpecOptions glma => spec.OutputKey == "Signal"
+            Dema2LinesSpecOptions d2l => ComputeDema2LinesFast(data, context, spec.Output == IndicatorOutput.Dema2 ? d2l.SlowLength : d2l.FastLength, d2l.SlowLength, d2l.MaType),
+            GainLossMovingAverageSpecOptions glma => spec.Output == IndicatorOutput.Signal
                 ? ComputeGainLossMovingAverageFast(data, context, glma.Length, glma.MaType, glma.SignalLength, true)
                 : ComputeGainLossMovingAverageFast(data, context, glma.Length, glma.MaType),
-            EmaWaveIndicatorSpecOptions wave => ComputeEmaWaveFast(data, context, wave.Length1, wave.Length2, wave.Length3, wave.SmoothLength, spec.OutputKey),
+            EmaWaveIndicatorSpecOptions wave => ComputeEmaWaveFast(data, context, wave.Length1, wave.Length2, wave.Length3, wave.SmoothLength, spec.Output),
             ErgodicMeanDeviationIndicatorSpecOptions emdi => ComputeErgodicMeanDeviationIndicatorFast(data, context,
-                emdi.Length1, emdi.Length2, emdi.Length3, emdi.MaType, emdi.SignalLength, spec.OutputKey),
+                emdi.Length1, emdi.Length2, emdi.Length3, emdi.MaType, emdi.SignalLength, spec.Output),
 
             // Batch 13 - Volatility Indicators with Core Methods
             MayerMultipleSpecOptions mm => ComputeMayerMultipleFast(data, context, mm.Length, mm.MaType),
-            GopalakrishnanRangeIndexSpecOptions gri => ComputeGopalakrishnanRangeIndexFast(data, context, gri.Length, gri.MaType, spec.OutputKey),
-            HighLowMovingAverageSpecOptions hlma => ComputeHighLowMovingAverageFast(data, context, hlma.Length, hlma.MaType, spec.OutputKey),
+            GopalakrishnanRangeIndexSpecOptions gri => ComputeGopalakrishnanRangeIndexFast(data, context, gri.Length, gri.MaType, spec.Output),
+            HighLowMovingAverageSpecOptions hlma => ComputeHighLowMovingAverageFast(data, context, hlma.Length, hlma.MaType, spec.Output),
             StiffnessIndicatorSpecOptions sti => ComputeStiffnessIndicatorFast(data, context, sti.Length1, sti.Length2, sti.SmoothingLength, sti.MaType),
-            MarketMeannessIndexSpecOptions mmi => ComputeMarketMeannessIndexFast(data, context, mmi.Length, mmi.MaType, spec.OutputKey),
+            MarketMeannessIndexSpecOptions mmi => ComputeMarketMeannessIndexFast(data, context, mmi.Length, mmi.MaType, spec.Output),
             SharpeRatioSpecOptions sr => ComputeSharpeRatioFast(data, context, sr.Length, sr.Bmk, sr.MaType),
 
             // Batch 14 - More Risk Ratios and Trend Indicators
@@ -1859,203 +1859,203 @@ internal static partial class IndicatorCompute
             MartinRatioSpecOptions martr => ComputeMartinRatioFast(data, context, martr.Length, martr.Bmk, martr.MaType),
             InformationRatioSpecOptions ir => ComputeInformationRatioFast(data, context, ir.Length, ir.Bmk, ir.MaType),
             OptimizedTrendTrackerSpecOptions ott => ComputeOptimizedTrendTrackerFast(data, context, ott.Length, ott.Percent, ott.MaType),
-            RandomWalkIndexSpecOptions rwi => ComputeRandomWalkIndexFast(data, context, rwi.Length, rwi.MaType, spec.OutputKey),
+            RandomWalkIndexSpecOptions rwi => ComputeRandomWalkIndexFast(data, context, rwi.Length, rwi.MaType, spec.Output),
             PriceChannelSpecOptions pc => ComputePriceChannelFast(data, context, pc.Length, pc.Pct, pc.MaType),
 
             // Batch 15 - Moving Average Band Indicators
             MovingAverageBandsSpecOptions mab => MovingAverageBandLevels(data, context, mab.FastLength, mab.SlowLength,
-                mab.Mult, mab.MaType, spec.OutputKey switch
+                mab.Mult, mab.MaType, spec.Output switch
                 {
-                    "MiddleBand" => MovingAverageBandSeries.MiddleBand,
-                    "LowerBand" => MovingAverageBandSeries.LowerBand,
-                    null or "FastMa" => MovingAverageBandSeries.FastMa,
+                    IndicatorOutput.MiddleBand => MovingAverageBandSeries.MiddleBand,
+                    IndicatorOutput.LowerBand => MovingAverageBandSeries.LowerBand,
+                    null or IndicatorOutput.FastMa => MovingAverageBandSeries.FastMa,
                     _ => MovingAverageBandSeries.UpperBand
                 }),
             MovingAverageBandWidthSpecOptions mabw => MovingAverageBandLevels(data, context, mabw.FastLength,
                 mabw.SlowLength, mabw.Mult, mabw.MaType, MovingAverageBandSeries.BandWidth),
             MovingAverageChannelSpecOptions mac => ComputeMovingAverageChannelFast(data, context, mac.Length, mac.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
             MovingAverageEnvelopeSpecOptions mae => ComputeMovingAverageEnvelopeFast(data, context, mae.Length, mae.Pct, mae.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
             MovingAverageSupportResistanceSpecOptions masr => ComputeMovingAverageSupportResistanceFast(data, context, masr.Length, masr.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
-            VariableMovingAverageBandsSpecOptions vmab => spec.OutputKey switch
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
+            VariableMovingAverageBandsSpecOptions vmab => spec.Output switch
             {
-                null or "MiddleBand" => ComputeVariableMovingAverageBandsFast(data, context, vmab.Length, vmab.Mult, vmab.MaType),
-                "UpperBand" => ComputeVariableMovingAverageBandsFast(data, context, vmab.Length, vmab.Mult, vmab.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeVariableMovingAverageBandsFast(data, context, vmab.Length, vmab.Mult, vmab.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputeVariableMovingAverageBandsFast(data, context, vmab.Length, vmab.Mult, vmab.MaType),
+                IndicatorOutput.UpperBand => ComputeVariableMovingAverageBandsFast(data, context, vmab.Length, vmab.Mult, vmab.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputeVariableMovingAverageBandsFast(data, context, vmab.Length, vmab.Mult, vmab.MaType, ChannelBand.Lower),
                 _ => null
             },
-            NarrowSidewaysChannelSpecOptions nsc => spec.OutputKey switch
+            NarrowSidewaysChannelSpecOptions nsc => spec.Output switch
             {
-                null or "MiddleBand" => ComputeNarrowSidewaysChannelFast(data, context, nsc.Length, nsc.MaType),
-                "UpperBand" => ComputeNarrowSidewaysChannelFast(data, context, nsc.Length, nsc.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeNarrowSidewaysChannelFast(data, context, nsc.Length, nsc.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputeNarrowSidewaysChannelFast(data, context, nsc.Length, nsc.MaType),
+                IndicatorOutput.UpperBand => ComputeNarrowSidewaysChannelFast(data, context, nsc.Length, nsc.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputeNarrowSidewaysChannelFast(data, context, nsc.Length, nsc.MaType, ChannelBand.Lower),
                 _ => null
             },
 
             // Batch 16 - More Band and Channel Indicators
-            HighLowBandsSpecOptions hlb => spec.OutputKey switch
+            HighLowBandsSpecOptions hlb => spec.Output switch
             {
                 // The middle band is what the streaming state publishes as its value, so an unnamed request is
                 // that band - the shift only ever moves the two outer ones.
-                null or "MiddleBand" => ComputeHighLowBandsFast(data, context, hlb.Length, 0, hlb.MaType),
-                "UpperBand" => ComputeHighLowBandsFast(data, context, hlb.Length, hlb.PctShift, hlb.MaType),
-                "LowerBand" => ComputeHighLowBandsFast(data, context, hlb.Length, -hlb.PctShift, hlb.MaType),
+                null or IndicatorOutput.MiddleBand => ComputeHighLowBandsFast(data, context, hlb.Length, 0, hlb.MaType),
+                IndicatorOutput.UpperBand => ComputeHighLowBandsFast(data, context, hlb.Length, hlb.PctShift, hlb.MaType),
+                IndicatorOutput.LowerBand => ComputeHighLowBandsFast(data, context, hlb.Length, -hlb.PctShift, hlb.MaType),
                 _ => null
             },
-            AutoDispersionBandsSpecOptions adb => spec.OutputKey switch
+            AutoDispersionBandsSpecOptions adb => spec.Output switch
             {
-                null or "MiddleBand" => ComputeAutoDispersionBandsFast(data, context, adb.Length, adb.SmoothLength, adb.MaType),
-                "UpperBand" => ComputeAutoDispersionBandsFast(data, context, adb.Length, adb.SmoothLength, adb.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeAutoDispersionBandsFast(data, context, adb.Length, adb.SmoothLength, adb.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputeAutoDispersionBandsFast(data, context, adb.Length, adb.SmoothLength, adb.MaType),
+                IndicatorOutput.UpperBand => ComputeAutoDispersionBandsFast(data, context, adb.Length, adb.SmoothLength, adb.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputeAutoDispersionBandsFast(data, context, adb.Length, adb.SmoothLength, adb.MaType, ChannelBand.Lower),
                 _ => null
             },
             BollingerBandsFibonacciRatiosSpecOptions bbfr => ComputeBollingerBandsFibonacciRatiosFast(data, context, bbfr.Length, bbfr.FibRatio1, bbfr.FibRatio2, bbfr.FibRatio3, bbfr.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
-            BollingerBandsWithAtrPctSpecOptions bbatrp => ComputeBollingerBandsWithAtrPctFast(data, context, bbatrp.Length, bbatrp.BbLength, bbatrp.StdDevMult, bbatrp.MaType, spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
-            TimeSeriesForecastSpecOptions forecast => ComputeTimeSeriesForecastFast(data, context, forecast.Length, spec.OutputKey),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
+            BollingerBandsWithAtrPctSpecOptions bbatrp => ComputeBollingerBandsWithAtrPctFast(data, context, bbatrp.Length, bbatrp.BbLength, bbatrp.StdDevMult, bbatrp.MaType, spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
+            TimeSeriesForecastSpecOptions forecast => ComputeTimeSeriesForecastFast(data, context, forecast.Length, spec.Output),
             KirshenbaumBandsSpecOptions kb => ComputeKirshenbaumBandsFast(data, context, kb.Length1, kb.Length2, kb.StdDevFactor, kb.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
             SmoothedVolatilityBandsSpecOptions svb => ComputeSmoothedVolatilityBandsFast(data, context, svb.Length1, svb.Length2, svb.Deviation, svb.BandAdjust, svb.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
             StollerAverageRangeChannelsSpecOptions starc => ComputeStollerAverageRangeChannelsFast(data, context, starc.Length, starc.AtrMult, starc.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
             VervoortModifiedBollingerBandIndicatorSpecOptions vm when !ComponentAverage.HasOverrides && VervoortModifiedWindow.Supports(vm.MaType)
-                && spec.OutputKey is null or "UpperBand" or "MiddleBand" or "LowerBand" or "PercentB"
-                => ComputeVervoortModifiedBandsFast(data,context,vm.MaType,vm.Length1,vm.Length2,vm.SmoothLength,vm.StdDevMult,spec.OutputKey ?? "PercentB"),
-            EhlersFourierSeriesAnalysisSpecOptions fourier when spec.OutputKey is null or "Wave" or "Roc"
-                => ComputeFourierSeriesFast(data,context,fourier.Length,fourier.Bw,spec.OutputKey ?? "Wave"),
-            UltimateMomentumIndicatorSpecOptions ultimate when !ComponentAverage.HasOverrides && UltimateMomentumWindow.Supports(ultimate.MaType) && spec.OutputKey is null or "Utm"
+                && spec.Output is null or IndicatorOutput.UpperBand or IndicatorOutput.MiddleBand or IndicatorOutput.LowerBand or IndicatorOutput.PercentB
+                => ComputeVervoortModifiedBandsFast(data,context,vm.MaType,vm.Length1,vm.Length2,vm.SmoothLength,vm.StdDevMult,spec.Output ?? IndicatorOutput.PercentB),
+            EhlersFourierSeriesAnalysisSpecOptions fourier when spec.Output is null or IndicatorOutput.Wave or IndicatorOutput.Roc
+                => ComputeFourierSeriesFast(data,context,fourier.Length,fourier.Bw,spec.Output ?? IndicatorOutput.Wave),
+            UltimateMomentumIndicatorSpecOptions ultimate when !ComponentAverage.HasOverrides && UltimateMomentumWindow.Supports(ultimate.MaType) && spec.Output is null or IndicatorOutput.Utm
                 => ComputeUltimateMomentumFast(data,context,ultimate.MaType,ultimate.Length1,ultimate.Length2,ultimate.Length3,ultimate.Length4,ultimate.Length5,ultimate.StdDevMult),
-            EhlersDiscreteFourierTransformSpecOptions dft when spec.OutputKey is null or "Edft"
+            EhlersDiscreteFourierTransformSpecOptions dft when spec.Output is null or IndicatorOutput.Edft
                 => ComputeDiscreteFourierFast(data,context,dft.MinLength,dft.MaxLength,dft.Length),
-            EhlersDiscreteFourierTransformSpectralEstimateSpecOptions spectrum when spec.OutputKey is null or "Edftse"
+            EhlersDiscreteFourierTransformSpectralEstimateSpecOptions spectrum when spec.Output is null or IndicatorOutput.Edftse
                 => ComputeDftSpectrumFast(data,context,spectrum.Length1,spectrum.Length2),
-            EhlersDominantCycleTunedBypassFilterSpecOptions tuned when spec.OutputKey is null or "V1" or "V2"
-                => ComputeTunedBypassFast(data,context,tuned.MinLength,tuned.MaxLength,tuned.Length1,tuned.Length2,spec.OutputKey ?? "V2"),
-            VervoortVolatilityBandsSpecOptions vvb => spec.OutputKey switch
+            EhlersDominantCycleTunedBypassFilterSpecOptions tuned when spec.Output is null or IndicatorOutput.V1 or IndicatorOutput.V2
+                => ComputeTunedBypassFast(data,context,tuned.MinLength,tuned.MaxLength,tuned.Length1,tuned.Length2,spec.Output ?? IndicatorOutput.V2),
+            VervoortVolatilityBandsSpecOptions vvb => spec.Output switch
             {
-                null or "MiddleBand" => ComputeVervoortVolatilityBandsFast(data, context, vvb.Length1, vvb.Length2,
+                null or IndicatorOutput.MiddleBand => ComputeVervoortVolatilityBandsFast(data, context, vvb.Length1, vvb.Length2,
                     vvb.DevMult, vvb.LowBandMult, vvb.MaType),
-                "UpperBand" => ComputeVervoortVolatilityBandsFast(data, context, vvb.Length1, vvb.Length2,
+                IndicatorOutput.UpperBand => ComputeVervoortVolatilityBandsFast(data, context, vvb.Length1, vvb.Length2,
                     vvb.DevMult, vvb.LowBandMult, vvb.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeVervoortVolatilityBandsFast(data, context, vvb.Length1, vvb.Length2,
+                IndicatorOutput.LowerBand => ComputeVervoortVolatilityBandsFast(data, context, vvb.Length1, vvb.Length2,
                     vvb.DevMult, vvb.LowBandMult, vvb.MaType, ChannelBand.Lower),
                 _ => null
             },
 
             // Batch 17 - More Band and Channel Indicators
-            TrendTraderBandsSpecOptions ttb => spec.OutputKey switch
+            TrendTraderBandsSpecOptions ttb => spec.Output switch
             {
-                null or "MiddleBand" => ComputeTrendTraderBandsFast(data, context, ttb.Length, ttb.Mult, ttb.BandStep, ttb.MaType),
-                "UpperBand" => ComputeTrendTraderBandsFast(data, context, ttb.Length, ttb.Mult, ttb.BandStep, ttb.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeTrendTraderBandsFast(data, context, ttb.Length, ttb.Mult, ttb.BandStep, ttb.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputeTrendTraderBandsFast(data, context, ttb.Length, ttb.Mult, ttb.BandStep, ttb.MaType),
+                IndicatorOutput.UpperBand => ComputeTrendTraderBandsFast(data, context, ttb.Length, ttb.Mult, ttb.BandStep, ttb.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputeTrendTraderBandsFast(data, context, ttb.Length, ttb.Mult, ttb.BandStep, ttb.MaType, ChannelBand.Lower),
                 _ => null
             },
-            ScalpersChannelSpecOptions sc => ComputeScalpersChannelFast(data, context, sc.Length2, sc.MaType, sc.Length1, spec.OutputKey),
-            HurstCycleChannelSpecOptions hcc => spec.OutputKey switch
+            ScalpersChannelSpecOptions sc => ComputeScalpersChannelFast(data, context, sc.Length2, sc.MaType, sc.Length1, spec.Output),
+            HurstCycleChannelSpecOptions hcc => spec.Output switch
             {
-                null or "FastMiddleBand" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                null or IndicatorOutput.FastMiddleBand => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType),
-                "FastUpperBand" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.FastUpperBand => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.FastUpperBand),
-                "FastLowerBand" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.FastLowerBand => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.FastLowerBand),
-                "SlowUpperBand" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.SlowUpperBand => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.SlowUpperBand),
-                "SlowMiddleBand" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.SlowMiddleBand => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.SlowMiddleBand),
-                "SlowLowerBand" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.SlowLowerBand => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.SlowLowerBand),
-                "OMed" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.OMed => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.OMed),
-                "OShort" => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
+                IndicatorOutput.OShort => ComputeHurstCycleChannelFast(data, context, hcc.FastLength, hcc.SlowLength, hcc.FastMult,
                     hcc.SlowMult, hcc.MaType, HurstCycleSeries.OShort),
                 _ => null
             },
-            PriceCurveChannelSpecOptions pcc => spec.OutputKey switch
+            PriceCurveChannelSpecOptions pcc => spec.Output switch
             {
-                null or "MiddleBand" => ComputePriceCurveChannelFast(data, context, pcc.Length, pcc.MaType),
-                "UpperBand" => ComputePriceCurveChannelFast(data, context, pcc.Length, pcc.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputePriceCurveChannelFast(data, context, pcc.Length, pcc.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputePriceCurveChannelFast(data, context, pcc.Length, pcc.MaType),
+                IndicatorOutput.UpperBand => ComputePriceCurveChannelFast(data, context, pcc.Length, pcc.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputePriceCurveChannelFast(data, context, pcc.Length, pcc.MaType, ChannelBand.Lower),
                 _ => null
             },
             PriceHeadleyAccelerationBandsSpecOptions phab => ComputePriceHeadleyAccelerationBandsFast(data, context, phab.Length, phab.Factor, phab.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
-            PriceLineChannelSpecOptions plc => spec.OutputKey switch
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
+            PriceLineChannelSpecOptions plc => spec.Output switch
             {
-                null or "MiddleBand" => ComputePriceLineChannelFast(data, context, plc.Length, plc.MaType),
-                "UpperBand" => ComputePriceLineChannelFast(data, context, plc.Length, plc.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputePriceLineChannelFast(data, context, plc.Length, plc.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputePriceLineChannelFast(data, context, plc.Length, plc.MaType),
+                IndicatorOutput.UpperBand => ComputePriceLineChannelFast(data, context, plc.Length, plc.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputePriceLineChannelFast(data, context, plc.Length, plc.MaType, ChannelBand.Lower),
                 _ => null
             },
-            EfficientTrendStepChannelSpecOptions step => ComputeEfficientTrendStepFast(data, context, step.Length, step.FastLength, step.SlowLength, spec.OutputKey),
-            VolumeAdaptiveBandsSpecOptions volumeBands => ComputeVolumeAdaptiveBandsFast(data, context, volumeBands.Length, volumeBands.MaType, spec.OutputKey),
-            RootMovingAverageSquaredErrorBandsSpecOptions rmse => ComputeRmseBandsFast(data, context, rmse.Length, rmse.StdDevFactor, rmse.MaType, spec.OutputKey),
-            HurstBandsSpecOptions hurst => ComputeHurstBandsFast(data, context, hurst.Length, hurst.InnerMult, hurst.OuterMult, hurst.ExtremeMult, spec.OutputKey),
-            FlaggingBandsSpecOptions flagging => ComputeFlaggingBandsFast(data, context, flagging.Length, spec.OutputKey),
-            FractalChaosBandsSpecOptions => ComputeFractalChaosBandsFast(data, context, spec.OutputKey),
-            MotionToAttractionChannelsSpecOptions motion => ComputeMotionAttractionFast(data, context, motion.Length, spec.OutputKey),
-            MotionToAttractionTrailingStopSpecOptions motion => ComputeMotionAttractionFast(data, context, motion.Length, "Ts"),
-            ExtendedRecursiveBandsSpecOptions recursive => ComputeExtendedRecursiveBandsFast(data, context, recursive.Length, spec.OutputKey),
-            SmartEnvelopeSpecOptions smart => ComputeSmartEnvelopeFast(data, context, smart.Length, smart.Factor, spec.OutputKey),
-            DEnvelopeSpecOptions envelope => ComputeDEnvelopeFast(data, context, envelope.Length, envelope.DevFactor, spec.OutputKey),
-            GChannelsSpecOptions channel => ComputeGChannelsFast(data, context, channel.Length, spec.OutputKey),
-            RateOfChangeBandsSpecOptions rocb => ComputeRateOfChangeBandsFast(data, context, rocb.Length, rocb.SmoothLength, rocb.MaType, spec.OutputKey),
+            EfficientTrendStepChannelSpecOptions step => ComputeEfficientTrendStepFast(data, context, step.Length, step.FastLength, step.SlowLength, spec.Output),
+            VolumeAdaptiveBandsSpecOptions volumeBands => ComputeVolumeAdaptiveBandsFast(data, context, volumeBands.Length, volumeBands.MaType, spec.Output),
+            RootMovingAverageSquaredErrorBandsSpecOptions rmse => ComputeRmseBandsFast(data, context, rmse.Length, rmse.StdDevFactor, rmse.MaType, spec.Output),
+            HurstBandsSpecOptions hurst => ComputeHurstBandsFast(data, context, hurst.Length, hurst.InnerMult, hurst.OuterMult, hurst.ExtremeMult, spec.Output),
+            FlaggingBandsSpecOptions flagging => ComputeFlaggingBandsFast(data, context, flagging.Length, spec.Output),
+            FractalChaosBandsSpecOptions => ComputeFractalChaosBandsFast(data, context, spec.Output),
+            MotionToAttractionChannelsSpecOptions motion => ComputeMotionAttractionFast(data, context, motion.Length, spec.Output),
+            MotionToAttractionTrailingStopSpecOptions motion => ComputeMotionAttractionFast(data, context, motion.Length, IndicatorOutput.Ts),
+            ExtendedRecursiveBandsSpecOptions recursive => ComputeExtendedRecursiveBandsFast(data, context, recursive.Length, spec.Output),
+            SmartEnvelopeSpecOptions smart => ComputeSmartEnvelopeFast(data, context, smart.Length, smart.Factor, spec.Output),
+            DEnvelopeSpecOptions envelope => ComputeDEnvelopeFast(data, context, envelope.Length, envelope.DevFactor, spec.Output),
+            GChannelsSpecOptions channel => ComputeGChannelsFast(data, context, channel.Length, spec.Output),
+            RateOfChangeBandsSpecOptions rocb => ComputeRateOfChangeBandsFast(data, context, rocb.Length, rocb.SmoothLength, rocb.MaType, spec.Output),
 
             // Batch 18 - Strength and Zone Indicators
-            AbsoluteStrengthMTFIndicatorSpecOptions asmtf => spec.OutputKey switch
+            AbsoluteStrengthMTFIndicatorSpecOptions asmtf => spec.Output switch
             {
-                null or "Bulls" => ComputeAbsoluteStrengthMTFFast(data, context, asmtf.Length, asmtf.SmoothLength,
+                null or IndicatorOutput.Bulls => ComputeAbsoluteStrengthMTFFast(data, context, asmtf.Length, asmtf.SmoothLength,
                     asmtf.MaType),
-                "Bears" => ComputeAbsoluteStrengthMTFFast(data, context, asmtf.Length, asmtf.SmoothLength, asmtf.MaType,
+                IndicatorOutput.Bears => ComputeAbsoluteStrengthMTFFast(data, context, asmtf.Length, asmtf.SmoothLength, asmtf.MaType,
                     BullBearSeries.Bears),
                 _ => null
             },
-            AdaptivePriceZoneIndicatorSpecOptions apz => spec.OutputKey switch
+            AdaptivePriceZoneIndicatorSpecOptions apz => spec.Output switch
             {
-                null or "MiddleBand" => ComputeAdaptivePriceZoneFast(data, context, apz.Length, apz.Pct, apz.MaType),
-                "UpperBand" => ComputeAdaptivePriceZoneFast(data, context, apz.Length, apz.Pct, apz.MaType, ChannelBand.Upper),
-                "LowerBand" => ComputeAdaptivePriceZoneFast(data, context, apz.Length, apz.Pct, apz.MaType, ChannelBand.Lower),
+                null or IndicatorOutput.MiddleBand => ComputeAdaptivePriceZoneFast(data, context, apz.Length, apz.Pct, apz.MaType),
+                IndicatorOutput.UpperBand => ComputeAdaptivePriceZoneFast(data, context, apz.Length, apz.Pct, apz.MaType, ChannelBand.Upper),
+                IndicatorOutput.LowerBand => ComputeAdaptivePriceZoneFast(data, context, apz.Length, apz.Pct, apz.MaType, ChannelBand.Lower),
                 _ => null
             },
-            DynamicSupportAndResistanceSpecOptions dsar => spec.OutputKey switch
+            DynamicSupportAndResistanceSpecOptions dsar => spec.Output switch
             {
-                null or "MiddleBand" => ComputeDynamicSupportAndResistanceFast(data, context, dsar.Length, dsar.MaType),
-                "Support" => ComputeDynamicSupportAndResistanceFast(data, context, dsar.Length, dsar.MaType,
+                null or IndicatorOutput.MiddleBand => ComputeDynamicSupportAndResistanceFast(data, context, dsar.Length, dsar.MaType),
+                IndicatorOutput.Support => ComputeDynamicSupportAndResistanceFast(data, context, dsar.Length, dsar.MaType,
                     SupportResistanceBand.Support),
-                "Resistance" => ComputeDynamicSupportAndResistanceFast(data, context, dsar.Length, dsar.MaType,
+                IndicatorOutput.Resistance => ComputeDynamicSupportAndResistanceFast(data, context, dsar.Length, dsar.MaType,
                     SupportResistanceBand.Resistance),
                 _ => null
             },
             ApirineSlowRelativeStrengthIndexSpecOptions asrsi => ComputeApirineSlowRsiFast(data, context, asrsi.Length, asrsi.SmoothLength, asrsi.MaType),
             ElderSafeZoneStopsSpecOptions eszs => ComputeElderSafeZoneStopsFast(data, context, length2: eszs.Length,
                 factor: eszs.Mult, maType: eszs.MaType),
-            EnhancedIndexSpecOptions ei => ComputeEnhancedIndexFast(data, context, ei.Length, ei.MaType, ei.SignalLength, spec.OutputKey == "Signal"),
-            FastandSlowKurtosisOscillatorSpecOptions fsko => ComputeFastAndSlowKurtosisFast(data, context, fsko.Length, fsko.Ratio, fsko.MaType, spec.OutputKey ?? "Fsk"),
-            FearAndGreedIndicatorSpecOptions fgi => ComputeFearAndGreedFast(data, context, fgi.FastLength, fgi.SlowLength, fgi.MaType, fgi.SmoothLength, spec.OutputKey == "Signal"),
+            EnhancedIndexSpecOptions ei => ComputeEnhancedIndexFast(data, context, ei.Length, ei.MaType, ei.SignalLength, spec.Output == IndicatorOutput.Signal),
+            FastandSlowKurtosisOscillatorSpecOptions fsko => ComputeFastAndSlowKurtosisFast(data, context, fsko.Length, fsko.Ratio, fsko.MaType, spec.Output ?? IndicatorOutput.Fsk),
+            FearAndGreedIndicatorSpecOptions fgi => ComputeFearAndGreedFast(data, context, fgi.FastLength, fgi.SlowLength, fgi.MaType, fgi.SmoothLength, spec.Output == IndicatorOutput.Signal),
 
             // Batch 19 - Volume and Movement Indicators
             FiniteVolumeElementsSpecOptions fve => ComputeFiniteVolumeElementsFast(data, context, fve.Length, fve.Factor, fve.MaType),
             FibonacciRetraceSpecOptions fr => ComputeFibonacciRetraceFast(data, context, fr.Length2, fr.Factor,
-                spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Upper),
-            GrandTrendForecastingSpecOptions grand => ComputeGrandTrendForecastingFast(data, context, grand.Length, grand.ForecastLength, grand.Mult, spec.OutputKey),
-            FreedomOfMovementSpecOptions fom => ComputeFreedomOfMovementFast(data, context, fom.Length, fom.MaType, spec.OutputKey),
+                spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Upper),
+            GrandTrendForecastingSpecOptions grand => ComputeGrandTrendForecastingFast(data, context, grand.Length, grand.ForecastLength, grand.Mult, spec.Output),
+            FreedomOfMovementSpecOptions fom => ComputeFreedomOfMovementFast(data, context, fom.Length, fom.MaType, spec.Output),
             FXSniperIndicatorSpecOptions fxs => ComputeFXSniperFast(data, context, fxs.CciLength, fxs.T3Length, fxs.B, fxs.MaType),
             GroverLlorensActivatorSpecOptions gla => ComputeGroverLlorensActivatorFast(data, context, gla.Length, gla.Mult, gla.MaType),
-            KaseIndicatorSpecOptions ki => ComputeKaseIndicatorFast(data, context, ki.Length, ki.MaType, spec.OutputKey),
-            GuppyDistanceIndicatorSpecOptions gdi => spec.OutputKey == "SlowDistance"
+            KaseIndicatorSpecOptions ki => ComputeKaseIndicatorFast(data, context, ki.Length, ki.MaType, spec.Output),
+            GuppyDistanceIndicatorSpecOptions gdi => spec.Output == IndicatorOutput.SlowDistance
                 ? ComputeGuppyDistanceFast(data, context, gdi.Length7, gdi.Length8, gdi.Length9, gdi.Length10, gdi.Length11, gdi.Length12, gdi.MaType)
                 : ComputeGuppyDistanceFast(data, context, gdi.Length1, gdi.Length2,
                     gdi.Length3, gdi.Length4, gdi.Length5, gdi.Length6, gdi.MaType),
-            GuppyMultipleMovingAverageSpecOptions gmma => spec.OutputKey switch
+            GuppyMultipleMovingAverageSpecOptions gmma => spec.Output switch
             {
-                null or "SuperGmmaOsc" => ComputeGuppyMultipleMaFast(data, context, gmma.Length1, gmma.Length2, gmma.Length3, gmma.Length5, gmma.Length7, gmma.Length9,
+                null or IndicatorOutput.SuperGmmaOsc => ComputeGuppyMultipleMaFast(data, context, gmma.Length1, gmma.Length2, gmma.Length3, gmma.Length5, gmma.Length7, gmma.Length9,
                     gmma.Length10, gmma.Length11, gmma.Length12, gmma.Length13, gmma.Length14, gmma.Length15,
                     gmma.Length16, gmma.Length18, gmma.Length19, gmma.Length21, gmma.Length22, gmma.Length23,
                     gmma.Length25, gmma.Length26, maType: gmma.MaType),
-                "SuperGmmaSignal" => ComputeGuppyMultipleMaFast(data, context, gmma.Length1, gmma.Length2, gmma.Length3, gmma.Length5, gmma.Length7, gmma.Length9,
+                IndicatorOutput.SuperGmmaSignal => ComputeGuppyMultipleMaFast(data, context, gmma.Length1, gmma.Length2, gmma.Length3, gmma.Length5, gmma.Length7, gmma.Length9,
                     gmma.Length10, gmma.Length11, gmma.Length12, gmma.Length13, gmma.Length14, gmma.Length15,
                     gmma.Length16, gmma.Length18, gmma.Length19, gmma.Length21, gmma.Length22, gmma.Length23,
                     gmma.Length25, gmma.Length26, maType: gmma.MaType,
@@ -2064,59 +2064,59 @@ internal static partial class IndicatorCompute
             },
 
             // Batch 20 - Statistical and Correlation Indicators
-            HirashimaSugitaRSSpecOptions hsrs => spec.OutputKey switch
+            HirashimaSugitaRSSpecOptions hsrs => spec.Output switch
             {
-                null or "MiddleBand" => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType),
-                "UpperBand1" => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, 1),
-                "UpperBand2" => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, 2),
-                "LowerBand1" => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, -1),
-                "LowerBand2" => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, -2),
+                null or IndicatorOutput.MiddleBand => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType),
+                IndicatorOutput.UpperBand1 => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, 1),
+                IndicatorOutput.UpperBand2 => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, 2),
+                IndicatorOutput.LowerBand1 => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, -1),
+                IndicatorOutput.LowerBand2 => ComputeHirashimaSugitaRSFast(data, context, hsrs.Length, hsrs.MaType, -2),
                 _ => null
             },
             InverseFisherFastZScoreSpecOptions iffz => ComputeInverseFisherFastZScoreFast(data, context, iffz.Length, iffz.MaType),
             InverseFisherZScoreSpecOptions ifz => ComputeInverseFisherZScoreFast(data, context, ifz.Length, ifz.MaType),
             JapaneseCorrelationCoefficientSpecOptions jcc => ComputeJapaneseCorrelationCoefficientFast(data, context, jcc.Length, jcc.MaType),
-            JrcFractalDimensionSpecOptions jfd => ComputeJrcFractalDimensionFast(data, context, jfd.Length1, jfd.Length2, jfd.SmoothLength, jfd.MaType, spec.OutputKey == "Signal"),
+            JrcFractalDimensionSpecOptions jfd => ComputeJrcFractalDimensionFast(data, context, jfd.Length1, jfd.Length2, jfd.SmoothLength, jfd.MaType, spec.Output == IndicatorOutput.Signal),
             KaseConvergenceDivergenceSpecOptions kcd => ComputeKaseConvergenceDivergenceFast(data, context, kcd.Length1, kcd.Length2, kcd.Length3, kcd.MaType),
-            KaseDevStopV1SpecOptions kds1 => ComputeKaseDevStopV1Fast(data, context, kds1, spec.OutputKey),
-            KaseDevStopV2SpecOptions kds2 => spec.OutputKey switch
+            KaseDevStopV1SpecOptions kds1 => ComputeKaseDevStopV1Fast(data, context, kds1, spec.Output),
+            KaseDevStopV2SpecOptions kds2 => spec.Output switch
             {
-                null or "Dev1" => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
+                null or IndicatorOutput.Dev1 => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
                     kds2.Length, kds2.StdDev1, kds2.MaType),
-                "Dev2" => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
+                IndicatorOutput.Dev2 => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
                     kds2.Length, kds2.StdDev2, kds2.MaType),
-                "Dev3" => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
+                IndicatorOutput.Dev3 => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
                     kds2.Length, kds2.StdDev3, kds2.MaType),
-                "Dev4" => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
+                IndicatorOutput.Dev4 => ComputeKaseDevStopV2Fast(data, context, kds2.FastLength, kds2.SlowLength,
                     kds2.Length, kds2.StdDev4, kds2.MaType),
                 _ => null
             },
-            KaseSerialDependencyIndexSpecOptions serial => ComputeKaseSerialDependencyFast(data, context, serial.Length, spec.OutputKey),
+            KaseSerialDependencyIndexSpecOptions serial => ComputeKaseSerialDependencyFast(data, context, serial.Length, spec.Output),
             KwanIndicatorSpecOptions kwi => ComputeKwanIndicatorFast(data, context, kwi.Length, kwi.SmoothLength, kwi.MaType),
-            LBRPaintBarsSpecOptions lbr => ComputeLBRPaintBarsFast(data, context, lbr.Length, lbr.AtrMult, lbr.MaType, lbr.LbLength, spec.OutputKey),
+            LBRPaintBarsSpecOptions lbr => ComputeLBRPaintBarsFast(data, context, lbr.Length, lbr.AtrMult, lbr.MaType, lbr.LbLength, spec.Output),
 
             // Batch 21 - MACD-like and Directional Indicators
             MacZIndicatorSpecOptions macz => ComputeMacZIndicatorFast(data, context, macz.FastLength, macz.SlowLength,
-                macz.Length, macz.Mult, macz.MaType, macz.SignalLength, spec.OutputKey),
-            MacZVwapIndicatorSpecOptions maczvwap => spec.OutputKey switch
+                macz.Length, macz.Mult, macz.MaType, macz.SignalLength, spec.Output),
+            MacZVwapIndicatorSpecOptions maczvwap => spec.Output switch
             {
-                null or "Macz" => ComputeMacZVwapIndicatorFast(data, context, maczvwap.FastLength, maczvwap.SlowLength, maczvwap.SignalLength, maczvwap.Length1,
+                null or IndicatorOutput.Macz => ComputeMacZVwapIndicatorFast(data, context, maczvwap.FastLength, maczvwap.SlowLength, maczvwap.SignalLength, maczvwap.Length1,
                     maczvwap.Length2, maczvwap.Gamma, maczvwap.MaType),
-                "Signal" => ComputeMacZVwapIndicatorFast(data, context, maczvwap.FastLength, maczvwap.SlowLength, maczvwap.SignalLength, maczvwap.Length1,
+                IndicatorOutput.Signal => ComputeMacZVwapIndicatorFast(data, context, maczvwap.FastLength, maczvwap.SlowLength, maczvwap.SignalLength, maczvwap.Length1,
                     maczvwap.Length2, maczvwap.Gamma, maczvwap.MaType,
                     MacdSeries.Signal),
-                "Histogram" => ComputeMacZVwapIndicatorFast(data, context, maczvwap.FastLength, maczvwap.SlowLength, maczvwap.SignalLength, maczvwap.Length1,
+                IndicatorOutput.Histogram => ComputeMacZVwapIndicatorFast(data, context, maczvwap.FastLength, maczvwap.SlowLength, maczvwap.SignalLength, maczvwap.Length1,
                     maczvwap.Length2, maczvwap.Gamma, maczvwap.MaType,
                     MacdSeries.Histogram),
                 _ => null
             },
-            MassThrustIndicatorSpecOptions mti => spec.OutputKey == "Signal"
+            MassThrustIndicatorSpecOptions mti => spec.Output == IndicatorOutput.Signal
                 ? ComputeMassThrustSignalFast(data, context, mti.Length, mti.MaType, false)
                 : ComputeMassThrustIndicatorFast(data, context, mti.Length),
             ModifiedGannHiloActivatorSpecOptions mgha => ComputeModifiedGannHiloActivatorFast(data, context, mgha.Length,
                 maType: mgha.MaType),
-            ModifiedPriceVolumeTrendSpecOptions mpvt => ComputeModifiedPriceVolumeTrendFast(data, context, mpvt.Length, mpvt.MaType, spec.OutputKey),
-            MultiVoteOnBalanceVolumeSpecOptions mvo => spec.OutputKey == "Signal"
+            ModifiedPriceVolumeTrendSpecOptions mpvt => ComputeModifiedPriceVolumeTrendFast(data, context, mpvt.Length, mpvt.MaType, spec.Output),
+            MultiVoteOnBalanceVolumeSpecOptions mvo => spec.Output == IndicatorOutput.Signal
                 ? SmoothPublished(data, context, ComputeMultiVoteOnBalanceVolumeFast(data, context), mvo.Length, mvo.MaType)
                 : ComputeMultiVoteOnBalanceVolumeFast(data, context),
             NaturalDirectionalComboSpecOptions ndc => ComputeNaturalDirectionalComboFast(data, context, ndc.Length, ndc.SmoothLength, ndc.MaType),
@@ -2127,230 +2127,230 @@ internal static partial class IndicatorCompute
             NaturalMarketRiverSpecOptions nmr => ComputeNaturalMarketRiverFast(data, context, nmr.Length, nmr.MaType),
             NaturalMarketComboSpecOptions nmc => ComputeNaturalMarketComboFast(data, context, nmc.Length, nmc.MaType),
             NaturalStochasticIndicatorSpecOptions nsi => ComputeNaturalStochasticIndicatorFast(data, context, nsi.Length, nsi.SmoothLength, nsi.MaType),
-            NegativeVolumeDisparityIndicatorSpecOptions nvdi => spec.OutputKey switch
+            NegativeVolumeDisparityIndicatorSpecOptions nvdi => spec.Output switch
             {
-                null or "Nvdi" => ComputeNegativeVolumeDisparityFast(data, context, nvdi.Length, nvdi.MaType, nvdi.Top, nvdi.Bottom),
-                "Signal" => ComputeNegativeVolumeDisparitySignalFast(data, context, nvdi.Length, nvdi.SignalLength, nvdi.MaType, nvdi.Top, nvdi.Bottom),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Nvdi => ComputeNegativeVolumeDisparityFast(data, context, nvdi.Length, nvdi.MaType, nvdi.Top, nvdi.Bottom),
+                IndicatorOutput.Signal => ComputeNegativeVolumeDisparitySignalFast(data, context, nvdi.Length, nvdi.SignalLength, nvdi.MaType, nvdi.Top, nvdi.Bottom),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
-            OceanIndicatorSpecOptions oi => spec.OutputKey == "Signal"
+            OceanIndicatorSpecOptions oi => spec.Output == IndicatorOutput.Signal
                 ? SmoothPublished(data, context, ComputeOceanIndicatorFast(data, context, oi.Length), oi.Length, oi.MaType)
                 : ComputeOceanIndicatorFast(data, context, oi.Length),
             OCHistogramSpecOptions och => ComputeOCHistogramFast(data, context, och.Length, och.MaType),
-            OnBalanceVolumeModifiedSpecOptions obvmod => ComputeOnBalanceVolumeModifiedFast(data, context, obvmod.Length1, obvmod.Length2, obvmod.MaType, spec.OutputKey),
+            OnBalanceVolumeModifiedSpecOptions obvmod => ComputeOnBalanceVolumeModifiedFast(data, context, obvmod.Length1, obvmod.Length2, obvmod.MaType, spec.Output),
 
             // Batch 23 - Volume and Statistical Indicators
-            OnBalanceVolumeReflexSpecOptions obvr => spec.OutputKey == "Signal"
+            OnBalanceVolumeReflexSpecOptions obvr => spec.Output == IndicatorOutput.Signal
                 ? ComputeOnBalanceVolumeReflexSignalFast(data, context, obvr.Length, obvr.SignalLength, obvr.MaType)
                 : ComputeOnBalanceVolumeReflexFast(data, context, obvr.Length),
-            PivotPointAverageSpecOptions ppa => spec.OutputKey switch
+            PivotPointAverageSpecOptions ppa => spec.Output switch
             {
-                null or "Pivot1" => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
+                null or IndicatorOutput.Pivot1 => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
                     ppa.InputLength, PivotPointAverageSeries.Pivot1),
-                "Signal1" => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
+                IndicatorOutput.Signal1 => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
                     ppa.InputLength, PivotPointAverageSeries.Average1),
-                "Pivot2" => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
+                IndicatorOutput.Pivot2 => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
                     ppa.InputLength, PivotPointAverageSeries.Pivot2),
-                "Signal2" => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
+                IndicatorOutput.Signal2 => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
                     ppa.InputLength, PivotPointAverageSeries.Average2),
-                "Pivot3" => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
+                IndicatorOutput.Pivot3 => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
                     ppa.InputLength, PivotPointAverageSeries.Pivot3),
-                "Signal3" => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
+                IndicatorOutput.Signal3 => ComputePivotPointAverageFast(data, context, ppa.Length, ppa.MaType,
                     ppa.InputLength, PivotPointAverageSeries.Average3),
                 _ => null
             },
-            PriceVolumeRankSpecOptions pvr => spec.OutputKey switch
+            PriceVolumeRankSpecOptions pvr => spec.Output switch
             {
-                "FastSignal" => SmoothPublished(data, context, ComputePriceVolumeRankFast(data, context), pvr.FastLength, pvr.MaType),
-                "SlowSignal" => SmoothPublished(data, context, ComputePriceVolumeRankFast(data, context), pvr.SlowLength, pvr.MaType),
+                IndicatorOutput.FastSignal => SmoothPublished(data, context, ComputePriceVolumeRankFast(data, context), pvr.FastLength, pvr.MaType),
+                IndicatorOutput.SlowSignal => SmoothPublished(data, context, ComputePriceVolumeRankFast(data, context), pvr.SlowLength, pvr.MaType),
                 _ => ComputePriceVolumeRankFast(data, context)
             },
-            PringSpecialKSpecOptions psk => spec.OutputKey switch
+            PringSpecialKSpecOptions psk => spec.Output switch
             {
-                null or "PringSpecialK" => ComputePringSpecialKFast(data, context, psk.Length1, psk.Length2,
+                null or IndicatorOutput.PringSpecialK => ComputePringSpecialKFast(data, context, psk.Length1, psk.Length2,
                     psk.Length3, psk.Length4, psk.Length5, psk.Length6, psk.Length7, psk.Length8, psk.Length9,
                     psk.Length10, psk.Length11, psk.Length12, psk.Length13, psk.Length14, psk.SmoothLength,
                     psk.MaType),
-                "Signal" => ComputePringSpecialKFast(data, context, psk.Length1, psk.Length2, psk.Length3,
+                IndicatorOutput.Signal => ComputePringSpecialKFast(data, context, psk.Length1, psk.Length2, psk.Length3,
                     psk.Length4, psk.Length5, psk.Length6, psk.Length7, psk.Length8, psk.Length9, psk.Length10,
                     psk.Length11, psk.Length12, psk.Length13, psk.Length14, psk.SmoothLength, psk.MaType,
                     MacdSeries.Signal),
                 _ => null
             },
-            ProjectionBandwidthSpecOptions pb => ComputeProjectionFamilyFast(data,context,IndicatorName.ProjectionBandwidth,pb.Length,pb.MaType,pb.Length,spec.OutputKey),
+            ProjectionBandwidthSpecOptions pb => ComputeProjectionFamilyFast(data,context,IndicatorName.ProjectionBandwidth,pb.Length,pb.MaType,pb.Length,spec.Output),
             QuasiWhiteNoiseSpecOptions qwn => ComputeQuasiWhiteNoiseFast(data, context, qwn.Length, qwn.NoiseLength, qwn.Divisor,
-                qwn.MaType, spec.OutputKey switch
+                qwn.MaType, spec.Output switch
                 {
-                    "WhiteNoiseMa" => QuasiWhiteNoiseSeries.WhiteNoiseMa,
-                    "WhiteNoiseStdDev" => QuasiWhiteNoiseSeries.WhiteNoiseStdDev,
-                    "WhiteNoiseVariance" => QuasiWhiteNoiseSeries.WhiteNoiseVariance,
+                    IndicatorOutput.WhiteNoiseMa => QuasiWhiteNoiseSeries.WhiteNoiseMa,
+                    IndicatorOutput.WhiteNoiseStdDev => QuasiWhiteNoiseSeries.WhiteNoiseStdDev,
+                    IndicatorOutput.WhiteNoiseVariance => QuasiWhiteNoiseSeries.WhiteNoiseVariance,
                     _ => QuasiWhiteNoiseSeries.WhiteNoise
                 }),
-            RapidRelativeStrengthIndexSpecOptions rrsi => spec.OutputKey == "Signal"
+            RapidRelativeStrengthIndexSpecOptions rrsi => spec.Output == IndicatorOutput.Signal
                 ? SmoothStrength(data, context, ComputeRapidRsiFast(data, context, rrsi.Length), rrsi.Length, rrsi.MaType)
                 : ComputeRapidRsiFast(data, context, rrsi.Length),
-            ReallySimpleIndicatorSpecOptions rsi2 => ComputeReallySimpleIndicatorFast(data, context, rsi2.Length, rsi2.MaType, rsi2.SmoothLength, spec.OutputKey ?? "Rsi"),
+            ReallySimpleIndicatorSpecOptions rsi2 => ComputeReallySimpleIndicatorFast(data, context, rsi2.Length, rsi2.MaType, rsi2.SmoothLength, spec.Output ?? IndicatorOutput.Rsi),
 
             // Batch 24 - Complex Oscillators and Ehlers Indicators
             AdaptiveErgodicCandlestickOscillatorSpecOptions aeco => ComputeAdaptiveErgodicCandlestickOscillatorFast(data, context,
-                aeco.SmoothLength, aeco.StochLength, aeco.SignalLength, aeco.MaType, spec.OutputKey == "Signal"),
+                aeco.SmoothLength, aeco.StochLength, aeco.SignalLength, aeco.MaType, spec.Output == IndicatorOutput.Signal),
             ConfluenceIndicatorSpecOptions ci2 => ComputeConfluenceIndicatorFast(data, context, ci2.Length, ci2.MaType),
-            ConstanceBrownCompositeIndexSpecOptions cbci => ComputeConstanceBrownCompositeIndexFast(data, context, cbci.Length1, cbci.Length2, cbci.SmoothLength, cbci.MaType, cbci.FastLength, cbci.SlowLength, spec.OutputKey),
-            EhlersAMDetectorSpecOptions eamd => ComputeEhlersAMDetectorFast(data, context, eamd.Length1, eamd.Length2, eamd.MaType, spec.OutputKey == "Signal"),
+            ConstanceBrownCompositeIndexSpecOptions cbci => ComputeConstanceBrownCompositeIndexFast(data, context, cbci.Length1, cbci.Length2, cbci.SmoothLength, cbci.MaType, cbci.FastLength, cbci.SlowLength, spec.Output),
+            EhlersAMDetectorSpecOptions eamd => ComputeEhlersAMDetectorFast(data, context, eamd.Length1, eamd.Length2, eamd.MaType, spec.Output == IndicatorOutput.Signal),
             EhlersAnticipateIndicatorSpecOptions eai => ComputeEhlersAnticipateIndicatorFast(data, context, eai.Length, eai.MaType, eai.Bw),
             EhlersAutoCorrelationReversalsSpecOptions eacr => ComputeEhlersAutoCorrelationReversalsFast(data, context, eacr.Length1, eacr.Length2, eacr.Length3, eacr.MaType),
-            EhlersEmpiricalModeDecompositionSpecOptions eemd => ComputeEhlersEmpiricalModeDecompositionFast(data, context, eemd.Length1, eemd.Length2, eemd.Delta, eemd.Fraction, eemd.MaType, spec.OutputKey),
+            EhlersEmpiricalModeDecompositionSpecOptions eemd => ComputeEhlersEmpiricalModeDecompositionFast(data, context, eemd.Length1, eemd.Length2, eemd.Delta, eemd.Fraction, eemd.MaType, spec.Output),
             EhlersFMDemodulatorIndicatorSpecOptions efmd => ComputeEhlersFMDemodulatorFast(data, context, efmd.FastLength, efmd.SlowLength, efmd.MaType),
 
             // Batch 25 - More Ehlers Indicators
             // MaType smooths the phase into the Signal line only; the bound series is the raw phase.
-            ZeroLagSmoothedCycleSpecOptions zeroCycle => ComputeZeroLagSmoothedCycleFast(data, context, zeroCycle.Length, spec.OutputKey),
-            EhlersAdaptiveBandPassFilterSpecOptions band => ComputeEhlersAdaptiveBandPassFilterFast(data, context, band.Length1, band.Length2, band.Length3, band.Bw, spec.OutputKey),
+            ZeroLagSmoothedCycleSpecOptions zeroCycle => ComputeZeroLagSmoothedCycleFast(data, context, zeroCycle.Length, spec.Output),
+            EhlersAdaptiveBandPassFilterSpecOptions band => ComputeEhlersAdaptiveBandPassFilterFast(data, context, band.Length1, band.Length2, band.Length3, band.Bw, spec.Output),
             EhlersAutoCorrelationPeriodogramSpecOptions eacp => ComputeEhlersAutoCorrelationPeriodogramFast(data, context, eacp.Length1, eacp.Length2, eacp.Length3),
             EhlersAutoCorrelationIndicatorSpecOptions eaci => ComputeEhlersAutoCorrelationIndicatorFast(data, context, eaci.Length1, eaci.Length2),
             EhlersZeroCrossingsDominantCycleSpecOptions ezcdc => ComputeEhlersZeroCrossingsDominantCycleFast(data, context, ezcdc.Length, ezcdc.Bw),
-            EhlersPhaseCalculationSpecOptions epc => spec.OutputKey switch
+            EhlersPhaseCalculationSpecOptions epc => spec.Output switch
             {
-                null or "Phase" => ComputeEhlersPhaseCalculationFast(data, context, epc.Length),
-                "Signal" => ComputeEhlersPhaseCalculationFast(data, context, epc.Length, epc.MaType, true),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Phase => ComputeEhlersPhaseCalculationFast(data, context, epc.Length),
+                IndicatorOutput.Signal => ComputeEhlersPhaseCalculationFast(data, context, epc.Length, epc.MaType, true),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
-            EhlersRestoringPullIndicatorSpecOptions erpi => spec.OutputKey switch
+            EhlersRestoringPullIndicatorSpecOptions erpi => spec.Output switch
             {
-                "Signal" => ComputeEhlersRestoringPullIndicatorFast(data, context, erpi.MinLength, erpi.MaxLength,
+                IndicatorOutput.Signal => ComputeEhlersRestoringPullIndicatorFast(data, context, erpi.MinLength, erpi.MaxLength,
                     erpi.Length1, erpi.Length2, erpi.MaType, signal: true),
                 _ => ComputeEhlersRestoringPullIndicatorFast(data, context, erpi.MinLength, erpi.MaxLength,
                     erpi.Length1, erpi.Length2, erpi.MaType)
             },
             EhlersRocketRelativeStrengthIndexSpecOptions errsi => ComputeEhlersRocketRsiFast(data, context, errsi.Length1,
                 errsi.Length2, errsi.Mult, errsi.MaType),
-            EhlersSimpleWindowIndicatorSpecOptions eswi => ComputeEhlersSimpleWindowIndicatorFast(data, context, eswi.Length, eswi.MaType, spec.OutputKey),
-            EhlersSmoothedAdaptiveMomentumSpecOptions esam => spec.OutputKey switch
+            EhlersSimpleWindowIndicatorSpecOptions eswi => ComputeEhlersSimpleWindowIndicatorFast(data, context, eswi.Length, eswi.MaType, spec.Output),
+            EhlersSmoothedAdaptiveMomentumSpecOptions esam => spec.Output switch
             {
-                null or "Esam" => ComputeEhlersSmoothedAdaptiveMomentumFast(data, context, esam.Length1,
+                null or IndicatorOutput.Esam => ComputeEhlersSmoothedAdaptiveMomentumFast(data, context, esam.Length1,
                     esam.Length2, esam.MaType),
-                "Signal" => ComputeEhlersSmoothedAdaptiveMomentumFast(data, context, esam.Length1, esam.Length2,
+                IndicatorOutput.Signal => ComputeEhlersSmoothedAdaptiveMomentumFast(data, context, esam.Length1, esam.Length2,
                     esam.MaType, MacdSeries.Signal),
                 _ => null
             },
             EhlersSnakeUniversalTradingFilterSpecOptions esutf => ComputeEhlersSnakeUniversalTradingFilterFast(data, context,
-                esutf.Length1, esutf.Length2, esutf.Bw, esutf.MaType, spec.OutputKey switch
+                esutf.Length1, esutf.Length2, esutf.Bw, esutf.MaType, spec.Output switch
                 {
-                    "UpperBand" => SnakeFilterSeries.UpperBand,
-                    "LowerBand" => SnakeFilterSeries.LowerBand,
+                    IndicatorOutput.UpperBand => SnakeFilterSeries.UpperBand,
+                    IndicatorOutput.LowerBand => SnakeFilterSeries.LowerBand,
                     _ => SnakeFilterSeries.Erf
                 }),
-            EhlersTrendExtractionSpecOptions ete => ComputeEhlersTrendExtractionFast(data, context, ete.Length, ete.Delta, ete.MaType, spec.OutputKey == "Bp"),
-            EhlersTripleDelayLineDetrenderSpecOptions etdld => spec.OutputKey switch
+            EhlersTrendExtractionSpecOptions ete => ComputeEhlersTrendExtractionFast(data, context, ete.Length, ete.Delta, ete.MaType, spec.Output == IndicatorOutput.Bp),
+            EhlersTripleDelayLineDetrenderSpecOptions etdld => spec.Output switch
             {
-                null or "Etdld" => ComputeEhlersTripleDelayLineDetrenderFast(data, context, etdld.Length, etdld.MaType),
-                "Signal" => ComputeEhlersTripleDelaySignalFast(data, context, etdld.Length, etdld.MaType),
-                _ => throw new ArgumentOutOfRangeException(nameof(spec.OutputKey))
+                null or IndicatorOutput.Etdld => ComputeEhlersTripleDelayLineDetrenderFast(data, context, etdld.Length, etdld.MaType),
+                IndicatorOutput.Signal => ComputeEhlersTripleDelaySignalFast(data, context, etdld.Length, etdld.MaType),
+                _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
 
             // Batch 26 - Ehlers V2 and Universal Trading Filter
-            EhlersUniversalTradingFilterSpecOptions eutf => ComputeEhlersUniversalTradingFilterFast(data, context, eutf.Length1, eutf.Length2, eutf.Mult, eutf.MaType, spec.OutputKey),
-            EhlersAdaptiveCommodityChannelIndexV2SpecOptions eacciv2 => ComputeEhlersAdaptiveCommodityChannelIndexV2Fast(data, context, eacciv2.Length1, eacciv2.Length2, eacciv2.Length3, eacciv2.MaType, spec.OutputKey),
-            EhlersAdaptiveRelativeStrengthIndexV2SpecOptions earsiv2 => ComputeEhlersAdaptiveRelativeStrengthIndexV2Fast(data, context, earsiv2.Length1, earsiv2.Length2, earsiv2.Length3, earsiv2.MaType, spec.OutputKey),
-            ProjectedSupportAndResistanceSpecOptions projected => ComputeProjectedLevelsFast(data, context, projected.Length, spec.OutputKey),
-            TironeLevelsSpecOptions tirone => ComputeTironeFast(data, context, tirone.Length, spec.OutputKey),
-            StandardPivotPointsSpecOptions => ComputeDailyPivotFast(data, context, true, spec.OutputKey),
-            DynamicPivotPointsSpecOptions => ComputeDailyPivotFast(data, context, false, spec.OutputKey),
-            EhlersAdaptiveStochasticInverseFisherTransformSpecOptions inverse => ComputeAdaptiveStochasticInverseFisherFast(data, context, inverse, spec.OutputKey),
+            EhlersUniversalTradingFilterSpecOptions eutf => ComputeEhlersUniversalTradingFilterFast(data, context, eutf.Length1, eutf.Length2, eutf.Mult, eutf.MaType, spec.Output),
+            EhlersAdaptiveCommodityChannelIndexV2SpecOptions eacciv2 => ComputeEhlersAdaptiveCommodityChannelIndexV2Fast(data, context, eacciv2.Length1, eacciv2.Length2, eacciv2.Length3, eacciv2.MaType, spec.Output),
+            EhlersAdaptiveRelativeStrengthIndexV2SpecOptions earsiv2 => ComputeEhlersAdaptiveRelativeStrengthIndexV2Fast(data, context, earsiv2.Length1, earsiv2.Length2, earsiv2.Length3, earsiv2.MaType, spec.Output),
+            ProjectedSupportAndResistanceSpecOptions projected => ComputeProjectedLevelsFast(data, context, projected.Length, spec.Output),
+            TironeLevelsSpecOptions tirone => ComputeTironeFast(data, context, tirone.Length, spec.Output),
+            StandardPivotPointsSpecOptions => ComputeDailyPivotFast(data, context, true, spec.Output),
+            DynamicPivotPointsSpecOptions => ComputeDailyPivotFast(data, context, false, spec.Output),
+            EhlersAdaptiveStochasticInverseFisherTransformSpecOptions inverse => ComputeAdaptiveStochasticInverseFisherFast(data, context, inverse, spec.Output),
             EhlersAdaptiveRsiFisherTransformV2SpecOptions earftv2 => ComputeEhlersAdaptiveRsiFisherTransformV2Fast(data, context, earftv2.Length1, earftv2.Length2, earftv2.Length3, earftv2.MaType),
-            EhlersAdaptiveStochasticIndicatorV2SpecOptions easiv2 => ComputeEhlersAdaptiveStochasticIndicatorV2Fast(data, context, easiv2.Length1, easiv2.Length2, easiv2.Length3, easiv2.MaType, spec.OutputKey),
-            EhlersMesaPredictIndicatorV2SpecOptions empiv2 => spec.OutputKey switch
+            EhlersAdaptiveStochasticIndicatorV2SpecOptions easiv2 => ComputeEhlersAdaptiveStochasticIndicatorV2Fast(data, context, easiv2.Length1, easiv2.Length2, easiv2.Length3, easiv2.MaType, spec.Output),
+            EhlersMesaPredictIndicatorV2SpecOptions empiv2 => spec.Output switch
             {
                 // BuilderArmBinding falls back to CustomValuesList, not the first published key, when the
                 // target names no output key - and this indicator's custom values are the prediction.
-                null or "Predict" => ComputeEhlersMesaPredictIndicatorV2Fast(data, context, empiv2.Length1, empiv2.Length2,
+                null or IndicatorOutput.Predict => ComputeEhlersMesaPredictIndicatorV2Fast(data, context, empiv2.Length1, empiv2.Length2,
                     empiv2.Length3, empiv2.Length4, empiv2.MaType, MesaPredictSeries.Predict),
-                "Ssf" => ComputeEhlersMesaPredictIndicatorV2Fast(data, context, empiv2.Length1, empiv2.Length2,
+                IndicatorOutput.Ssf => ComputeEhlersMesaPredictIndicatorV2Fast(data, context, empiv2.Length1, empiv2.Length2,
                     empiv2.Length3, empiv2.Length4, empiv2.MaType),
-                "Extrap" => ComputeEhlersMesaPredictIndicatorV2Fast(data, context, empiv2.Length1, empiv2.Length2,
+                IndicatorOutput.Extrap => ComputeEhlersMesaPredictIndicatorV2Fast(data, context, empiv2.Length1, empiv2.Length2,
                     empiv2.Length3, empiv2.Length4, empiv2.MaType, MesaPredictSeries.Extrapolate),
                 _ => null
             },
             EhlersSignalToNoiseRatioV1SpecOptions esnrv1 => ComputeEhlersSignalToNoiseRatioV1Fast(data, context, esnrv1.Length, esnrv1.MaType),
-            EhlersSignalToNoiseRatioV2SpecOptions esnrv2 => ComputeMamaNoiseFast(data, context, esnrv2.Length, 1, spec.OutputKey),
+            EhlersSignalToNoiseRatioV2SpecOptions esnrv2 => ComputeMamaNoiseFast(data, context, esnrv2.Length, 1, spec.Output),
 
             // Batch 27 - Trend and Volatility Indicators
-            TrendExhaustionIndicatorSpecOptions tei => spec.OutputKey == "Signal"
+            TrendExhaustionIndicatorSpecOptions tei => spec.Output == IndicatorOutput.Signal
                 ? SmoothPublished(data, context, ComputeTrendExhaustionIndicatorFast(data, context, tei.Length), tei.Length, tei.MaType)
                 : ComputeTrendExhaustionIndicatorFast(data, context, tei.Length),
             TrendImpulseFilterSpecOptions tif => ComputeTrendImpulseFilterFast(data, context, tif.Length1, tif.Length2, tif.MaType),
             TrendDirectionForceIndexSpecOptions tdfi => ComputeTrendDirectionForceIndexFast(data, context, tdfi.Length1, tdfi.Length2, tdfi.MaType),
-            TrendAnalysisIndexSpecOptions tai => ComputeTrendAnalysisIndexFast(data, context, tai.Length1, tai.Length2, tai.MaType, spec.OutputKey),
-            TrendAnalysisIndicatorSpecOptions tai2 => ComputeTrendAnalysisIndicatorFast(data, context, tai2.Length1, tai2.Length2, tai2.MaType, spec.OutputKey),
-            TrenderSpecOptions tr => spec.OutputKey switch
+            TrendAnalysisIndexSpecOptions tai => ComputeTrendAnalysisIndexFast(data, context, tai.Length1, tai.Length2, tai.MaType, spec.Output),
+            TrendAnalysisIndicatorSpecOptions tai2 => ComputeTrendAnalysisIndicatorFast(data, context, tai2.Length1, tai2.Length2, tai2.MaType, spec.Output),
+            TrenderSpecOptions tr => spec.Output switch
             {
-                null or "Trender" => ComputeTrenderFast(data, context, tr.Length, tr.AtrMult, tr.MaType),
-                "TrendUp" => ComputeTrenderFast(data, context, tr.Length, tr.AtrMult, tr.MaType, TrenderSeries.TrendUp),
-                "TrendDn" => ComputeTrenderFast(data, context, tr.Length, tr.AtrMult, tr.MaType, TrenderSeries.TrendDown),
+                null or IndicatorOutput.Trender => ComputeTrenderFast(data, context, tr.Length, tr.AtrMult, tr.MaType),
+                IndicatorOutput.TrendUp => ComputeTrenderFast(data, context, tr.Length, tr.AtrMult, tr.MaType, TrenderSeries.TrendUp),
+                IndicatorOutput.TrendDn => ComputeTrenderFast(data, context, tr.Length, tr.AtrMult, tr.MaType, TrenderSeries.TrendDown),
                 _ => null
             },
-            TurboStochasticsFastSpecOptions tsf => ComputeTurboStochasticsFastFast(data, context, tsf.Length1, tsf.Length2, tsf.TurboLength, tsf.MaType, spec.OutputKey),
+            TurboStochasticsFastSpecOptions tsf => ComputeTurboStochasticsFastFast(data, context, tsf.Length1, tsf.Length2, tsf.TurboLength, tsf.MaType, spec.Output),
 
             // Batch 28 - Volume and Volatility Indicators
-            TurboStochasticsSlowSpecOptions tss => ComputeTurboStochasticsSlowFast(data, context, tss.Length1, tss.Length2, tss.TurboLength, tss.MaType, spec.OutputKey),
-            VolumeFlowIndicatorSpecOptions vfi => spec.OutputKey switch
+            TurboStochasticsSlowSpecOptions tss => ComputeTurboStochasticsSlowFast(data, context, tss.Length1, tss.Length2, tss.TurboLength, tss.MaType, spec.Output),
+            VolumeFlowIndicatorSpecOptions vfi => spec.Output switch
             {
-                null or "Vfi" => ComputeVolumeFlowIndicatorFast(data, context, vfi.Length1, vfi.Length2,
+                null or IndicatorOutput.Vfi => ComputeVolumeFlowIndicatorFast(data, context, vfi.Length1, vfi.Length2,
                     vfi.SignalLength, vfi.SmoothLength, vfi.Coef, vfi.Vcoef, vfi.MaType),
-                "Signal" => ComputeVolumeFlowIndicatorFast(data, context, vfi.Length1, vfi.Length2,
+                IndicatorOutput.Signal => ComputeVolumeFlowIndicatorFast(data, context, vfi.Length1, vfi.Length2,
                     vfi.SignalLength, vfi.SmoothLength, vfi.Coef, vfi.Vcoef, vfi.MaType, MacdSeries.Signal),
-                "Histogram" => ComputeVolumeFlowIndicatorFast(data, context, vfi.Length1, vfi.Length2,
+                IndicatorOutput.Histogram => ComputeVolumeFlowIndicatorFast(data, context, vfi.Length1, vfi.Length2,
                     vfi.SignalLength, vfi.SmoothLength, vfi.Coef, vfi.Vcoef, vfi.MaType, MacdSeries.Histogram),
                 _ => null
             },
-            VolatilityQualityIndexSpecOptions vqi => ComputeVolatilityQualityIndexFast(data, context, vqi.FastLength, vqi.SlowLength, vqi.MaType, spec.OutputKey),
-            VolatilityBasedMomentumSpecOptions vbm => ComputeVolatilityBasedMomentumFast(data, context, vbm.Length1, vbm.Length2, vbm.MaType, spec.OutputKey),
+            VolatilityQualityIndexSpecOptions vqi => ComputeVolatilityQualityIndexFast(data, context, vqi.FastLength, vqi.SlowLength, vqi.MaType, spec.Output),
+            VolatilityBasedMomentumSpecOptions vbm => ComputeVolatilityBasedMomentumFast(data, context, vbm.Length1, vbm.Length2, vbm.MaType, spec.Output),
             VolatilitySwitchIndicatorSpecOptions vsi => ComputeVolatilitySwitchIndicatorFast(data, context, vsi.Length, vsi.MaType),
             ZDistanceFromVwapSpecOptions distance => ComputeZDistanceFromVwapFast(data, context, distance.Length, distance.MaType),
-            WaddahAttarExplosionSpecOptions wae => ComputeWaddahAttarExplosionFast(data, context, wae.FastLength, wae.SlowLength, wae.Sensitivity, spec.OutputKey),
-            VortexBandsSpecOptions vb => ComputeVortexBandsFast(data, context, vb.Length, vb.MaType, spec.OutputKey),
+            WaddahAttarExplosionSpecOptions wae => ComputeWaddahAttarExplosionFast(data, context, wae.FastLength, wae.SlowLength, wae.Sensitivity, spec.Output),
+            VortexBandsSpecOptions vb => ComputeVortexBandsFast(data, context, vb.Length, vb.MaType, spec.Output),
             VostroIndicatorSpecOptions vi => ComputeVostroIndicatorFast(data, context, vi.Length1, vi.Length2, vi.Level, vi.MaType),
 
             // Batch 29 - Ergodic and Momentum Indicators
-            ErgodicCommoditySelectionIndexSpecOptions ecsi => ComputeErgodicCommoditySelectionIndexFast(data, context, ecsi.Length, ecsi.SmoothLength, ecsi.PointValue, ecsi.MaType, spec.OutputKey == "Signal"),
-            ErgodicMovingAverageConvergenceDivergenceSpecOptions emacd => spec.OutputKey switch
+            ErgodicCommoditySelectionIndexSpecOptions ecsi => ComputeErgodicCommoditySelectionIndexFast(data, context, ecsi.Length, ecsi.SmoothLength, ecsi.PointValue, ecsi.MaType, spec.Output == IndicatorOutput.Signal),
+            ErgodicMovingAverageConvergenceDivergenceSpecOptions emacd => spec.Output switch
             {
-                null or "Macd" => ComputeErgodicMacdFast(data, context, emacd.Length1, emacd.Length2, emacd.Length3, emacd.MaType),
-                "Signal" => ComputeErgodicMacdFast(data, context, emacd.Length1, emacd.Length2, emacd.Length3, emacd.MaType,
+                null or IndicatorOutput.Macd => ComputeErgodicMacdFast(data, context, emacd.Length1, emacd.Length2, emacd.Length3, emacd.MaType),
+                IndicatorOutput.Signal => ComputeErgodicMacdFast(data, context, emacd.Length1, emacd.Length2, emacd.Length3, emacd.MaType,
                     ErgodicMacdSeries.Signal),
-                "Histogram" => ComputeErgodicMacdFast(data, context, emacd.Length1, emacd.Length2, emacd.Length3, emacd.MaType,
+                IndicatorOutput.Histogram => ComputeErgodicMacdFast(data, context, emacd.Length1, emacd.Length2, emacd.Length3, emacd.MaType,
                     ErgodicMacdSeries.Histogram),
                 _ => null
             },
-            ErgodicTrueStrengthIndexV1SpecOptions etsiv1 => spec.OutputKey == "Signal"
+            ErgodicTrueStrengthIndexV1SpecOptions etsiv1 => spec.Output == IndicatorOutput.Signal
                 ? SmoothStrength(data, context, ComputeErgodicTsiV1Fast(data, context, etsiv1.Length1,
                     etsiv1.Length2, etsiv1.Length3, etsiv1.MaType), etsiv1.SignalLength, etsiv1.MaType)
                 : ComputeErgodicTsiV1Fast(data, context, etsiv1.Length1, etsiv1.Length2, etsiv1.Length3, etsiv1.MaType),
-            ErgodicTrueStrengthIndexV2SpecOptions etsiv2 => spec.OutputKey switch
+            ErgodicTrueStrengthIndexV2SpecOptions etsiv2 => spec.Output switch
             {
-                null or "Etsi2" => ComputeErgodicTsiV2Fast(data, context, etsiv2.Length4,
+                null or IndicatorOutput.Etsi2 => ComputeErgodicTsiV2Fast(data, context, etsiv2.Length4,
                     etsiv2.Length5, etsiv2.Length6, etsiv2.MaType),
-                "Etsi1" => ComputeErgodicTsiV2Fast(data, context, etsiv2.Length1,
+                IndicatorOutput.Etsi1 => ComputeErgodicTsiV2Fast(data, context, etsiv2.Length1,
                     etsiv2.Length2, etsiv2.Length3, etsiv2.MaType),
-                "Signal" => ComputeErgodicTsiV2SignalFast(data, context, etsiv2.Length4, etsiv2.Length5,
+                IndicatorOutput.Signal => ComputeErgodicTsiV2SignalFast(data, context, etsiv2.Length4, etsiv2.Length5,
                     etsiv2.Length6, etsiv2.SignalLength, etsiv2.MaType),
                 _ => null
             },
-            SMIErgodicIndicatorSpecOptions smie => spec.OutputKey == "Signal"
+            SMIErgodicIndicatorSpecOptions smie => spec.Output == IndicatorOutput.Signal
                 ? SmoothStrength(data, context, ComputeSMIErgodicIndicatorFast(data, context, smie.FastLength,
                     smie.SlowLength, smie.MaType), smie.SignalLength, smie.MaType)
                 : ComputeSMIErgodicIndicatorFast(data, context, smie.FastLength, smie.SlowLength, smie.MaType),
             InsyncIndexSpecOptions ii => ComputeInsyncIndexFast(data, context, ii.FastLength, ii.SlowLength,
                 ii.MfiLength, ii.BbLength, ii.CciLength, ii.DpoLength, ii.RocLength, ii.RsiLength, ii.StochLength,
                 ii.StochKLength, ii.StochDLength, ii.SmaLength, ii.StdDevMult, ii.Divisor),
-            StandardDeviationVolatilitySpecOptions residualVol => ComputeResidualVolatilityFast(data, context, residualVol.Length, residualVol.MaType, spec.OutputKey),
+            StandardDeviationVolatilitySpecOptions residualVol => ComputeResidualVolatilityFast(data, context, residualVol.Length, residualVol.MaType, spec.Output),
             SqueezeMomentumIndicatorSpecOptions smi => ComputeSqueezeMomentumIndicatorFast(data, context, smi.Length, smi.MaType),
-            StochasticConnorsRelativeStrengthIndexSpecOptions scrsi => ComputeStochasticConnorsRsiFast(data, context, scrsi.Length1, scrsi.Length2, scrsi.Length3, scrsi.SmoothLength1, scrsi.SmoothLength2, scrsi.MaType, spec.OutputKey),
+            StochasticConnorsRelativeStrengthIndexSpecOptions scrsi => ComputeStochasticConnorsRsiFast(data, context, scrsi.Length1, scrsi.Length2, scrsi.Length3, scrsi.SmoothLength1, scrsi.SmoothLength2, scrsi.MaType, spec.Output),
 
             // Batch 30 - Stochastic Regular
-            StochasticRegularSpecOptions sr => spec.OutputKey switch
+            StochasticRegularSpecOptions sr => spec.Output switch
             {
-                "Signal" => ComputeStochasticDFast(data, context, sr.Length1, sr.Length2, sr.MaType),
+                IndicatorOutput.Signal => ComputeStochasticDFast(data, context, sr.Length1, sr.Length2, sr.MaType),
                 _ => ComputeStochasticRegularFast(data, context, sr.Length1, sr.Length2, sr.MaType)
             },
 
@@ -2358,107 +2358,107 @@ internal static partial class IndicatorCompute
             RecursiveRelativeStrengthIndexSpecOptions rrsi => ComputeRecursiveRelativeStrengthIndexFast(data, context, rrsi.Length, rrsi.MaType),
             RelativeSpreadStrengthSpecOptions rss => ComputeRelativeSpreadStrengthFast(data, context, rss.FastLength, rss.SlowLength, rss.Length, rss.SmoothLength, rss.MaType),
             RelativeVolatilityIndexV2SpecOptions rviv2 => ComputeRelativeVolatilityIndexV2Fast(data, context, rviv2.Length, rviv2.SmoothLength, rviv2.MaType),
-            RelativeVolumeIndicatorSpecOptions rvi => ComputeRelativeVolumeIndicatorFast(data, context, rvi.Length, rvi.MaType, spec.OutputKey == "Dpl"),
+            RelativeVolumeIndicatorSpecOptions rvi => ComputeRelativeVolumeIndicatorFast(data, context, rvi.Length, rvi.MaType, spec.Output == IndicatorOutput.Dpl),
             SelfAdjustingRelativeStrengthIndexSpecOptions sarsi => ComputeSelfAdjustingRsiFast(data, context, sarsi.Length,
-                sarsi.MaType, sarsi.SmoothingLength, sarsi.Mult, spec.OutputKey switch
+                sarsi.MaType, sarsi.SmoothingLength, sarsi.Mult, spec.Output switch
                 {
-                    "Signal" => SelfAdjustingRsiSeries.Signal,
-                    "ObLevel" => SelfAdjustingRsiSeries.ObLevel,
-                    "OsLevel" => SelfAdjustingRsiSeries.OsLevel,
+                    IndicatorOutput.Signal => SelfAdjustingRsiSeries.Signal,
+                    IndicatorOutput.ObLevel => SelfAdjustingRsiSeries.ObLevel,
+                    IndicatorOutput.OsLevel => SelfAdjustingRsiSeries.OsLevel,
                     _ => SelfAdjustingRsiSeries.SaRsi
                 }),
-            SmoothedWilliamsAccumulationDistributionSpecOptions swad => ComputeSmoothedWilliamsAccumulationDistributionFast(data, context, swad.Length, swad.MaType, spec.OutputKey),
-            StatisticalVolatilitySpecOptions sv => ComputeStatisticalVolatilityFast(data, context, sv.Length1, sv.Length2, sv.MaType, spec.OutputKey),
+            SmoothedWilliamsAccumulationDistributionSpecOptions swad => ComputeSmoothedWilliamsAccumulationDistributionFast(data, context, swad.Length, swad.MaType, spec.Output),
+            StatisticalVolatilitySpecOptions sv => ComputeStatisticalVolatilityFast(data, context, sv.Length1, sv.Length2, sv.MaType, spec.Output),
             TradersDynamicIndexSpecOptions tdi => ComputeTradersDynamicIndexFast(data, context, tdi.Length1, tdi.Length3, tdi.MaType,
-                tdi.Length2, tdi.Length4, spec.OutputKey switch
+                tdi.Length2, tdi.Length4, spec.Output switch
                 {
-                    "Signal" => TradersDynamicSeries.Signal,
-                    "UpperBand" => TradersDynamicSeries.UpperBand,
-                    "MiddleBand" => TradersDynamicSeries.MiddleBand,
-                    "LowerBand" => TradersDynamicSeries.LowerBand,
+                    IndicatorOutput.Signal => TradersDynamicSeries.Signal,
+                    IndicatorOutput.UpperBand => TradersDynamicSeries.UpperBand,
+                    IndicatorOutput.MiddleBand => TradersDynamicSeries.MiddleBand,
+                    IndicatorOutput.LowerBand => TradersDynamicSeries.LowerBand,
                     _ => TradersDynamicSeries.Tdi
                 }),
 
             // Batch 32 - Remaining Indicators (Part 1)
-            FunctionToCandlesSpecOptions ftc => spec.OutputKey switch
+            FunctionToCandlesSpecOptions ftc => spec.Output switch
             {
-                null or "Close" => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType),
-                "Open" => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType, CandleSeries.Open),
-                "High" => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType, CandleSeries.High),
-                "Low" => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType, CandleSeries.Low),
+                null or IndicatorOutput.Close => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType),
+                IndicatorOutput.Open => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType, CandleSeries.Open),
+                IndicatorOutput.High => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType, CandleSeries.High),
+                IndicatorOutput.Low => ComputeFunctionToCandlesFast(data, context, ftc.Length, ftc.MaType, CandleSeries.Low),
                 _ => null
             },
-            PeakValleyEstimationSpecOptions pve => ComputePeakValleyEstimationFast(data, context, pve.Length, pve.SmoothLength, pve.MaType, spec.OutputKey),
-            PhaseChangeIndexSpecOptions pci => spec.OutputKey == "Signal"
+            PeakValleyEstimationSpecOptions pve => ComputePeakValleyEstimationFast(data, context, pve.Length, pve.SmoothLength, pve.MaType, spec.Output),
+            PhaseChangeIndexSpecOptions pci => spec.Output == IndicatorOutput.Signal
                 ? ComputePhaseChangeIndexSignalFast(data, context, pci.Length, pci.SmoothLength, pci.MaType)
                 : ComputePhaseChangeIndexFast(data, context, pci.Length),
-            PseudoPolynomialChannelSpecOptions ppc => ComputePseudoPolynomialChannelFast(data, context, ppc.Length, ppc.Morph, ppc.MaType, spec.OutputKey),
+            PseudoPolynomialChannelSpecOptions ppc => ComputePseudoPolynomialChannelFast(data, context, ppc.Length, ppc.Morph, ppc.MaType, spec.Output),
             RecursiveDifferenciatorSpecOptions rd => ComputeRecursiveDifferenciatorFast(data, context, rd.Length, rd.Alpha, rd.MaType),
             TreynorRatioSpecOptions treynor => ComputeTargetReturnFast(data, context, treynor.Length, treynor.Bmk, false, treynor.Beta),
             OmegaRatioSpecOptions omega => ComputeTargetReturnFast(data, context, omega.Length, omega.Bmk, false),
             UpsidePotentialRatioSpecOptions potential => ComputeTargetReturnFast(data, context, potential.Length, potential.Bmk, true),
             ReversalPointsSpecOptions rp => ComputeReversalPointsFast(data, context, rp.Length, rp.MaType),
-            RSINGIndicatorSpecOptions rsing => ComputeRSINGIndicatorFast(data, context, rsing.Length, rsing.MaType, spec.OutputKey),
+            RSINGIndicatorSpecOptions rsing => ComputeRSINGIndicatorFast(data, context, rsing.Length, rsing.MaType, spec.Output),
             RunningEquitySpecOptions re => ComputeRunningEquityFast(data, context, re.Length, re.MaType),
 
             // Batch 33 - Remaining Indicators (Part 2)
             MotionSmoothnessIndexSpecOptions motionSmooth => ComputeMotionSmoothnessIndexFast(data, context, motionSmooth.Length),
-            SigmaSpikesSpecOptions ss => ComputeSigmaSpikesFast(data, context, ss.Length, ss.MaType, spec.OutputKey ?? "Ss"),
-            StandardDevationSpecOptions sd => spec.OutputKey switch
+            SigmaSpikesSpecOptions ss => ComputeSigmaSpikesFast(data, context, ss.Length, ss.MaType, spec.Output ?? IndicatorOutput.Ss),
+            StandardDevationSpecOptions sd => spec.Output switch
             {
-                null or "Std" => ComputeStandardDevationFast(data, context, sd.Length, sd.MaType),
-                "Signal" => ComputeStandardDevationFast(data, context, sd.Length, sd.MaType, MacdSeries.Signal),
+                null or IndicatorOutput.Std => ComputeStandardDevationFast(data, context, sd.Length, sd.MaType),
+                IndicatorOutput.Signal => ComputeStandardDevationFast(data, context, sd.Length, sd.MaType, MacdSeries.Signal),
                 _ => null
             },
-            StationaryExtrapolatedLevelsSpecOptions sel => spec.OutputKey switch
+            StationaryExtrapolatedLevelsSpecOptions sel => spec.Output switch
             {
-                null or "Deviation" => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType),
-                "UpperBand" => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType,
+                null or IndicatorOutput.Deviation => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType),
+                IndicatorOutput.UpperBand => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType,
                     ExtrapolatedLevelSeries.Upper),
-                "MiddleBand" => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType,
+                IndicatorOutput.MiddleBand => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType,
                     ExtrapolatedLevelSeries.Middle),
-                "LowerBand" => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType,
+                IndicatorOutput.LowerBand => ComputeStationaryExtrapolatedLevelsFast(data, context, sel.Length, sel.MaType,
                     ExtrapolatedLevelSeries.Lower),
                 _ => null
             },
-            SupportResistanceSpecOptions sr2 => ComputeSupportResistanceFast(data, context, sr2.Length, sr2.MaType, spec.OutputKey == "Resistance"),
+            SupportResistanceSpecOptions sr2 => ComputeSupportResistanceFast(data, context, sr2.Length, sr2.MaType, spec.Output == IndicatorOutput.Resistance),
             SurfaceRoughnessEstimatorSpecOptions sre => ComputeSurfaceRoughnessEstimatorFast(data, context, sre.Length, sre.MaType),
-            TechnicalRatingsSpecOptions tr => spec.OutputKey switch
+            TechnicalRatingsSpecOptions tr => spec.Output switch
             {
-                null or "Tr" => ComputeTechnicalRatingsFast(data, context, tr.MaType, tr.AoLength1, tr.AoLength2,
+                null or IndicatorOutput.Tr => ComputeTechnicalRatingsFast(data, context, tr.MaType, tr.AoLength1, tr.AoLength2,
                     tr.RsiLength, tr.StochLength1, tr.StochLength2),
-                "Or" => ComputeTechnicalRatingsFast(data, context, tr.MaType, tr.AoLength1, tr.AoLength2,
+                IndicatorOutput.Or => ComputeTechnicalRatingsFast(data, context, tr.MaType, tr.AoLength1, tr.AoLength2,
                     tr.RsiLength, tr.StochLength1, tr.StochLength2, series: TechnicalRatingSeries.Oscillator),
-                "Mr" => ComputeTechnicalRatingsFast(data, context, tr.MaType, tr.AoLength1, tr.AoLength2,
+                IndicatorOutput.Mr => ComputeTechnicalRatingsFast(data, context, tr.MaType, tr.AoLength1, tr.AoLength2,
                     tr.RsiLength, tr.StochLength1, tr.StochLength2, series: TechnicalRatingSeries.MovingAverages),
                 _ => null
             },
-            TFSMboIndicatorSpecOptions tfsm => ComputeTfsOscillatorFast(data, context, tfsm.FastLength, tfsm.SlowLength, tfsm.SignalLength, tfsm.MaType, false, spec.OutputKey ?? "TfsMob"),
+            TFSMboIndicatorSpecOptions tfsm => ComputeTfsOscillatorFast(data, context, tfsm.FastLength, tfsm.SlowLength, tfsm.SignalLength, tfsm.MaType, false, spec.Output ?? IndicatorOutput.TfsMob),
             TheRangeIndicatorSpecOptions tri => ComputeTheRangeIndicatorFast(data, context, tri.Length, tri.MaType),
 
             // Batch 34 - Remaining Indicators (Part 3)
-            TimeAndMoneyChannelSpecOptions tmc => ComputeTimeAndMoneyChannelFast(data, context, tmc.Length1, tmc.Length2, tmc.MaType, spec.OutputKey),
+            TimeAndMoneyChannelSpecOptions tmc => ComputeTimeAndMoneyChannelFast(data, context, tmc.Length1, tmc.Length2, tmc.MaType, spec.Output),
             TopsAndBottomsFinderSpecOptions tbf => ComputeTopsAndBottomsFinderFast(data, context, tbf.Length, tbf.MaType),
-            TraderPressureIndexSpecOptions tpi => ComputeTraderPressureIndexFast(data, context, tpi.Length1, tpi.Length2, tpi.SmoothLength, tpi.MaType, spec.OutputKey),
-            UhlMaCrossoverSystemSpecOptions umcs => ComputeUhlMaCrossoverSystemFast(data, context, umcs.Length, umcs.MaType, spec.OutputKey),
+            TraderPressureIndexSpecOptions tpi => ComputeTraderPressureIndexFast(data, context, tpi.Length1, tpi.Length2, tpi.SmoothLength, tpi.MaType, spec.Output),
+            UhlMaCrossoverSystemSpecOptions umcs => ComputeUhlMaCrossoverSystemFast(data, context, umcs.Length, umcs.MaType, spec.Output),
             UltimateVolatilityIndicatorSpecOptions uvi => ComputeUltimateVolatilityIndicatorFast(data, context, uvi.Length, uvi.MaType),
             UniChannelSpecOptions uc => ComputeUniChannelFast(data, context, uc.Length, uc.UbFac, uc.LbFac, uc.Type1, uc.MaType,
-                spec.OutputKey == "UpperBand" ? ChannelBand.Upper : spec.OutputKey == "LowerBand" ? ChannelBand.Lower : ChannelBand.Middle),
+                spec.Output == IndicatorOutput.UpperBand ? ChannelBand.Upper : spec.Output == IndicatorOutput.LowerBand ? ChannelBand.Lower : ChannelBand.Middle),
             VixTradingSystemSpecOptions vts => ComputeVixTradingSystemFast(data, context, vts.Length, vts.MaxCount, vts.MinCount, vts.MaType),
-            WilsonRelativePriceChannelSpecOptions wrpc => spec.OutputKey switch
+            WilsonRelativePriceChannelSpecOptions wrpc => spec.Output switch
             {
-                null or "S1" => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
+                null or IndicatorOutput.S1 => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
                     wrpc.MaType, wrpc.Oversold),
-                "S2" => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
+                IndicatorOutput.S2 => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
                     wrpc.MaType, wrpc.LowerNeutralZone),
-                "U1" => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
+                IndicatorOutput.U1 => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
                     wrpc.MaType, wrpc.Overbought),
-                "U2" => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
+                IndicatorOutput.U2 => ComputeWilsonRelativePriceChannelFast(data, context, wrpc.Length, wrpc.SmoothLength,
                     wrpc.MaType, wrpc.UpperNeutralZone),
                 _ => null
             },
             WoodieCommodityChannelIndexSpecOptions wcci => ComputeWoodieCommodityChannelIndexFast(data, context,
-                wcci.FastLength, wcci.MaType, wcci.SlowLength, spec.OutputKey),
+                wcci.FastLength, wcci.MaType, wcci.SlowLength, spec.Output),
 
             _ => null
         };
@@ -3287,7 +3287,7 @@ internal static partial class IndicatorCompute
     /// Computes Mass Index using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeMassIndexFast(StockData data, ComputeContext context, int length1 = 21,
-        int length2 = 21, int length3 = 25, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null, int signalLength = 9)
+        int length2 = 21, int length3 = 25, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null, int signalLength = 9)
     {
         length1=Math.Max(1,length1);length2=Math.Max(1,length2);length3=Math.Max(1,length3);signalLength=Math.Max(1,signalLength);
         var output=context.Rent(data.Count);
@@ -3298,12 +3298,12 @@ internal static partial class IndicatorCompute
             MovingAverage(data,maType,length1,ranges.Span,first.WritableSpan);MovingAverage(data,maType,length2,first.Span,second.WritableSpan);
             var sum=new MassIndexSum(length3);for(var i=0;i<data.Count;i++)line.WritableSpan[i]=sum.Next(new(first.Span[i]),new(second.Span[i]),true).Publish();
             MovingAverage(data,maType,signalLength,line.Span,signal.WritableSpan);
-            (outputKey=="Signal"?signal.Span:line.Span).CopyTo(output.WritableSpan);
+            (outputKey==IndicatorOutput.Signal?signal.Span:line.Span).CopyTo(output.WritableSpan);
         }
         else
         {
             using var window=new MassIndexWindow(maType,length1,length2,length3,signalLength,data.Count);
-            for(var i=0;i<data.Count;i++){var result=window.Next(data.HighPrices[i],data.LowPrices[i],true);output.WritableSpan[i]=outputKey=="Signal"?result.Signal:result.Value;}
+            for(var i=0;i<data.Count;i++){var result=window.Next(data.HighPrices[i],data.LowPrices[i],true);output.WritableSpan[i]=outputKey==IndicatorOutput.Signal?result.Signal:result.Value;}
         }
         return output;
     }
@@ -3463,7 +3463,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Negative Volume Index using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeNviFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeNviFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         return ComputeVolumeIndexFast(data, context, false, 1000, length, maType, outputKey);
     }
@@ -3471,7 +3471,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Positive Volume Index using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputePviFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputePviFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         return ComputeVolumeIndexFast(data, context, true, 1000, length, maType, outputKey);
     }
@@ -4292,7 +4292,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Know Sure Thing using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeKstFast(StockData data, ComputeContext context, int length = 10, string? outputKey = null)
+    internal static ComputeBuffer ComputeKstFast(StockData data, ComputeContext context, int length = 10, IndicatorOutput? outputKey = null)
     {
         // The Kst spec binds its one length to the first of the four smoothing windows and leaves the rest at
         // their defaults, so it is the same indicator seen through fewer knobs.
@@ -4439,7 +4439,7 @@ internal static partial class IndicatorCompute
     /// Computes Relative Momentum Index using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeRelativeMomentumIndexFast(StockData data, ComputeContext context, int length1 = 14, int length2 = 3,
-        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, string outputKey = "Rmi")
+        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, IndicatorOutput outputKey = IndicatorOutput.Rmi)
     {
         // CalculateRelativeMomentumIndex is an RSI over the change across length2 bars rather than one: the
         // gains and losses are averaged over length1 by maType, which the arm never received.
@@ -4454,7 +4454,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < count; i++)
             {
                 var next = window.Next(input[i], true);
-                stable.WritableSpan[i] = outputKey == "Signal" ? next.Signal : outputKey == "Histogram" ? next.Histogram : next.Value;
+                stable.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? next.Signal : outputKey == IndicatorOutput.Histogram ? next.Histogram : next.Value;
             }
             return stable;
         }
@@ -4488,8 +4488,8 @@ internal static partial class IndicatorCompute
             output[i] = avgLoss == 0 ? 100 : avgGain == 0 ? 0 : MathHelper.MinOrMax(100 - (100 / (1 + rs)), 100, 0);
         }
 
-        return outputKey == "Signal" ? SmoothPublished(data, context, buffer, length1, maType)
-            : outputKey == "Histogram" ? DifferenceFromSmoothing(data, context, buffer, length1, maType) : buffer;
+        return outputKey == IndicatorOutput.Signal ? SmoothPublished(data, context, buffer, length1, maType)
+            : outputKey == IndicatorOutput.Histogram ? DifferenceFromSmoothing(data, context, buffer, length1, maType) : buffer;
     }
 
     /// <summary>
@@ -5044,10 +5044,10 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeTradeVolumeSignalFast(StockData data, ComputeContext context, int length, MovingAvgType maType)
     {
-        return ComputeTradeVolumeIndexFast(data, context, length, maType, "Signal");
+        return ComputeTradeVolumeIndexFast(data, context, length, maType, IndicatorOutput.Signal);
     }
 
-    internal static ComputeBuffer ComputeTradeVolumeIndexFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeTradeVolumeIndexFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var custom = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -5062,7 +5062,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var value = window.Next(input[i], data.Volumes[i], true, custom ? means!.Value.Span[i] : null);
-            output.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line;
+            output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line;
         }
         return output;
     }
@@ -5253,12 +5253,12 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Double Smoothed Stochastic using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeDoubleSmoothedStochasticFast(StockData data, ComputeContext context, int length1 = 2, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length2 = 3, int length3 = 15, string? outputKey = null, int length4 = 3)
+    internal static ComputeBuffer ComputeDoubleSmoothedStochasticFast(StockData data, ComputeContext context, int length1 = 2, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length2 = 3, int length3 = 15, IndicatorOutput? outputKey = null, int length4 = 3)
     {
-        if (outputKey is not (null or "Dss" or "Signal")) throw new ArgumentOutOfRangeException(nameof(outputKey));
+        if (outputKey is not (null or IndicatorOutput.Dss or IndicatorOutput.Signal)) throw new ArgumentOutOfRangeException(nameof(outputKey));
         var (input, high, low, _, _) = CalculationsHelper.GetInputValuesList(data); var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
         var components = external ? DoubleSmoothedStochasticWindow.Components(data, input, high, low, maType, length1, length2, length3, length4) : null; using var window = new DoubleSmoothedStochasticWindow(maType, length1, length2, length3, length4, external);
-        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(high[i], low[i], input[i], true, components?[0][i], components?[1][i], components?[2][i]); output.WritableSpan[i] = outputKey == "Signal" ? point.SignalLine : point.Dss; } return output; } catch { output.Dispose(); throw; }
+        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(high[i], low[i], input[i], true, components?[0][i], components?[1][i], components?[2][i]); output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Dss; } return output; } catch { output.Dispose(); throw; }
     }
 
     /// <summary>
@@ -5266,12 +5266,12 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeDynamicMomentumIndexFast(StockData data, ComputeContext context,
         MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length1 = 5, int length2 = 10,
-        int length3 = 14, int upLimit = 30, int dnLimit = 5, string? outputKey = null)
+        int length3 = 14, int upLimit = 30, int dnLimit = 5, IndicatorOutput? outputKey = null)
     {
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
         var means = !StrengthWindow.Supports(maType) || ComponentAverage.HasOverrides ? DynamicMomentumWindow.Components(data, input, maType, length1, length2, true) : null;
         using var window = new DynamicMomentumWindow(maType, length1, length2, length3, dnLimit, upLimit); var output = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, means?[i]); output.WritableSpan[i] = outputKey == "Signal" ? point.SignalLine : outputKey == "Histogram" ? point.Histogram : point.Line; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, means?[i]); output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.SignalLine : outputKey == IndicatorOutput.Histogram ? point.Histogram : point.Line; }
         return output;
     }
 
@@ -5279,14 +5279,14 @@ internal static partial class IndicatorCompute
     /// Computes Ergodic Candlestick Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeErgodicCandlestickOscillatorFast(StockData data, ComputeContext context, int length1 = 32,
-        int length2 = 12, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? key = null)
+        int length2 = 12, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? key = null)
     {
         if (StrengthWindow.Supports(maType) && !ComponentAverage.HasOverrides)
         {
             var close = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
             using var window = new ErgodicCandleWindow(maType, length1, length2, close.Count); var result = context.Rent(close.Count);
             for (var i = 0; i < close.Count; i++)
-            { var value = window.Next(close[i], data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i], true); result.WritableSpan[i] = key == "Signal" ? value.Signal : value.Eco; }
+            { var value = window.Next(close[i], data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i], true); result.WritableSpan[i] = key == IndicatorOutput.Signal ? value.Signal : value.Eco; }
             return result;
         }
 
@@ -5329,7 +5329,7 @@ internal static partial class IndicatorCompute
             output[i] = xhlEma2[i] != 0 ? 100 * xcoEma2[i] / xhlEma2[i] : 0;
         }
 
-        return key == "Signal" ? SmoothPublished(data, context, buffer, length2, maType) : buffer;
+        return key == IndicatorOutput.Signal ? SmoothPublished(data, context, buffer, length2, maType) : buffer;
     }
 
     /// <summary>
@@ -5509,9 +5509,9 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes SuperSmoother Filter using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeSwissArmyFast(StockData data, ComputeContext context, int length = 20, double delta = .1, string? outputKey = null)
+    internal static ComputeBuffer ComputeSwissArmyFast(StockData data, ComputeContext context, int length = 20, double delta = .1, IndicatorOutput? outputKey = null)
     {
-        using var window = new SwissArmyWindow(length, delta); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var slot = Array.IndexOf(SwissArmyWindow.Keys, outputKey ?? "SmaFilter"); if (slot < 0) slot = 1;
+        using var window = new SwissArmyWindow(length, delta); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var slot = Array.IndexOf(SwissArmyWindow.Keys, (outputKey ?? IndicatorOutput.SmaFilter).ToKey()); if (slot < 0) slot = 1;
         for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = window.Next(input[i], true).Values[slot]; return result;
     }
 
@@ -5757,7 +5757,7 @@ internal static partial class IndicatorCompute
     /// Computes Repulse Indicator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeRepulseFast(StockData data, ComputeContext context, int length = 5,
-        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         length = Math.Max(1, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new RepulseWindow(maType, length); var result = context.Rent(input.Count);
@@ -5769,9 +5769,9 @@ internal static partial class IndicatorCompute
             MovingAverage(data, maType, powerPeriod, bullPower.Span, bull.WritableSpan); MovingAverage(data, maType, powerPeriod, bearPower.Span, bear.WritableSpan);
             using var line = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = bull.Span[i] - bear.Span[i];
             using var signal = context.Rent(input.Count); MovingAverage(data, maType, length, line.Span, signal.WritableSpan);
-            (outputKey == "Signal" ? signal.Span : line.Span).CopyTo(result.WritableSpan);
+            (outputKey == IndicatorOutput.Signal ? signal.Span : line.Span).CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var value = window.Next(data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i], input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line; }
+        else for (var i = 0; i < input.Count; i++) { var value = window.Next(data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i], input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line; }
         return result;
     }
 
@@ -6110,11 +6110,11 @@ internal static partial class IndicatorCompute
     }
 
     /// <summary>Computes Bayesian Oscillator from rounded band evidence.</summary>
-    internal static ComputeBuffer ComputeBayesianOscillatorFast(StockData data, ComputeContext context, int length = 20, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, double stdDevMult = 2.5, string? key = null)
+    internal static ComputeBuffer ComputeBayesianOscillatorFast(StockData data, ComputeContext context, int length = 20, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, double stdDevMult = 2.5, IndicatorOutput? key = null)
     {
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data); var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
         var means = external ? BayesianWindow.Components(data, input, maType, length) : null; using var window = new BayesianWindow(maType, length, stdDevMult, external: external);
-        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, means?[i]); output.WritableSpan[i] = key == "SigmaProbsUp" ? point.Up : key == "ProbPrime" ? point.Prime : point.Down; } return output; } catch { output.Dispose(); throw; }
+        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, means?[i]); output.WritableSpan[i] = key == IndicatorOutput.SigmaProbsUp ? point.Up : key == IndicatorOutput.ProbPrime ? point.Prime : point.Down; } return output; } catch { output.Dispose(); throw; }
     }
 
     /// <summary>
@@ -6137,7 +6137,7 @@ internal static partial class IndicatorCompute
     /// Computes Chartmill Value Indicator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeChartmillValueIndicatorFast(StockData data, ComputeContext context,
-        int length = 5, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? key = null)
+        int length = 5, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? key = null)
     {
         length = Math.Max(1, length); var (input, _, _, _, _, _) = CalculationsHelper.GetInputValuesList(InputName.MedianPrice, data);
         var close = data.ChainedValues.Count > 0 ? data.ChainedValues : data.ClosePrices; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -6147,7 +6147,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var value = window.Next(data.HighPrices[i], data.LowPrices[i], data.OpenPrices[i], close[i], input[i], true, external ? center.Span[i] : null);
-            output.WritableSpan[i] = key == "Cmvo" ? value.Open : key == "Cmvh" ? value.High : key == "Cmvl" ? value.Low : value.Close;
+            output.WritableSpan[i] = key == IndicatorOutput.Cmvo ? value.Open : key == IndicatorOutput.Cmvh ? value.High : key == IndicatorOutput.Cmvl ? value.Low : value.Close;
         }
         return output;
     }
@@ -6766,7 +6766,7 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeAverageTrueRangeChannelFast(StockData data, ComputeContext context, int length = 14,
-        double mult = 2.5, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? key = null)
+        double mult = 2.5, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? key = null)
     {
         var (input, high, low, _, _) = CalculationsHelper.GetInputValuesList(data); var count = input.Count;
         var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -6782,7 +6782,7 @@ internal static partial class IndicatorCompute
         {
             var stages = external ? (new RocBankValue(center.Span[i]), new RocBankValue(atr.Span[i])) : window!.Next(high[i], low[i], input[i], true);
             var point = RangeChannelWindow.Output(input[i], stages.Item1, stages.Item2, mult, true);
-            result.WritableSpan[i] = key == "Sma" ? point.Average : key == "MiddleBand" ? point.Middle : key == "LowerBand" ? point.Lower : point.Upper;
+            result.WritableSpan[i] = key == IndicatorOutput.Sma ? point.Average : key == IndicatorOutput.MiddleBand ? point.Middle : key == IndicatorOutput.LowerBand ? point.Lower : point.Upper;
         }
         return result;
     }
@@ -6854,13 +6854,13 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Price Change using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputePriceChangeFast(StockData data, ComputeContext context, string? outputKey = null)
+    internal static ComputeBuffer ComputePriceChangeFast(StockData data, ComputeContext context, IndicatorOutput? outputKey = null)
     {
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var inputSpan = SpanCompat.AsReadOnlySpan(inputList);
         var buffer = context.Rent(inputList.Count);
         OscillatorCore.PriceChange(inputSpan, buffer.WritableSpan);
-        if (outputKey == "Signal")
+        if (outputKey == IndicatorOutput.Signal)
             for (var i = inputList.Count - 1; i > 0; i--) buffer.WritableSpan[i] -= buffer.Span[i - 1];
         return buffer;
     }
@@ -6921,7 +6921,7 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeDoubleSmoothedMomentaFast(StockData data, ComputeContext context,
         int length1 = 2, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length2 = 5,
-        int length3 = 25, string? outputKey = null)
+        int length3 = 25, IndicatorOutput? outputKey = null)
     {
         // CalculateDoubleSmoothedMomenta measures where the bar sits in its length1 range and how wide that
         // range is, smooths each of those twice, and reads the first as a percentage of the second.
@@ -6936,7 +6936,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < count; i++)
             {
                 var next = stableWindow.Next(inputList[i], true);
-                stable.WritableSpan[i] = outputKey == "Signal" ? next.Signal : next.Value;
+                stable.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? next.Signal : next.Value;
             }
             return stable;
         }
@@ -6969,7 +6969,7 @@ internal static partial class IndicatorCompute
             output[i] = bottom[i] != 0 ? MathHelper.MinOrMax(100 * top[i] / bottom[i], 100, 0) : 0;
         }
 
-        return outputKey == "Signal" ? SmoothPublished(data, context, buffer, length3, maType) : buffer;
+        return outputKey == IndicatorOutput.Signal ? SmoothPublished(data, context, buffer, length3, maType) : buffer;
     }
 
     /// <summary>
@@ -7172,7 +7172,7 @@ internal static partial class IndicatorCompute
     /// Computes Double Stochastic Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDoubleStochasticOscillatorFast(StockData data, ComputeContext context,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length = 14, int smoothLength = 3, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length = 14, int smoothLength = 3, IndicatorOutput? outputKey = null)
     {
         // CalculateDoubleStochasticOscillator rescales a raw stochastic against its own range and smooths
         // that once. The second smoothing there is the Signal line, not the series this arm is bound to.
@@ -7198,7 +7198,7 @@ internal static partial class IndicatorCompute
         var buffer = context.Rent(count);
         StochasticSmooth(data, maType, smoothLength, doubleK, buffer.WritableSpan);
 
-        if (outputKey != "Signal") return buffer;
+        if (outputKey != IndicatorOutput.Signal) return buffer;
         var signal = context.Rent(count);
         StochasticSmooth(data, maType, smoothLength, buffer.Span, signal.WritableSpan);
         buffer.Dispose();
@@ -7209,13 +7209,13 @@ internal static partial class IndicatorCompute
     /// Computes DTOscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDTOscillatorFast(StockData data, ComputeContext context, int length1 = 13,
-        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, int length2 = 8, int length3 = 5, int length4 = 3, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, int length2 = 8, int length3 = 5, int length4 = 3, IndicatorOutput? outputKey = null)
     {
         length1 = Math.Max(1, length1); var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
         var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType); double[]? rsi = null;
         if (external) { var caller = data.CaptureInputSeries(); rsi = new double[input.Count]; RelativeStrengthIndex(data, context, SpanCompat.AsReadOnlySpan(input), length1, maType, rsi); data.RestoreInputSeries(caller); }
         using var window = new DtOscillatorWindow(maType, length1, length2, length3, length4, external); var output = context.Rent(input.Count);
-        try { for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, rsi?[i]); output.WritableSpan[i] = outputKey == "Signal" ? point.SignalLine : point.Line; } return output; } catch { output.Dispose(); throw; }
+        try { for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, rsi?[i]); output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Line; } return output; } catch { output.Dispose(); throw; }
     }
 
     /// <summary>
@@ -7290,15 +7290,15 @@ internal static partial class IndicatorCompute
     /// Computes Double Smoothed Relative Strength Index using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDoubleSmoothedRelativeStrengthIndexFast(StockData data, ComputeContext context, int length1 = 2,
-        int length2 = 5, int length3 = 25, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string outputKey = "Dsrsi") =>
+        int length2 = 5, int length3 = 25, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput outputKey = IndicatorOutput.Dsrsi) =>
         ComputeRangeGainLossFast(data, context, maType, Math.Max(2, length1), new[] { length2, length3 }, length3, outputKey);
 
     internal static ComputeBuffer ComputeMomentaRelativeStrengthIndexFast(StockData data, ComputeContext context, int length1 = 2,
-        int length2 = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string outputKey = "Mrsi") =>
+        int length2 = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput outputKey = IndicatorOutput.Mrsi) =>
         ComputeRangeGainLossFast(data, context, maType, Math.Max(1, length1), new[] { length2 }, length2, outputKey);
 
     private static ComputeBuffer ComputeRangeGainLossFast(StockData data, ComputeContext context, MovingAvgType kind,
-        int lookback, int[] periods, int signalLength, string outputKey)
+        int lookback, int[] periods, int signalLength, IndicatorOutput outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var count = input.Count;
@@ -7309,7 +7309,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < count; i++)
             {
                 var next = window.Next(input[i], true);
-                buffer.WritableSpan[i] = outputKey == "Signal" ? next.Signal : next.Value;
+                buffer.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? next.Signal : next.Value;
             }
             return buffer;
         }
@@ -7328,7 +7328,7 @@ internal static partial class IndicatorCompute
             var next = new double[count]; MovingAverage(data, kind, period, down, next); down = next;
         }
         for (var i = 0; i < count; i++) buffer.WritableSpan[i] = down[i] == 0 ? 100 : up[i] == 0 ? 0 : Math.Max(0, Math.Min(100, 100 * up[i] / (up[i] + down[i])));
-        return outputKey == "Signal" ? SmoothPublished(data, context, buffer, signalLength, kind) : buffer;
+        return outputKey == IndicatorOutput.Signal ? SmoothPublished(data, context, buffer, signalLength, kind) : buffer;
     }
 
     /// <summary>
@@ -7436,17 +7436,17 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeCCTStochRelativeStrengthIndexFast(StockData data, ComputeContext context,
         int length2 = 8, int length3 = 13, int length5 = 21, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
-        string? outputKey = null, int length1 = 5, int length4 = 14, int smoothLength1 = 3, int smoothLength2 = 8)
+        IndicatorOutput? outputKey = null, int length1 = 5, int length4 = 14, int smoothLength1 = 3, int smoothLength2 = 8)
     {
         var (rsiLength, numeratorLength, lowLength, highLength, smoothing) = outputKey switch
         {
-            "Type2" => (length5, length5, length5, length5, 0),
-            "Type3" => (length4, length4, length4, length4, 0),
-            "Type4" => (length5, length3, length3, length2, smoothLength2),
-            "Type5" => (length1, length1, length1, length1, smoothLength1),
-            "Type6" => (length3, length3, length3, length3, smoothLength1),
-            "TypeCustom" => (length2, length2, length2, length2, smoothLength1),
-            "Signal" => (length5, length2, length3, length3, 9),
+            IndicatorOutput.Type2 => (length5, length5, length5, length5, 0),
+            IndicatorOutput.Type3 => (length4, length4, length4, length4, 0),
+            IndicatorOutput.Type4 => (length5, length3, length3, length2, smoothLength2),
+            IndicatorOutput.Type5 => (length1, length1, length1, length1, smoothLength1),
+            IndicatorOutput.Type6 => (length3, length3, length3, length3, smoothLength1),
+            IndicatorOutput.TypeCustom => (length2, length2, length2, length2, smoothLength1),
+            IndicatorOutput.Signal => (length5, length2, length3, length3, 9),
             _ => (length5, length2, length3, length3, 0)
         };
         using var rsi = ComputeRsiFast(data, context, rsiLength, maType);
@@ -7469,12 +7469,12 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Bilateral Stochastic Oscillator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeBilateralStochasticOscillatorFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null, int signalLength = 20)
+    internal static ComputeBuffer ComputeBilateralStochasticOscillatorFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null, int signalLength = 20)
     {
-        if (outputKey is not (null or "Bso" or "Bull" or "Bear" or "Signal")) throw new ArgumentOutOfRangeException(nameof(outputKey));
+        if (outputKey is not (null or IndicatorOutput.Bso or IndicatorOutput.Bull or IndicatorOutput.Bear or IndicatorOutput.Signal)) throw new ArgumentOutOfRangeException(nameof(outputKey));
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data); var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
         var components = external ? BilateralStochasticWindow.Components(data, input, maType, length, signalLength) : null; using var window = new BilateralStochasticWindow(maType, length, signalLength, external);
-        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, components?[0][i], components?[1][i], components?[2][i]); output.WritableSpan[i] = outputKey == "Bull" ? point.Bull : outputKey == "Bear" ? point.Bear : outputKey == "Signal" ? point.SignalLine : point.Bso; } return output; } catch { output.Dispose(); throw; }
+        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, components?[0][i], components?[1][i], components?[2][i]); output.WritableSpan[i] = outputKey == IndicatorOutput.Bull ? point.Bull : outputKey == IndicatorOutput.Bear ? point.Bear : outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Bso; } return output; } catch { output.Dispose(); throw; }
     }
 
     #region Batch 5 - Additional Oscillators
@@ -7525,11 +7525,11 @@ internal static partial class IndicatorCompute
         double sc = 8.3896, MacdSeries series = MacdSeries.Line)
     {
         return ComputeDiNapoliOscillatorFast(data, context, lc, sc, 9.0503, true,
-            series switch { MacdSeries.Signal => "Signal", MacdSeries.Histogram => "Histogram", _ => "Ppo" });
+            series switch { MacdSeries.Signal => IndicatorOutput.Signal, MacdSeries.Histogram => IndicatorOutput.Histogram, _ => IndicatorOutput.Ppo });
     }
 
     internal static ComputeBuffer ComputeDiNapoliOscillatorFast(StockData data, ComputeContext context,
-        double lc, double sc, double sp, bool percentage, string key)
+        double lc, double sc, double sp, bool percentage, IndicatorOutput key)
     {
         var fastCoefficient = RoundedFractionalEma.Coefficient(sc, nameof(sc));
         var slowCoefficient = RoundedFractionalEma.Coefficient(lc, nameof(lc));
@@ -7545,10 +7545,10 @@ internal static partial class IndicatorCompute
             signal = RoundedFractionalEma.Next(line, signal, signalCoefficient);
             result.WritableSpan[i] = key switch
             {
-                "FastS" => fast,
-                "SlowS" => slow,
-                "Signal" => signal,
-                "Histogram" => line - signal,
+                IndicatorOutput.FastS => fast,
+                IndicatorOutput.SlowS => slow,
+                IndicatorOutput.Signal => signal,
+                IndicatorOutput.Histogram => line - signal,
                 _ => line
             };
         }
@@ -7559,7 +7559,7 @@ internal static partial class IndicatorCompute
     /// Computes DiNapoli Preferred Stochastic Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDiNapoliPreferredStochasticOscillatorFast(StockData data, ComputeContext context, int length1 = 8,
-        int length2 = 3, int length3 = 3, string? outputKey = null)
+        int length2 = 3, int length3 = 3, IndicatorOutput? outputKey = null)
     {
         // CalculateDiNapoliPreferredStochasticOscillator publishes the first of its two smoothings of the raw
         // stochastic - each an exponential step of one over the smoothing length - so length3, which produces
@@ -7580,7 +7580,7 @@ internal static partial class IndicatorCompute
             output[i] = prevR + ((fast[i] - prevR) / length2);
         }
 
-        if (outputKey == "Signal")
+        if (outputKey == IndicatorOutput.Signal)
         {
             var signal = context.Rent(count);
             double previous = 0;
@@ -7636,15 +7636,15 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Fast and Slow RSI Oscillator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeFastSlowCompositeFast(StockData data, ComputeContext context, bool rsi, MovingAvgType kind, int length1, int length2, int length3, int length4, string? outputKey)
+    internal static ComputeBuffer ComputeFastSlowCompositeFast(StockData data, ComputeContext context, bool rsi, MovingAvgType kind, int length1, int length2, int length3, int length4, IndicatorOutput? outputKey)
     {
-        if (outputKey is not null && outputKey != "Signal" && outputKey != (rsi ? "Fsrsi" : "Fsst")) throw new ArgumentOutOfRangeException(nameof(outputKey));
+        if (outputKey is not null && outputKey != IndicatorOutput.Signal && outputKey != (rsi ? IndicatorOutput.Fsrsi : IndicatorOutput.Fsst)) throw new ArgumentOutOfRangeException(nameof(outputKey));
         var (input, high, low, _, _) = CalculationsHelper.GetInputValuesList(data); var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(kind);
-        var components = external ? FastSlowCompositeWindow.Components(data, input, high, low, rsi, kind, length1, length2, length3, length4, outputKey == "Signal") : null; using var window = new FastSlowCompositeWindow(rsi, kind, length1, length2, length3, length4, external);
-        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(high[i], low[i], input[i], true, components?[0][i], components?[1][i], components?[2][i]); output.WritableSpan[i] = outputKey == "Signal" ? point.SignalLine : point.Line; } return output; } catch { output.Dispose(); throw; }
+        var components = external ? FastSlowCompositeWindow.Components(data, input, high, low, rsi, kind, length1, length2, length3, length4, outputKey == IndicatorOutput.Signal) : null; using var window = new FastSlowCompositeWindow(rsi, kind, length1, length2, length3, length4, external);
+        var output = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(high[i], low[i], input[i], true, components?[0][i], components?[1][i], components?[2][i]); output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Line; } return output; } catch { output.Dispose(); throw; }
     }
 
-    internal static ComputeBuffer ComputeFastSlowRsiOscillatorFast(StockData data, ComputeContext context, int length1 = 3, int length2 = 6, int length3 = 9, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, int length4 = 6, string? outputKey = null)
+    internal static ComputeBuffer ComputeFastSlowRsiOscillatorFast(StockData data, ComputeContext context, int length1 = 3, int length2 = 6, int length3 = 9, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, int length4 = 6, IndicatorOutput? outputKey = null)
         => ComputeFastSlowCompositeFast(data, context, true, maType, length1, length2, length3, length4, outputKey);
 
     #endregion
@@ -7654,7 +7654,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Fast and Slow Stochastic Oscillator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeFastSlowStochasticOscillatorFast(StockData data, ComputeContext context, int length1 = 3, int length2 = 6, int length3 = 9, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, int length4 = 9, string? outputKey = null)
+    internal static ComputeBuffer ComputeFastSlowStochasticOscillatorFast(StockData data, ComputeContext context, int length1 = 3, int length2 = 6, int length3 = 9, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, int length4 = 9, IndicatorOutput? outputKey = null)
         => ComputeFastSlowCompositeFast(data, context, false, maType, length1, length2, length3, length4, outputKey);
 
     /// <summary>
@@ -7740,18 +7740,18 @@ internal static partial class IndicatorCompute
     /// Computes Firefly Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeFireflyOscillatorFast(StockData data, ComputeContext context, int length = 10, int smoothLength = 3,
-        MovingAvgType maType = MovingAvgType.ZeroLagExponentialMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.ZeroLagExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         var (input, highs, lows, _, _) = CalculationsHelper.GetInputValuesList(data); var result = context.Rent(input.Count);
         if (ComponentAverage.HasOverrides || !FireflyWindow.Supports(maType))
         {
             var values = FireflyWindow.Calculate(data, input, highs, lows, maType, length, smoothLength, true);
-            (outputKey == "Signal" ? values.SignalLine : values.Line).AsSpan().CopyTo(result.WritableSpan);
+            (outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line).AsSpan().CopyTo(result.WritableSpan);
         }
         else
         {
             using var window = new FireflyWindow(maType, length, smoothLength);
-            for (var i = 0; i < input.Count; i++) { var point = window.Next(highs[i], lows[i], input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.SignalLine : point.Line; }
+            for (var i = 0; i < input.Count; i++) { var point = window.Next(highs[i], lows[i], input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Line; }
         }
         return result;
     }
@@ -7834,10 +7834,10 @@ internal static partial class IndicatorCompute
     internal static ComputeBuffer ComputeImpulsePercentagePriceOscillatorFast(StockData data, ComputeContext context, int length = 34,
         MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, MacdSeries series = MacdSeries.Line)
         => ComputeImpulseOscillatorFast(data, context, length, 9, maType, true,
-            series == MacdSeries.Signal ? "Signal" : series == MacdSeries.Histogram ? "Histogram" : "Ppo");
+            series == MacdSeries.Signal ? IndicatorOutput.Signal : series == MacdSeries.Histogram ? IndicatorOutput.Histogram : IndicatorOutput.Ppo);
 
     internal static ComputeBuffer ComputeImpulseOscillatorFast(StockData data, ComputeContext context, int length,
-        int signalLength, MovingAvgType maType, bool percentage, string key)
+        int signalLength, MovingAvgType maType, bool percentage, IndicatorOutput key)
     {
         var (inputList, highList, lowList, _, _, _) = CalculationsHelper.GetInputValuesList(InputName.TypicalPrice, data);
         inputList = RoundedImpulseOscillator.Input(data, inputList);
@@ -7854,7 +7854,7 @@ internal static partial class IndicatorCompute
         {
             var line = RoundedImpulseOscillator.Line(middle.Span[i], high.Span[i], low.Span[i], percentage);
             var average = signal.Next(line, true);
-            result.WritableSpan[i] = key == "Signal" ? average : key == "Histogram" ? line - average : line;
+            result.WritableSpan[i] = key == IndicatorOutput.Signal ? average : key == IndicatorOutput.Histogram ? line - average : line;
         }
         return result;
     }
@@ -7994,11 +7994,19 @@ internal static partial class IndicatorCompute
         MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int signalLength = 9,
         MirroredPpoSeries series = MirroredPpoSeries.Ppo)
     {
-        return ComputeMirroredOscillatorFast(data, context, length, maType, signalLength, true, series.ToString());
+        return ComputeMirroredOscillatorFast(data, context, length, maType, signalLength, true, series switch
+        {
+            MirroredPpoSeries.Signal => IndicatorOutput.Signal,
+            MirroredPpoSeries.Histogram => IndicatorOutput.Histogram,
+            MirroredPpoSeries.MirrorPpo => IndicatorOutput.MirrorPpo,
+            MirroredPpoSeries.MirrorSignal => IndicatorOutput.MirrorSignal,
+            MirroredPpoSeries.MirrorHistogram => IndicatorOutput.MirrorHistogram,
+            _ => IndicatorOutput.Ppo
+        });
     }
 
     internal static ComputeBuffer ComputeFourOscillatorFast(StockData data, ComputeContext context,
-        int[] lengths, MovingAvgType maType, bool percentage, string key)
+        int[] lengths, MovingAvgType maType, bool percentage, IndicatorOutput key)
     {
         var values = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var input = SpanCompat.AsReadOnlySpan(values);
@@ -8026,13 +8034,14 @@ internal static partial class IndicatorCompute
                 var finite = FiniteSignalInput.Create(line, out var finiteCount);
                 using var signal = context.Rent(values.Count);
                 StochasticSmooth(data, maType, lengths[0], SpanCompat.AsReadOnlySpan(finite), signal.WritableSpan);
-                var requestedStage = key.EndsWith("2", StringComparison.Ordinal) ? 1 : 3;
+                var keyText = key.ToKey();
+                var requestedStage = keyText.EndsWith("2", StringComparison.Ordinal) ? 1 : 3;
                 if (stage != requestedStage) continue;
                 for (var i = 0; i < values.Count; i++)
                 {
                     var smoothed = i < finiteCount ? signal.Span[i] : double.NaN;
-                    result.WritableSpan[i] = key.StartsWith("Signal", StringComparison.Ordinal) ? smoothed
-                        : key.StartsWith("Histogram", StringComparison.Ordinal) ? line[i] - smoothed : line[i];
+                    result.WritableSpan[i] = keyText.StartsWith("Signal", StringComparison.Ordinal) ? smoothed
+                        : keyText.StartsWith("Histogram", StringComparison.Ordinal) ? line[i] - smoothed : line[i];
                 }
             }
             return result;
@@ -8041,7 +8050,7 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeMirroredOscillatorFast(StockData data, ComputeContext context, int length,
-        MovingAvgType maType, int signalLength, bool percentage, string key)
+        MovingAvgType maType, int signalLength, bool percentage, IndicatorOutput key)
     {
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var count = inputList.Count;
@@ -8070,11 +8079,11 @@ internal static partial class IndicatorCompute
             var reflectedSignal = i < mirrorFiniteCount ? mirrorSignal.Span[i] : double.NaN;
             result.WritableSpan[i] = key switch
             {
-                "Signal" => normalSignal,
-                "Histogram" => line[i] - normalSignal,
-                "MirrorMacd" or "MirrorPpo" => mirror[i],
-                "MirrorSignal" => reflectedSignal,
-                "MirrorHistogram" => mirror[i] - reflectedSignal,
+                IndicatorOutput.Signal => normalSignal,
+                IndicatorOutput.Histogram => line[i] - normalSignal,
+                IndicatorOutput.MirrorMacd or IndicatorOutput.MirrorPpo => mirror[i],
+                IndicatorOutput.MirrorSignal => reflectedSignal,
+                IndicatorOutput.MirrorHistogram => mirror[i] - reflectedSignal,
                 _ => line[i]
             };
         }
@@ -8142,7 +8151,7 @@ internal static partial class IndicatorCompute
     /// Computes Projection Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeProjectionFamilyFast(StockData data, ComputeContext context, IndicatorName family,
-        int length, MovingAvgType kind, int smooth, string? key)
+        int length, MovingAvgType kind, int smooth, IndicatorOutput? key)
     {
         if (ComponentAverage.HasOverrides || !StrengthWindow.Supports(kind))
         {
@@ -8150,14 +8159,14 @@ internal static partial class IndicatorCompute
             if (family == IndicatorName.ProjectionOscillator) isolated.CalculateProjectionOscillator(kind,length,smooth);
             else if (family == IndicatorName.ProjectionBandwidth) isolated.CalculateProjectionBandwidth(kind,length);
             else isolated.CalculateProjectionBands(length);
-            var legacyKey = key ?? (family == IndicatorName.ProjectionBands ? "MiddleBand" : family == IndicatorName.ProjectionOscillator ? "Pbo" : "Pbw");
-            var legacy = isolated.ChainedOutputs[legacyKey]; var buffer = context.Rent(legacy.Count);
+            var legacyKey = key ?? (family == IndicatorName.ProjectionBands ? IndicatorOutput.MiddleBand : family == IndicatorName.ProjectionOscillator ? IndicatorOutput.Pbo : IndicatorOutput.Pbw);
+            var legacy = isolated.ChainedOutputs[legacyKey.ToKey()]; var buffer = context.Rent(legacy.Count);
             for (var i=0;i<legacy.Count;i++) buffer.WritableSpan[i] = legacy[i];
             return buffer;
         }
         var result = ProjectionFamilyKernel.Calculate(data,family,length,kind,smooth);
-        var outputKey = key ?? (family == IndicatorName.ProjectionBands ? "MiddleBand" : family == IndicatorName.ProjectionOscillator ? "Pbo" : "Pbw");
-        var values = result.Outputs[outputKey]; var output = context.Rent(values.Count);
+        var outputKey = key ?? (family == IndicatorName.ProjectionBands ? IndicatorOutput.MiddleBand : family == IndicatorName.ProjectionOscillator ? IndicatorOutput.Pbo : IndicatorOutput.Pbw);
+        var values = result.Outputs[outputKey.ToKey()]; var output = context.Rent(values.Count);
         for (var i=0;i<values.Count;i++) output.WritableSpan[i] = values[i];
         return output;
     }
@@ -8171,10 +8180,10 @@ internal static partial class IndicatorCompute
     /// Computes Rainbow Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeRainbowOscillatorFast(StockData data, ComputeContext context, int length1 = 2,
-        int length2 = 10, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        int length2 = 10, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var result = RainbowWindow.Calculate(data, maType, length1, length2, true);
-        var values = outputKey == "UpperBand" ? result.Upper : outputKey == "LowerBand" ? result.Lower : result.Line;
+        var values = outputKey == IndicatorOutput.UpperBand ? result.Upper : outputKey == IndicatorOutput.LowerBand ? result.Lower : result.Line;
         var buffer = context.Rent(values.Length); values.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -8192,7 +8201,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Rex Oscillator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeNormalizedVigorFast(StockData data, ComputeContext context, int length, MovingAvgType kind, string? outputKey = null)
+    internal static ComputeBuffer ComputeNormalizedVigorFast(StockData data, ComputeContext context, int length, MovingAvgType kind, IndicatorOutput? outputKey = null)
     {
         var input=data.ChainedValues.Count>0?data.ChainedValues:data.InputValues; var output=context.Rent(input.Count);
         if(ComponentAverage.HasOverrides || (!StrengthWindow.Supports(kind) && kind!=MovingAvgType.SymmetricallyWeightedMovingAverage))
@@ -8201,9 +8210,9 @@ internal static partial class IndicatorCompute
             for(var i=0;i<input.Count;i++){bodies.WritableSpan[i]=NormalizedVigorWindow.Difference(input[i],data.OpenPrices[i]).Publish();ranges.WritableSpan[i]=NormalizedVigorWindow.Difference(data.HighPrices[i],data.LowPrices[i]).Publish();}
             MovingAverage(data,kind,length,bodies.Span,body.WritableSpan);MovingAverage(data,kind,length,ranges.Span,range.WritableSpan);
             using var window=new NormalizedVigorWindow(kind,length,input.Count);for(var i=0;i<input.Count;i++)ratios.WritableSpan[i]=window.Ratio(new RocBankValue(body.Span[i]),new RocBankValue(range.Span[i]),true).Publish();
-            if(outputKey=="Signal")MovingAverage(data,kind,length,ratios.Span,output.WritableSpan);else ratios.Span.CopyTo(output.WritableSpan);
+            if(outputKey==IndicatorOutput.Signal)MovingAverage(data,kind,length,ratios.Span,output.WritableSpan);else ratios.Span.CopyTo(output.WritableSpan);
         }
-        else {using var window=new NormalizedVigorWindow(kind,length,input.Count);for(var i=0;i<input.Count;i++){var r=window.Next(input[i],data.OpenPrices[i],data.HighPrices[i],data.LowPrices[i],true);output.WritableSpan[i]=outputKey=="Signal"?r.Signal:r.Value;}}
+        else {using var window=new NormalizedVigorWindow(kind,length,input.Count);for(var i=0;i<input.Count;i++){var r=window.Next(input[i],data.OpenPrices[i],data.HighPrices[i],data.LowPrices[i],true);output.WritableSpan[i]=outputKey==IndicatorOutput.Signal?r.Signal:r.Value;}}
         return output;
     }
 
@@ -8260,9 +8269,9 @@ internal static partial class IndicatorCompute
     /// Computes Wave Trend Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeWaveTrendOscillatorFast(StockData data, ComputeContext context, int length1 = 10,
-        int length2 = 21, int smoothLength = 4, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length2 = 21, int smoothLength = 4, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var signal = outputKey == "Signal";
+        var signal = outputKey == IndicatorOutput.Signal;
         var values = WaveTrendWindow.Calculate(data, maType, length1, length2, smoothLength, fast: true, includeSignal: signal);
         var selected = signal ? values.SignalLine : values.Line; var output = context.Rent(selected.Length);
         try { selected.AsSpan().CopyTo(output.WritableSpan); return output; } catch { output.Dispose(); throw; }
@@ -8416,7 +8425,7 @@ internal static partial class IndicatorCompute
     /// Computes Prime Number Oscillator using zero-allocation fast path.
     /// </summary>
     private static ComputeBuffer ComputeHistoricalVolatilityRanks(StockData data, ComputeContext context,
-        HistoricalVolatilityPercentileSpecOptions options, string? outputKey)
+        HistoricalVolatilityPercentileSpecOptions options, IndicatorOutput? outputKey)
     {
         var values = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         // Preserve the public price-average stage used by the batch signal classification.
@@ -8440,15 +8449,15 @@ internal static partial class IndicatorCompute
         }
         var result = context.Rent(data.Count);
         MovingAverage(data, options.MaType, options.Length, ranks.Span, result.WritableSpan);
-        if (outputKey != "Signal") ranks.Span.CopyTo(result.WritableSpan);
+        if (outputKey != IndicatorOutput.Signal) ranks.Span.CopyTo(result.WritableSpan);
         return result;
     }
 
     private static ComputeBuffer ComputeQqeWidths(StockData data, ComputeContext context,
-        QuantitativeQualitativeEstimationSpecOptions options, string? outputKey)
+        QuantitativeQualitativeEstimationSpecOptions options, IndicatorOutput? outputKey)
     {
         var values = QqeWindow.Calculate(data, options.MaType, options.Length, options.SmoothLength, options.FastFactor, options.SlowFactor, true);
-        var selected = outputKey == "SlowAtrRsi" ? values.Slow : values.Fast;
+        var selected = outputKey == IndicatorOutput.SlowAtrRsi ? values.Slow : values.Fast;
         var result = context.Rent(selected.Length); selected.AsSpan().CopyTo(result.WritableSpan); return result;
     }
 
@@ -8602,7 +8611,7 @@ internal static partial class IndicatorCompute
     /// Computes Stochastic Custom Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeStochasticCustomOscillatorFast(StockData data, ComputeContext context, int length1 = 7,
-        int length2 = 3, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length3 = 12, string? outputKey = null)
+        int length2 = 3, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length3 = 12, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var output = context.Rent(input.Count);
@@ -8612,7 +8621,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < input.Count; i++)
             {
                 var value = window.Next(input[i], data.HighPrices[i], data.LowPrices[i], true);
-                output.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line;
+                output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line;
             }
             return output;
         }
@@ -8629,7 +8638,7 @@ internal static partial class IndicatorCompute
         using var line = context.Rent(input.Count); using var signal = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = StochasticCustomWindow.Ratio(new(firstDistance.Span[i]), new(firstRange.Span[i]));
         MovingAverage(data, maType, length3, line.Span, signal.WritableSpan);
-        (outputKey == "Signal" ? signal.Span : line.Span).CopyTo(output.WritableSpan);
+        (outputKey == IndicatorOutput.Signal ? signal.Span : line.Span).CopyTo(output.WritableSpan);
         return output;
     }
 
@@ -8837,7 +8846,7 @@ internal static partial class IndicatorCompute
     internal static ComputeBuffer ComputeEhlersHilbertOscillatorFast(StockData data, ComputeContext context, int length = 7,
         EhlersHilbertOutput output = EhlersHilbertOutput.Quadrature)
     {
-        return ComputeMamaDerivedFast(data, context, 1, output == EhlersHilbertOutput.InPhase ? "I3" : "IQ");
+        return ComputeMamaDerivedFast(data, context, 1, output == EhlersHilbertOutput.InPhase ? IndicatorOutput.I3 : IndicatorOutput.IQ);
     }
 
     /// <summary>
@@ -9192,10 +9201,10 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputePercentagePriceOscillatorLeaderFast(StockData data, ComputeContext context,
         int fastLength = 12, int slowLength = 26, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage)
-        => ComputeLeaderOscillatorFast(data, context, fastLength, slowLength, 9, maType, true, "Ppo");
+        => ComputeLeaderOscillatorFast(data, context, fastLength, slowLength, 9, maType, true, IndicatorOutput.Ppo);
 
     internal static ComputeBuffer ComputeLeaderOscillatorFast(StockData data, ComputeContext context, int fastLength,
-        int slowLength, int signalLength, MovingAvgType maType, bool percentage, string key)
+        int slowLength, int signalLength, MovingAvgType maType, bool percentage, IndicatorOutput key)
     {
         var values = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         double[] Smooth(IReadOnlyList<double> input, int period)
@@ -9220,7 +9229,7 @@ internal static partial class IndicatorCompute
         var result = context.Rent(values.Count);
         for (var i = 0; i < values.Count; i++) result.WritableSpan[i] = key switch
         {
-            "I1" => first[i], "I2" => second[i], "Signal" => signal[i], "Histogram" => line[i] - signal[i], _ => line[i]
+            IndicatorOutput.I1 => first[i], IndicatorOutput.I2 => second[i], IndicatorOutput.Signal => signal[i], IndicatorOutput.Histogram => line[i] - signal[i], _ => line[i]
         };
         return result;
     }
@@ -9346,7 +9355,7 @@ internal static partial class IndicatorCompute
     /// Computes Stochastic MACD Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeStochasticMacdOscillatorFast(StockData data, ComputeContext context, int length = 45,
-        int fastLength = 12, int slowLength = 26, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int fastLength = 12, int slowLength = 26, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         // CalculateStochasticMovingAverageConvergenceDivergenceOscillator stochastically rescales the fast
         // and slow averages of the chained series against the high/low range of the window and publishes ten
@@ -9381,14 +9390,14 @@ internal static partial class IndicatorCompute
             output[i] = RoundedStochasticMacd.Of(fastEma[i], slowEma[i], highWindow.Max, lowWindow.Min);
         }
 
-        if (outputKey is "Signal" or "Histogram")
+        if (outputKey is IndicatorOutput.Signal or IndicatorOutput.Histogram)
         {
             using var signal = context.Rent(count);
             var finite = FiniteSignalInput.Create(buffer.ToArray(), out var finiteCount);
             StochasticSmooth(data, maType, 9, SpanCompat.AsReadOnlySpan(finite), signal.WritableSpan);
             for (var i = finiteCount; i < count; i++) signal.WritableSpan[i] = double.NaN;
             for (var i = 0; i < count; i++)
-                output[i] = outputKey == "Signal" ? signal.Span[i] : output[i] - signal.Span[i];
+                output[i] = outputKey == IndicatorOutput.Signal ? signal.Span[i] : output[i] - signal.Span[i];
         }
         return buffer;
     }
@@ -9397,7 +9406,7 @@ internal static partial class IndicatorCompute
     /// Computes McClellan Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeMcClellanOscillatorFast(StockData data, ComputeContext context, int fastLength = 19,
-        int slowLength = 39, double mult = 1000, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int slowLength = 39, double mult = 1000, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         // CalculateMcClellanOscillator counts advances and declines over the fast window, scales their net by
         // mult to build the ratio adjusted net advances, and publishes the convergence divergence of that
@@ -9421,11 +9430,11 @@ internal static partial class IndicatorCompute
 
             var advanceSum = advancesSumWindow.Sum(fastLength);
             var declineSum = declinesSumWindow.Sum(fastLength);
-            output[i] = outputKey == "AdvSum" ? advanceSum : declineSum;
+            output[i] = outputKey == IndicatorOutput.AdvSum ? advanceSum : declineSum;
             rana[i] = advanceSum + declineSum != 0 ? mult * (advanceSum - declineSum) / (advanceSum + declineSum) : 0;
         }
 
-        if (outputKey is "AdvSum" or "DecSum") return buffer;
+        if (outputKey is IndicatorOutput.AdvSum or IndicatorOutput.DecSum) return buffer;
 
         using var fast = context.Rent(count);
         using var slow = context.Rent(count);
@@ -9438,11 +9447,11 @@ internal static partial class IndicatorCompute
             output[i] = fast.Span[i] - slow.Span[i];
         }
 
-        if (outputKey is "Signal" or "Histogram")
+        if (outputKey is IndicatorOutput.Signal or IndicatorOutput.Histogram)
         {
             using var smoothed = context.Rent(count);
             MovingAverage(data, maType, 9, buffer.Span, smoothed.WritableSpan);
-            for (var i = 0; i < count; i++) output[i] = outputKey == "Signal" ? smoothed.Span[i] : output[i] - smoothed.Span[i];
+            for (var i = 0; i < count; i++) output[i] = outputKey == IndicatorOutput.Signal ? smoothed.Span[i] : output[i] - smoothed.Span[i];
         }
 
         return buffer;
@@ -9679,7 +9688,7 @@ internal static partial class IndicatorCompute
     /// Computes Decision Point Breadth Swenlin Trading Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDecisionPointBreadthSwenlinTradingOscillatorFast(StockData data, ComputeContext context, int length = 5,
-        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         // CalculateDecisionPointBreadthSwenlinTradingOscillator reads each bar as a one-issue breadth vote -
         // plus or minus a thousand, or zero when unchanged - and publishes that vote smoothed twice. The third
@@ -9702,7 +9711,7 @@ internal static partial class IndicatorCompute
         var buffer = context.Rent(count);
         MovingAverage(data, maType, length, smoothedOnce.Span, buffer.WritableSpan);
 
-        if (outputKey == "Signal")
+        if (outputKey == IndicatorOutput.Signal)
         {
             var signal = context.Rent(count);
             MovingAverage(data, maType, length, buffer.Span, signal.WritableSpan);
@@ -9716,7 +9725,7 @@ internal static partial class IndicatorCompute
     /// Computes Decision Point Price Momentum Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDecisionPointPriceMomentumOscillatorFast(StockData data, ComputeContext context,
-        int length1 = 35, int length2 = 20, string? outputKey = null)
+        int length1 = 35, int length2 = 20, IndicatorOutput? outputKey = null)
         => ComputePriceMomentumOscillatorFast(data, context, length1, length2, outputKey: outputKey);
 
     /// <summary>
@@ -9724,10 +9733,10 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeTFSMboPercentagePriceOscillatorFast(StockData data, ComputeContext context,
         int fastLength = 25, int slowLength = 200, MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
-        => ComputeTfsOscillatorFast(data, context, fastLength, slowLength, 18, maType, true, "Ppo");
+        => ComputeTfsOscillatorFast(data, context, fastLength, slowLength, 18, maType, true, IndicatorOutput.Ppo);
 
     internal static ComputeBuffer ComputeTfsOscillatorFast(StockData data, ComputeContext context, int fastLength,
-        int slowLength, int signalLength, MovingAvgType maType, bool percentage, string key)
+        int slowLength, int signalLength, MovingAvgType maType, bool percentage, IndicatorOutput key)
     {
         var values = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var input = SpanCompat.AsReadOnlySpan(values);
@@ -9744,7 +9753,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < values.Count; i++)
         {
             var average = i < finiteCount ? signal.Span[i] : double.NaN;
-            result.WritableSpan[i] = key == "Signal" ? average : key == "Histogram" ? line[i] - average : line[i];
+            result.WritableSpan[i] = key == IndicatorOutput.Signal ? average : key == IndicatorOutput.Histogram ? line[i] - average : line[i];
         }
         return result;
     }
@@ -10781,7 +10790,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Move Tracker using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeMoveTrackerFast(StockData data, ComputeContext context, int length = 14, string? outputKey = null)
+    internal static ComputeBuffer ComputeMoveTrackerFast(StockData data, ComputeContext context, int length = 14, IndicatorOutput? outputKey = null)
         => ComputePriceChangeFast(data, context, outputKey);
 
     /// <summary>
@@ -10846,11 +10855,11 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Internal Bar Strength Indicator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeInternalBarStrengthIndicatorFast(StockData data, ComputeContext context, int length = 14, string? outputKey = null)
+    internal static ComputeBuffer ComputeInternalBarStrengthIndicatorFast(StockData data, ComputeContext context, int length = 14, IndicatorOutput? outputKey = null)
     {
         var close=data.ChainedValues.Count>0?data.ChainedValues:data.InputValues;
         var buffer=context.Rent(data.Count);using var window=new InternalBarStrengthWindow(length);
-        for(var i=0;i<data.Count;i++){var result=window.Next(data.HighPrices[i],data.LowPrices[i],close[i],true);buffer.WritableSpan[i]=outputKey=="Signal"?result.Signal:result.Value;}
+        for(var i=0;i<data.Count;i++){var result=window.Next(data.HighPrices[i],data.LowPrices[i],close[i],true);buffer.WritableSpan[i]=outputKey==IndicatorOutput.Signal?result.Signal:result.Value;}
         return buffer;
     }
 
@@ -10897,7 +10906,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Kurtosis Indicator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeKurtosisIndicatorFast(StockData data, ComputeContext context, string? outputKey = null)
+    internal static ComputeBuffer ComputeKurtosisIndicatorFast(StockData data, ComputeContext context, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; using var window = new KurtosisWindow(capacity: input.Count); var result = context.Rent(input.Count);
         if (ComponentAverage.HasOverrides)
@@ -10905,9 +10914,9 @@ internal static partial class IndicatorCompute
             using var differences = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) differences.WritableSpan[i] = window.Difference(input[i], true).Publish();
             using var line = context.Rent(input.Count); MovingAverage(data, MovingAvgType.ExponentialMovingAverage, 65, differences.Span, line.WritableSpan);
             using var signal = context.Rent(input.Count); MovingAverage(data, MovingAvgType.WeightedMovingAverage, 3, line.Span, signal.WritableSpan);
-            (outputKey == "Signal" ? signal.Span : line.Span).CopyTo(result.WritableSpan);
+            (outputKey == IndicatorOutput.Signal ? signal.Span : line.Span).CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line; }
+        else for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line; }
         return result;
     }
 
@@ -12323,10 +12332,10 @@ internal static partial class IndicatorCompute
     /// Computes Variable Length Moving Average using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeVariableLengthMovingAverageFast(StockData data, ComputeContext context,
-        int minLength = 5, int maxLength = 50, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        int minLength = 5, int maxLength = 50, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var values = VariableLengthWindow.Calculate(data, maType, minLength, maxLength);
-        var selected = outputKey == "Length" ? values.Lengths : values.Values;
+        var selected = outputKey == IndicatorOutput.Length ? values.Lengths : values.Values;
         var output = context.Rent(selected.Length); selected.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
@@ -12913,7 +12922,7 @@ internal static partial class IndicatorCompute
     /// Computes Reverse Moving Average Convergence Divergence using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeReverseMovingAverageConvergenceDivergenceFast(StockData data, ComputeContext context,
-        int fastLength = 12, int slowLength = 26, double macdLevel = 0, string key = "Rmacd")
+        int fastLength = 12, int slowLength = 26, double macdLevel = 0, IndicatorOutput key = IndicatorOutput.Rmacd)
     {
         var values = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var input = SpanCompat.AsReadOnlySpan(values);
@@ -12933,7 +12942,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < values.Count; i++)
         {
             var average = i < finiteCount ? signal.Span[i] : double.NaN;
-            result.WritableSpan[i] = key == "Signal" ? average : key == "Histogram" ? line[i] - average : line[i];
+            result.WritableSpan[i] = key == IndicatorOutput.Signal ? average : key == IndicatorOutput.Histogram ? line[i] - average : line[i];
         }
         return result;
     }
@@ -13604,7 +13613,7 @@ internal static partial class IndicatorCompute
     /// Computes Total Power Indicator (bull power output) using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeTotalPowerIndicatorFast(StockData data, ComputeContext context, int length1 = 45,
-        int length2 = 10, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length2 = 10, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         // CalculateTotalPowerIndicator counts how many of the last length1 bars the elder ray bull power was
         // positive against how many its bear power was negative, and scales the gap between the two counts to
@@ -13631,7 +13640,7 @@ internal static partial class IndicatorCompute
 
             var bullCountSum = bullCountSumWindow.Sum(length1);
             var bearCountSum = bearCountSumWindow.Sum(length1);
-            var selected = outputKey == "BullCount" ? bullCountSum : outputKey == "BearCount" ? bearCountSum
+            var selected = outputKey == IndicatorOutput.BullCount ? bullCountSum : outputKey == IndicatorOutput.BearCount ? bearCountSum
                 : Math.Abs(bullCountSum - bearCountSum);
             output[i] = length1 != 0 ? 100 * selected / length1 : 0;
         }
@@ -13643,7 +13652,7 @@ internal static partial class IndicatorCompute
     /// Computes TurboTrigger using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeTurboTriggerFast(StockData data, ComputeContext context, int length = 100, int smoothLength = 2,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         if (StrengthWindow.Supports(maType) && !ComponentAverage.HasOverrides)
         {
@@ -13652,7 +13661,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < stableInput.Count; i++)
             {
                 var value = stableWindow.Next(stableInput[i], data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i], true);
-                stableOutput.WritableSpan[i] = outputKey == "Trigger" ? value.Trigger : value.Bull;
+                stableOutput.WritableSpan[i] = outputKey == IndicatorOutput.Trigger ? value.Trigger : value.Bull;
             }
             return stableOutput;
         }
@@ -13700,7 +13709,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < count; i++) difference.WritableSpan[i] = bull.Span[i] - bear.Span[i];
         var buffer = context.Rent(count);
         MovingAverage(data, maType, length, difference.Span, buffer.WritableSpan);
-        if (outputKey != "Trigger") bull.Span.CopyTo(buffer.WritableSpan);
+        if (outputKey != IndicatorOutput.Trigger) bull.Span.CopyTo(buffer.WritableSpan);
         return buffer;
     }
 
@@ -13708,10 +13717,10 @@ internal static partial class IndicatorCompute
     /// Computes TurboScaler using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeTurboScalerFast(StockData data, ComputeContext context, int length = 50,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, double alpha = 0.5, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, double alpha = 0.5, IndicatorOutput? outputKey = null)
     {
         var values = TurboScalerWindow.Calculate(data, maType, length, alpha, false);
-        var selected = outputKey == "Trigger" ? values.Trigger : values.Line;
+        var selected = outputKey == IndicatorOutput.Trigger ? values.Trigger : values.Line;
         var output = context.Rent(selected.Length); selected.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
@@ -13763,10 +13772,10 @@ internal static partial class IndicatorCompute
     /// Computes Sell Gravitation Index using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeSellGravitationIndexFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var values = SellGravitationWindow.Calculate(data, maType, length, true, outputKey == "Signal");
-        var selected = outputKey == "Signal" ? values.Signal : values.Line;
+        var values = SellGravitationWindow.Calculate(data, maType, length, true, outputKey == IndicatorOutput.Signal);
+        var selected = outputKey == IndicatorOutput.Signal ? values.Signal : values.Line;
         var buffer = context.Rent(selected.Length); selected.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -13828,12 +13837,12 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Voss Predictive Filter using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersVossPredictiveFilterFast(StockData data, ComputeContext context, int length = 20, double predict = 3, double bw = 0.25, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersVossPredictiveFilterFast(StockData data, ComputeContext context, int length = 20, double predict = 3, double bw = 0.25, IndicatorOutput? outputKey = null)
     {
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var inputSpan = SpanCompat.AsReadOnlySpan(inputList);
         var buffer = context.Rent(inputList.Count);
-        OscillatorCore.EhlersVossPredictiveFilter(inputSpan, buffer.WritableSpan, length, predict, bw, outputKey == "Filt");
+        OscillatorCore.EhlersVossPredictiveFilter(inputSpan, buffer.WritableSpan, length, predict, bw, outputKey == IndicatorOutput.Filt);
         return buffer;
     }
 
@@ -13852,14 +13861,14 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Correlation Cycle Indicator (Real) using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersCorrelationCycleIndicatorFast(StockData data, ComputeContext context, int length = 20, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersCorrelationCycleIndicatorFast(StockData data, ComputeContext context, int length = 20, IndicatorOutput? outputKey = null)
     {
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var inputSpan = SpanCompat.AsReadOnlySpan(inputList);
         var realBuffer = context.Rent(inputList.Count);
         var imagBuffer = context.Rent(inputList.Count);
         OscillatorCore.EhlersCorrelationCycleIndicator(inputSpan, realBuffer.WritableSpan, imagBuffer.WritableSpan, length);
-        if (outputKey == "Imag")
+        if (outputKey == IndicatorOutput.Imag)
         {
             realBuffer.Dispose();
             return imagBuffer;
@@ -13936,10 +13945,10 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Instantaneous Trendline V2 using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersInstantaneousTrendlineV2Fast(StockData data, ComputeContext context, double alpha = 0.07, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersInstantaneousTrendlineV2Fast(StockData data, ComputeContext context, double alpha = 0.07, IndicatorOutput? outputKey = null)
     {
         var window = new InstantaneousTrendWindow(alpha); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var buffer = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); buffer.WritableSpan[i] = outputKey == "Signal" ? p.Signal : p.Line; }
+        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? p.Signal : p.Line; }
         return buffer;
     }
 
@@ -13958,10 +13967,10 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Band Pass Filter V1 using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersBandPassFilterV1Fast(StockData data, ComputeContext context, int length = 20, double bw = 0.3, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersBandPassFilterV1Fast(StockData data, ComputeContext context, int length = 20, double bw = 0.3, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new ClampedBandPassWindow(length, bw, 0); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? p.Signal : p.Value; }
+        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? p.Signal : p.Value; }
         return result;
     }
 
@@ -14071,12 +14080,12 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Super Passband Filter using fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersSuperPassbandFilterFast(StockData data, ComputeContext context, int fastLength = 40, int slowLength = 60, int length1 = 5, int length2 = 50, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersSuperPassbandFilterFast(StockData data, ComputeContext context, int fastLength = 40, int slowLength = 60, int length1 = 5, int length2 = 50, IndicatorOutput? outputKey = null)
     {
-        if (outputKey is not (null or "Espf" or "UpperBand" or "LowerBand")) throw new ArgumentOutOfRangeException(nameof(outputKey));
+        if (outputKey is not (null or IndicatorOutput.Espf or IndicatorOutput.UpperBand or IndicatorOutput.LowerBand)) throw new ArgumentOutOfRangeException(nameof(outputKey));
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var buffer = context.Rent(input.Count);
         var window = new SuperPassbandWindow(fastLength, slowLength, length1, length2);
-        for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); buffer.WritableSpan[i] = outputKey == "UpperBand" ? value.Upper : outputKey == "LowerBand" ? value.Lower : value.Line; }
+        for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? value.Upper : outputKey == IndicatorOutput.LowerBand ? value.Lower : value.Line; }
         return buffer;
     }
 
@@ -14120,35 +14129,35 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Squelch Indicator using fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeMamaNoiseFast(StockData data, ComputeContext context, int length, int mode, string? outputKey)
+    internal static ComputeBuffer ComputeMamaNoiseFast(StockData data, ComputeContext context, int length, int mode, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new MamaNoiseWindow(length, mode); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], data.HighPrices[i], data.LowPrices[i], true); result.WritableSpan[i] = mode == 2 ? outputKey == "I3" ? point.InPhase : outputKey == "Q3" ? point.Quadrature : outputKey == "SmoothPeriod" ? point.Period : point.Snr : point.Snr; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], data.HighPrices[i], data.LowPrices[i], true); result.WritableSpan[i] = mode == 2 ? outputKey == IndicatorOutput.I3 ? point.InPhase : outputKey == IndicatorOutput.Q3 ? point.Quadrature : outputKey == IndicatorOutput.SmoothPeriod ? point.Period : point.Snr : point.Snr; } return result;
     }
 
-    internal static ComputeBuffer ComputeAdaptiveRangeV1Fast(StockData data, ComputeContext context, double fraction, bool commodity, double constant, string? outputKey)
+    internal static ComputeBuffer ComputeAdaptiveRangeV1Fast(StockData data, ComputeContext context, double fraction, bool commodity, double constant, IndicatorOutput? outputKey)
     {
         var cycle = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var input = commodity ? CommodityIndexWindow.Prices(data) : cycle; var window = new AdaptiveRangeV1Window(fraction, commodity, constant); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], data.HighPrices[i], data.LowPrices[i], cycle[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.Average : point.Value; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], data.HighPrices[i], data.LowPrices[i], cycle[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Average : point.Value; } return result;
     }
 
-    internal static ComputeBuffer ComputeAdaptiveRsiV1Fast(StockData data, ComputeContext context, double fraction, bool fisher, string? outputKey)
+    internal static ComputeBuffer ComputeAdaptiveRsiV1Fast(StockData data, ComputeContext context, double fraction, bool fisher, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new AdaptiveRsiV1Window(fraction, fisher); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = !fisher && outputKey == "Signal" ? point.Average : point.Value; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = !fisher && outputKey == IndicatorOutput.Signal ? point.Average : point.Value; } return result;
     }
 
-    internal static ComputeBuffer ComputeMamaDerivedFast(StockData data, ComputeContext context, int mode, string? outputKey)
+    internal static ComputeBuffer ComputeMamaDerivedFast(StockData data, ComputeContext context, int mode, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new MamaDerivedWindow(mode); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = mode == 1 ? outputKey == "I3" ? point.First : point.Second : outputKey == "LeadSine" || outputKey == "Signal" ? point.Second : point.First; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = mode == 1 ? outputKey == IndicatorOutput.I3 ? point.First : point.Second : outputKey == IndicatorOutput.LeadSine || outputKey == IndicatorOutput.Signal ? point.Second : point.First; }
         return result;
     }
 
-    internal static ComputeBuffer ComputeCyberSineFast(StockData data, ComputeContext context, int length, double alpha, string? outputKey)
+    internal static ComputeBuffer ComputeCyberSineFast(StockData data, ComputeContext context, int length, double alpha, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new CyberSineWindow(length, alpha); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "LeadSine" ? point.Lead : point.Sine; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.LeadSine ? point.Lead : point.Sine; }
         return result;
     }
 
@@ -14159,17 +14168,17 @@ internal static partial class IndicatorCompute
         return result;
     }
 
-    internal static ComputeBuffer ComputeHilbertTransformerFast(StockData data, ComputeContext context, int upper, int lower, int smoothing, bool smooth, string? outputKey)
+    internal static ComputeBuffer ComputeHilbertTransformerFast(StockData data, ComputeContext context, int upper, int lower, int smoothing, bool smooth, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new HilbertTransformerWindow(upper, lower, smoothing, smooth); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Imag" ? point.Imaginary : point.Real; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Imag ? point.Imaginary : point.Real; }
         return result;
     }
 
-    internal static ComputeBuffer ComputeHilbertPhaseFast(StockData data, ComputeContext context, int length, double realGain, double imaginaryGain, int horizon, bool phase, string? outputKey)
+    internal static ComputeBuffer ComputeHilbertPhaseFast(StockData data, ComputeContext context, int length, double realGain, double imaginaryGain, int horizon, bool phase, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new HilbertPhaseWindow(length, realGain, imaginaryGain, horizon, phase); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = phase ? point.Cycle : outputKey == "Inphase" ? point.Real : point.Imaginary; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = phase ? point.Cycle : outputKey == IndicatorOutput.Inphase ? point.Real : point.Imaginary; }
         return result;
     }
 
@@ -14221,13 +14230,13 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Ehlers Stochastic Cyber Cycle using fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersStochasticCyberCycleFast(StockData data, ComputeContext context, int length = 14, double alpha = 0.7, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersStochasticCyberCycleFast(StockData data, ComputeContext context, int length = 14, double alpha = 0.7, IndicatorOutput? outputKey = null)
     {
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var inputSpan = SpanCompat.AsReadOnlySpan(inputList);
         var buffer = context.Rent(inputList.Count);
         OscillatorCore.EhlersStochasticCyberCycle(inputSpan, buffer.WritableSpan, length, alpha);
-        if (outputKey == "Signal")
+        if (outputKey == IndicatorOutput.Signal)
             for (var i = inputList.Count - 1; i >= 0; i--)
                 buffer.WritableSpan[i] = MathHelper.MinOrMax(.96 * ((i == 0 ? 0 : buffer.Span[i - 1]) + .02), 1, -1);
         return buffer;
@@ -14725,7 +14734,7 @@ internal static partial class IndicatorCompute
     /// Computes Didi Index using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeDidiIndexFast(StockData data, ComputeContext context, int length1 = 3,
-        int length2 = 8, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length3 = 20, string? outputKey = null)
+        int length2 = 8, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length3 = 20, IndicatorOutput? outputKey = null)
     {
         var (inputList, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
         var count = inputList.Count;
@@ -14739,7 +14748,7 @@ internal static partial class IndicatorCompute
         StochasticSmooth(data, maType, length3, input, last.WritableSpan);
         var result = context.Rent(count);
         for (var i = 0; i < count; i++) result.WritableSpan[i] = medium.Span[i] == 0 ? 0
-            : outputKey == "Media" ? 1 : (outputKey == "Longa" ? last.Span[i] : first.Span[i]) / medium.Span[i];
+            : outputKey == IndicatorOutput.Media ? 1 : (outputKey == IndicatorOutput.Longa ? last.Span[i] : first.Span[i]) / medium.Span[i];
         return result;
     }
 
@@ -14809,7 +14818,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Accumulation Distribution Line using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeAccumulationDistributionLineFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeAccumulationDistributionLineFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var custom = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -14825,7 +14834,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var value = window.Next(data.HighPrices[i], data.LowPrices[i], input[i], data.Volumes[i], true, custom ? first.Span[i] : null, null);
-            output.WritableSpan[i] = outputKey == "AdlSignal" ? value.Signal : value.Line;
+            output.WritableSpan[i] = outputKey == IndicatorOutput.AdlSignal ? value.Signal : value.Line;
         }
         return output;
     }
@@ -14842,7 +14851,7 @@ internal static partial class IndicatorCompute
     internal static ComputeBuffer ComputeAccumulationDistributionLineSignalFast(StockData data,
         ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage)
     {
-        return ComputeAccumulationDistributionLineFast(data, context, length, maType, "AdlSignal");
+        return ComputeAccumulationDistributionLineFast(data, context, length, maType, IndicatorOutput.AdlSignal);
     }
 
     /// <summary>
@@ -14950,11 +14959,11 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Which of the Klinger volume oscillator's three published series an arm has been asked for.
     /// </summary>
-    private static KlingerSeries SelectKlingerSeries(string? outputKey) => outputKey switch
+    private static KlingerSeries SelectKlingerSeries(IndicatorOutput? outputKey) => outputKey switch
     {
-        null or "Kvo" => KlingerSeries.Oscillator,
-        "KvoSignal" => KlingerSeries.Signal,
-        "KvoHistogram" => KlingerSeries.Histogram,
+        null or IndicatorOutput.Kvo => KlingerSeries.Oscillator,
+        IndicatorOutput.KvoSignal => KlingerSeries.Signal,
+        IndicatorOutput.KvoHistogram => KlingerSeries.Histogram,
         _ => throw new ArgumentOutOfRangeException(nameof(outputKey))
     };
 
@@ -14972,7 +14981,7 @@ internal static partial class IndicatorCompute
         int rocLength1 = 10, int rocLength2 = 15, int rocLength3 = 20, int rocLength4 = 30,
         int length1 = 10, int length2 = 10, int length3 = 10, int length4 = 15,
         MovingAvgType maType = MovingAvgType.SimpleMovingAverage,
-        double weight1 = 1, double weight2 = 2, double weight3 = 3, double weight4 = 4, int signalLength = 9, string? outputKey = null)
+        double weight1 = 1, double weight2 = 2, double weight3 = 3, double weight4 = 4, int signalLength = 9, IndicatorOutput? outputKey = null)
     {
         // CalculateKnowSureThing smooths four rates of change of the chained series over four windows and adds
         // them in a rising weighting, so the slowest window carries the most. Each rate of change is taken
@@ -14992,7 +15001,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < count; i++)
             {
                 var next = bank.Next(inputList[i], true);
-                stable.WritableSpan[i] = outputKey == "Signal" ? next.Signal : next.Value;
+                stable.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? next.Signal : next.Value;
             }
             return stable;
         }
@@ -15019,7 +15028,7 @@ internal static partial class IndicatorCompute
             }
         }
 
-        if (outputKey == "Signal")
+        if (outputKey == IndicatorOutput.Signal)
             return SmoothPublished(data, context, buffer, signalLength, maType);
         return buffer;
     }
@@ -15027,7 +15036,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Negative Volume Index using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeVolumeIndexFast(StockData data, ComputeContext context, bool positive, int initialValue, int length, MovingAvgType maType, string? outputKey)
+    internal static ComputeBuffer ComputeVolumeIndexFast(StockData data, ComputeContext context, bool positive, int initialValue, int length, MovingAvgType maType, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var custom = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -15042,12 +15051,12 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var value = window.Next(input[i], data.Volumes[i], true, custom ? means.Span[i] : null);
-            output.WritableSpan[i] = outputKey == (positive ? "PviSignal" : "NviSignal") ? value.Signal : value.Line;
+            output.WritableSpan[i] = outputKey == (positive ? IndicatorOutput.PviSignal : IndicatorOutput.NviSignal) ? value.Signal : value.Line;
         }
         return output;
     }
 
-    internal static ComputeBuffer ComputeNegativeVolumeIndexFast(StockData data, ComputeContext context, int initialValue = 1000, int length = 255, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeNegativeVolumeIndexFast(StockData data, ComputeContext context, int initialValue = 1000, int length = 255, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         return ComputeVolumeIndexFast(data, context, false, initialValue, length, maType, outputKey);
     }
@@ -15126,7 +15135,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Positive Volume Index using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputePositiveVolumeIndexFast(StockData data, ComputeContext context, int initialValue = 1000, int length = 255, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputePositiveVolumeIndexFast(StockData data, ComputeContext context, int initialValue = 1000, int length = 255, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         return ComputeVolumeIndexFast(data, context, true, initialValue, length, maType, outputKey);
     }
@@ -15135,7 +15144,7 @@ internal static partial class IndicatorCompute
     /// Computes Price Momentum Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputePriceMomentumOscillatorFast(StockData data, ComputeContext context, int length1 = 35,
-        int length2 = 20, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int signalLength = 10, string? outputKey = null)
+        int length2 = 20, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int signalLength = 10, IndicatorOutput? outputKey = null)
     {
         // CalculatePriceMomentumOscillator smooths the one bar rate of change with a custom 2/length factor
         // rather than a moving average, multiplies that by ten and smooths it a second time the same way. The
@@ -15151,7 +15160,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < count; i++)
             {
                 var next = window.Next(inputList[i], true);
-                stable.WritableSpan[i] = outputKey == "Signal" ? next.Signal : outputKey == "Histogram" ? next.Histogram : next.Value;
+                stable.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? next.Signal : outputKey == IndicatorOutput.Histogram ? next.Histogram : next.Value;
             }
             return stable;
         }
@@ -15160,8 +15169,8 @@ internal static partial class IndicatorCompute
         using var fixedStages = new PriceMomentumWindow(MovingAvgType.ExponentialMovingAverage, length1, length2, 1, count);
         for (var i = 0; i < count; i++) output[i] = fixedStages.Next(inputList[i], true).Value;
 
-        if (outputKey == "Signal") return SmoothPublished(data, context, buffer, signalLength, maType);
-        if (outputKey == "Histogram")
+        if (outputKey == IndicatorOutput.Signal) return SmoothPublished(data, context, buffer, signalLength, maType);
+        if (outputKey == IndicatorOutput.Histogram)
         {
             using var signal = context.Rent(count);
             MovingAverage(data, maType, signalLength, buffer.Span, signal.WritableSpan);
@@ -15179,10 +15188,10 @@ internal static partial class IndicatorCompute
     internal static ComputeBuffer ComputePriceVolumeTrendSignalFast(StockData data, ComputeContext context,
         int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage)
     {
-        return ComputePriceVolumeTrendFast(data, context, length, maType, "Signal");
+        return ComputePriceVolumeTrendFast(data, context, length, maType, IndicatorOutput.Signal);
     }
 
-    internal static ComputeBuffer ComputePriceVolumeTrendFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null, bool modified = false)
+    internal static ComputeBuffer ComputePriceVolumeTrendFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null, bool modified = false)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var custom = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -15197,7 +15206,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var value = window.Next(input[i], data.Volumes[i], true, custom ? means.Span[i] : null);
-            output.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line;
+            output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line;
         }
         return output;
     }
@@ -15279,7 +15288,7 @@ internal static partial class IndicatorCompute
     internal static ComputeBuffer ComputeChandeQuickStickFast(StockData data, ComputeContext context, int length = 14,
         MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
     {
-        return ComputeOpenCloseAverageFast(data, context, length, maType, 0, "Cqs");
+        return ComputeOpenCloseAverageFast(data, context, length, maType, 0, IndicatorOutput.Cqs);
     }
 
     /// <summary>
@@ -15288,7 +15297,7 @@ internal static partial class IndicatorCompute
     internal static ComputeBuffer ComputeDeltaMovingAverageFast(StockData data, ComputeContext context,
         int length2 = 5)
     {
-        return ComputeOpenCloseAverageFast(data, context, 10, MovingAvgType.SimpleMovingAverage, Math.Max(1, length2), "Delta");
+        return ComputeOpenCloseAverageFast(data, context, 10, MovingAvgType.SimpleMovingAverage, Math.Max(1, length2), IndicatorOutput.Delta);
     }
 
     /// <summary>
@@ -15488,7 +15497,7 @@ internal static partial class IndicatorCompute
     /// Computes Stochastic Momentum Index using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeStochasticMomentumIndexFast(StockData data, ComputeContext context, int length1 = 2, int length2 = 8,
-        int smoothLength1 = 5, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int smoothLength2 = 5, string? outputKey = null)
+        int smoothLength1 = 5, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int smoothLength2 = 5, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var output = context.Rent(input.Count);
@@ -15498,7 +15507,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < input.Count; i++)
             {
                 var value = window.Next(input[i], data.HighPrices[i], data.LowPrices[i], true);
-                output.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line;
+                output.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line;
             }
             return output;
         }
@@ -15518,7 +15527,7 @@ internal static partial class IndicatorCompute
         using var line = context.Rent(input.Count); using var signal = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = StochasticMomentumWindow.Ratio(new(secondDistance.Span[i]), new(secondRange.Span[i]));
         MovingAverage(data, maType, smoothLength2, line.Span, signal.WritableSpan);
-        (outputKey == "Signal" ? signal.Span : line.Span).CopyTo(output.WritableSpan);
+        (outputKey == IndicatorOutput.Signal ? signal.Span : line.Span).CopyTo(output.WritableSpan);
         return output;
     }
 
@@ -15901,7 +15910,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes the shared Ehlers window filter: the moving average of the close-open derivative.
     /// </summary>
-    private static ComputeBuffer EhlersWindowFilter(StockData data, ComputeContext context, int length, MovingAvgType maType, string? outputKey, bool tripleSmooth)
+    private static ComputeBuffer EhlersWindowFilter(StockData data, ComputeContext context, int length, MovingAvgType maType, IndicatorOutput? outputKey, bool tripleSmooth)
     {
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var input = SpanCompat.AsReadOnlySpan(inputList);
@@ -15917,7 +15926,7 @@ internal static partial class IndicatorCompute
 
         var buffer = context.Rent(count);
         MovingAverage(data, maType, Math.Max(length, 1), derivative.Span, buffer.WritableSpan);
-        if (outputKey == "Roc")
+        if (outputKey == IndicatorOutput.Roc)
         {
             if (tripleSmooth)
             {
@@ -15935,12 +15944,12 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Hamming Window Indicator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersHammingWindowFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.EhlersHammingMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.EhlersHammingMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new HammingIndicatorWindow(maType, length); var buffer = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++)
-        { var point = window.Next(data.OpenPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == "Roc" ? point.Roc : point.Line; }
+        { var point = window.Next(data.OpenPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.Roc ? point.Roc : point.Line; }
         return buffer;
     }
 
@@ -15948,12 +15957,12 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Hann Window Indicator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersHannWindowFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.EhlersHannMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.EhlersHannMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new HannIndicatorWindow(maType, length); var buffer = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++)
-        { var point = window.Next(data.OpenPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == "Roc" ? point.Roc : point.Line; }
+        { var point = window.Next(data.OpenPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.Roc ? point.Roc : point.Line; }
         return buffer;
     }
 
@@ -15961,12 +15970,12 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Triangle Window Indicator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersTriangleWindowFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.EhlersTriangleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.EhlersTriangleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new TriangleIndicatorWindow(maType, length); var buffer = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++)
-        { var point = window.Next(data.OpenPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == "Roc" ? point.Roc : point.Line; }
+        { var point = window.Next(data.OpenPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.Roc ? point.Roc : point.Line; }
         return buffer;
     }
 
@@ -15998,10 +16007,10 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Modified Stochastic Indicator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeModifiedRsiFast(StockData data, ComputeContext context,
-        EhlersModifiedRelativeStrengthIndexSpecOptions options, string? outputKey)
+        EhlersModifiedRelativeStrengthIndexSpecOptions options, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var window = new ModifiedRsiWindow(options.Length1, options.Length2, options.Length3); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.Signal : point.Line; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Signal : point.Line; }
         return result;
     }
 
@@ -16041,16 +16050,16 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Simple Deriv Indicator using zero-allocation fast path.
     /// Returns the smoothed z3 oscillator (signal line).
     /// </summary>
-    internal static ComputeBuffer ComputeEhlersSimpleDerivIndicatorFast(StockData data, ComputeContext context, int length = 2, int signalLength = 8, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersSimpleDerivIndicatorFast(StockData data, ComputeContext context, int length = 2, int signalLength = 8, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; using var window = new EhlersDerivWindow(maType, length, signalLength); var result = context.Rent(input.Count);
         if (ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType))
         {
             using var line = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = window.Line(input[i], true).Publish();
             using var signal = context.Rent(input.Count); MovingAverage(data, maType, Math.Max(1, signalLength), line.Span, signal.WritableSpan);
-            (outputKey == "Signal" ? signal.Span : line.Span).CopyTo(result.WritableSpan);
+            (outputKey == IndicatorOutput.Signal ? signal.Span : line.Span).CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line; }
+        else for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line; }
         return result;
     }
 
@@ -16059,16 +16068,16 @@ internal static partial class IndicatorCompute
     /// Returns the raw z3 oscillator, which is the series the batch publishes.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersSimpleClipIndicatorFast(StockData data, ComputeContext context, int length1 = 2, int length3 = 50,
-        int signalLength = 22, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int signalLength = 22, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         signalLength = Math.Max(1, signalLength); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new EhlersClipWindow(maType, length1, length3, signalLength); var result = context.Rent(input.Count);
         if (ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType))
         {
             using var line = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = window.Line(input[i], true);
-            MovingAverage(data, maType, signalLength, line.Span, result.WritableSpan); if (outputKey != "Signal") line.Span.CopyTo(result.WritableSpan);
+            MovingAverage(data, maType, signalLength, line.Span, result.WritableSpan); if (outputKey != IndicatorOutput.Signal) line.Span.CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.Signal : point.Line; }
+        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Signal : point.Line; }
         return result;
     }
 
@@ -16076,9 +16085,9 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Relative Vigor Index with signal line.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersRelativeVigorIndexFast(StockData data, ComputeContext context, int length = 10,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int signalLength = 4, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int signalLength = 4, IndicatorOutput? outputKey = null)
     {
-        length = Math.Max(1, length); signalLength = Math.Max(1, signalLength); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var output = context.Rent(input.Count); var signal = outputKey == "Signal";
+        length = Math.Max(1, length); signalLength = Math.Max(1, signalLength); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var output = context.Rent(input.Count); var signal = outputKey == IndicatorOutput.Signal;
         if (ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType))
         {
             using var ratios = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) ratios.WritableSpan[i] = EhlersVigorWindow.TrueValue(input[i], data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i]).Publish();
@@ -16183,10 +16192,10 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes one EMA Wave residual output.
     /// </summary>
-    internal static ComputeBuffer ComputeEmaWaveFast(StockData data, ComputeContext context, int length1, int length2, int length3, int smoothLength, string? outputKey)
+    internal static ComputeBuffer ComputeEmaWaveFast(StockData data, ComputeContext context, int length1, int length2, int length3, int smoothLength, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
-        using var window = new ResidualAverageWindow(MovingAvgType.ExponentialMovingAverage, outputKey == "Wb" ? length2 : outputKey == "Wc" ? length3 : length1, MovingAvgType.SimpleMovingAverage, smoothLength);
+        using var window = new ResidualAverageWindow(MovingAvgType.ExponentialMovingAverage, outputKey == IndicatorOutput.Wb ? length2 : outputKey == IndicatorOutput.Wc ? length3 : length1, MovingAvgType.SimpleMovingAverage, smoothLength);
         var result = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = window.Next(input[i], true).Value;
         return result;
@@ -16194,7 +16203,7 @@ internal static partial class IndicatorCompute
 
     /// <summary>Computes Ergodic Mean Deviation and its signal without narrowing hidden residuals.</summary>
     internal static ComputeBuffer ComputeErgodicMeanDeviationIndicatorFast(StockData data, ComputeContext context, int length1 = 32,
-        int length2 = 5, int length3 = 5, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int signalLength = 5, string? outputKey = null)
+        int length2 = 5, int length3 = 5, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int signalLength = 5, IndicatorOutput? outputKey = null)
     {
         // CalculateErgodicMeanDeviationIndicator publishes "Emdi": the deviation of the chained series from its
         // own moving average, smoothed twice more, followed by a separate signal stage.
@@ -16207,7 +16216,7 @@ internal static partial class IndicatorCompute
         {
             using var window = new ResidualAverageWindow(maType, length1, maType, length2, length3, signalLength);
             var result = context.Rent(count);
-            for (var i = 0; i < count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Value; }
+            for (var i = 0; i < count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Value; }
             return result;
         }
         using var average = context.Rent(count);
@@ -16228,7 +16237,7 @@ internal static partial class IndicatorCompute
         MovingAverage(data, maType, length3, smoothed.Span, buffer.WritableSpan);
         var signal = context.Rent(count);
         MovingAverage(data, maType, signalLength, buffer.Span, signal.WritableSpan);
-        if (outputKey == "Signal") { buffer.Dispose(); return signal; }
+        if (outputKey == IndicatorOutput.Signal) { buffer.Dispose(); return signal; }
         signal.Dispose(); return buffer;
     }
 
@@ -16267,7 +16276,7 @@ internal static partial class IndicatorCompute
     /// Computes Gopalakrishnan Range Index using zero-allocation fast path.
     /// GAPO = log(highestHigh - lowestLow) / log(length), then smoothed with MA.
     /// </summary>
-    internal static ComputeBuffer ComputeGopalakrishnanRangeIndexFast(StockData data, ComputeContext context, int length = 5, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeGopalakrishnanRangeIndexFast(StockData data, ComputeContext context, int length = 5, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, IndicatorOutput? outputKey = null)
     {
         length = Math.Max(2, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         if (ComponentAverage.HasOverrides) { using var prices = context.Rent(input.Count); MovingAverage(data, maType, length, SpanCompat.AsReadOnlySpan(input), prices.WritableSpan); }
@@ -16276,7 +16285,7 @@ internal static partial class IndicatorCompute
         using var signal = context.Rent(input.Count);
         if (ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType)) MovingAverage(data, maType, length, result.Span, signal.WritableSpan);
         else { using var average = new RocBankAverage(maType, length, input.Count); for (var i = 0; i < input.Count; i++) signal.WritableSpan[i] = average.Next(new RocBankValue(result.Span[i]), true).Publish(); }
-        if (outputKey == "Signal") signal.Span.CopyTo(result.WritableSpan);
+        if (outputKey == IndicatorOutput.Signal) signal.Span.CopyTo(result.WritableSpan);
         return result;
     }
 
@@ -16285,7 +16294,7 @@ internal static partial class IndicatorCompute
     /// Returns middle band = (MA(highest high) + MA(lowest low)) / 2.
     /// </summary>
     internal static ComputeBuffer ComputeHighLowMovingAverageFast(StockData data, ComputeContext context, int length = 14,
-        MovingAvgType maType = MovingAvgType.WeightedMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.WeightedMovingAverage, IndicatorOutput? outputKey = null)
     {
         // CalculateHighLowMovingAverage smooths the highest high and the lowest low of the window and takes
         // their midpoint. The switch this replaced fell back to a weighted average for every type but three.
@@ -16295,7 +16304,7 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < data.Count; i++)
             {
                 var value = window.Next(data.HighPrices[i], data.LowPrices[i], true);
-                result.WritableSpan[i] = outputKey == "UpperBand" ? value.Upper : outputKey == "LowerBand" ? value.Lower : value.Middle;
+                result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? value.Upper : outputKey == IndicatorOutput.LowerBand ? value.Lower : value.Middle;
             }
             return result;
         }
@@ -16331,7 +16340,7 @@ internal static partial class IndicatorCompute
         var output = buffer.WritableSpan;
         for (var i = 0; i < count; i++)
         {
-            output[i] = outputKey == "UpperBand" ? upper[i] : outputKey == "LowerBand" ? lower[i] : HighLowAverageWindow.Midpoint(upper[i], lower[i]);
+            output[i] = outputKey == IndicatorOutput.UpperBand ? upper[i] : outputKey == IndicatorOutput.LowerBand ? lower[i] : HighLowAverageWindow.Midpoint(upper[i], lower[i]);
         }
 
         return buffer;
@@ -16360,7 +16369,7 @@ internal static partial class IndicatorCompute
     /// Computes Market Meanness Index using zero-allocation fast path.
     /// Counts reversals above/below median in a lookback period.
     /// </summary>
-    internal static ComputeBuffer ComputeMarketMeannessIndexFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.EhlersNoiseEliminationTechnology, string? outputKey = null)
+    internal static ComputeBuffer ComputeMarketMeannessIndexFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.EhlersNoiseEliminationTechnology, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var output = context.Rent(input.Count); using var window = new MeannessWindow(maType, length);
@@ -16372,11 +16381,11 @@ internal static partial class IndicatorCompute
             MovingAverage(data, maType, length, SpanCompat.AsReadOnlySpan(input), priceAverage.WritableSpan);
             for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = window.Next(input[i], true).Line;
             MovingAverage(data, maType, length, line.Span, smoothed.WritableSpan);
-            for (var i = 0; i < input.Count; i++) output.WritableSpan[i] = outputKey == "MmiSmoothed" ? smoothed.Span[i] : line.Span[i];
+            for (var i = 0; i < input.Count; i++) output.WritableSpan[i] = outputKey == IndicatorOutput.MmiSmoothed ? smoothed.Span[i] : line.Span[i];
         }
         else for (var i = 0; i < input.Count; i++)
         {
-            var value = window.Next(input[i], true); output.WritableSpan[i] = outputKey == "MmiSmoothed" ? value.Smoothed : value.Line;
+            var value = window.Next(input[i], true); output.WritableSpan[i] = outputKey == IndicatorOutput.MmiSmoothed ? value.Smoothed : value.Line;
         }
         return output;
     }
@@ -16498,10 +16507,10 @@ internal static partial class IndicatorCompute
     /// RWI measures trend strength using ATR-normalized price movement.
     /// </summary>
     internal static ComputeBuffer ComputeRandomWalkIndexFast(StockData data, ComputeContext context, int length = 14,
-        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, IndicatorOutput? outputKey = null)
     {
         var result = RandomWalkWindow.Calculate(data, maType, length, true);
-        var values = outputKey == "RwiLow" ? result.Low : result.High;
+        var values = outputKey == IndicatorOutput.RwiLow ? result.Low : result.High;
         var buffer = context.Rent(values.Length); values.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -16654,7 +16663,7 @@ internal static partial class IndicatorCompute
     /// Computes the selected Keltner band using its separate center and true-range periods.
     /// </summary>
     private static ComputeBuffer ComputeKeltnerChannelBand(StockData data, ComputeContext context,
-        int centerLength, int rangeLength, double multiplier, MovingAvgType kind, string? key)
+        int centerLength, int rangeLength, double multiplier, MovingAvgType kind, IndicatorOutput? key)
     {
         var (input, high, low, _, _) = CalculationsHelper.GetInputValuesList(data); var count = input.Count;
         using var atr = context.Rent(count); using var center = context.Rent(count);
@@ -16670,7 +16679,7 @@ internal static partial class IndicatorCompute
         {
             var stages = useStages ? (new RocBankValue(center.Span[i]), new RocBankValue(atr.Span[i])) : window!.Next(high[i], low[i], input[i], true);
             var point = KeltnerWindow.Bands(stages.Item1, stages.Item2, multiplier);
-            result.WritableSpan[i] = key == "UpperBand" ? point.Upper : key == "LowerBand" ? point.Lower : point.Middle;
+            result.WritableSpan[i] = key == IndicatorOutput.UpperBand ? point.Upper : key == IndicatorOutput.LowerBand ? point.Lower : point.Middle;
         }
         return result;
     }
@@ -16854,10 +16863,10 @@ internal static partial class IndicatorCompute
     /// Computes Kirshenbaum Bands using zero-allocation fast path.
     /// Returns the middle band (EMA).
     /// </summary>
-    internal static ComputeBuffer ComputeTimeSeriesForecastFast(StockData data, ComputeContext context, int length = 500, string? outputKey = null)
+    internal static ComputeBuffer ComputeTimeSeriesForecastFast(StockData data, ComputeContext context, int length = 500, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; using var window = new TimeSeriesForecastWindow(length); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? p.Upper : outputKey == "LowerBand" ? p.Lower : p.Middle; } return result;
+        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? p.Upper : outputKey == IndicatorOutput.LowerBand ? p.Lower : p.Middle; } return result;
     }
 
     internal static ComputeBuffer ComputeKirshenbaumBandsFast(StockData data, ComputeContext context,
@@ -16927,15 +16936,15 @@ internal static partial class IndicatorCompute
     /// Computes Vervoort Volatility Bands using zero-allocation fast path.
     /// Returns the middle band (EMA).
     /// </summary>
-    internal static ComputeBuffer ComputeVervoortModifiedBandsFast(StockData data,ComputeContext context,MovingAvgType kind,int band,int outer,int smooth,double multiplier,string key)
+    internal static ComputeBuffer ComputeVervoortModifiedBandsFast(StockData data,ComputeContext context,MovingAvgType kind,int band,int outer,int smooth,double multiplier,IndicatorOutput key)
     {
-        var result=VervoortModifiedWindow.Calculate(data,kind,band,outer,smooth,multiplier);var values=result.Outputs[key];var buffer=context.Rent(values.Count);
+        var result=VervoortModifiedWindow.Calculate(data,kind,band,outer,smooth,multiplier);var values=result.Outputs[key.ToKey()];var buffer=context.Rent(values.Count);
         for(var i=0;i<values.Count;i++)buffer.WritableSpan[i]=values[i];return buffer;
     }
 
-    internal static ComputeBuffer ComputeFourierSeriesFast(StockData data,ComputeContext context,int length,double bandwidth,string key)
+    internal static ComputeBuffer ComputeFourierSeriesFast(StockData data,ComputeContext context,int length,double bandwidth,IndicatorOutput key)
     {
-        var result=FourierSeriesWindow.Calculate(data,length,bandwidth);var values=result.Outputs[key];var buffer=context.Rent(values.Count);
+        var result=FourierSeriesWindow.Calculate(data,length,bandwidth);var values=result.Outputs[key.ToKey()];var buffer=context.Rent(values.Count);
         for(var i=0;i<values.Count;i++)buffer.WritableSpan[i]=values[i];return buffer;
     }
 
@@ -16957,9 +16966,9 @@ internal static partial class IndicatorCompute
         for(var i=0;i<result.Values.Count;i++)buffer.WritableSpan[i]=result.Values[i];return buffer;
     }
 
-    internal static ComputeBuffer ComputeTunedBypassFast(StockData data,ComputeContext context,int minimum,int maximum,int cutoff,int median,string key)
+    internal static ComputeBuffer ComputeTunedBypassFast(StockData data,ComputeContext context,int minimum,int maximum,int cutoff,int median,IndicatorOutput key)
     {
-        var result=TunedBypassWindow.Calculate(data,minimum,maximum,cutoff,median);var values=result.Outputs[key];var buffer=context.Rent(values.Count);
+        var result=TunedBypassWindow.Calculate(data,minimum,maximum,cutoff,median);var values=result.Outputs[key.ToKey()];var buffer=context.Rent(values.Count);
         for(var i=0;i<values.Count;i++)buffer.WritableSpan[i]=values[i];return buffer;
     }
 
@@ -16970,8 +16979,8 @@ internal static partial class IndicatorCompute
         if (StrengthWindow.Supports(maType) && !ComponentAverage.HasOverrides)
         {
             var result=VervoortVolatilityWindow.Calculate(data,maType,length1,length2,devMult,lowBandMult);
-            var key=band==ChannelBand.Upper?"UpperBand":band==ChannelBand.Lower?"LowerBand":"MiddleBand";
-            var values=result.Outputs[key];var rentedBand=context.Rent(values.Count);
+            var key=band==ChannelBand.Upper?IndicatorOutput.UpperBand:band==ChannelBand.Lower?IndicatorOutput.LowerBand:IndicatorOutput.MiddleBand;
+            var values=result.Outputs[key.ToKey()];var rentedBand=context.Rent(values.Count);
             for(var i=0;i<values.Count;i++)rentedBand.WritableSpan[i]=values[i];return rentedBand;
         }
         // CalculateVervoortVolatilityBands measures the bar's reach - from the previous low when the series
@@ -17065,13 +17074,13 @@ internal static partial class IndicatorCompute
     /// Returns the middle band (SMA).
     /// </summary>
     internal static ComputeBuffer ComputeScalpersChannelFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int rangeLength = 15, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int rangeLength = 15, IndicatorOutput? outputKey = null)
     {
-        if (outputKey is "UpperBand" or "MiddleBand" or "LowerBand")
+        if (outputKey is IndicatorOutput.UpperBand or IndicatorOutput.MiddleBand or IndicatorOutput.LowerBand)
         {
             var (_, highValues, lowValues, _, _) = CalculationsHelper.GetInputValuesList(data); var bands = context.Rent(highValues.Count);
             var highs = new RollingMinMax(Math.Max(1, rangeLength)); var lows = new RollingMinMax(Math.Max(1, rangeLength));
-            for (var i = 0; i < highValues.Count; i++) { highs.Add(highValues[i]); lows.Add(lowValues[i]); var midpoint = new ExactMeanAccumulator(); midpoint.Add(highs.Max); midpoint.Add(lows.Min); bands.WritableSpan[i] = outputKey == "UpperBand" ? highs.Max : outputKey == "LowerBand" ? lows.Min : midpoint.Mean(2); }
+            for (var i = 0; i < highValues.Count; i++) { highs.Add(highValues[i]); lows.Add(lowValues[i]); var midpoint = new ExactMeanAccumulator(); midpoint.Add(highs.Max); midpoint.Add(lows.Min); bands.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? highs.Max : outputKey == IndicatorOutput.LowerBand ? lows.Min : midpoint.Mean(2); }
             return bands;
         }
         var (input, high, low, _, _) = CalculationsHelper.GetInputValuesList(data); var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -17086,7 +17095,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var point = window.Next(high[i], low[i], input[i], true, external ? new RocBankValue(average.Span[i]) : null, external ? new RocBankValue(atr.Span[i]) : null);
-            result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : outputKey == "MiddleBand" ? point.Middle : point.Scalper;
+            result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : outputKey == IndicatorOutput.MiddleBand ? point.Middle : point.Scalper;
         }
         return result;
     }
@@ -17198,62 +17207,62 @@ internal static partial class IndicatorCompute
     }
 
     /// <summary>Computes an efficiency-weighted population-deviation step channel.</summary>
-    internal static ComputeBuffer ComputeEfficientTrendStepFast(StockData data, ComputeContext context, int length = 100, int fastLength = 50, int slowLength = 200, string? outputKey = null)
+    internal static ComputeBuffer ComputeEfficientTrendStepFast(StockData data, ComputeContext context, int length = 100, int fastLength = 50, int slowLength = 200, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; using var window = new EfficientTrendStepWindow(length, fastLength, slowLength); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? p.Upper : outputKey == "LowerBand" ? p.Lower : p.Middle; }
+        for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? p.Upper : outputKey == IndicatorOutput.LowerBand ? p.Lower : p.Middle; }
         return result;
     }
 
     /// <summary>Computes separately smoothed volume-adaptive recursive boundaries.</summary>
-    internal static ComputeBuffer ComputeVolumeAdaptiveBandsFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeVolumeAdaptiveBandsFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         length = Math.Max(1, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var volume = data.Volumes; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
         using var average = context.Rent(external ? input.Count : 0); using var rawUp = context.Rent(external ? input.Count : 0); using var rawDown = context.Rent(external ? input.Count : 0);
         if (external) MovingAverage(data, maType, length, SpanCompat.AsReadOnlySpan(volume), average.WritableSpan);
         using var window = new VolumeAdaptiveBandWindow(maType, length, external, Math.Max(1, input.Count)); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], volume[i], true, external ? average.Span[i] : null); if (external) { rawUp.WritableSpan[i] = point.RawUp; rawDown.WritableSpan[i] = point.RawDown; } result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], volume[i], true, external ? average.Span[i] : null); if (external) { rawUp.WritableSpan[i] = point.RawUp; rawDown.WritableSpan[i] = point.RawDown; } result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         if (external)
         {
             using var upper = context.Rent(input.Count); using var lower = context.Rent(input.Count); MovingAverage(data, maType, length, rawUp.Span, upper.WritableSpan); MovingAverage(data, maType, length, rawDown.Span, lower.WritableSpan);
-            for (var i = 0; i < input.Count; i++) { var point = VolumeAdaptiveBandWindow.Bands(new RocBankValue(upper.Span[i]), new RocBankValue(lower.Span[i])); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+            for (var i = 0; i < input.Count; i++) { var point = VolumeAdaptiveBandWindow.Bands(new RocBankValue(upper.Span[i]), new RocBankValue(lower.Span[i])); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         }
         return result;
     }
 
     /// <summary>Computes an envelope around the root smoothed squared moving-average residual.</summary>
-    internal static ComputeBuffer ComputeRmseBandsFast(StockData data, ComputeContext context, int length = 14, double factor = 1, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeRmseBandsFast(StockData data, ComputeContext context, int length = 14, double factor = 1, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         HighLowBandsWindow.ValidateShift(factor); length = Math.Max(1, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
         using var mean = context.Rent(input.Count); using var squares = context.Rent(external ? input.Count : 0); if (external) MovingAverage(data, maType, length, SpanCompat.AsReadOnlySpan(input), mean.WritableSpan);
         using var window = new RmseBandWindow(maType, length, factor, external, Math.Max(1, input.Count)); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, external ? mean.Span[i] : null); mean.WritableSpan[i] = point.Middle; if (external) squares.WritableSpan[i] = point.RawSquare; result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true, external ? mean.Span[i] : null); mean.WritableSpan[i] = point.Middle; if (external) squares.WritableSpan[i] = point.RawSquare; result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         if (external)
         {
             using var variance = context.Rent(input.Count); MovingAverage(data, maType, length, squares.Span, variance.WritableSpan);
-            for (var i = 0; i < input.Count; i++) { var point = RmseBandWindow.Bands(mean.Span[i], RmseBandWindow.ScaledVariance(variance.Span[i]), factor); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+            for (var i = 0; i < input.Count; i++) { var point = RmseBandWindow.Bands(mean.Span[i], RmseBandWindow.ScaledVariance(variance.Span[i]), factor); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         }
         return result;
     }
 
     /// <summary>Computes the displaced partial-window center and selected Hurst percentage envelope.</summary>
-    internal static ComputeBuffer ComputeHurstBandsFast(StockData data, ComputeContext context, int length = 10, double innerMult = 1.6, double outerMult = 2.6, double extremeMult = 4.2, string? outputKey = null)
+    internal static ComputeBuffer ComputeHurstBandsFast(StockData data, ComputeContext context, int length = 10, double innerMult = 1.6, double outerMult = 2.6, double extremeMult = 4.2, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; using var window = new HurstBandWindow(length, innerMult, outerMult, extremeMult); var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey switch { "UpperInnerBand" => point.UpperInner, "LowerInnerBand" => point.LowerInner, "UpperOuterBand" => point.UpperOuter, "LowerOuterBand" => point.LowerOuter, "UpperExtremeBand" => point.UpperExtreme, "LowerExtremeBand" => point.LowerExtreme, _ => point.Middle }; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey switch { IndicatorOutput.UpperInnerBand => point.UpperInner, IndicatorOutput.LowerInnerBand => point.LowerInner, IndicatorOutput.UpperOuterBand => point.UpperOuter, IndicatorOutput.LowerOuterBand => point.LowerOuter, IndicatorOutput.UpperExtremeBand => point.UpperExtreme, IndicatorOutput.LowerExtremeBand => point.LowerExtreme, _ => point.Middle }; }
         return result;
     }
 
     /// <summary>Computes deviation-driven flagging boundaries, biased midpoint and trailing stop.</summary>
-    internal static ComputeBuffer ComputeFlaggingBandsFast(StockData data, ComputeContext context, int length = 14, string? outputKey = null)
+    internal static ComputeBuffer ComputeFlaggingBandsFast(StockData data, ComputeContext context, int length = 14, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); using var window = new FlaggingBandWindow(length);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "TrailingStop" ? point.Stop : outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.TrailingStop ? point.Stop : outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         return result;
     }
 
     /// <summary>Computes retained five-bar fractal boundaries and their exact midpoint.</summary>
-    internal static ComputeBuffer ComputeFractalChaosBandsFast(StockData data, ComputeContext context, string? outputKey = null)
+    internal static ComputeBuffer ComputeFractalChaosBandsFast(StockData data, ComputeContext context, IndicatorOutput? outputKey = null)
     {
         var (_, high, low, _, _) = CalculationsHelper.GetInputValuesList(data); var result = context.Rent(high.Count); double upper = 0, lower = 0;
         for (var i = 0; i < high.Count; i++)
@@ -17265,53 +17274,53 @@ internal static partial class IndicatorCompute
                 if (l < low[i - 4] && l < low[i - 3] && l < low[i - 1] && l < low[i]) lower = l;
             }
             var midpoint = new ExactMeanAccumulator(); midpoint.Add(upper); midpoint.Add(lower);
-            result.WritableSpan[i] = outputKey == "UpperBand" ? upper : outputKey == "LowerBand" ? lower : midpoint.Mean(2);
+            result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? upper : outputKey == IndicatorOutput.LowerBand ? lower : midpoint.Mean(2);
         }
         return result;
     }
 
     /// <summary>Computes a motion-to-attraction channel output or trailing stop.</summary>
-    internal static ComputeBuffer ComputeMotionAttractionFast(StockData data, ComputeContext context, int length = 14, string? outputKey = null)
+    internal static ComputeBuffer ComputeMotionAttractionFast(StockData data, ComputeContext context, int length = 14, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var window = new MotionAttractionWindow(length);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Ts" ? point.Stop : outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Ts ? point.Stop : outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         return result;
     }
 
     /// <summary>Computes the selected extended recursive boundary or midpoint.</summary>
-    internal static ComputeBuffer ComputeExtendedRecursiveBandsFast(StockData data, ComputeContext context, int length = 100, string? outputKey = null)
+    internal static ComputeBuffer ComputeExtendedRecursiveBandsFast(StockData data, ComputeContext context, int length = 100, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var window = new ExtendedBandWindow(length);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         return result;
     }
 
     /// <summary>Computes the selected Smart Envelope boundary or midpoint.</summary>
-    internal static ComputeBuffer ComputeSmartEnvelopeFast(StockData data, ComputeContext context, int length = 14, double factor = 1, string? outputKey = null)
+    internal static ComputeBuffer ComputeSmartEnvelopeFast(StockData data, ComputeContext context, int length = 14, double factor = 1, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var window = new SmartEnvelopeWindow(length, factor);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         return result;
     }
 
     /// <summary>Computes the selected de-lagged envelope boundary or midpoint.</summary>
-    internal static ComputeBuffer ComputeDEnvelopeFast(StockData data, ComputeContext context, int length = 20, double devFactor = 2, string? outputKey = null)
+    internal static ComputeBuffer ComputeDEnvelopeFast(StockData data, ComputeContext context, int length = 20, double devFactor = 2, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var window = new DEnvelopeWindow(length, devFactor);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         return result;
     }
 
     /// <summary>Computes the selected G Channel boundary or midpoint.</summary>
-    internal static ComputeBuffer ComputeGChannelsFast(StockData data, ComputeContext context, int length = 100, string? outputKey = null)
+    internal static ComputeBuffer ComputeGChannelsFast(StockData data, ComputeContext context, int length = 100, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count); var window = new GChannelWindow(length);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Middle; }
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Middle; }
         return result;
     }
 
     /// <summary>Computes the selected ROC envelope output; the default is smoothed ROC.</summary>
-    internal static ComputeBuffer ComputeRateOfChangeBandsFast(StockData data, ComputeContext context, int length = 12, int smoothLength = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeRateOfChangeBandsFast(StockData data, ComputeContext context, int length = 12, int smoothLength = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var count = input.Count;
         var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType); using var raw = context.Rent(count); using var roc = context.Rent(count);
@@ -17319,10 +17328,10 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < count; i++)
         {
             var point = window.Next(input[i], true); raw.WritableSpan[i] = point.RawReturn; roc.WritableSpan[i] = point.Roc;
-            result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? -point.Upper : 0;
+            result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? -point.Upper : 0;
         }
         if (external) MovingAverage(data, maType, Math.Max(1, smoothLength), raw.Span, roc.WritableSpan);
-        if (outputKey is not ("UpperBand" or "LowerBand" or "MiddleBand")) roc.Span.CopyTo(result.WritableSpan);
+        if (outputKey is not (IndicatorOutput.UpperBand or IndicatorOutput.LowerBand or IndicatorOutput.MiddleBand)) roc.Span.CopyTo(result.WritableSpan);
         return result;
     }
 
@@ -17532,7 +17541,7 @@ internal static partial class IndicatorCompute
     /// Returns the smoothed kurtosis value.
     /// </summary>
     internal static ComputeBuffer ComputeFastAndSlowKurtosisFast(StockData data, ComputeContext context, int length = 3, double ratio = 0.03,
-        MovingAvgType maType = MovingAvgType.WeightedMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.WeightedMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new FastSlowKurtosisWindow(length, ratio, maType); var result = context.Rent(input.Count);
@@ -17542,9 +17551,9 @@ internal static partial class IndicatorCompute
         {
             using var line = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = window.Line(input[i], true).Publish();
             using var signal = context.Rent(input.Count); MovingAverage(data, maType, Math.Max(1, length), line.Span, signal.WritableSpan);
-            (outputKey == "Signal" ? signal.Span : line.Span).CopyTo(result.WritableSpan);
+            (outputKey == IndicatorOutput.Signal ? signal.Span : line.Span).CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line; }
+        else for (var i = 0; i < input.Count; i++) { var value = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line; }
         return result;
     }
 
@@ -17607,10 +17616,10 @@ internal static partial class IndicatorCompute
     /// Returns the smoothed movement value.
     /// </summary>
     internal static ComputeBuffer ComputeFreedomOfMovementFast(StockData data, ComputeContext context, int length = 60,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data); var result = FreedomWindow.Calculate(data, input, maType, length, true);
-        var buffer = context.Rent(input.Count); (outputKey == "Dpl" ? result.Demand : result.Score).AsSpan().CopyTo(buffer.WritableSpan); return buffer;
+        var buffer = context.Rent(input.Count); (outputKey == IndicatorOutput.Dpl ? result.Demand : result.Score).AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
     /// <summary>
@@ -17674,9 +17683,9 @@ internal static partial class IndicatorCompute
     /// Returns the smoothed value.
     /// </summary>
     internal static ComputeBuffer ComputeKaseIndicatorFast(StockData data, ComputeContext context, int length = 10,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var values = KaseRatioWindow.Compute(data, maType, length, true); var selected = outputKey == "KaseDn" ? values.Down : values.Up;
+        var values = KaseRatioWindow.Compute(data, maType, length, true); var selected = outputKey == IndicatorOutput.KaseDn ? values.Down : values.Up;
         var result = context.Rent(selected.Length); selected.AsSpan().CopyTo(result.WritableSpan); return result;
     }
 
@@ -18091,7 +18100,7 @@ internal static partial class IndicatorCompute
     /// Computes Kase Dev Stop V2 using zero-allocation fast path.
     /// Returns the trailing stop level based on trend direction and volatility.
     /// </summary>
-    private static ComputeBuffer ComputeKaseSerialDependencyFast(StockData data, ComputeContext context, int length, string? key)
+    private static ComputeBuffer ComputeKaseSerialDependencyFast(StockData data, ComputeContext context, int length, IndicatorOutput? key)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var highs = context.Rent(data.Count);
@@ -18107,20 +18116,20 @@ internal static partial class IndicatorCompute
         var result = context.Rent(data.Count);
         for (var i = 0; i < data.Count; i++)
         {
-            var prior = i < length ? 0 : key == "KsdiDn" ? highs.Span[i - length] : lows.Span[i - length];
-            var log = StableLogRatio.OfSameSign(key == "KsdiDn" ? lows.Span[i] : highs.Span[i], prior);
+            var prior = i < length ? 0 : key == IndicatorOutput.KsdiDn ? highs.Span[i - length] : lows.Span[i - length];
+            var log = StableLogRatio.OfSameSign(key == IndicatorOutput.KsdiDn ? lows.Span[i] : highs.Span[i], prior);
             result.WritableSpan[i] = deviation.Span[i] != 0 ? log / deviation.Span[i] : 0;
         }
         return result;
     }
 
     internal static ComputeBuffer ComputeKaseDevStopV1Fast(StockData data, ComputeContext context,
-        KaseDevStopV1SpecOptions options, string? outputKey)
+        KaseDevStopV1SpecOptions options, IndicatorOutput? outputKey)
     {
         var (input, high, low, close) = KaseStopV1Window.Inputs(data); var external = ComponentAverage.HasOverrides; var legacy = !StrengthWindow.Supports(options.MaType); using var window = new KaseStopV1Window(options.MaType, options.FastLength, options.SlowLength, options.Length, options.StdDev1, options.StdDev2, options.StdDev3, options.StdDev4, external);
         using ComputeBuffer? mean = external || legacy ? context.Rent(input.Count) : null; using ComputeBuffer? slow = external ? context.Rent(input.Count) : null; using ComputeBuffer? fast = external ? context.Rent(input.Count) : null;
         if (external || legacy) { MovingAverage(data, options.MaType, options.Length, KaseStopV1Window.PublishedRanges(high, low, close), mean!.Value.WritableSpan); if (external) { MovingAverage(data, options.MaType, options.SlowLength, SpanCompat.AsReadOnlySpan(input), slow!.Value.WritableSpan); MovingAverage(data, options.MaType, options.FastLength, SpanCompat.AsReadOnlySpan(input), fast!.Value.WritableSpan); } }
-        var result = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(high[i], low[i], close[i], input[i], true, external || legacy ? mean!.Value.Span[i] : null, external ? slow!.Value.Span[i] : null, external ? fast!.Value.Span[i] : null); result.WritableSpan[i] = outputKey switch { "WarningLine" => point.WarningLine, "Dev2" => point.Dev2, "Dev3" => point.Dev3, _ => point.Dev1 }; } return result; }
+        var result = context.Rent(input.Count); try { for (var i = 0; i < input.Count; i++) { var point = window.Next(high[i], low[i], close[i], input[i], true, external || legacy ? mean!.Value.Span[i] : null, external ? slow!.Value.Span[i] : null, external ? fast!.Value.Span[i] : null); result.WritableSpan[i] = outputKey switch { IndicatorOutput.WarningLine => point.WarningLine, IndicatorOutput.Dev2 => point.Dev2, IndicatorOutput.Dev3 => point.Dev3, _ => point.Dev1 }; } return result; }
         catch { result.Dispose(); throw; }
     }
 
@@ -18157,10 +18166,10 @@ internal static partial class IndicatorCompute
     /// Returns the paint bar value.
     /// </summary>
     internal static ComputeBuffer ComputeLBRPaintBarsFast(StockData data, ComputeContext context, int length = 9,
-        double atrMult = 2.5, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int lbLength = 16, string? outputKey = null)
+        double atrMult = 2.5, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int lbLength = 16, IndicatorOutput? outputKey = null)
     {
         var values = LbrPaintWindow.Calculate(data, maType, length, lbLength, atrMult, true);
-        var selected = outputKey switch { "UpperBand" => values.Upper, "LowerBand" => values.Lower, _ => values.Width };
+        var selected = outputKey switch { IndicatorOutput.UpperBand => values.Upper, IndicatorOutput.LowerBand => values.Lower, _ => values.Width };
         var buffer = context.Rent(selected.Length); selected.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -18169,11 +18178,11 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer ComputeMacZIndicatorFast(StockData data, ComputeContext context, int fastLength = 12,
         int slowLength = 25, int length = 25, double mult = 1, MovingAvgType maType = MovingAvgType.SimpleMovingAverage,
-        int signalLength = 9, string? outputKey = null)
+        int signalLength = 9, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var result = MacZWindow.Calculate(data, input, maType, fastLength, slowLength, signalLength, length, mult, true);
-        var values = outputKey == "Signal" ? result.SignalLine : outputKey == "Histogram" ? result.Histogram : result.Line;
+        var values = outputKey == IndicatorOutput.Signal ? result.SignalLine : outputKey == IndicatorOutput.Histogram ? result.Histogram : result.Line;
         var buffer = context.Rent(values.Length); values.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -18227,7 +18236,7 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Modified Price Volume Trend using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeModifiedPriceVolumeTrendFast(StockData data, ComputeContext context, int length = 23, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeModifiedPriceVolumeTrendFast(StockData data, ComputeContext context, int length = 23, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         return ComputePriceVolumeTrendFast(data, context, length, maType, outputKey, modified: true);
     }
@@ -18587,12 +18596,12 @@ internal static partial class IndicatorCompute
     /// Computes On Balance Volume Modified using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeOnBalanceVolumeModifiedFast(StockData data, ComputeContext context, int length1 = 7,
-        int length2 = 10, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length2 = 10, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var buffer = context.Rent(input.Count); using var window = new ModifiedObvWindow(maType, length1, length2);
         for (var i = 0; i < input.Count; i++)
-        { var value = window.Next(input[i], i < data.Volumes.Count ? data.Volumes[i] : 0, true); buffer.WritableSpan[i] = outputKey == "Signal" ? value.Signal : value.Line; }
+        { var value = window.Next(input[i], i < data.Volumes.Count ? data.Volumes[i] : 0, true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? value.Signal : value.Line; }
         return buffer;
     }
 
@@ -18927,7 +18936,7 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeReallySimpleIndicatorFast(StockData data, ComputeContext context, int length = 21,
-        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int smoothLength = 10, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int smoothLength = 10, IndicatorOutput? outputKey = null)
     {
         length = Math.Max(1, length); smoothLength = Math.Max(1, smoothLength);
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
@@ -18939,9 +18948,9 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < input.Count; i++) values.WritableSpan[i] = window.Line(input[i], data.LowPrices[i], true, average.Span[i]).Publish();
             if (outputKey is null) { values.Span.CopyTo(result.WritableSpan); return result; }
             MovingAverage(data, maType, smoothLength, values.Span, result.WritableSpan);
-            if (outputKey != "Signal") values.Span.CopyTo(result.WritableSpan);
+            if (outputKey != IndicatorOutput.Signal) values.Span.CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], data.LowPrices[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.Signal : point.Line; }
+        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], data.LowPrices[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Signal : point.Line; }
         return result;
     }
 
@@ -18982,13 +18991,13 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeConstanceBrownCompositeIndexFast(StockData data, ComputeContext context, int length1 = 14,
-        int length2 = 9, int smoothLength = 3, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int fastLength = 13, int slowLength = 33, string? outputKey = null)
+        int length2 = 9, int smoothLength = 3, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int fastLength = 13, int slowLength = 33, IndicatorOutput? outputKey = null)
     {
         length1 = Math.Max(1, length1); length2 = Math.Max(1, length2); smoothLength = Math.Max(1, smoothLength); fastLength = Math.Max(1, fastLength); slowLength = Math.Max(1, slowLength);
         if (!ComponentAverage.HasOverrides)
         {
             var (prices, _, _, _, _) = CalculationsHelper.GetInputValuesList(data); using var window = new BrownCompositeWindow(maType, fastLength, slowLength, length1, length2, smoothLength); var result = context.Rent(prices.Count);
-            try { for (var i = 0; i < prices.Count; i++) { var point = window.Next(prices[i], true); result.WritableSpan[i] = outputKey == "FastSignal" ? point.Fast : outputKey == "SlowSignal" ? point.Slow : point.Line; } return result; } catch { result.Dispose(); throw; }
+            try { for (var i = 0; i < prices.Count; i++) { var point = window.Next(prices[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.FastSignal ? point.Fast : outputKey == IndicatorOutput.SlowSignal ? point.Slow : point.Line; } return result; } catch { result.Dispose(); throw; }
         }
         // CalculateConstanceBrownCompositeIndex adds the length2-bar momentum of RSI(length1) to a smoothed RSI
         // of smoothLength. Both RSIs read the same series - that is what the batch's CaptureInputSeries and
@@ -19016,7 +19025,7 @@ internal static partial class IndicatorCompute
             output[i] = (i >= length2 ? rsi1[i] - rsi1[i - length2] : 0) + rsiSma[i];
         }
 
-        return outputKey is "FastSignal" or "SlowSignal" ? SmoothPublished(data, context, buffer, outputKey == "FastSignal" ? fastLength : slowLength, maType) : buffer;
+        return outputKey is IndicatorOutput.FastSignal or IndicatorOutput.SlowSignal ? SmoothPublished(data, context, buffer, outputKey == IndicatorOutput.FastSignal ? fastLength : slowLength, maType) : buffer;
     }
 
     internal static ComputeBuffer ComputeEhlersAMDetectorFast(StockData data, ComputeContext context, int length1 = 4, int length2 = 8, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, bool signal = false)
@@ -19038,14 +19047,14 @@ internal static partial class IndicatorCompute
     }
 
 
-    internal static ComputeBuffer ComputeMesaPredictV1Fast(StockData data, ComputeContext context, EhlersMesaPredictIndicatorV1SpecOptions options, string? outputKey)
+    internal static ComputeBuffer ComputeMesaPredictV1Fast(StockData data, ComputeContext context, EhlersMesaPredictIndicatorV1SpecOptions options, IndicatorOutput? outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         foreach(var series in new[] { input, data.OpenPrices, data.HighPrices, data.LowPrices, data.ClosePrices, data.Volumes })
             foreach(var price in series) StreamingInputValidation.Finite(price, nameof(data));
         using var kernel = new MesaPredictionKernel(options.Length1, options.Length2, options.LowerLength, options.UpperLength);
         var result = context.Rent(input.Count);
-        for(var i=0;i<input.Count;i++) { var point=kernel.Next(input[i],true);result.WritableSpan[i]=outputKey=="Ssf"?point.Ssf:outputKey=="PrePredict"?point.PrePredict:point.Predict; }
+        for(var i=0;i<input.Count;i++) { var point=kernel.Next(input[i],true);result.WritableSpan[i]=outputKey==IndicatorOutput.Ssf?point.Ssf:outputKey==IndicatorOutput.PrePredict?point.PrePredict:point.Predict; }
         return result;
     }
 
@@ -19088,7 +19097,7 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeEhlersEmpiricalModeDecompositionFast(StockData data, ComputeContext context, int length1 = 20, int length2 = 50,
-        double delta = 0.5, double fraction = 0.1, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        double delta = 0.5, double fraction = 0.1, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !EmpiricalDecompositionWindow.Supports(maType);
         using var window = new EmpiricalDecompositionWindow(maType, length1, length2, delta, fraction, external); var result = context.Rent(input.Count);
@@ -19098,9 +19107,9 @@ internal static partial class IndicatorCompute
             for (var i = 0; i < input.Count; i++) { var point = window.Prepare(input[i], true); bands.WritableSpan[i] = point.Band; peaks.WritableSpan[i] = point.Peak; valleys.WritableSpan[i] = point.Valley; }
             using var trend = context.Rent(input.Count); using var peakAverage = context.Rent(input.Count); using var valleyAverage = context.Rent(input.Count);
             MovingAverage(data, maType, TrendExtractionWindow.ExternalPeriod(length1), bands.Span, trend.WritableSpan); MovingAverage(data, maType, Math.Max(1, length2), peaks.Span, peakAverage.WritableSpan); MovingAverage(data, maType, Math.Max(1, length2), valleys.Span, valleyAverage.WritableSpan);
-            for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = outputKey == "Peak" ? fraction * peakAverage.Span[i] : outputKey == "Valley" ? fraction * valleyAverage.Span[i] : trend.Span[i];
+            for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = outputKey == IndicatorOutput.Peak ? fraction * peakAverage.Span[i] : outputKey == IndicatorOutput.Valley ? fraction * valleyAverage.Span[i] : trend.Span[i];
         }
-        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Peak" ? point.Peak : outputKey == "Valley" ? point.Valley : point.Trend; }
+        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Peak ? point.Peak : outputKey == IndicatorOutput.Valley ? point.Valley : point.Trend; }
         return result;
     }
 
@@ -19134,16 +19143,16 @@ internal static partial class IndicatorCompute
 
     // Batch 25 - More Ehlers Indicators
 
-    internal static ComputeBuffer ComputeZeroLagSmoothedCycleFast(StockData data, ComputeContext context, int length = 100, string? outputKey = null)
+    internal static ComputeBuffer ComputeZeroLagSmoothedCycleFast(StockData data, ComputeContext context, int length = 100, IndicatorOutput? outputKey = null)
     {
         using var window = new ZeroLagCycleWindow(length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Lco" ? point.Line : point.Filter; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Lco ? point.Line : point.Filter; } return result;
     }
 
-    internal static ComputeBuffer ComputeEhlersAdaptiveBandPassFilterFast(StockData data, ComputeContext context, int length1 = 48, int length2 = 10, int length3 = 3, double bw = .3, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersAdaptiveBandPassFilterFast(StockData data, ComputeContext context, int length1 = 48, int length2 = 10, int length3 = 3, double bw = .3, IndicatorOutput? outputKey = null)
     {
         using var window = new AdaptiveBandPassWindow(length1, length2, length3, bw); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var result = context.Rent(input.Count);
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.Trigger : point.Value; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Trigger : point.Value; } return result;
     }
 
     internal static ComputeBuffer ComputeEhlersAutoCorrelationPeriodogramFast(StockData data, ComputeContext context, int length1 = 48, int length2 = 10, int length3 = 3)
@@ -19210,7 +19219,7 @@ internal static partial class IndicatorCompute
         return result;
     }
 
-    internal static ComputeBuffer ComputeEhlersSimpleWindowIndicatorFast(StockData data, ComputeContext context, int length = 20, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersSimpleWindowIndicatorFast(StockData data, ComputeContext context, int length = 20, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         length = Math.Max(1, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new EhlersSimpleWindow(maType, length); var result = context.Rent(input.Count);
@@ -19219,9 +19228,9 @@ internal static partial class IndicatorCompute
             using var changes = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) changes.WritableSpan[i] = EhlersSimpleWindow.Difference(input[i], data.OpenPrices[i]).Publish();
             using var first = context.Rent(input.Count); using var second = context.Rent(input.Count); using var third = context.Rent(input.Count);
             MovingAverage(data, maType, length, changes.Span, first.WritableSpan); MovingAverage(data, maType, length, first.Span, second.WritableSpan); MovingAverage(data, maType, length, second.Span, third.WritableSpan);
-            for (var i = 0; i < input.Count; i++) { var value = window.Finish(new RocBankValue(first.Span[i]), new RocBankValue(third.Span[i]), true); result.WritableSpan[i] = outputKey == "Roc" ? value.Roc : value.Line; }
+            for (var i = 0; i < input.Count; i++) { var value = window.Finish(new RocBankValue(first.Span[i]), new RocBankValue(third.Span[i]), true); result.WritableSpan[i] = outputKey == IndicatorOutput.Roc ? value.Roc : value.Line; }
         }
-        else for (var i = 0; i < input.Count; i++) { var value = window.Next(data.OpenPrices[i], input[i], true); result.WritableSpan[i] = outputKey == "Roc" ? value.Roc : value.Line; }
+        else for (var i = 0; i < input.Count; i++) { var value = window.Next(data.OpenPrices[i], input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Roc ? value.Roc : value.Line; }
         return result;
     }
 
@@ -19303,7 +19312,7 @@ internal static partial class IndicatorCompute
 
     // Batch 26 - Ehlers V2 and Universal Trading Filter
 
-    internal static ComputeBuffer ComputeEhlersUniversalTradingFilterFast(StockData data, ComputeContext context, int length1 = 16, int length2 = 50, double mult = 2, MovingAvgType maType = MovingAvgType.EhlersHannMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeEhlersUniversalTradingFilterFast(StockData data, ComputeContext context, int length1 = 16, int length2 = 50, double mult = 2, MovingAvgType maType = MovingAvgType.EhlersHannMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !UniversalTradingWindow.Supports(maType);
         using var window = new UniversalTradingWindow(maType, length1, length2, mult, false, external); var result = context.Rent(input.Count);
@@ -19311,38 +19320,38 @@ internal static partial class IndicatorCompute
         {
             using var raw = context.Rent(input.Count); using var filtered = context.Rent(input.Count);
             for (var i = 0; i < input.Count; i++) raw.WritableSpan[i] = window.Prepare(input[i], true); MovingAverage(data, maType, Math.Max(1, length1), raw.Span, filtered.WritableSpan);
-            for (var i = 0; i < input.Count; i++) { var point = window.Finish(filtered.Span[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Line; }
+            for (var i = 0; i < input.Count; i++) { var point = window.Finish(filtered.Span[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Line; }
         }
-        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? point.Upper : outputKey == "LowerBand" ? point.Lower : point.Line; }
+        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? point.Upper : outputKey == IndicatorOutput.LowerBand ? point.Lower : point.Line; }
         return result;
     }
 
     internal static ComputeBuffer ComputeEhlersAdaptiveCommodityChannelIndexV2Fast(StockData data, ComputeContext context,
-        int length1 = 48, int length2 = 10, int length3 = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length1 = 48, int length2 = 10, int length3 = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         length2 = Math.Max(1, length2); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType); using var window = new AdaptiveRangeV2Window(length1, length2, length3, maType, true, external); var result = context.Rent(input.Count); var raw = external ? new double[input.Count] : Array.Empty<double>();
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); if (external) raw[i] = point.Value; result.WritableSpan[i] = outputKey == "Signal" ? point.Average : point.Value; }
-        if (external) { var average = ComponentAverage.Take(raw, length2) ?? CalculationsHelper.GetMovingAverageList(data, maType, length2, raw.ToList()).ToArray(); if (outputKey == "Signal") for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = average[i]; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); if (external) raw[i] = point.Value; result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Average : point.Value; }
+        if (external) { var average = ComponentAverage.Take(raw, length2) ?? CalculationsHelper.GetMovingAverageList(data, maType, length2, raw.ToList()).ToArray(); if (outputKey == IndicatorOutput.Signal) for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = average[i]; } return result;
     }
 
     internal static ComputeBuffer ComputeEhlersAdaptiveRelativeStrengthIndexV2Fast(StockData data, ComputeContext context,
-        int length1 = 48, int length2 = 10, int length3 = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length1 = 48, int length2 = 10, int length3 = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         length2 = Math.Max(1, length2); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType); using var window = new AdaptiveRsiV2Window(length1, length2, length3, maType, external); var result = context.Rent(input.Count); var raw = external ? new double[input.Count] : Array.Empty<double>();
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); if (external) raw[i] = point.Value; result.WritableSpan[i] = outputKey == "Signal" ? point.Average : point.Value; }
-        if (external) { var average = ComponentAverage.Take(raw, length2) ?? CalculationsHelper.GetMovingAverageList(data, maType, length2, raw.ToList()).ToArray(); if (outputKey == "Signal") for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = average[i]; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); if (external) raw[i] = point.Value; result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Average : point.Value; }
+        if (external) { var average = ComponentAverage.Take(raw, length2) ?? CalculationsHelper.GetMovingAverageList(data, maType, length2, raw.ToList()).ToArray(); if (outputKey == IndicatorOutput.Signal) for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = average[i]; } return result;
     }
 
-    private static ComputeBuffer ComputeProjectedLevelsFast(StockData data,ComputeContext context,int length,string? outputKey)
+    private static ComputeBuffer ComputeProjectedLevelsFast(StockData data,ComputeContext context,int length,IndicatorOutput? outputKey)
     {
-        var slot=outputKey is null?4:Array.IndexOf(ProjectedLevelsWindow.Keys,outputKey);if(slot<0)throw new ArgumentOutOfRangeException(nameof(outputKey));
+        var slot=outputKey is null?4:Array.IndexOf(ProjectedLevelsWindow.Keys,outputKey.Value.ToKey());if(slot<0)throw new ArgumentOutOfRangeException(nameof(outputKey));
         using var window=new ProjectedLevelsWindow(length);var buffer=context.Rent(data.Count);
         for(var i=0;i<data.Count;i++)buffer.WritableSpan[i]=window.Next(data.HighPrices[i],data.LowPrices[i],true)[slot];return buffer;
     }
 
-    private static ComputeBuffer ComputeTironeFast(StockData data,ComputeContext context,int length,string? outputKey)
+    private static ComputeBuffer ComputeTironeFast(StockData data,ComputeContext context,int length,IndicatorOutput? outputKey)
     {
-        var slot=outputKey is null?3:Array.IndexOf(TironeWindow.Keys,outputKey);
+        var slot=outputKey is null?3:Array.IndexOf(TironeWindow.Keys,outputKey.Value.ToKey());
         if(slot<0)throw new ArgumentOutOfRangeException(nameof(outputKey));
         var close=data.ChainedValues.Count>0?data.ChainedValues:data.InputValues;
         using var window=new TironeWindow(length);var buffer=context.Rent(data.Count);
@@ -19350,10 +19359,10 @@ internal static partial class IndicatorCompute
         return buffer;
     }
 
-    private static ComputeBuffer ComputeDailyPivotFast(StockData data, ComputeContext context, bool standard, string? outputKey)
+    private static ComputeBuffer ComputeDailyPivotFast(StockData data, ComputeContext context, bool standard, IndicatorOutput? outputKey)
     {
         var daily = new Streaming.DailyPivotLevels(standard);
-        var slot = outputKey is null ? 0 : Array.IndexOf(daily.Keys, outputKey);
+        var slot = outputKey is null ? 0 : Array.IndexOf(daily.Keys, outputKey.Value.ToKey());
         if (slot < 0) throw new ArgumentOutOfRangeException(nameof(outputKey));
         var buffer = context.Rent(data.Count);
         var close=data.ChainedValues.Count>0?data.ChainedValues:data.InputValues;var high=data.HighPrices;var low=data.LowPrices;var open=data.OpenPrices;
@@ -19363,16 +19372,16 @@ internal static partial class IndicatorCompute
     }
 
     private static ComputeBuffer ComputeAdaptiveStochasticInverseFisherFast(StockData data, ComputeContext context,
-        EhlersAdaptiveStochasticInverseFisherTransformSpecOptions options, string? outputKey)
+        EhlersAdaptiveStochasticInverseFisherTransformSpecOptions options, IndicatorOutput? outputKey)
     {
         using var adaptive = ComputeEhlersAdaptiveStochasticIndicatorV2Fast(data, context,
             options.Length1, options.Length2, options.Length3, options.MaType);
         var buffer = context.Rent(data.Count);
         for (var i = 0; i < data.Count; i++)
         {
-            var index = outputKey == "Signal" ? i - 1 : i;
+            var index = outputKey == IndicatorOutput.Signal ? i - 1 : i;
             buffer.WritableSpan[i] = index < 0 ? 0 :
-                (outputKey == "Signal" ? .9 : 1) * Math.Tanh(6 * (adaptive.Span[index] - .5));
+                (outputKey == IndicatorOutput.Signal ? .9 : 1) * Math.Tanh(6 * (adaptive.Span[index] - .5));
         }
         return buffer;
     }
@@ -19401,11 +19410,11 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeEhlersAdaptiveStochasticIndicatorV2Fast(StockData data, ComputeContext context,
-        int length1 = 48, int length2 = 10, int length3 = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length1 = 48, int length2 = 10, int length3 = 3, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         length2 = Math.Max(1, length2); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType); using var window = new AdaptiveRangeV2Window(length1, length2, length3, maType, false, external); var result = context.Rent(input.Count); var raw = external ? new double[input.Count] : Array.Empty<double>();
-        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); if (external) raw[i] = point.Value; result.WritableSpan[i] = outputKey == "Signal" ? point.Average : point.Value; }
-        if (external) { var average = ComponentAverage.Take(raw, length2) ?? CalculationsHelper.GetMovingAverageList(data, maType, length2, raw.ToList()).ToArray(); if (outputKey == "Signal") for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = average[i]; } return result;
+        for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); if (external) raw[i] = point.Value; result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Average : point.Value; }
+        if (external) { var average = ComponentAverage.Take(raw, length2) ?? CalculationsHelper.GetMovingAverageList(data, maType, length2, raw.ToList()).ToArray(); if (outputKey == IndicatorOutput.Signal) for (var i = 0; i < input.Count; i++) result.WritableSpan[i] = average[i]; } return result;
     }
 
     /// <summary>
@@ -19613,7 +19622,7 @@ internal static partial class IndicatorCompute
 
     internal static ComputeBuffer ComputeEhlersSignalToNoiseRatioV2Fast(StockData data, ComputeContext context, int length = 6, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage)
     {
-        return ComputeMamaNoiseFast(data, context, length, 1, "Esnr");
+        return ComputeMamaNoiseFast(data, context, length, 1, IndicatorOutput.Esnr);
     }
 
     // Batch 27 - Trend and Volatility Indicators
@@ -19771,18 +19780,18 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeTrendAnalysisIndexFast(StockData data, ComputeContext context, int length1 = 28, int length2 = 5,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var values = TrendAnalysisIndexWindow.Calculate(data, maType, length1, length2, outputKey == "Signal");
-        var selected = outputKey == "Signal" ? values.SignalLine : values.Line;
+        var values = TrendAnalysisIndexWindow.Calculate(data, maType, length1, length2, outputKey == IndicatorOutput.Signal);
+        var selected = outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line;
         var output = context.Rent(selected.Length); selected.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
     internal static ComputeBuffer ComputeTrendAnalysisIndicatorFast(StockData data, ComputeContext context, int length1 = 21,
-        int length2 = 4, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        int length2 = 4, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var values = TrendAnalysisIndicatorWindow.Calculate(data, maType, length1, length2, outputKey == "Signal", false);
-        var selected = outputKey == "Signal" ? values.SignalLine : values.Line;
+        var values = TrendAnalysisIndicatorWindow.Calculate(data, maType, length1, length2, outputKey == IndicatorOutput.Signal, false);
+        var selected = outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line;
         var output = context.Rent(selected.Length); selected.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
@@ -19815,20 +19824,20 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeTurboStochasticsFastFast(StockData data, ComputeContext context, int length1 = 20, int length2 = 10,
-        int turboLength = 2, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        int turboLength = 2, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var values = TurboStochasticsWindow.Calculate(data, maType, length1, length2, turboLength, false, false, outputKey == "Signal");
-        var selected = outputKey == "Signal" ? values.SignalLine : values.Line;
+        var values = TurboStochasticsWindow.Calculate(data, maType, length1, length2, turboLength, false, false, outputKey == IndicatorOutput.Signal);
+        var selected = outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line;
         var output = context.Rent(selected.Length); selected.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
     // Batch 28 - Volume and Volatility Indicators
 
     internal static ComputeBuffer ComputeTurboStochasticsSlowFast(StockData data, ComputeContext context, int length1 = 20, int length2 = 10,
-        int turboLength = 2, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        int turboLength = 2, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var values = TurboStochasticsWindow.Calculate(data, maType, length1, length2, turboLength, true, false, outputKey == "Signal");
-        var selected = outputKey == "Signal" ? values.SignalLine : values.Line;
+        var values = TurboStochasticsWindow.Calculate(data, maType, length1, length2, turboLength, true, false, outputKey == IndicatorOutput.Signal);
+        var selected = outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line;
         var output = context.Rent(selected.Length); selected.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
@@ -19906,25 +19915,25 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeVolatilityQualityIndexFast(StockData data, ComputeContext context, int fastLength = 9, int slowLength = 200,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var key = outputKey is "FastSignal" or "SlowSignal" ? outputKey : "Vqi";
-        var values = VolatilityQualityWindow.Calculate(data, maType, fastLength, slowLength, key).Outputs[key]; var output = context.Rent(values.Length);
+        var key = outputKey is IndicatorOutput.FastSignal or IndicatorOutput.SlowSignal ? outputKey : IndicatorOutput.Vqi;
+        var values = VolatilityQualityWindow.Calculate(data, maType, fastLength, slowLength, key).Outputs[(key ?? IndicatorOutput.Vqi).ToKey()]; var output = context.Rent(values.Length);
         try { values.AsSpan().CopyTo(output.WritableSpan); return output; } catch { output.Dispose(); throw; }
     }
 
     internal static ComputeBuffer ComputeVolatilityBasedMomentumFast(StockData data, ComputeContext context, int length1 = 22, int length2 = 65,
-        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, IndicatorOutput? outputKey = null)
     {
         length1 = Math.Max(1, length1); length2 = Math.Max(1, length2);
         if (StrengthWindow.Supports(maType))
         {
-            var key = outputKey == "Signal" ? "Signal" : "Vbm";
+            var key = outputKey == IndicatorOutput.Signal ? "Signal" : "Vbm";
             var values = VolatilityMomentumWindow.Calculate(data, maType, length1, length2, key).Outputs[key];
             var result = context.Rent(values.Length);
             try { values.AsSpan().CopyTo(result.WritableSpan); return result; } catch { result.Dispose(); throw; }
         }
-        if (outputKey == "Signal") return SmoothPublished(data, context, ComputeVolatilityBasedMomentumFast(data, context, length1, length2, maType), length1, maType);
+        if (outputKey == IndicatorOutput.Signal) return SmoothPublished(data, context, ComputeVolatilityBasedMomentumFast(data, context, length1, length2, maType), length1, maType);
         // CalculateVolatilityBasedMomentum publishes the raw ratio: the rate of change of the chained series
         // over length1 divided by the average true range over length2. Its average of that ratio feeds only the
         // separately published signal, so this helper stops at the ratio.
@@ -19963,19 +19972,19 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeWaddahAttarExplosionFast(StockData data, ComputeContext context,
-        int fastLength = 20, int slowLength = 40, double sensitivity = 150, string? outputKey = null)
+        int fastLength = 20, int slowLength = 40, double sensitivity = 150, IndicatorOutput? outputKey = null)
     {
         var values = WaddahWindow.Calculate(data, fastLength, slowLength, sensitivity);
-        var selected = values.Outputs[outputKey ?? "T1"];
+        var selected = values.Outputs[(outputKey ?? IndicatorOutput.T1).ToKey()];
         var result = context.Rent(selected.Count);
         try { for (var i = 0; i < selected.Count; i++) result.WritableSpan[i] = selected[i]; return result; }
         catch { result.Dispose(); throw; }
     }
 
-    internal static ComputeBuffer ComputeVortexBandsFast(StockData data, ComputeContext context, int length = 20, MovingAvgType maType = MovingAvgType.McNichollMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeVortexBandsFast(StockData data, ComputeContext context, int length = 20, MovingAvgType maType = MovingAvgType.McNichollMovingAverage, IndicatorOutput? outputKey = null)
     {
         var values = VortexBandWindow.Calculate(data, maType, length, fast: true);
-        var selected = outputKey == "MiddleBand" ? values.Middle : outputKey == "LowerBand" ? values.Lower : values.Upper;
+        var selected = outputKey == IndicatorOutput.MiddleBand ? values.Middle : outputKey == IndicatorOutput.LowerBand ? values.Lower : values.Upper;
         var result = context.Rent(selected.Length);
         try { selected.AsSpan().CopyTo(result.WritableSpan); return result; } catch { result.Dispose(); throw; }
     }
@@ -20275,10 +20284,10 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeResidualVolatilityFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var result = ResidualVolatilityWindow.Calculate(data, maType, length, true, outputKey == "Signal");
-        var values = outputKey == "Signal" ? result.SignalLine : outputKey == "Variance" ? result.Variance : result.Deviation;
+        var result = ResidualVolatilityWindow.Calculate(data, maType, length, true, outputKey == IndicatorOutput.Signal);
+        var values = outputKey == IndicatorOutput.Signal ? result.SignalLine : outputKey == IndicatorOutput.Variance ? result.Variance : result.Deviation;
         var buffer = context.Rent(values.Length); values.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -20290,7 +20299,7 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeStochasticConnorsRsiFast(StockData data, ComputeContext context, int length1 = 2, int length2 = 3,
-        int length3 = 100, int smoothLength1 = 3, int smoothLength2 = 3, MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, string? outputKey = null)
+        int length3 = 100, int smoothLength1 = 3, int smoothLength2 = 3, MovingAvgType maType = MovingAvgType.WildersSmoothingMethod, IndicatorOutput? outputKey = null)
     {
         // CalculateStochasticConnorsRelativeStrengthIndex runs a stochastic over the Connors relative strength
         // index rather than over price, and publishes that stochastic FastD - smoothed once by smoothLength1.
@@ -20309,7 +20318,7 @@ internal static partial class IndicatorCompute
         }
 
         var buffer = SmoothStrength(data, context, fastK, smoothLength1, maType);
-        return outputKey == "Signal" ? SmoothStrength(data, context, buffer, smoothLength2, maType) : buffer;
+        return outputKey == IndicatorOutput.Signal ? SmoothStrength(data, context, buffer, smoothLength2, maType) : buffer;
     }
 
     // Batch 30 - Stochastic Regular
@@ -20482,7 +20491,7 @@ internal static partial class IndicatorCompute
         return buffer;
     }
 
-    internal static ComputeBuffer ComputeSmoothedWilliamsAccumulationDistributionFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeSmoothedWilliamsAccumulationDistributionFast(StockData data, ComputeContext context, int length = 14, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var window = new WilliamsAccumulationWindow();
@@ -20497,17 +20506,17 @@ internal static partial class IndicatorCompute
         }
         if (!standard) MovingAverage(data, maType, Math.Max(1, length), values.Span, signals.WritableSpan);
         var output = context.Rent(input.Count);
-        (outputKey == "Signal" ? signals.Span : values.Span).CopyTo(output.WritableSpan);
+        (outputKey == IndicatorOutput.Signal ? signals.Span : values.Span).CopyTo(output.WritableSpan);
         return output;
     }
 
     internal static ComputeBuffer ComputeStatisticalVolatilityFast(StockData data, ComputeContext context, int length1 = 30,
-        int length2 = 253, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int length2 = 253, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var buffer = context.Rent(input.Count); using var window = new StatisticalVolatilityWindow(maType, length1, length2);
         for (var i = 0; i < input.Count; i++)
-        { var point = window.Next(data.HighPrices[i], data.LowPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == "Signal" ? point.Signal : point.Line; }
+        { var point = window.Next(data.HighPrices[i], data.LowPrices[i], input[i], true); buffer.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Signal : point.Line; }
         return buffer;
     }
 
@@ -20609,12 +20618,12 @@ internal static partial class IndicatorCompute
 
     // Batch 32 - Remaining Indicators (Part 1)
 
-    internal static ComputeBuffer ComputeGrandTrendForecastingFast(StockData data, ComputeContext context, int length = 100, int forecastLength = 200, double mult = 2, string? outputKey = null)
+    internal static ComputeBuffer ComputeGrandTrendForecastingFast(StockData data, ComputeContext context, int length = 100, int forecastLength = 200, double mult = 2, IndicatorOutput? outputKey = null)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var window = new GrandForecastWindow(length, forecastLength, mult); var output = context.Rent(input.Count);
         for (var i = 0; i < input.Count; i++)
-        { var point = window.Next(input[i], true); output.WritableSpan[i] = outputKey switch { "UpperBand" => point.Upper, "MiddleBand" => point.Middle, "LowerBand" => point.Lower, _ => point.Trend }; }
+        { var point = window.Next(input[i], true); output.WritableSpan[i] = outputKey switch { IndicatorOutput.UpperBand => point.Upper, IndicatorOutput.MiddleBand => point.Middle, IndicatorOutput.LowerBand => point.Lower, _ => point.Trend }; }
         return output;
     }
 
@@ -20678,11 +20687,11 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputePeakValleyEstimationFast(StockData data, ComputeContext context, int length = 500,
-        int smoothLength = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+        int smoothLength = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
         var values = PeakValleyWindow.Calculate(data, input, maType, length, smoothLength, callbacks: true);
-        var selected = outputKey == "Sign2" ? values.Sign2 : outputKey == "Sign3" ? values.Sign3 : values.Sign1;
+        var selected = outputKey == IndicatorOutput.Sign2 ? values.Sign2 : outputKey == IndicatorOutput.Sign3 ? values.Sign3 : values.Sign1;
         var result = context.Rent(selected.Length); selected.AsSpan().CopyTo(result.WritableSpan); return result;
     }
 
@@ -20699,15 +20708,15 @@ internal static partial class IndicatorCompute
         var result = context.Rent(values.Length); values.AsSpan().CopyTo(result.WritableSpan); return result;
     }
 
-    internal static ComputeBuffer ComputePseudoPolynomialChannelFast(StockData data, ComputeContext context, int length = 14, double morph = 0.9, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputePseudoPolynomialChannelFast(StockData data, ComputeContext context, int length = 14, double morph = 0.9, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         HighLowBandsWindow.ValidateShift(morph); length = Math.Max(1, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues; var external = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType); using var window = new PseudoPolynomialWindow(maType, length, morph, external, Math.Max(1, input.Count)); var result = context.Rent(input.Count);
         if (external)
         {
             using var raw = context.Rent(input.Count); using var mean = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) raw.WritableSpan[i] = window.Generate(input[i], true).Publish(); MovingAverage(data, maType, length, raw.Span, mean.WritableSpan);
-            for (var i = 0; i < input.Count; i++) { var p = window.Finish(input[i], new RocBankValue(mean.Span[i]), true); result.WritableSpan[i] = outputKey == "UpperBand" ? p.Upper : outputKey == "LowerBand" ? p.Lower : p.Middle; }
+            for (var i = 0; i < input.Count; i++) { var p = window.Finish(input[i], new RocBankValue(mean.Span[i]), true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? p.Upper : outputKey == IndicatorOutput.LowerBand ? p.Lower : p.Middle; }
         }
-        else for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "UpperBand" ? p.Upper : outputKey == "LowerBand" ? p.Lower : p.Middle; }
+        else for (var i = 0; i < input.Count; i++) { var p = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.UpperBand ? p.Upper : outputKey == IndicatorOutput.LowerBand ? p.Lower : p.Middle; }
         return result;
     }
 
@@ -20782,10 +20791,10 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeRSINGIndicatorFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.WeightedMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.WeightedMovingAverage, IndicatorOutput? outputKey = null)
     {
         var values = RsingWindow.Calculate(data, maType, length, true);
-        var selected = outputKey == "Signal" ? values.Signal : values.Line;
+        var selected = outputKey == IndicatorOutput.Signal ? values.Signal : values.Line;
         var buffer = context.Rent(selected.Length); selected.AsSpan().CopyTo(buffer.WritableSpan); return buffer;
     }
 
@@ -20815,7 +20824,7 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeSigmaSpikesFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, IndicatorOutput? outputKey = null)
     {
         length = Math.Max(1, length); var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var window = new SigmaSpikesWindow(maType, length); var result = context.Rent(input.Count);
@@ -20823,9 +20832,9 @@ internal static partial class IndicatorCompute
         {
             using var line = context.Rent(input.Count); for (var i = 0; i < input.Count; i++) line.WritableSpan[i] = window.Line(input[i], true).Publish();
             if (outputKey is null) { line.Span.CopyTo(result.WritableSpan); return result; }
-            MovingAverage(data, maType, length, line.Span, result.WritableSpan); if (outputKey != "Signal") line.Span.CopyTo(result.WritableSpan);
+            MovingAverage(data, maType, length, line.Span, result.WritableSpan); if (outputKey != IndicatorOutput.Signal) line.Span.CopyTo(result.WritableSpan);
         }
-        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == "Signal" ? point.Signal : point.Line; }
+        else for (var i = 0; i < input.Count; i++) { var point = window.Next(input[i], true); result.WritableSpan[i] = outputKey == IndicatorOutput.Signal ? point.Signal : point.Line; }
         return result;
     }
 
@@ -21164,7 +21173,7 @@ internal static partial class IndicatorCompute
 
     internal static ComputeBuffer ComputeTFSMboIndicatorFast(StockData data, ComputeContext context, int fastLength = 25,
         int slowLength = 200, int signalLength = 18, MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
-        => ComputeTfsOscillatorFast(data, context, fastLength, slowLength, signalLength, maType, false, "TfsMob");
+        => ComputeTfsOscillatorFast(data, context, fastLength, slowLength, signalLength, maType, false, IndicatorOutput.TfsMob);
 
     internal static ComputeBuffer ComputeTheRangeIndicatorFast(StockData data, ComputeContext context, int length = 10,
         MovingAvgType maType = MovingAvgType.ExponentialMovingAverage)
@@ -21178,15 +21187,15 @@ internal static partial class IndicatorCompute
 
     // Batch 34 - Remaining Indicators (Part 3)
 
-    internal static ComputeBuffer ComputeTimeAndMoneyChannelFast(StockData data, ComputeContext context, int length1 = 41, int length2 = 82, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeTimeAndMoneyChannelFast(StockData data, ComputeContext context, int length1 = 41, int length2 = 82, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
-        var key = outputKey ?? "Median"; List<double> values;
+        var key = outputKey ?? IndicatorOutput.Median; List<double> values;
         if (StrengthWindow.Supports(maType) && !ComponentAverage.HasOverrides)
-            values = TimeMoneyWindow.Calculate(data, maType, length1, length2).Outputs[key];
+            values = TimeMoneyWindow.Calculate(data, maType, length1, length2).Outputs[key.ToKey()];
         else
         {
             var isolated = data.WithValues(data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues);
-            isolated.CalculateTimeAndMoneyChannel(maType, length1, length2); values = isolated.ChainedOutputs[key];
+            isolated.CalculateTimeAndMoneyChannel(maType, length1, length2); values = isolated.ChainedOutputs[key.ToKey()];
         }
         var buffer = context.Rent(values.Count);
         for (var i = 0; i < values.Count; i++) buffer.WritableSpan[i] = values[i];
@@ -21199,14 +21208,14 @@ internal static partial class IndicatorCompute
         values.AsSpan().CopyTo(output.WritableSpan); return output;
     }
 
-    internal static ComputeBuffer ComputeTraderPressureIndexFast(StockData data, ComputeContext context, int length1 = 7, int length2 = 2, int smoothLength = 3, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeTraderPressureIndexFast(StockData data, ComputeContext context, int length1 = 7, int length2 = 2, int smoothLength = 3, MovingAvgType maType = MovingAvgType.WeightedMovingAverage, IndicatorOutput? outputKey = null)
     {
         var count = data.Count;
         if (StrengthWindow.Supports(maType) && !ComponentAverage.HasOverrides)
         {
             using var window = new TraderPressureWindow(maType, length1, length2, smoothLength);
             var output = context.Rent(count);
-            for (var i = 0; i < count; i++) { var value = window.Next(data.HighPrices[i], data.LowPrices[i], true); output.WritableSpan[i] = outputKey == "Bulls" ? value.Bulls : outputKey == "Bears" ? value.Bears : value.Net; }
+            for (var i = 0; i < count; i++) { var value = window.Next(data.HighPrices[i], data.LowPrices[i], true); output.WritableSpan[i] = outputKey == IndicatorOutput.Bulls ? value.Bulls : outputKey == IndicatorOutput.Bears ? value.Bears : value.Net; }
             return output;
         }
         using var high = new RollingWindowMax(Math.Max(1, length2)); using var low = new RollingWindowMin(Math.Max(1, length2));
@@ -21223,12 +21232,12 @@ internal static partial class IndicatorCompute
         MovingAverage(data, maType, length1, bears.Span, avgBears.WritableSpan);
         for (var i = 0; i < count; i++) net.WritableSpan[i] = avgBulls.Span[i] - avgBears.Span[i];
         var result = context.Rent(count); MovingAverage(data, maType, smoothLength, net.Span, result.WritableSpan);
-        if (outputKey == "Bulls") avgBulls.Span.CopyTo(result.WritableSpan);
-        else if (outputKey == "Bears") avgBears.Span.CopyTo(result.WritableSpan);
+        if (outputKey == IndicatorOutput.Bulls) avgBulls.Span.CopyTo(result.WritableSpan);
+        else if (outputKey == IndicatorOutput.Bears) avgBears.Span.CopyTo(result.WritableSpan);
         return result;
     }
 
-    internal static ComputeBuffer ComputeUhlMaCrossoverSystemFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, string? outputKey = null)
+    internal static ComputeBuffer ComputeUhlMaCrossoverSystemFast(StockData data, ComputeContext context, int length = 100, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, IndicatorOutput? outputKey = null)
     {
         // V1 Algorithm: Adaptive MA crossover system using variance-based coefficients
         var close = SpanCompat.AsReadOnlySpan(data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues);
@@ -21274,7 +21283,7 @@ internal static partial class IndicatorCompute
             double cma = (ka * sma) + ((1 - ka) * prevCma);
             double cts = (kb * currentValue) + ((1 - kb) * prevCts);
 
-            resultSpan[i] = outputKey == "Cma" ? cma : cts;
+            resultSpan[i] = outputKey == IndicatorOutput.Cma ? cma : cts;
             prevCma = cma;
             prevCts = cts;
         }
@@ -21349,11 +21358,11 @@ internal static partial class IndicatorCompute
     }
 
     internal static ComputeBuffer ComputeWoodieCommodityChannelIndexFast(StockData data, ComputeContext context, int fastLength = 6,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int slowLength = 14, string? outputKey = null)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int slowLength = 14, IndicatorOutput? outputKey = null)
     {
-        if (outputKey == "SlowCci") return ComputeCciFast(data, context, slowLength, maType);
+        if (outputKey == IndicatorOutput.SlowCci) return ComputeCciFast(data, context, slowLength, maType);
         var fast = ComputeCciFast(data, context, fastLength, maType);
-        if (outputKey != "Histogram") return fast;
+        if (outputKey != IndicatorOutput.Histogram) return fast;
         using var slow = ComputeCciFast(data, context, slowLength, maType);
         var output = fast.WritableSpan;
         for (var i = 0; i < output.Length; i++) output[i] -= slow.Span[i];

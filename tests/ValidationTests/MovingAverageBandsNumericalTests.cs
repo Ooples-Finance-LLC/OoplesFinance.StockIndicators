@@ -81,7 +81,7 @@ public sealed class MovingAverageBandsNumericalTests
             else
             {
                 var key = indicator.BatchName == IndicatorName.MovingAverageBands ? "UpperBand" : "Mabw";
-                using var actual = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var actual = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(actual); Assert.All(actual.Value.Span.ToArray(), v => Assert.Equal(key == "Mabw" ? 100 : 12, v));
             }
             Assert.Equal(2, ComponentAverage.Substitutions);

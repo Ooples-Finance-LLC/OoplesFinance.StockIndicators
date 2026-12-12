@@ -123,7 +123,7 @@ public async Task SelectedSourcePreservesTheFormulaAndOriginalCandleFields(Indic
         var indicator = testCase.Factory();
         var builtIn = (IBuiltInIndicator)indicator;
         var options = builtIn.CreateOptions();
-        var keys = builtIn.BatchOutputKey is { } key ? new[] { key } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName).ToArray();
+        var keys = builtIn.BatchOutput?.ToKey() is { } key ? new[] { key } : PublishedKeys(builtIn.BatchName);
         var spec = new IndicatorSpec(builtIn.BatchName, options);
         var rules = BuiltInFormulaReferences.For(indicator).ToArray();
         Assert.Equal(keys.Length, rules.Length);
@@ -136,7 +136,7 @@ public async Task SelectedSourcePreservesTheFormulaAndOriginalCandleFields(Indic
             {
                 for (var slot = 0; slot < keys.Length; slot++)
                 {
-                    var outputSpec = new IndicatorSpec(builtIn.BatchName, options, keys[slot]);
+                    var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(keys[slot]));
                     if (route == "batch") output[slot] = BuilderArmBinding.Compute(Data(bars), outputSpec, target).ToArray();
                     else
                     {

@@ -88,7 +88,7 @@ public sealed class RangeBandNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             if (chained) data.CustomValuesList = selected.ToList(); else data.InputValues = selected.ToList();
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.RangeBands, options, key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.RangeBands, options, Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected[key], buffer.Value.ToArray());
             Assert.Equal(selected, chained ? data.CustomValuesList : data.InputValues);
@@ -137,7 +137,7 @@ public sealed class RangeBandNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             foreach (var key in expected.Keys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(), outputSpec, context);

@@ -35,7 +35,7 @@ public sealed class InstantaneousTrendNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]);
-            using var fast = IndicatorCompute.ComputeEhlersInstantaneousTrendlineV2Fast(Data(bars), context, alpha, key); Assert.Equal(expected[key], fast.ToArray());
+            using var fast = IndicatorCompute.ComputeEhlersInstantaneousTrendlineV2Fast(Data(bars), context, alpha, Output(key)); Assert.Equal(expected[key], fast.ToArray());
         }
         var core = new double[bars.Length]; OscillatorCore.EhlersInstantaneousTrendlineV2(bars.Select(b => b.Close).ToArray(), core, alpha); Assert.Equal(expected["Eit"], core);
         var state = new EhlersInstantaneousTrendlineV2State(alpha);
@@ -90,8 +90,8 @@ public sealed class InstantaneousTrendNumericalTests
             foreach (var key in expected.Keys)
             {
                 Assert.Equal(expected[key], batch.OutputValues[key]); var data = Data(bars); data.SetCustomValues(selected);
-                using var fast = IndicatorCompute.ComputeEhlersInstantaneousTrendlineV2Fast(data, context, alpha, key); Assert.Equal(expected[key], fast.ToArray());
-                var spec = new IndicatorSpec(IndicatorName.EhlersInstantaneousTrendlineV2, new EhlersInstantaneousTrendlineV2SpecOptions(alpha), key);
+                using var fast = IndicatorCompute.ComputeEhlersInstantaneousTrendlineV2Fast(data, context, alpha, Output(key)); Assert.Equal(expected[key], fast.ToArray());
+                var spec = new IndicatorSpec(IndicatorName.EhlersInstantaneousTrendlineV2, new EhlersInstantaneousTrendlineV2SpecOptions(alpha), Output(key));
                 var dispatched = Data(bars); dispatched.SetCustomValues(selected); using var arm = IndicatorCompute.TryComputeFast(dispatched, spec, context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
                 var state = StatefulIndicatorFactory.Create(spec); Assert.IsType<EhlersInstantaneousTrendlineV2State>(state);
                 for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[key][i], state.Update(Native(Candle(selected[i])), true, true).Outputs![key]);

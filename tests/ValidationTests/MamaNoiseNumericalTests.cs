@@ -34,7 +34,7 @@ public sealed class MamaNoiseNumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, int mode, int length = 6)
     {
         var expected = BuiltInFormulaReferences.MamaNoiseValues(bars, length, mode); var batch = Batch(Data(bars), mode, length); Assert.Equal(expected.Outputs.Keys, batch.OutputValues.Keys); Assert.Equal(expected.Signals, batch.SignalsList); Equal(expected.Outputs["Esnr"], batch.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeMamaNoiseFast(Data(bars), context, length, mode, key); Equal(expected.Outputs[key], result.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeMamaNoiseFast(Data(bars), context, length, mode, Output(key)); Equal(expected.Outputs[key], result.ToArray()); }
         if (mode == 1) foreach (var average in new[] { MovingAvgType.ExponentialMovingAverage, MovingAvgType.WeightedMovingAverage }) { using var legacy = IndicatorCompute.ComputeEhlersSignalToNoiseRatioV2Fast(Data(bars), context, length, average); Equal(expected.Outputs["Esnr"], legacy.ToArray()); }
         var state = State(mode, length);
         try
@@ -83,7 +83,7 @@ public sealed class MamaNoiseNumericalTests
     public void SelectedPricesPreserveOriginalNoiseRanges()
     {
         var selected = Enumerable.Range(0, 80).Select(i => Math.Sin(i * .3)).ToList(); var bars = selected.Select(_ => Candle(100, 7, -2)).ToArray(); var projected = selected.Select(v => Candle(v, 7, -2)).ToArray();
-        foreach (var mode in Enumerable.Range(0, 3)) { var expected = BuiltInFormulaReferences.MamaNoiseValues(projected, 6, mode); var data = Data(bars); data.SetCustomValues(selected); Batch(data, mode, 6); Assert.Equal(expected.Signals, data.SignalsList); foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMamaNoiseFast(source, context, 6, mode, key); Equal(expected.Outputs[key], result.ToArray()); if (mode == 1) { using var legacy = IndicatorCompute.ComputeEhlersSignalToNoiseRatioV2Fast(source, context); Equal(expected.Outputs[key], legacy.ToArray()); } } }
+        foreach (var mode in Enumerable.Range(0, 3)) { var expected = BuiltInFormulaReferences.MamaNoiseValues(projected, 6, mode); var data = Data(bars); data.SetCustomValues(selected); Batch(data, mode, 6); Assert.Equal(expected.Signals, data.SignalsList); foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeMamaNoiseFast(source, context, 6, mode, Output(key)); Equal(expected.Outputs[key], result.ToArray()); if (mode == 1) { using var legacy = IndicatorCompute.ComputeEhlersSignalToNoiseRatioV2Fast(source, context); Equal(expected.Outputs[key], legacy.ToArray()); } } }
     }
     [Fact]
     public void InvalidCandlesCannotAdvanceEnergyOrNoiseHistory()

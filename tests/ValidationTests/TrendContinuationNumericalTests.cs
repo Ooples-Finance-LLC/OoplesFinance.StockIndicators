@@ -30,10 +30,10 @@ public sealed class TrendContinuationNumericalTests
             {
                 Assert.Equal(expected[key], batch.OutputValues[key]);
                 using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
                 var selected = Data(bars.Select(b => new Bar(b.Time, b.Open, b.High, b.Low, 42, b.Volume)).ToArray()); selected.CustomValuesList = prices.ToList();
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(expected[key], selectedArm.Value.ToArray());
                 Assert.Equal(expected[key], selected.CalculateTrendContinuationFactor(period).OutputValues[key]);
                 if (key == "TcfPlus")

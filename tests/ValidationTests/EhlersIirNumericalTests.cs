@@ -33,7 +33,7 @@ public sealed class EhlersIirNumericalTests
             {
                 var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
                 using var context = new ComputeContext();
-                using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(alias.BatchName, alias.CreateOptions(), "Eiirf"), context);
+                using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(alias.BatchName, alias.CreateOptions(), IndicatorOutput.Eiirf), context);
                 Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             }
             using var state = new EhlersInfiniteImpulseResponseFilterState(length);

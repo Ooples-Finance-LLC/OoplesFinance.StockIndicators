@@ -34,7 +34,7 @@ public sealed class SuperPassbandNumericalTests
         using var context = new ComputeContext();
         foreach (var key in expected.Keys)
         {
-            var spec = new IndicatorSpec(IndicatorName.EhlersSuperPassbandFilter, new EhlersSuperPassbandFilterSpecOptions(fast, slow, numerator, rms), key);
+            var spec = new IndicatorSpec(IndicatorName.EhlersSuperPassbandFilter, new EhlersSuperPassbandFilterSpecOptions(fast, slow, numerator, rms), Output(key));
             using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
         }
         var core = new double[bars.Length]; OscillatorCore.EhlersSuperPassbandFilter(bars.Select(b => b.Close).ToArray(), core, fast, slow, numerator, rms); Assert.Equal(expected["Espf"], core);
@@ -95,7 +95,7 @@ public sealed class SuperPassbandNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]); var data = Data(bars); data.SetCustomValues(selected);
-            using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersSuperPassbandFilter, new EhlersSuperPassbandFilterSpecOptions(2, 4, 1, 5), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
+            using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersSuperPassbandFilter, new EhlersSuperPassbandFilterSpecOptions(2, 4, 1, 5), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
         }
     }
     [Fact]

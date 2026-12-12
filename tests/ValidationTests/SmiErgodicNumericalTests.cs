@@ -32,7 +32,7 @@ public sealed class SmiErgodicNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.SMIErgodicIndicator, new SMIErgodicIndicatorSpecOptions(fast, slow, signal, kind), key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
+            using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.SMIErgodicIndicator, new SMIErgodicIndicatorSpecOptions(fast, slow, signal, kind), Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
         }
         using var state = new SMIErgodicIndicatorState(kind, fast, slow, signal);
         for (var replay = 0; replay < 2; replay++)
@@ -75,7 +75,7 @@ public sealed class SmiErgodicNumericalTests
         foreach (var key in expected.Keys)
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.SMIErgodicIndicator, new SMIErgodicIndicatorSpecOptions(2, 3, 4), key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
+            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.SMIErgodicIndicator, new SMIErgodicIndicatorSpecOptions(2, 3, 4), Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
         }
         var batchData = Data(bars); batchData.SetCustomValues(selected.ToList()); var result = batchData.CalculateSMIErgodicIndicator(fastLength: 2, slowLength: 3, signalLength: 4);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], result.OutputValues[key]);
@@ -90,7 +90,7 @@ public sealed class SmiErgodicNumericalTests
             var callbacks = Enumerable.Range(0, 5).Select(index => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, period) => { Assert.Equal(periods[index], period); Assert.Equal(inputs[index], input); return Enumerable.Repeat(outputs[index], input.Count).ToArray(); })).ToArray();
             using var armed = ComponentAverage.Arm(callbacks); using var context = new ComputeContext();
             if (batch) { var result = Data(bars).CalculateSMIErgodicIndicator(fastLength: 2, slowLength: 3, signalLength: 4); Assert.Equal(new[] { 25d, 25 }, result.OutputValues["Smi"]); Assert.Equal(new[] { 7d, 7 }, result.OutputValues["Signal"]); }
-            else { using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.SMIErgodicIndicator, new SMIErgodicIndicatorSpecOptions(2, 3, 4), "Signal"), context); Assert.NotNull(raw); Assert.Equal(new[] { 7d, 7 }, raw.Value.ToArray()); }
+            else { using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.SMIErgodicIndicator, new SMIErgodicIndicatorSpecOptions(2, 3, 4), IndicatorOutput.Signal), context); Assert.NotNull(raw); Assert.Equal(new[] { 7d, 7 }, raw.Value.ToArray()); }
             Assert.Equal(5, ComponentAverage.Substitutions);
         }
     }

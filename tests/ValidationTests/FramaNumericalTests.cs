@@ -95,7 +95,7 @@ public sealed class FramaNumericalTests
         var selected = Enumerable.Range(0, 25).Select(i => (double)(i % 7)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray();
         var expected = BuiltInFormulaReferences.FramaValues(bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, selected[i], b.Volume)).ToArray(), 4);
         var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersFractalAdaptiveMovingAverage(4); Assert.Equal(expected, batch.CustomValuesList);
-        foreach (var spec in new[] { new IndicatorSpec(IndicatorName.EhlersFractalAdaptiveMovingAverage, new EhlersFramaSpecOptions(4), "Fama"), new IndicatorSpec(IndicatorName.EhlersFractalAdaptiveMovingAverage, new FramaSpecOptions(4), "Fama") })
+        foreach (var spec in new[] { new IndicatorSpec(IndicatorName.EhlersFractalAdaptiveMovingAverage, new EhlersFramaSpecOptions(4), IndicatorOutput.Fama), new IndicatorSpec(IndicatorName.EhlersFractalAdaptiveMovingAverage, new FramaSpecOptions(4), IndicatorOutput.Fama) })
         { using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, spec, context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray()); }
         using var selectedState = new CustomInputState(new EhlersFractalAdaptiveMovingAverageState(4), bar => bar.Volume);
         for (var replay = 0; replay < 2; replay++)

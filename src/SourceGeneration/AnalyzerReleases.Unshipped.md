@@ -11,3 +11,4 @@ SI0003 | StreamingInput | Error | StreamingStateAnalyzer: a non-close default in
 SI0004 | StreamingInput | Error | StreamingStateAnalyzer: a resolved input must be read
 SI0005 | StreamingInput | Error | StreamingStateAnalyzer: a state must declare its primary output
 SI0006 | IndicatorOutputs | Error | IndicatorReachabilityAnalyzer: a calculation must say which indicator it is
+SI0007 | IndicatorOutputs | Error | IndicatorOutputMapGenerator: two output keys must not share an IndicatorOutput member

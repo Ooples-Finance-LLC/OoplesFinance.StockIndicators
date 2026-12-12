@@ -37,8 +37,9 @@ internal static class IndicatorContract
 {
     internal static double NativePrimary(IIndicator indicator, Streaming.StreamingIndicatorStateResult result)
     {
-        if (indicator.Outputs.Count == 1 && indicator is IBuiltInIndicator builtIn && builtIn.BatchOutputKey is string key)
+        if (indicator.Outputs.Count == 1 && indicator is IBuiltInIndicator builtIn && builtIn.BatchOutput is { } output)
         {
+            var key = output.ToKey();
             if (result.Outputs is not null && result.Outputs.TryGetValue(key, out var value)) return value;
             throw new InvalidOperationException(indicator.GetType().Name + " native state did not publish its declared output " + key + ".");
         }
@@ -125,7 +126,7 @@ public sealed class Sma : IndicatorBase, IMovingAverage, ITrendIndicator, IBuilt
 
     IndicatorName IBuiltInIndicator.BatchName => IndicatorName.SimpleMovingAverage;
 
-    string? IBuiltInIndicator.BatchOutputKey => null;
+    IndicatorOutput? IBuiltInIndicator.BatchOutput => null;
 
     IIndicatorSpecOptions IBuiltInIndicator.CreateOptions() => new SmaSpecOptions(Length);
 }
@@ -146,7 +147,7 @@ public sealed class Ema : IndicatorBase, IMovingAverage, ITrendIndicator, IBuilt
 
     IndicatorName IBuiltInIndicator.BatchName => IndicatorName.ExponentialMovingAverage;
 
-    string? IBuiltInIndicator.BatchOutputKey => null;
+    IndicatorOutput? IBuiltInIndicator.BatchOutput => null;
 
     IIndicatorSpecOptions IBuiltInIndicator.CreateOptions() => new EmaSpecOptions(Length);
 }
@@ -219,7 +220,7 @@ public sealed class BollingerBands : MultiOutputIndicatorBase, IVolatilityIndica
 
     IndicatorName IBuiltInIndicator.BatchName => IndicatorName.BollingerBands;
 
-    string? IBuiltInIndicator.BatchOutputKey => null;
+    IndicatorOutput? IBuiltInIndicator.BatchOutput => null;
 
     IIndicatorSpecOptions IBuiltInIndicator.CreateOptions() =>
         // A built-in average collapses to the enum the existing options type takes. A caller's own average

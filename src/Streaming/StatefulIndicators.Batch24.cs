@@ -5,7 +5,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Tr")]
+[PrimaryOutput(IndicatorOutput.Tr)]
 public sealed class TechnicalRatingsState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -327,7 +327,7 @@ public void Dispose()
 }
 }
 
-[PrimaryOutput("TfsMob")]
+[PrimaryOutput(IndicatorOutput.TfsMob)]
 public sealed class TFSMboIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _fast;
@@ -388,7 +388,7 @@ public sealed class TFSMboIndicatorState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Ppo")]
+[PrimaryOutput(IndicatorOutput.Ppo)]
 public sealed class TFSMboPercentagePriceOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _fast;
@@ -449,7 +449,7 @@ public sealed class TFSMboPercentagePriceOscillatorState : IStreamingIndicatorSt
     }
 }
 
-[PrimaryOutput("Tether")]
+[PrimaryOutput(IndicatorOutput.Tether)]
 public sealed class TFSTetherLineIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _highWindow;
@@ -498,7 +498,7 @@ public void Dispose()
 }
 }
 
-[PrimaryOutput("Tabf")]
+[PrimaryOutput(IndicatorOutput.Tabf)]
 public sealed class TopsAndBottomsFinderState : IStreamingIndicatorState, IDisposable
 {
     private readonly TopsBottomsWindow _window;
@@ -514,7 +514,7 @@ public sealed class TopsAndBottomsFinderState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("TotalPower")]
+[PrimaryOutput(IndicatorOutput.TotalPower)]
 public sealed class TotalPowerIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length1;
@@ -579,7 +579,7 @@ public sealed class TotalPowerIndicatorState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("Tpx")]
+[PrimaryOutput(IndicatorOutput.Tpx)]
 public sealed class TraderPressureIndexState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => _preserveOriginalRange;
@@ -603,7 +603,7 @@ public sealed class TraderPressureIndexState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tdi")]
+[PrimaryOutput(IndicatorOutput.Tdi)]
 public sealed class TradersDynamicIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly TradersDynamicWindow? _wide;
@@ -689,7 +689,7 @@ public sealed class TradersDynamicIndexState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("Tvi")]
+[PrimaryOutput(IndicatorOutput.Tvi)]
 public sealed class TradeVolumeIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly TradeVolumeWindow _window;
@@ -707,7 +707,7 @@ public sealed class TradeVolumeIndexState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tmmso")]
+[PrimaryOutput(IndicatorOutput.Tmmso)]
 public sealed class TradingMadeMoreSimplerOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length1;
@@ -805,7 +805,7 @@ public sealed class TradingMadeMoreSimplerOscillatorState : IStreamingIndicatorS
     }
 }
 
-[PrimaryOutput("Tfsvo")]
+[PrimaryOutput(IndicatorOutput.Tfsvo)]
 public sealed class TFSVolumeOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolumeBalanceWindow _window;
@@ -821,7 +821,7 @@ public sealed class TFSVolumeOscillatorState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tri")]
+[PrimaryOutput(IndicatorOutput.Tri)]
 public sealed class TheRangeIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RangeIndicatorWindow _window;
@@ -842,7 +842,7 @@ public sealed class TheRangeIndicatorState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _average.Dispose();
 }
 
-[PrimaryOutput("Tlmo")]
+[PrimaryOutput(IndicatorOutput.Tlmo)]
 public sealed class TickLineMomentumOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _smoothLength;
@@ -920,7 +920,7 @@ public sealed class TickLineMomentumOscillatorState : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Ie2")]
+[PrimaryOutput(IndicatorOutput.Ie2)]
 public sealed class TillsonIE2State : IStreamingIndicatorState, IDisposable
 {
     private readonly TillsonIe2Window _window;
@@ -936,7 +936,7 @@ public sealed class TillsonIE2State : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("T3")]
+[PrimaryOutput(IndicatorOutput.T3)]
 public sealed class TillsonT3MovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly TillsonWindow _window;
@@ -952,7 +952,7 @@ public sealed class TillsonT3MovingAverageState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Median")]
+[PrimaryOutput(IndicatorOutput.Median)]
 public sealed class TimeAndMoneyChannelState : IStreamingIndicatorState, IDisposable
 {
     private readonly TimeMoneyWindow? _wide;
@@ -1067,7 +1067,7 @@ public sealed class TimeAndMoneyChannelState : IStreamingIndicatorState, IDispos
     }
 }
 
-[PrimaryOutput("UpperBand")]
+[PrimaryOutput(IndicatorOutput.UpperBand)]
 public sealed class TimePriceIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -1150,7 +1150,7 @@ public sealed class TimePriceIndicatorState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("Am")]
+[PrimaryOutput(IndicatorOutput.Am)]
 public sealed class TironeLevelsState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -1169,7 +1169,7 @@ public sealed class TironeLevelsState : IStreamingIndicatorState, IDisposable, I
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("Tai")]
+[PrimaryOutput(IndicatorOutput.Tai)]
 public sealed class TrendAnalysisIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendAnalysisIndexWindow _window;
@@ -1185,7 +1185,7 @@ public sealed class TrendAnalysisIndexState : IStreamingIndicatorState, IDisposa
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tai")]
+[PrimaryOutput(IndicatorOutput.Tai)]
 public sealed class TrendAnalysisIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendAnalysisIndicatorWindow _window;
@@ -1201,7 +1201,7 @@ public sealed class TrendAnalysisIndicatorState : IStreamingIndicatorState, IDis
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("TcfPlus")]
+[PrimaryOutput(IndicatorOutput.TcfPlus)]
 public sealed class TrendContinuationFactorState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendContinuationWindow _window;
@@ -1217,7 +1217,7 @@ public sealed class TrendContinuationFactorState : IStreamingIndicatorState, IDi
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tdi")]
+[PrimaryOutput(IndicatorOutput.Tdi)]
 public sealed class TrendDetectionIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendDetectionWindow _window;
@@ -1233,7 +1233,7 @@ public sealed class TrendDetectionIndexState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tdfi")]
+[PrimaryOutput(IndicatorOutput.Tdfi)]
 public sealed class TrendDirectionForceIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrendForceKernel _kernel;
@@ -1250,7 +1250,7 @@ public sealed class TrendDirectionForceIndexState : IStreamingIndicatorState, ID
     public void Dispose() => _kernel.Dispose();
 }
 
-[PrimaryOutput("Trender")]
+[PrimaryOutput(IndicatorOutput.Trender)]
 public sealed class TrenderState : IStreamingIndicatorState, IDisposable
 {
     private readonly TrenderWindow _window;
@@ -1262,7 +1262,7 @@ public sealed class TrenderState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Tei")]
+[PrimaryOutput(IndicatorOutput.Tei)]
 public sealed class TrendExhaustionIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _highWindow;

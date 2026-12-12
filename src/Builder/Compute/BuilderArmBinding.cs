@@ -75,15 +75,15 @@ internal static class BuilderArmBinding
         // A middle-only request must not evaluate unrequested ATR/bands: their range
         // can overflow while the bounded moving average remains representable.
         if (spec.Options is KeltnerChannelMiddleSpecOptions middle
-            && (spec.OutputKey ?? target.OutputKey) == "MiddleBand")
+            && (spec.Output ?? target.Output) == IndicatorOutput.MiddleBand)
             return CalculationsHelper.GetMovingAverageList(bars, middle.MaType, middle.Length);
 
         // Typed slow cutoff is twice Length, including periods beyond the Int32 range.
         if (spec.Options is EhlersDecyclerOscillatorV1SpecOptions decycler)
         {
-            var laneKey = spec.OutputKey ?? target.OutputKey ?? "FastEdo";
-            if (laneKey is not ("FastEdo" or "SlowEdo")) throw DoesNotPublishKey(target.Name, laneKey);
-            var window = new DecyclerOscillatorWindow(decycler.Length, laneKey == "FastEdo" ? 1.2 : 1, laneKey == "FastEdo" ? 1 : 2);
+            var lane = spec.Output ?? target.Output ?? IndicatorOutput.FastEdo;
+            if (lane is not (IndicatorOutput.FastEdo or IndicatorOutput.SlowEdo)) throw DoesNotPublishKey(target.Name, lane);
+            var window = new DecyclerOscillatorWindow(decycler.Length, lane == IndicatorOutput.FastEdo ? 1.2 : 1, lane == IndicatorOutput.FastEdo ? 1 : 2);
             var input = bars.ChainedValues.Count > 0 ? bars.ChainedValues : bars.InputValues;
             return input.Select(value => window.Next(value, true)).ToList();
         }
@@ -118,7 +118,7 @@ internal static class BuilderArmBinding
 
         // The key the caller named, else the one this arm stands for. A spec naming neither wants the
         // indicator's own series, which is where a single-output indicator publishes it.
-        var key = spec.OutputKey ?? target.OutputKey
+        var key = spec.Output ?? target.Output
             ?? OoplesFinance.StockIndicators.Indicators.GeneratedExpandedPrimary.KeyFor(spec.Options.GetType());
         // These legacy calculations intentionally publish only named outputs. A
         // typed streaming spec still has a default value; preserve that selection
@@ -126,17 +126,17 @@ internal static class BuilderArmBinding
         if (key is null && result.CustomValuesList.Count == 0)
             key = target.Name switch
             {
-                IndicatorName.EhlersDominantCycleTunedBypassFilter => "V2",
-                IndicatorName.EhlersFourierSeriesAnalysis => "Wave",
-                IndicatorName.VervoortModifiedBollingerBandIndicator => "PercentB",
-                _ => null
+                IndicatorName.EhlersDominantCycleTunedBypassFilter => IndicatorOutput.V2,
+                IndicatorName.EhlersFourierSeriesAnalysis => IndicatorOutput.Wave,
+                IndicatorName.VervoortModifiedBollingerBandIndicator => IndicatorOutput.PercentB,
+                _ => (IndicatorOutput?)null
             };
-        if (key is null)
+        if (key is not { } output)
         {
             return result.CustomValuesList;
         }
 
-        if (!result.ChainedOutputs.TryGetValue(key, out var series))
+        if (!result.ChainedOutputs.TryGetValue(output.ToKey(), out var series))
         {
             // A key naming a series the indicator does not publish. Answering with the series it does publish
             // is exactly how "SignalFastK" passed for a D line: two slots over one series, silently.
@@ -144,7 +144,7 @@ internal static class BuilderArmBinding
             // A caller who named the key is told which key, not which slot: saying "does not publish a Primary
             // output" of a request that asked for "Signal" would describe the wrong thing, since a key-addressed
             // spec carries Primary by construction. The wording matches SeriesEvaluator's for the same failure.
-            throw DoesNotPublishKey(target.Name, key);
+            throw DoesNotPublishKey(target.Name, output);
         }
 
         return series;
@@ -160,10 +160,10 @@ internal static class BuilderArmBinding
     /// rather than private for that reason: the streaming registration in <c>IndicatorRuntime</c> refuses the
     /// same mistake, and a second wording there would be a second account of one failure. See PR #230.
     /// </remarks>
-    internal static CalculationException DoesNotPublishKey(IndicatorName name, string outputKey)
+    internal static CalculationException DoesNotPublishKey(IndicatorName name, IndicatorOutput output)
     {
         return new CalculationException(
-            $"{name} does not publish an output named '{outputKey}'. Available outputs: {Available(name)}.");
+            $"{name} does not publish an output named '{output}'. Available outputs: {Available(name)}.");
     }
 
     private static string Available(IndicatorName name)
@@ -267,16 +267,22 @@ internal readonly struct BuilderArmTarget
 {
     private readonly BuilderArgument[]? _arguments;
 
-    public BuilderArmTarget(IndicatorName name, string? outputKey = null, params BuilderArgument[] arguments)
+    /// <exception cref="ArgumentException">The indicator does not publish <paramref name="output"/>.</exception>
+    public BuilderArmTarget(IndicatorName name, IndicatorOutput? output = null, params BuilderArgument[] arguments)
     {
+        if (output is { } named)
+        {
+            IndicatorSpec.RequirePublished(name, named, nameof(output));
+        }
+
         Name = name;
-        OutputKey = outputKey;
+        Output = output;
         _arguments = arguments;
     }
 
     public IndicatorName Name { get; }
 
-    public string? OutputKey { get; }
+    public IndicatorOutput? Output { get; }
 
     /// <summary>Options passed to batch parameters of another name; every other option goes by its own name.</summary>
     public IReadOnlyList<BuilderArgument> Arguments => _arguments ?? Array.Empty<BuilderArgument>();

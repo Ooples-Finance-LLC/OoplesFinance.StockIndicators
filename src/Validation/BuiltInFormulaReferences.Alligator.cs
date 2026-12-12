@@ -6,7 +6,7 @@ internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string, double[]> AlligatorOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator)
     {
-        var options = indicator.CreateOptions(); var leg = indicator.BatchOutputKey; var length = Integer(options, "Length", 13); var kind = AverageKind(options, 6);
+        var options = indicator.CreateOptions(); var leg = indicator.BatchOutput?.ToKey(); var length = Integer(options, "Length", 13); var kind = AverageKind(options, 6);
         var prices = indicator is IIndicator { Source: not null } ? bars.Select(b => ReferenceFraction.FromDouble(b.Close)).ToArray()
             : bars.Select(b => ReferenceFraction.FromDouble(((ReferenceFraction.FromDouble(b.High) + ReferenceFraction.FromDouble(b.Low)) / new ReferenceFraction(2)).ToDouble())).ToArray();
         double[] Line(string name, int fallbackLength, int fallbackOffset)

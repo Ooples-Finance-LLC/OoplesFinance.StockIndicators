@@ -44,7 +44,7 @@ public sealed partial class IndicatorCatalog
     /// Calculates any indicator by name and continues from one of its published outputs, named directly.
     /// </summary>
     /// <param name="name">The indicator name from the IndicatorName enum.</param>
-    /// <param name="outputKey">The published output to continue from, such as "Median" or "R4".</param>
+    /// <param name="output">The published output to continue from, such as <see cref="IndicatorOutput.Median"/>.</param>
     /// <param name="parameters">Optional parameters for the indicator (varies by indicator).</param>
     /// <param name="input">Optional input series. If null, uses default price series.</param>
     /// <param name="key">Optional key for named lookup.</param>
@@ -55,11 +55,12 @@ public sealed partial class IndicatorCatalog
     /// every output - CamarillaPivotPoints publishes 17 - and mislabelled some of the ones they did reach.
     /// See issues #201 and #219.
     /// </remarks>
-    public SeriesHandle Calculate(IndicatorName name, string outputKey, object[]? parameters = null,
+    /// <exception cref="ArgumentException">The indicator does not publish <paramref name="output"/>.</exception>
+    public SeriesHandle Calculate(IndicatorName name, IndicatorOutput output, object[]? parameters = null,
         SeriesHandle? input = null, IndicatorKey? key = null)
     {
         var series = input ?? Price();
-        var spec = IndicatorSpecs.Create(name, new GenericIndicatorOptions(parameters ?? Array.Empty<object>()), outputKey);
+        var spec = IndicatorSpecs.Create(name, new GenericIndicatorOptions(parameters ?? Array.Empty<object>()), output);
         return _builder.AddIndicator(spec, series, _builder.ResolveSeriesKey(series), key);
     }
 
@@ -232,11 +233,11 @@ public sealed partial class IndicatorCatalog
     {
         var series = input ?? Price();
         var seriesKey = _builder.ResolveSeriesKey(series);
-        var primary = _builder.AddIndicator(IndicatorSpecs.Macd(fastLength, slowLength, signalLength, "Macd"),
+        var primary = _builder.AddIndicator(IndicatorSpecs.Macd(fastLength, slowLength, signalLength, IndicatorOutput.Macd),
             series, seriesKey, primaryKey);
-        var signal = _builder.AddIndicator(IndicatorSpecs.Macd(fastLength, slowLength, signalLength, "Signal"),
+        var signal = _builder.AddIndicator(IndicatorSpecs.Macd(fastLength, slowLength, signalLength, IndicatorOutput.Signal),
             series, seriesKey, signalKey);
-        var histogram = _builder.AddIndicator(IndicatorSpecs.Macd(fastLength, slowLength, signalLength, "Histogram"),
+        var histogram = _builder.AddIndicator(IndicatorSpecs.Macd(fastLength, slowLength, signalLength, IndicatorOutput.Histogram),
             series, seriesKey, histogramKey);
 
         return new MacdResult(primary, signal, histogram);
@@ -250,11 +251,11 @@ public sealed partial class IndicatorCatalog
     {
         var series = input ?? Price();
         var seriesKey = _builder.ResolveSeriesKey(series);
-        var upper = _builder.AddIndicator(IndicatorSpecs.BollingerBands(length, stdDevMult, "UpperBand"),
+        var upper = _builder.AddIndicator(IndicatorSpecs.BollingerBands(length, stdDevMult, IndicatorOutput.UpperBand),
             series, seriesKey, upperKey);
-        var middle = _builder.AddIndicator(IndicatorSpecs.BollingerBands(length, stdDevMult, "MiddleBand"),
+        var middle = _builder.AddIndicator(IndicatorSpecs.BollingerBands(length, stdDevMult, IndicatorOutput.MiddleBand),
             series, seriesKey, middleKey);
-        var lower = _builder.AddIndicator(IndicatorSpecs.BollingerBands(length, stdDevMult, "LowerBand"),
+        var lower = _builder.AddIndicator(IndicatorSpecs.BollingerBands(length, stdDevMult, IndicatorOutput.LowerBand),
             series, seriesKey, lowerKey);
 
         return new BollingerBandsResult(upper, middle, lower);
@@ -286,9 +287,9 @@ public sealed partial class IndicatorCatalog
     {
         var series = input ?? Price();
         var seriesKey = _builder.ResolveSeriesKey(series);
-        var k = _builder.AddIndicator(IndicatorSpecs.Stochastic(kLength, dLength, "FastK"),
+        var k = _builder.AddIndicator(IndicatorSpecs.Stochastic(kLength, dLength, IndicatorOutput.FastK),
             series, seriesKey, kKey);
-        var d = _builder.AddIndicator(IndicatorSpecs.Stochastic(kLength, dLength, "FastD"),
+        var d = _builder.AddIndicator(IndicatorSpecs.Stochastic(kLength, dLength, IndicatorOutput.FastD),
             series, seriesKey, dKey);
         return new StochasticResult(k, d);
     }
@@ -400,13 +401,13 @@ public sealed partial class IndicatorCatalog
         // rather than left to a positional default.
         var arguments = new object[] { length, atrLength, multiplier };
         var upper = _builder.AddIndicator(
-            IndicatorSpecs.Create(IndicatorName.KeltnerChannels, new GenericIndicatorOptions(arguments), "UpperBand"),
+            IndicatorSpecs.Create(IndicatorName.KeltnerChannels, new GenericIndicatorOptions(arguments), IndicatorOutput.UpperBand),
             series, seriesKey, upperKey);
         var middle = _builder.AddIndicator(
-            IndicatorSpecs.Create(IndicatorName.KeltnerChannels, new GenericIndicatorOptions(arguments), "MiddleBand"),
+            IndicatorSpecs.Create(IndicatorName.KeltnerChannels, new GenericIndicatorOptions(arguments), IndicatorOutput.MiddleBand),
             series, seriesKey, middleKey);
         var lower = _builder.AddIndicator(
-            IndicatorSpecs.Create(IndicatorName.KeltnerChannels, new GenericIndicatorOptions(arguments), "LowerBand"),
+            IndicatorSpecs.Create(IndicatorName.KeltnerChannels, new GenericIndicatorOptions(arguments), IndicatorOutput.LowerBand),
             series, seriesKey, lowerKey);
         return new KeltnerChannelResult(upper, middle, lower);
     }
@@ -420,13 +421,13 @@ public sealed partial class IndicatorCatalog
         var series = input ?? Price();
         var seriesKey = _builder.ResolveSeriesKey(series);
         var upper = _builder.AddIndicator(
-            IndicatorSpecs.Create(IndicatorName.DonchianChannels, new GenericIndicatorOptions(new object[] { length }), "UpperChannel"),
+            IndicatorSpecs.Create(IndicatorName.DonchianChannels, new GenericIndicatorOptions(new object[] { length }), IndicatorOutput.UpperChannel),
             series, seriesKey, upperKey);
         var middle = _builder.AddIndicator(
-            IndicatorSpecs.Create(IndicatorName.DonchianChannels, new GenericIndicatorOptions(new object[] { length }), "MiddleChannel"),
+            IndicatorSpecs.Create(IndicatorName.DonchianChannels, new GenericIndicatorOptions(new object[] { length }), IndicatorOutput.MiddleChannel),
             series, seriesKey, middleKey);
         var lower = _builder.AddIndicator(
-            IndicatorSpecs.Create(IndicatorName.DonchianChannels, new GenericIndicatorOptions(new object[] { length }), "LowerChannel"),
+            IndicatorSpecs.Create(IndicatorName.DonchianChannels, new GenericIndicatorOptions(new object[] { length }), IndicatorOutput.LowerChannel),
             series, seriesKey, lowerKey);
         return new DonchianChannelResult(upper, middle, lower);
     }
@@ -470,9 +471,9 @@ public sealed partial class IndicatorCatalog
         var seriesKey = _builder.ResolveSeriesKey(series);
         var opts = new GenericIndicatorOptions(new object[] { tenkanLength, kijunLength, senkouBLength });
         var tenkanSen = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts), series, seriesKey, null);
-        var kijunSen = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts, "KijunSen"), series, seriesKey, null);
-        var senkouSpanA = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts, "SenkouSpanA"), series, seriesKey, null);
-        var senkouSpanB = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts, "SenkouSpanB"), series, seriesKey, null);
+        var kijunSen = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts, IndicatorOutput.KijunSen), series, seriesKey, null);
+        var senkouSpanA = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts, IndicatorOutput.SenkouSpanA), series, seriesKey, null);
+        var senkouSpanB = _builder.AddIndicator(IndicatorSpecs.Create(IndicatorName.IchimokuCloud, opts, IndicatorOutput.SenkouSpanB), series, seriesKey, null);
         // The Chikou span is its own indicator. CalculateIchimokuCloud publishes TenkanSen, KijunSen,
         // SenkouSpanA and SenkouSpanB and no Chikou span at all, so asking it for a fifth slot resolved to
         // SenkouSpanA and handed back a series this result already exposes.
@@ -653,14 +654,14 @@ public sealed partial class IndicatorCatalog
         return _builder.AddMultiStockIndicator(spec, stockPrice, marketPrice, _builder.ResolveSeriesKey(stockPrice), key);
     }
 
-    /// <summary>Computes a named Sector Rotation output ("Srm" or "Signal") against an explicit benchmark.</summary>
-    public SeriesHandle SectorRotationModel(SeriesHandle marketPrice, string outputKey, int length1 = 25, int length2 = 75,
+    /// <summary>Computes a named Sector Rotation output (Srm or Signal) against an explicit benchmark.</summary>
+    public SeriesHandle SectorRotationModel(SeriesHandle marketPrice, IndicatorOutput output, int length1 = 25, int length2 = 75,
         SeriesHandle? input = null, IndicatorKey? key = null)
     {
-        if (outputKey is not ("Srm" or "Signal")) throw new ArgumentException("Expected Srm or Signal.", nameof(outputKey));
+        if (output is not (IndicatorOutput.Srm or IndicatorOutput.Signal)) throw new ArgumentException("Expected Srm or Signal.", nameof(output));
         var stockPrice = input ?? Price();
         var spec = new IndicatorSpec(IndicatorName.SectorRotationModel,
-            new MultiStockIndicatorOptions(length1, length2, MovingAvgType.ExponentialMovingAverage), outputKey);
+            new MultiStockIndicatorOptions(length1, length2, MovingAvgType.ExponentialMovingAverage), output);
         return _builder.AddMultiStockIndicator(spec, stockPrice, marketPrice, _builder.ResolveSeriesKey(stockPrice), key);
     }
 

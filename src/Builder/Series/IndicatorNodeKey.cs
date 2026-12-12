@@ -77,7 +77,7 @@ internal sealed class IndicatorNodeKey : IEquatable<IndicatorNodeKey>
         // This used to carry an IndicatorOutput slot as well. The key replaced it rather than joining it:
         // the slot could name at most six outputs and named some of them wrongly, so nothing is lost here
         // that the key does not already say. See issue #219.
-        AppendText(builder, spec.OutputKey);
+        AppendText(builder, spec.Output?.ToKey());
         AppendText(builder, spec.Options.GetType().FullName);
 
         return TryAppendValue(builder, spec.Options, 0) ? new IndicatorNodeKey(builder.ToString()) : null;

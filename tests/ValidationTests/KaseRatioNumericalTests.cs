@@ -29,7 +29,7 @@ public sealed class KaseRatioNumericalTests
         foreach (var key in new[] { "KaseUp", "KaseDn" })
         {
             Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); var raw = Data(bars); if (selected is not null) raw.SetCustomValues(selected.ToList());
-            using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeKaseIndicatorFast(raw, context, length, kind, key); Assert.Equal(expected.Outputs[key], fast.ToArray());
+            using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeKaseIndicatorFast(raw, context, length, kind, Output(key)); Assert.Equal(expected.Outputs[key], fast.ToArray());
             if (selected is not null) Assert.Equal(selected, raw.ChainedValues);
         }
         using var state = new KaseIndicatorState(kind, length); using var window = new KaseRatioWindow(kind, length);
@@ -100,7 +100,7 @@ public sealed class KaseRatioNumericalTests
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); var requests = new List<(double[] Values, int Period)>();
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { requests.Add((values.ToArray(), period)); return Enumerable.Repeat(requests.Count == 1 ? 2d : 1d, bars.Length).ToArray(); };
-            using var armed = ComponentAverage.Arm(new[] { callback, callback }); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeKaseIndicatorFast(data, context, 4, MovingAvgType.SimpleMovingAverage, key);
+            using var armed = ComponentAverage.Arm(new[] { callback, callback }); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeKaseIndicatorFast(data, context, 4, MovingAvgType.SimpleMovingAverage, Output(key));
             Assert.Equal(2, requests.Count); Assert.All(requests, x => Assert.Equal(4, x.Period)); Assert.Equal(bars.Select(b => b.Volume), requests[0].Values); Assert.Equal(high.Zip(low, (h, l) => h - l), requests[1].Values); Assert.Equal(selected, data.ChainedValues);
             var expected = Enumerable.Range(0, bars.Length).Select(i => i == 0 ? 0 : key == "KaseUp" ? high[i - 1] / (low[i] * 4) : high[i] / (low[i - 1] * 4)).ToArray(); Assert.Equal(expected, result.ToArray());
         }
@@ -123,7 +123,7 @@ public sealed class KaseRatioNumericalTests
         foreach (var kind in new[] { MovingAvgType.LinearWeightedMovingAverage, MovingAvgType.DoubleExponentialMovingAverage })
         {
             var batch = Data(bars).CalculateKaseIndicator(kind, 3); using var context = new ComputeContext();
-            foreach (var key in new[] { "KaseUp", "KaseDn" }) { using var fast = IndicatorCompute.ComputeKaseIndicatorFast(Data(bars), context, 3, kind, key); Assert.Equal(batch.OutputValues[key], fast.ToArray()); }
+            foreach (var key in new[] { "KaseUp", "KaseDn" }) { using var fast = IndicatorCompute.ComputeKaseIndicatorFast(Data(bars), context, 3, kind, Output(key)); Assert.Equal(batch.OutputValues[key], fast.ToArray()); }
         }
         Assert.Throws<NotSupportedException>(() => new KaseIndicatorState(MovingAvgType.LinearWeightedMovingAverage, 3));
     }

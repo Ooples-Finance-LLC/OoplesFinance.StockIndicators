@@ -712,7 +712,7 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.IchimokuChikouSpan:
                 return new("ChikouSpan", new[] { "ChikouSpan" }, bars => Outputs(("ChikouSpan", Closes(bars))));
             case IndicatorName.IchimokuCloud:
-                var selected = indicator.BatchOutputKey;
+                var selected = indicator.BatchOutput?.ToKey();
                 var tenkanLength = Integer(options, "TenkanLength", selected == "TenkanSen" ? length : 9);
                 var kijunLength = Integer(options, "KijunLength", selected is "KijunSen" or "SenkouSpanA" ? length : 26);
                 var senkouLength = Integer(options, "SenkouLength", selected == "SenkouSpanB" ? length : 52);
@@ -728,7 +728,7 @@ internal static partial class BuiltInFormulaReferences
                 });
             case IndicatorName.AlligatorIndex:
             case IndicatorName.GatorOscillator:
-                var leg = indicator.BatchOutputKey;
+                var leg = indicator.BatchOutput?.ToKey();
                 var jawLength = Integer(options, "JawLength", name == IndicatorName.GatorOscillator || leg == "Jaws" ? length : 13);
                 var teethLength = Integer(options, "TeethLength", leg == "Teeth" ? length : 8);
                 var lipsLength = Integer(options, "LipsLength", leg == "Lips" ? length : 5);

@@ -12,7 +12,7 @@ namespace OoplesFinance.StockIndicators.Streaming;
 /// forward, so where the high is equalled more than once the most recent occurrence wins, as it does in the
 /// batch engine.
 /// </remarks>
-[PrimaryOutput("AroonUp")]
+[PrimaryOutput(IndicatorOutput.AroonUp)]
 public sealed class AroonUpState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -90,7 +90,7 @@ public sealed class AroonUpState : IStreamingIndicatorState, IDisposable
 /// The streaming twin of <c>Calculations.CalculateAroonDown</c>, and the mirror of
 /// <see cref="AroonUpState"/>.
 /// </remarks>
-[PrimaryOutput("AroonDown")]
+[PrimaryOutput(IndicatorOutput.AroonDown)]
 public sealed class AroonDownState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -165,7 +165,7 @@ public sealed class AroonDownState : IStreamingIndicatorState, IDisposable
 /// Scales the same zero-seeded Wilder average used by the batch engine, keeping
 /// an extended exponent until the final channel width is published.
 /// </remarks>
-[PrimaryOutput("Acw")]
+[PrimaryOutput(IndicatorOutput.Acw)]
 public sealed class AtrChannelWidthState : IStreamingIndicatorState, IDisposable
 {
     private readonly AtrDerivedWindow _window;
@@ -188,7 +188,7 @@ public sealed class AtrChannelWidthState : IStreamingIndicatorState, IDisposable
 /// Uses the batch engine's extended-range EMA and Wilder ATR contract. The percentage
 /// width is evaluated directly, so overflowing outer bands cannot corrupt a finite ratio.
 /// </remarks>
-[PrimaryOutput("Kcw")]
+[PrimaryOutput(IndicatorOutput.Kcw)]
 public sealed class KeltnerChannelWidthState : IStreamingIndicatorState, IDisposable
 {
     private readonly KeltnerWindow _window;

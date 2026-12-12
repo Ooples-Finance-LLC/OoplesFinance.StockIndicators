@@ -29,7 +29,7 @@ public sealed class BrownCompositeNumericalTests
         var data = Data(bars).CalculateConstanceBrownCompositeIndex(kind, fast, slow, length, lag, smooth);
         Assert.Equal(expected.Signals, data.SignalsList); Assert.Equal(expected.Outputs["Cbci"], data.CustomValuesList);
         using var context = new ComputeContext();
-        foreach (var key in Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); using var output = IndicatorCompute.ComputeConstanceBrownCompositeIndexFast(Data(bars), context, length, lag, smooth, kind, fast, slow, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        foreach (var key in Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); using var output = IndicatorCompute.ComputeConstanceBrownCompositeIndexFast(Data(bars), context, length, lag, smooth, kind, fast, slow, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var state = new ConstanceBrownCompositeIndexState(kind, fast, slow, length, lag, smooth);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -78,7 +78,7 @@ public sealed class BrownCompositeNumericalTests
         foreach (var key in Keys)
         {
             var slot = 0; Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { Assert.Equal(new[] { 3, 3, 2, 2, 2, key == "FastSignal" ? 2 : 4 }[slot], period); if (slot < 4) Assert.Equal(slot % 2 == 0 ? new[] { 0d, 1, 0, 1 } : new[] { 0d, 0, 1, 0 }, values.ToArray()); else if (slot == 4) Assert.Equal(Enumerable.Repeat(42.857142857142854, 4), values.ToArray()); else Assert.Equal(new[] { 10d, 10, 10, 10 }, values.ToArray()); var substitute = Enumerable.Repeat(slot == 0 ? 1d : slot == 1 ? 2d : slot == 2 ? 3d : slot == 3 ? 4d : slot == 4 ? 10d : 20d, 4).ToArray(); slot++; return substitute; }; using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, key == "Cbci" ? 5 : 6).ToArray());
-            using var output = IndicatorCompute.ComputeConstanceBrownCompositeIndexFast(Data(bars), context, 3, 1, 2, MovingAvgType.SimpleMovingAverage, 2, 4, key);
+            using var output = IndicatorCompute.ComputeConstanceBrownCompositeIndexFast(Data(bars), context, 3, 1, 2, MovingAvgType.SimpleMovingAverage, 2, 4, Output(key));
             Assert.Equal(Enumerable.Repeat(key == "Cbci" ? 10d : 20d, 4), output.ToArray()); Assert.Equal(key == "Cbci" ? 5 : 6, slot); Assert.Equal(slot, ComponentAverage.Substitutions);
         }
     }
@@ -90,7 +90,7 @@ public sealed class BrownCompositeNumericalTests
         {
             var baseline = Data(Bars(selected)).CalculateConstanceBrownCompositeIndex(kind, 2, 4, 3, 2, 2); var data = Data(bars); data.SetCustomValues(selected.ToList()); data.CalculateConstanceBrownCompositeIndex(kind, 2, 4, 3, 2, 2);
             using var context = new ComputeContext(); using var state = new ConstanceBrownCompositeIndexState(kind, 2, 4, 3, 2, 2);
-            foreach (var key in Keys) { Assert.Equal(baseline.OutputValues[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected.ToList()); using var output = IndicatorCompute.ComputeConstanceBrownCompositeIndexFast(source, context, 3, 2, 2, kind, 2, 4, key); Assert.Equal(baseline.OutputValues[key], output.ToArray()); }
+            foreach (var key in Keys) { Assert.Equal(baseline.OutputValues[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected.ToList()); using var output = IndicatorCompute.ComputeConstanceBrownCompositeIndexFast(source, context, 3, 2, 2, kind, 2, 4, Output(key)); Assert.Equal(baseline.OutputValues[key], output.ToArray()); }
             for (var i = 0; i < selected.Length; i++) { var point = state.Update(Native(Bars(new[] { selected[i] })[0]), true, true); foreach (var key in Keys) Assert.Equal(baseline.OutputValues[key][i], point.Outputs![key]); }
         }
     }

@@ -26,7 +26,7 @@ public sealed class DynamicMomentumNumericalTests
     {
         var expected = BuiltInFormulaReferences.DynamicMomentumValues(bars, reference, deviation, average, baseline, minimum, maximum); var batch = Data(bars).CalculateDynamicMomentumIndex(kind, deviation, average, baseline, maximum, minimum);
         Assert.Equal(expected.Outputs["Dmi"], batch.CustomValuesList); foreach (var key in new[] { "Dmi", "Signal", "Histogram" }) Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in new[] { "Dmi", "Signal", "Histogram" }) { using var output = IndicatorCompute.ComputeDynamicMomentumIndexFast(Data(bars), context, kind, deviation, average, baseline, maximum, minimum, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in new[] { "Dmi", "Signal", "Histogram" }) { using var output = IndicatorCompute.ComputeDynamicMomentumIndexFast(Data(bars), context, kind, deviation, average, baseline, maximum, minimum, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var state = new DynamicMomentumIndexState(kind, deviation, average, baseline, maximum, minimum); using var window = new DynamicMomentumWindow(kind, deviation, average, baseline, minimum, maximum);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -94,7 +94,7 @@ public sealed class DynamicMomentumNumericalTests
         var bars = Bars(new[] { 1d, 2, -1, 3, 0, 2, -3, 4 }); var means = new[] { 0d, 1, 0, 100, .001, 1, 100, 0 }; var expected = BuiltInFormulaReferences.DynamicMomentumValues(bars, 1, 2, 3, 3, 1, 7, means);
         foreach (var key in new[] { "Dmi", "Signal", "Histogram" })
         {
-            var calls = 0; using var armed = ComponentAverage.Arm((values, period) => { calls++; Assert.Equal(3, period); Assert.Equal(expected.Deviations, values); return means; }); using var context = new ComputeContext(); var data = Data(bars); using var output = IndicatorCompute.ComputeDynamicMomentumIndexFast(data, context, length1: 2, length2: 3, length3: 3, upLimit: 7, dnLimit: 1, outputKey: key); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(bars.Select(b => b.Close), data.InputValues);
+            var calls = 0; using var armed = ComponentAverage.Arm((values, period) => { calls++; Assert.Equal(3, period); Assert.Equal(expected.Deviations, values); return means; }); using var context = new ComputeContext(); var data = Data(bars); using var output = IndicatorCompute.ComputeDynamicMomentumIndexFast(data, context, length1: 2, length2: 3, length3: 3, upLimit: 7, dnLimit: 1, outputKey: Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(bars.Select(b => b.Close), data.InputValues);
         }
         foreach (var kind in Kinds) { var calls = 0; using var armed = ComponentAverage.Arm((values, _) => { calls++; return values; }); var batch = Data(bars).CalculateDynamicMomentumIndex(kind.Kind, 2, 3, 3, 7, 1); Assert.Equal(BuiltInFormulaReferences.DynamicMomentumValues(bars, kind.Ref, 2, 3, 3, 1, 7).Outputs["Dmi"], batch.CustomValuesList); Assert.Equal(0, calls); }
     }

@@ -87,7 +87,7 @@ public sealed class AdaptiveLaguerreNumericalTests
     {
         var selected = Enumerable.Range(0, 25).Select(i => (double)(i % 7)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray();
         var expected = BuiltInFormulaReferences.AdaptiveLaguerreValues(selected.Select(v => Candle(v)).ToArray(), 3); var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersAdaptiveLaguerreFilter(3); Assert.Equal(expected, batch.CustomValuesList);
-        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersAdaptiveLaguerreFilter, new EhlersAdaptiveLaguerreFilterSpecOptions(3), "Ealf"), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
+        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersAdaptiveLaguerreFilter, new EhlersAdaptiveLaguerreFilterSpecOptions(3), IndicatorOutput.Ealf), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
     }
     [Fact]
     public void InvalidFieldsLeaveRanksMedianAndStagesUnchanged()

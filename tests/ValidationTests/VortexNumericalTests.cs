@@ -33,11 +33,11 @@ public sealed class VortexNumericalTests
             var selected = Data(bars.Select(b => new Bar(b.Time, b.Open, b.High, b.Low, 42, b.Volume)).ToArray()); selected.CustomValuesList = prices.ToList();
             foreach (var indicator in new IBuiltInIndicator[] { new VortexPositive(period), new VortexNegative(period), new VortexPlus(period), new VortexMinus(period), new VortexIndicatorPlus(period), new VortexIndicatorMinus(period) })
             {
-                var key = indicator.BatchOutputKey!;
+                var key = indicator.BatchOutput?.ToKey()!;
                 using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(expected[key], selectedArm.Value.ToArray());
             }
             selected.CalculateVortexIndicator(period);

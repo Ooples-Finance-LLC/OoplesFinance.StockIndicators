@@ -84,7 +84,7 @@ public sealed class GatorNumericalTests
         foreach (var key in expected.Keys)
         {
             var data = Data(original); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.GatorOscillator, new GatorOscillatorSpecOptions(2), key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
+            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.GatorOscillator, new GatorOscillatorSpecOptions(2), Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
         }
         var batch = Data(original); batch.SetCustomValues(selected.ToList()); batch.CalculateGatorOscillator(jawLength: 2);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);

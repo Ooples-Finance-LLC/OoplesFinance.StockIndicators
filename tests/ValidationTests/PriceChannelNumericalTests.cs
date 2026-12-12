@@ -43,13 +43,13 @@ public sealed class PriceChannelNumericalTests
             var expected = BuiltInFormulaReferences.RoundedPriceChannel(bars, length, kind, .06);
             IIndicator indicator = new PriceChannel(length, .06, average);
             var builtIn = (IBuiltInIndicator)indicator;
-            var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "MiddleChannel" } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+            var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "MiddleChannel" } : PublishedKeys(builtIn.BatchName);
             if (keys.Any(key => expected[key].Any(double.IsInfinity)))
                 await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync());
             else
             {
                 using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
-                for (var slot = 0; slot < keys.Count; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
+                for (var slot = 0; slot < keys.Length; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
             }
             var data = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
@@ -102,8 +102,8 @@ public sealed class PriceChannelNumericalTests
         foreach (var indicator in indicators)
         {
             var builtIn = (IBuiltInIndicator)indicator;
-            var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "MiddleChannel" } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-            for (var slot = 0; slot < keys.Count; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
+            var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "MiddleChannel" } : PublishedKeys(builtIn.BatchName);
+            for (var slot = 0; slot < keys.Length; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
         }
     }
 

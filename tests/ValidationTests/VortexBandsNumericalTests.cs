@@ -38,7 +38,7 @@ public sealed class VortexBandsNumericalTests
         var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
         foreach (var key in Keys)
         {
-            using var output = IndicatorCompute.ComputeVortexBandsFast(data, context, length, kind, key);
+            using var output = IndicatorCompute.ComputeVortexBandsFast(data, context, length, kind, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(selected, data.ChainedValues);
         }
         data.CalculateVortexBands(kind, length);
@@ -56,7 +56,7 @@ public sealed class VortexBandsNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys.Concat(new string[] { null! }))
         {
-            using var output = IndicatorCompute.ComputeVortexBandsFast(Data(bars), context, length, kind, key);
+            using var output = IndicatorCompute.ComputeVortexBandsFast(Data(bars), context, length, kind, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key ?? "UpperBand"], output.ToArray());
         }
         using var state = new VortexBandsState(kind, length); using var kernel = new VortexBandWindow(kind, length);
@@ -160,7 +160,7 @@ public sealed class VortexBandsNumericalTests
             var data = Data(new[] { B(bad) }); data.SetCustomValues(new List<double> { 20 });
             Assert.ThrowsAny<ArgumentException>(() => data.CalculateVortexBands());
             using var context = new ComputeContext();
-            foreach (var key in Keys) Assert.ThrowsAny<ArgumentException>(() => IndicatorCompute.ComputeVortexBandsFast(data, context, outputKey: key));
+            foreach (var key in Keys) Assert.ThrowsAny<ArgumentException>(() => IndicatorCompute.ComputeVortexBandsFast(data, context, outputKey: OutputOrNull(key)));
         }
         var result = state.Update(Native(B(3)), true, true);
         Assert.Equal(19d / 4, result.Value); Assert.Equal(9d / 4, result.Outputs!["LowerBand"]);

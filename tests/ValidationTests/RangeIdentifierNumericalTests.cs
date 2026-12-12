@@ -45,8 +45,8 @@ public sealed class RangeIdentifierNumericalTests
             IIndicator indicator = new RangeIdentifier(length);
             var builtIn = (IBuiltInIndicator)indicator;
             using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
-            var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "MiddleBand" } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-            for (var slot = 0; slot < keys.Count; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
+            var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "MiddleBand" } : PublishedKeys(builtIn.BatchName);
+            for (var slot = 0; slot < keys.Length; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
             var data = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             data.CalculateRangeIdentifier(length);

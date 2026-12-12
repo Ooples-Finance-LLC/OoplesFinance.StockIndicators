@@ -31,7 +31,7 @@ public sealed class EvenBetterSineNumericalTests
     {
         var expected = BuiltInFormulaReferences.EvenBetterSineValues(bars, high, low); var batch = Data(bars).CalculateEhlersEvenBetterSineWaveIndicator(high, low);
         Assert.Equal(expected, batch.CustomValuesList); Assert.Equal(expected, batch.OutputValues["Ebsi"]); Assert.All(expected, v => Assert.InRange(v, -1d, 1d));
-        var spec = new IndicatorSpec(IndicatorName.EhlersEvenBetterSineWaveIndicator, new EhlersEvenBetterSineWaveIndicatorSpecOptions(high, low), "Ebsi");
+        var spec = new IndicatorSpec(IndicatorName.EhlersEvenBetterSineWaveIndicator, new EhlersEvenBetterSineWaveIndicatorSpecOptions(high, low), IndicatorOutput.Ebsi);
         using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(fast); Assert.Equal(expected, fast.Value.ToArray());
         var core = new double[bars.Length]; OscillatorCore.EhlersEvenBetterSineWaveIndicator(bars.Select(b => b.Close).ToArray(), core, high, low); Assert.Equal(expected, core);
         var state = StatefulIndicatorFactory.Create(spec); Assert.IsType<EhlersEvenBetterSineWaveIndicatorState>(state);
@@ -83,7 +83,7 @@ public sealed class EvenBetterSineNumericalTests
     {
         var selected = Enumerable.Range(0, 25).Select(i => (double)(i % 7)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray(); var expected = BuiltInFormulaReferences.EvenBetterSineValues(selected.Select(v => Candle(v)).ToArray(), 20, 5);
         var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersEvenBetterSineWaveIndicator(20, 5); Assert.Equal(expected, batch.CustomValuesList);
-        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersEvenBetterSineWaveIndicator, new EhlersEvenBetterSineWaveIndicatorSpecOptions(20, 5), "Ebsi"), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
+        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersEvenBetterSineWaveIndicator, new EhlersEvenBetterSineWaveIndicatorSpecOptions(20, 5), IndicatorOutput.Ebsi), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
     }
     [Fact]
     public void InvalidFieldsLeaveHighPassLowPassAndSampleHistoryUnchanged()

@@ -134,7 +134,7 @@ public sealed class RocBankNumericalTests
             using var arm = options is OoplesFinance.StockIndicators.Builder.Specs.KnowSureThingSpecOptions kst
                 ? OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputeKnowSureThingFast(data, context,
                     kst.RocLength1, kst.RocLength2, kst.RocLength3, kst.RocLength4, kst.Length1, kst.Length2, kst.Length3, kst.Length4,
-                    signalLength: kst.SignalLength, outputKey: key)
+                    signalLength: kst.SignalLength, outputKey: Output(key))
                 : OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.ComputePringSpecialKFast(data, context,
                     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     series: key == "Signal" ? OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.MacdSeries.Signal : OoplesFinance.StockIndicators.Builder.Compute.IndicatorCompute.MacdSeries.Line);

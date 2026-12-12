@@ -56,7 +56,7 @@ public sealed class PpoNumericalTests
             var expected = key == "Ppo" ? double.NegativeInfinity : double.NaN;
             Assert.Equal(expected, legacy.OutputValues[key][1]);
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.PercentagePriceOscillator, options, key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.PercentagePriceOscillator, options, Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected, buffer.Value.ToArray()[1]);
         }
@@ -101,7 +101,7 @@ public sealed class PpoNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             foreach (var key in expected.Keys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(), outputSpec, context);

@@ -51,7 +51,7 @@ public sealed class GuppyNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             foreach (var key in expected.Keys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.ComputeArm(Data(), outputSpec, context);

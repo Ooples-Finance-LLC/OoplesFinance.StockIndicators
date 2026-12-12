@@ -31,7 +31,7 @@ public sealed class FloorPivotNumericalTests
         var expected=BuiltInFormulaReferences.FloorPivotOutputs(bars);var batch=Data(bars).CalculateFloorPivotPoints();
         var indicator=Indicator(standard);foreach(var key in expected.Keys)
         {
-            Assert.Equal(expected[key],batch.OutputValues[key]);using var context=new ComputeContext();using var result=IndicatorCompute.TryComputeFast(Data(bars),new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),key),context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
+            Assert.Equal(expected[key],batch.OutputValues[key]);using var context=new ComputeContext();using var result=IndicatorCompute.TryComputeFast(Data(bars),new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),Output(key)),context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
         }
         IStreamingIndicatorState state=new FloorPivotPointsState();
         for(var replay=0;replay<2;replay++){state.Reset();for(var i=0;i<bars.Length;i++)
@@ -48,7 +48,7 @@ public sealed class FloorPivotNumericalTests
         {
             var expected=BuiltInFormulaReferences.FloorPivotOutputs(selectedBars);var indicator=Indicator(standard);
             foreach(var key in expected.Keys){var data=Data(bars);data.SetCustomValues(selected.ToList());
-                if(route!="batch"){using var context=new ComputeContext();var spec=new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),key);using var result=route=="arm"?IndicatorCompute.ComputeArm(data,spec,context):IndicatorCompute.TryComputeFast(data,spec,context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());}
+                if(route!="batch"){using var context=new ComputeContext();var spec=new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),Output(key));using var result=route=="arm"?IndicatorCompute.ComputeArm(data,spec,context):IndicatorCompute.TryComputeFast(data,spec,context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());}
                 else {var result=data.CalculateFloorPivotPoints();Assert.Equal(expected[key],result.OutputValues[key]);}
             }
         }
@@ -105,7 +105,7 @@ public sealed class FloorPivotNumericalTests
         }
         foreach(IIndicator alias in new IIndicator[]{new FloorPivotPointS1(),new FloorPivotPointR1()})
         {
-            var builtIn=(IBuiltInIndicator)alias;var key=builtIn.BatchOutputKey!;var spec=new IndicatorSpec(builtIn.BatchName,builtIn.CreateOptions(),key);
+            var builtIn=(IBuiltInIndicator)alias;var key=builtIn.BatchOutput?.ToKey()!;var spec=new IndicatorSpec(builtIn.BatchName,builtIn.CreateOptions(),Output(key));
             foreach(var state in new[]{StatefulIndicatorFactory.Create(spec),StreamingIndicatorFactory.CreateState(spec)})
             {
                 Assert.NotNull(state);

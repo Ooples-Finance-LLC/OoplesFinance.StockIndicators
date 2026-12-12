@@ -24,7 +24,7 @@ public sealed class PseudoPolynomialNumericalTests
     {
         var code=kind==MovingAvgType.SimpleMovingAverage?1:kind==MovingAvgType.WeightedMovingAverage?2:kind==MovingAvgType.ExponentialMovingAverage?3:6;
         var expected=BuiltInFormulaReferences.PseudoPolynomialOutputs(bars,length,code,morph);var batch=Data(bars).CalculatePseudoPolynomialChannel(kind,length,morph);using var context=new ComputeContext();
-        foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"}) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(Data(bars),context,length,morph,kind,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"}) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(Data(bars),context,length,morph,kind,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new PseudoPolynomialChannelState(kind,length,morph);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"})Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]
@@ -34,11 +34,11 @@ public sealed class PseudoPolynomialNumericalTests
         {
             var data=Data(Bars(new[] {4d,4,4,4,4}));data.SetCustomValues(prices.ToList());var means=new[] {1d,2,3,4,5};var expected=BuiltInFormulaReferences.PseudoPolynomialOutputs(Bars(prices),1,1,.5,external?means:null);
             using var armed=external?ComponentAverage.Arm(new Func<IReadOnlyList<double>,int,IReadOnlyList<double>>[] {(values,period)=>{Assert.Equal(1,period);Assert.Equal(new[] {0d,0,3,7,10.5},values);return means;}}):null;
-            if(batch) {var output=data.CalculatePseudoPolynomialChannel(length:1,morph:.5);foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"})Assert.Equal(expected[key],output.OutputValues[key]);}else {using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(data,context,1,.5,outputKey:"MiddleBand");Assert.Equal(expected["MiddleBand"],raw.Span.ToArray());}if(external)Assert.Equal(1,ComponentAverage.Substitutions);
+            if(batch) {var output=data.CalculatePseudoPolynomialChannel(length:1,morph:.5);foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"})Assert.Equal(expected[key],output.OutputValues[key]);}else {using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(data,context,1,.5,outputKey:IndicatorOutput.MiddleBand);Assert.Equal(expected["MiddleBand"],raw.Span.ToArray());}if(external)Assert.Equal(1,ComponentAverage.Substitutions);
         }
         foreach(var batch in new[] {false,true})
         {
-            using var armed=ComponentAverage.Arm(new Func<IReadOnlyList<double>,int,IReadOnlyList<double>>[] {(_,_)=>new[] {1d,1}});var data=Data(Bars(new[] {1e16,1e16}));if(batch)Assert.Equal(new[] {1d,0},data.CalculatePseudoPolynomialChannel(length:1).OutputValues["MiddleBand"]);else {using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(data,context,1,outputKey:"MiddleBand");Assert.Equal(new[] {1d,0},raw.Span.ToArray());}
+            using var armed=ComponentAverage.Arm(new Func<IReadOnlyList<double>,int,IReadOnlyList<double>>[] {(_,_)=>new[] {1d,1}});var data=Data(Bars(new[] {1e16,1e16}));if(batch)Assert.Equal(new[] {1d,0},data.CalculatePseudoPolynomialChannel(length:1).OutputValues["MiddleBand"]);else {using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(data,context,1,outputKey:IndicatorOutput.MiddleBand);Assert.Equal(new[] {1d,0},raw.Span.ToArray());}
         }
     }
     [Fact]
@@ -54,7 +54,7 @@ public sealed class PseudoPolynomialNumericalTests
     [Fact]
     public void LegacyBatchAverageSmoothsTheSameMorphedSequence()
     {
-        var bars=Bars(new[] {2d,7,4,9,3,5,8,10});var kind=MovingAvgType.HullMovingAverage;var rawValues=BuiltInFormulaReferences.PseudoPolynomialOutputs(bars,2,1,.5)["Raw"];var mean=CalculationsHelper.GetMovingAverageList(Data(bars),kind,2,rawValues.ToList()).ToArray();var expected=BuiltInFormulaReferences.PseudoPolynomialOutputs(bars,2,1,.5,mean);var batch=Data(bars).CalculatePseudoPolynomialChannel(kind,2,.5);Assert.Equal(expected["UpperBand"],batch.OutputValues["UpperBand"]);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(Data(bars),context,2,.5,kind,"LowerBand");Assert.Equal(expected["LowerBand"],raw.Span.ToArray());
+        var bars=Bars(new[] {2d,7,4,9,3,5,8,10});var kind=MovingAvgType.HullMovingAverage;var rawValues=BuiltInFormulaReferences.PseudoPolynomialOutputs(bars,2,1,.5)["Raw"];var mean=CalculationsHelper.GetMovingAverageList(Data(bars),kind,2,rawValues.ToList()).ToArray();var expected=BuiltInFormulaReferences.PseudoPolynomialOutputs(bars,2,1,.5,mean);var batch=Data(bars).CalculatePseudoPolynomialChannel(kind,2,.5);Assert.Equal(expected["UpperBand"],batch.OutputValues["UpperBand"]);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputePseudoPolynomialChannelFast(Data(bars),context,2,.5,kind,IndicatorOutput.LowerBand);Assert.Equal(expected["LowerBand"],raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(PseudoPolynomialChannel)).Select(c=>new object[] {c});
     public static IEnumerable<object[]> Routes=>Cases.SelectMany(c=>new[] {"batch","fast","arm","native","streaming"}.Select(route=>new object[] {c[0],route}));

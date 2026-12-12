@@ -20,7 +20,7 @@ namespace OoplesFinance.StockIndicators.Streaming;
 /// counts.
 /// </para>
 /// </remarks>
-[PrimaryOutput("Yzv")]
+[PrimaryOutput(IndicatorOutput.Yzv)]
 public sealed class YangZhangVolatilityState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -164,7 +164,7 @@ public sealed class YangZhangVolatilityState : IStreamingIndicatorState, IDispos
 /// Normalizes the batch engine's zero-seeded Wilder average before publishing,
 /// preserving finite percentages when the unpublished range exceeds binary64.
 /// </remarks>
-[PrimaryOutput("Natr")]
+[PrimaryOutput(IndicatorOutput.Natr)]
 public sealed class NormalizedAverageTrueRangeState : IStreamingIndicatorState, IDisposable
 {
     private readonly AtrDerivedWindow _window;

@@ -24,14 +24,14 @@ public sealed class HurstBandNumericalTests
     private static void Check(Bar[] bars,int length,double inner,double outer,double extreme)
     {
         var expected=BuiltInFormulaReferences.HurstBandOutputs(bars,length,inner,outer,extreme);var batch=Data(bars).CalculateHurstBands(length,inner,outer,extreme);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeHurstBandsFast(Data(bars),context,length,inner,outer,extreme,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeHurstBandsFast(Data(bars),context,length,inner,outer,extreme,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new HurstBandsState(length,inner,outer,extreme);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]
     public void SelectedPricesFeedDelayedHistory()
     {
         var prices=new[] {2d,4,6,8,10};var data=Data(Bars(Enumerable.Repeat(4d,5).ToArray()));data.SetCustomValues(prices.ToList());var expected=BuiltInFormulaReferences.HurstBandOutputs(Bars(prices),2,100,200,300);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {using var raw=IndicatorCompute.ComputeHurstBandsFast(data,context,2,100,200,300,key);Assert.Equal(expected[key],raw.Span.ToArray());}var batch=data.CalculateHurstBands(2,100,200,300);foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
+        foreach(var key in expected.Keys) {using var raw=IndicatorCompute.ComputeHurstBandsFast(data,context,2,100,200,300,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}var batch=data.CalculateHurstBands(2,100,200,300);foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
     }
     [Fact]
     public void InvalidFieldsAndMultipliersNeverAdvanceNativeHistory()

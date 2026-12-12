@@ -43,7 +43,7 @@ public sealed class ConnorsNumericalTests
         foreach (var pair in stochExpected)
         {
             Assert.Equal(pair.Value, stochBatch.OutputValues[pair.Key]);
-            using var raw = IndicatorCompute.ComputeStochasticConnorsRsiFast(data, context, 2, 3, 4, 2, 5, outputKey: pair.Key);
+            using var raw = IndicatorCompute.ComputeStochasticConnorsRsiFast(data, context, 2, 3, 4, 2, 5, outputKey: Output(pair.Key));
             Assert.Equal(pair.Value, raw.Span.ToArray());
         }
         using var stochState = new StochasticConnorsRelativeStrengthIndexState(length1: 2, length2: 3, length3: 4, smoothLength1: 2, smoothLength2: 5);
@@ -99,7 +99,7 @@ public sealed class ConnorsNumericalTests
             var averages = new[] { 2d, 6d, 6d, 2d, 21d, 42d }
                 .Select(value => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((values, _) => values.Select(_ => value).ToArray())).ToArray();
             using var scope = ComponentAverage.Arm(averages);
-            using var output = IndicatorCompute.ComputeStochasticConnorsRsiFast(data, context, 2, 3, 4, 2, 5, outputKey: signal ? "Signal" : "SaRsi");
+            using var output = IndicatorCompute.ComputeStochasticConnorsRsiFast(data, context, 2, 3, 4, 2, 5, outputKey: signal ? IndicatorOutput.Signal : IndicatorOutput.SaRsi);
             Assert.Equal(Enumerable.Repeat(signal ? 42d : 21d, prices.Length), output.Span.ToArray());
             Assert.Equal(signal ? 6 : 5, ComponentAverage.Substitutions);
         }

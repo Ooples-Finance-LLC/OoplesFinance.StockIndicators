@@ -99,7 +99,7 @@ public sealed class ReflexNumericalTests
             using var context = new ComputeContext();
             foreach (IIndicatorSpecOptions options in new IIndicatorSpecOptions[] { new EhlersReflexSpecOptions(length), new EhlersReflexIndicatorSpecOptions(length) })
             {
-                var spec = new IndicatorSpec(IndicatorName.EhlersReflexIndicator, options, "Eri"); var data = Data(bars); data.SetCustomValues(selected);
+                var spec = new IndicatorSpec(IndicatorName.EhlersReflexIndicator, options, IndicatorOutput.Eri); var data = Data(bars); data.SetCustomValues(selected);
                 using var output = IndicatorCompute.TryComputeFast(data, spec, context); Assert.NotNull(output); Assert.Equal(expected, output.Value.ToArray());
                 using var state = Assert.IsType<EhlersReflexIndicatorState>(StatefulIndicatorFactory.Create(spec));
                 for (var i = 0; i < bars.Length; i++) Assert.Equal(expected[i], state.Update(Native(Candle(selected[i])), true, true).Value);

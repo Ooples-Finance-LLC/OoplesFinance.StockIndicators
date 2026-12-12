@@ -1317,7 +1317,7 @@
     "id": "chande-signal-alias-wrong-slot",
     "module": "chande-numerics",
     "file": "src/Validation/BuiltInFormulaReferences.cs",
-    "before": "var signalOnly = builtIn.BatchOutputKey == \"Signal\";",
+    "before": "var signalOnly = builtIn.BatchOutput?.ToKey() == \"Signal\";",
     "after": "var signalOnly = false;",
     "filter": "FullyQualifiedName~ChandeNumericalTests.DiscoveredConfigurationsReceiveEveryNumericalClass"
   },
@@ -4506,8 +4506,8 @@
     "module": "log-volatility-numerical",
     "id": "kase-fast-divides-numerator-before-log",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "StableLogRatio.OfSameSign(key == \"KsdiDn\" ? lows.Span[i] : highs.Span[i], prior)",
-    "after": "prior == 0 ? 0 : Math.Log((key == \"KsdiDn\" ? lows.Span[i] : highs.Span[i]) / prior)",
+    "before": "StableLogRatio.OfSameSign(key == IndicatorOutput.KsdiDn ? lows.Span[i] : highs.Span[i], prior)",
+    "after": "prior == 0 ? 0 : Math.Log((key == IndicatorOutput.KsdiDn ? lows.Span[i] : highs.Span[i]) / prior)",
     "filter": "FullyQualifiedName~LogVolatilityNumericalTests.ExtremeReturnHasFiniteDeviationAndDependency",
     "scope": "private static ComputeBuffer ComputeKaseSerialDependencyFast"
   },
@@ -6669,8 +6669,8 @@
     "id": "residual-pressure-wave-raw-loses-middle-period",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Wb\" ? length2",
-    "after": "outputKey == \"Wb\" ? length1",
+    "before": "outputKey == IndicatorOutput.Wb ? length2",
+    "after": "outputKey == IndicatorOutput.Wb ? length1",
     "filter": "FullyQualifiedName~ResidualPressureNumericalTests.AllOutputsKeepWideResidualsExactPressureAndDistinctPeriods",
     "scope": "internal static ComputeBuffer ComputeEmaWaveFast("
   },
@@ -6678,7 +6678,7 @@
     "id": "residual-pressure-raw-publishes-primary-as-signal",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Signal\" ? value.Signal : value.Value",
+    "before": "outputKey == IndicatorOutput.Signal ? value.Signal : value.Value",
     "after": "value.Value",
     "filter": "FullyQualifiedName~ResidualPressureNumericalTests.AllOutputsKeepWideResidualsExactPressureAndDistinctPeriods",
     "scope": "internal static ComputeBuffer ComputeErgodicMeanDeviationIndicatorFast("
@@ -9548,8 +9548,8 @@
     "id": "accumulation-alias-discards-signal",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "\"AdlSignal\" => ComputeAccumulationDistributionLineFast(data, context, adl.Length, MovingAvgType.ExponentialMovingAverage, \"AdlSignal\"),",
-    "after": "\"AdlSignal\" => ComputeAccumulationDistributionLineFast(data, context, adl.Length),",
+    "before": "IndicatorOutput.AdlSignal => ComputeAccumulationDistributionLineFast(data, context, adl.Length, MovingAvgType.ExponentialMovingAverage, IndicatorOutput.AdlSignal),",
+    "after": "IndicatorOutput.AdlSignal => ComputeAccumulationDistributionLineFast(data, context, adl.Length),",
     "filter": "FullyQualifiedName~AccumulationAliasNumericalTests"
   },
   {
@@ -16113,8 +16113,8 @@
     "id": "decycler-oscillator-slow-period-overflow",
     "module": "numerical",
     "file": "src/Builder/Compute/BuilderArmBinding.cs",
-    "before": "laneKey == \"FastEdo\" ? 1 : 2",
-    "after": "laneKey == \"FastEdo\" ? 1 : (double)unchecked(decycler.Length * 2) / decycler.Length",
+    "before": "lane == IndicatorOutput.FastEdo ? 1 : 2",
+    "after": "lane == IndicatorOutput.FastEdo ? 1 : (double)unchecked(decycler.Length * 2) / decycler.Length",
     "filter": "FullyQualifiedName~DecyclerOscillatorNumericalTests&FullyQualifiedName!~AllRoutes&FullyQualifiedName!~SelectedSource&FullyQualifiedName!~EveryPublished&FullyQualifiedName!~PublicConfigurations"
   },
   {
@@ -27251,7 +27251,7 @@
     "id": "internal-bar-raw-signal-key",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey==\"Signal\"?result.Signal:result.Value",
+    "before": "outputKey==IndicatorOutput.Signal?result.Signal:result.Value",
     "after": "result.Value",
     "filter": "FullyQualifiedName~InternalBarStrengthNumericalTests.CandlePercentagesRollingMeanAndZeroSeedSignalMatchIndependentFractions|FullyQualifiedName~InternalBarStrengthNumericalTests.SelectedPricesRetainOriginalCandleRange|FullyQualifiedName~InternalBarStrengthNumericalTests.InvalidFieldsCannotAdvanceDistanceOrAtr",
     "scope": "internal static ComputeBuffer ComputeInternalBarStrengthIndicatorFast("
@@ -27779,7 +27779,7 @@
     "id": "mass-index-raw-output",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey==\"Signal\"?result.Signal:result.Value",
+    "before": "outputKey==IndicatorOutput.Signal?result.Signal:result.Value",
     "after": "result.Value",
     "filter": "FullyQualifiedName~MassIndexNumericalTests.DoubleSmoothingRollingRatiosAndSignalMatchIndependentFractions|FullyQualifiedName~MassIndexNumericalTests.SelectedPricesKeepOriginalRangesAndThreeCustomerStagesStayOrdered|FullyQualifiedName~MassIndexNumericalTests.ExtendedCustomerRatiosCanCancelInTheRollingSum|FullyQualifiedName~MassIndexNumericalTests.InvalidFieldsCannotAdvanceAnySmoothingStage",
     "scope": "internal static ComputeBuffer ComputeMassIndexFast("
@@ -30498,7 +30498,7 @@
     "id": "turbo-trigger-raw-trigger-slot",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Trigger\" ? value.Trigger : value.Bull",
+    "before": "outputKey == IndicatorOutput.Trigger ? value.Trigger : value.Bull",
     "after": "value.Bull",
     "filter": "FullyQualifiedName~ValidationTests.TurboTriggerNumericalTests.HandStagesKeepMidpointBullAndTriggerDistinct|FullyQualifiedName~ValidationTests.TurboTriggerNumericalTests.ExtendedDifferencesRecoverAcrossFourSmootherKinds|FullyQualifiedName~ValidationTests.TurboTriggerNumericalTests.CustomerStagesReceiveEightInputsInFormulaOrder|FullyQualifiedName~ValidationTests.TurboTriggerNumericalTests.InvalidFieldsDoNotAdvanceAnySmoothingStage|FullyQualifiedName~ValidationTests.TurboTriggerNumericalTests.RawSelectedClosesKeepOtherCandleFields",
     "scope": "internal static ComputeBuffer ComputeTurboTriggerFast("
@@ -30683,8 +30683,8 @@
     "id": "smi-ergodic-raw-signal",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "SMIErgodicIndicatorSpecOptions smie => spec.OutputKey == \"Signal\"\n                ? SmoothStrength",
-    "after": "SMIErgodicIndicatorSpecOptions smie => spec.OutputKey == \"Signal\"\n                ? SmoothPublished",
+    "before": "SMIErgodicIndicatorSpecOptions smie => spec.Output == IndicatorOutput.Signal\n                ? SmoothStrength",
+    "after": "SMIErgodicIndicatorSpecOptions smie => spec.Output == IndicatorOutput.Signal\n                ? SmoothPublished",
     "filter": "FullyQualifiedName~ValidationTests.SmiErgodicNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests"
   },
   {
@@ -30825,8 +30825,8 @@
     "id": "ergodic-candle-raw-output",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "key == \"Signal\" ? value.Signal : value.Eco",
-    "after": "key == \"Signal\" ? value.Eco : value.Eco",
+    "before": "key == IndicatorOutput.Signal ? value.Signal : value.Eco",
+    "after": "key == IndicatorOutput.Signal ? value.Eco : value.Eco",
     "filter": "FullyQualifiedName~ValidationTests.ErgodicCandleNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests",
     "scope": "internal static ComputeBuffer ComputeErgodicCandlestickOscillatorFast("
   },
@@ -31731,8 +31731,8 @@
     "id": "gopalakrishnan-signal-key",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "if (outputKey == \"Signal\")",
-    "after": "if (outputKey == \"Gapo\")",
+    "before": "if (outputKey == IndicatorOutput.Signal)",
+    "after": "if (outputKey == IndicatorOutput.Gapo)",
     "filter": "FullyQualifiedName~ValidationTests.GopalakrishnanNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests",
     "scope": "internal static ComputeBuffer ComputeGopalakrishnanRangeIndexFast("
   },
@@ -32083,8 +32083,8 @@
     "id": "kurtosis-raw-output",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Signal\" ? value.Signal : value.Line",
-    "after": "outputKey == \"Signal\" ? value.Line : value.Signal",
+    "before": "outputKey == IndicatorOutput.Signal ? value.Signal : value.Line",
+    "after": "outputKey == IndicatorOutput.Signal ? value.Line : value.Signal",
     "filter": "FullyQualifiedName~ValidationTests.KurtosisNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests|FullyQualifiedName~FoundationReferencesMatchIndependentSmallExamples",
     "scope": "internal static ComputeBuffer ComputeKurtosisIndicatorFast("
   },
@@ -32215,7 +32215,7 @@
     "id": "fastslow-kurtosis-raw-output",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Signal\" ? value.Signal : value.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? value.Signal : value.Line",
     "after": "value.Line",
     "filter": "FullyQualifiedName~ValidationTests.FastSlowKurtosisNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests|FullyQualifiedName~FoundationReferencesMatchIndependentSmallExamples",
     "scope": "internal static ComputeBuffer ComputeFastAndSlowKurtosisFast("
@@ -32355,7 +32355,7 @@
     "id": "repulse-raw-output",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Signal\" ? value.Signal : value.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? value.Signal : value.Line",
     "after": "value.Line",
     "filter": "FullyQualifiedName~ValidationTests.RepulseNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests|FullyQualifiedName~FoundationReferencesMatchIndependentSmallExamples",
     "scope": "internal static ComputeBuffer ComputeRepulseFast("
@@ -32470,7 +32470,7 @@
     "id": "ehlers-deriv-raw-output",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Signal\" ? value.Signal : value.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? value.Signal : value.Line",
     "after": "value.Line",
     "filter": "FullyQualifiedName~ValidationTests.EhlersDerivNumericalTests|FullyQualifiedName~NumericalEnrollmentCoverageTests|FullyQualifiedName~FoundationReferencesMatchIndependentSmallExamples",
     "scope": "internal static ComputeBuffer ComputeEhlersSimpleDerivIndicatorFast("
@@ -33956,7 +33956,7 @@
     "id": "sigma-spikes-raw-signal",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "outputKey == \"Signal\" ? point.Signal : point.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? point.Signal : point.Line",
     "after": "point.Line",
     "filter": "FullyQualifiedName~ValidationTests.SigmaSpikesNumericalTests&FullyQualifiedName!~NumericalClassesAreEnrolled&FullyQualifiedName!~EveryRouteMatchesIndependentLagDifferences",
     "scope": "internal static ComputeBuffer ComputeSigmaSpikesFast("
@@ -35843,8 +35843,8 @@
     "id": "band-primary-moving-default",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "null or \"FastMa\" => MovingAverageBandSeries.FastMa,",
-    "after": "\"FastMa\" => MovingAverageBandSeries.FastMa,",
+    "before": "null or IndicatorOutput.FastMa => MovingAverageBandSeries.FastMa,",
+    "after": "IndicatorOutput.FastMa => MovingAverageBandSeries.FastMa,",
     "filter": "FullyQualifiedName~BandPrimaryOutputTests"
   },
   {
@@ -38498,8 +38498,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeEhlersSuperPassbandFilterFast(",
-    "before": "outputKey == \"UpperBand\" ? value.Upper",
-    "after": "outputKey == \"UpperBand\" ? value.Lower",
+    "before": "outputKey == IndicatorOutput.UpperBand ? value.Upper",
+    "after": "outputKey == IndicatorOutput.UpperBand ? value.Lower",
     "filter": "FullyQualifiedName~SuperPassbandNumericalTests.SelectedPricesReachEveryOutputAndTypedArm"
   },
   {
@@ -40865,8 +40865,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeEhlersEmpiricalModeDecompositionFast(",
-    "before": "outputKey == \"Valley\" ? point.Valley",
-    "after": "outputKey == \"Valley\" ? point.Peak",
+    "before": "outputKey == IndicatorOutput.Valley ? point.Valley",
+    "after": "outputKey == IndicatorOutput.Valley ? point.Peak",
     "filter": "FullyQualifiedName~EmpiricalDecompositionNumericalTests.WideAndSubnormalInputsPreserveAllThreeOutputs"
   },
   {
@@ -41468,8 +41468,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeHilbertTransformerFast(",
-    "before": "outputKey == \"Imag\" ? point.Imaginary : point.Real",
-    "after": "outputKey == \"Imag\" ? point.Real : point.Imaginary",
+    "before": "outputKey == IndicatorOutput.Imag ? point.Imaginary : point.Real",
+    "after": "outputKey == IndicatorOutput.Imag ? point.Real : point.Imaginary",
     "filter": "FullyQualifiedName~HilbertTransformerNumericalTests.SelectedPricesReachBothBatchAndFastOutputs"
   },
   {
@@ -41927,8 +41927,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeCyberSineFast(",
-    "before": "outputKey == \"LeadSine\" ? point.Lead : point.Sine",
-    "after": "outputKey == \"LeadSine\" ? point.Sine : point.Lead",
+    "before": "outputKey == IndicatorOutput.LeadSine ? point.Lead : point.Sine",
+    "after": "outputKey == IndicatorOutput.LeadSine ? point.Sine : point.Lead",
     "filter": "FullyQualifiedName~CyberSineNumericalTests.SelectedPricesReachBatchAndBothFastOutputs"
   },
   {
@@ -43781,8 +43781,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeEhlersAdaptiveRelativeStrengthIndexV2Fast(",
-    "before": "outputKey == \"Signal\" ? point.Average : point.Value",
-    "after": "outputKey == \"Signal\" ? point.Value : point.Average",
+    "before": "outputKey == IndicatorOutput.Signal ? point.Average : point.Value",
+    "after": "outputKey == IndicatorOutput.Signal ? point.Value : point.Average",
     "filter": "FullyQualifiedName~AdaptiveRsiV2NumericalTests.SelectedPricesReachBatchAndEveryFastOutput"
   },
   {
@@ -44024,8 +44024,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "private static ComputeBuffer ComputeAdaptiveStochasticInverseFisherFast(",
-    "before": "(outputKey == \"Signal\" ? .9 : 1)",
-    "after": "(outputKey == \"Signal\" ? .8 : 1)",
+    "before": "(outputKey == IndicatorOutput.Signal ? .9 : 1)",
+    "after": "(outputKey == IndicatorOutput.Signal ? .8 : 1)",
     "filter": "FullyQualifiedName~AdaptiveRangeV2NumericalTests.SelectedPricesReachBatchAndEveryFastOutput"
   },
   {
@@ -44195,8 +44195,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeEhlersAdaptiveBandPassFilterFast(",
-    "before": "outputKey == \"Signal\" ? point.Trigger : point.Value",
-    "after": "outputKey == \"Signal\" ? point.Value : point.Trigger",
+    "before": "outputKey == IndicatorOutput.Signal ? point.Trigger : point.Value",
+    "after": "outputKey == IndicatorOutput.Signal ? point.Value : point.Trigger",
     "filter": "FullyQualifiedName~AdaptiveBandPassNumericalTests.SelectedPricesReachBatchAndEveryFastOutput"
   },
   {
@@ -44357,8 +44357,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeZeroLagSmoothedCycleFast(",
-    "before": "outputKey == \"Lco\" ? point.Line : point.Filter",
-    "after": "outputKey == \"Lco\" ? point.Filter : point.Line",
+    "before": "outputKey == IndicatorOutput.Lco ? point.Line : point.Filter",
+    "after": "outputKey == IndicatorOutput.Lco ? point.Filter : point.Line",
     "filter": "FullyQualifiedName~ZeroLagCycleNumericalTests.SelectedPricesReachBothOutputsAndSignals"
   },
   {
@@ -49208,8 +49208,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeBilateralStochasticOscillatorFast",
-    "before": "outputKey == \"Bear\" ? point.Bear",
-    "after": "outputKey == \"Bear\" ? point.Bull",
+    "before": "outputKey == IndicatorOutput.Bear ? point.Bear",
+    "after": "outputKey == IndicatorOutput.Bear ? point.Bull",
     "filter": "FullyQualifiedName~BilateralStochasticNumericalTests.WideMeansRangesAndSignalStagesMatchRationalArithmetic"
   },
   {
@@ -49514,8 +49514,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeDoubleSmoothedStochasticFast",
-    "before": "outputKey == \"Signal\" ? point.SignalLine",
-    "after": "outputKey == \"Signal\" ? point.Dss",
+    "before": "outputKey == IndicatorOutput.Signal ? point.SignalLine",
+    "after": "outputKey == IndicatorOutput.Signal ? point.Dss",
     "filter": "FullyQualifiedName~DoubleSmoothedStochasticNumericalTests.WideOffsetsRangesAndBothAveragePassesMatchRationalStages"
   },
   {
@@ -49820,8 +49820,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeFastSlowCompositeFast",
-    "before": "outputKey == \"Signal\" ? point.SignalLine",
-    "after": "outputKey == \"Signal\" ? point.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? point.SignalLine",
+    "after": "outputKey == IndicatorOutput.Signal ? point.Line",
     "filter": "FullyQualifiedName~FastSlowCompositeNumericalTests.WideMomentumBothLevelsAndSignalMeansMatchRationalStages"
   },
   {
@@ -51098,8 +51098,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeBayesianOscillatorFast",
-    "before": "key == \"SigmaProbsUp\" ? point.Up",
-    "after": "key == \"SigmaProbsUp\" ? point.Down",
+    "before": "key == IndicatorOutput.SigmaProbsUp ? point.Up",
+    "after": "key == IndicatorOutput.SigmaProbsUp ? point.Down",
     "filter": "FullyQualifiedName~BayesianNumericalTests.WideBandsEvidenceAndAllProbabilityStagesMatchRationalWindows"
   },
   {
@@ -53915,8 +53915,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeConstanceBrownCompositeIndexFast",
-    "before": "outputKey == \"FastSignal\" ? point.Fast",
-    "after": "outputKey == \"FastSignal\" ? point.Line",
+    "before": "outputKey == IndicatorOutput.FastSignal ? point.Fast",
+    "after": "outputKey == IndicatorOutput.FastSignal ? point.Line",
     "filter": "FullyQualifiedName~BrownCompositeNumericalTests.WidePricesAndAllCoreMeansRetainBoundedMomentum"
   },
   {
@@ -54851,8 +54851,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeDTOscillatorFast",
-    "before": "outputKey == \"Signal\" ? point.SignalLine : point.Line",
-    "after": "outputKey == \"Signal\" ? point.Line : point.SignalLine",
+    "before": "outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Line",
+    "after": "outputKey == IndicatorOutput.Signal ? point.Line : point.SignalLine",
     "filter": "FullyQualifiedName~DtOscillatorNumericalTests.WideDifferencesRangesAndBothPartialMeansMatchIndependentFractions"
   },
   {
@@ -56003,8 +56003,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeDynamicMomentumIndexFast(",
-    "before": "outputKey == \"Histogram\" ? point.Histogram : point.Line",
-    "after": "outputKey == \"Histogram\" ? point.Line : point.Line",
+    "before": "outputKey == IndicatorOutput.Histogram ? point.Histogram : point.Line",
+    "after": "outputKey == IndicatorOutput.Histogram ? point.Line : point.Line",
     "filter": "FullyQualifiedName~DynamicMomentumNumericalTests.HandSubnormalLossesAndWideChangesCannotDisappear"
   },
   {
@@ -59945,8 +59945,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeFireflyOscillatorFast(",
-    "before": "outputKey == \"Signal\" ? point.SignalLine : point.Line",
-    "after": "outputKey == \"Signal\" ? point.Line : point.SignalLine",
+    "before": "outputKey == IndicatorOutput.Signal ? point.SignalLine : point.Line",
+    "after": "outputKey == IndicatorOutput.Signal ? point.Line : point.SignalLine",
     "filter": "FullyQualifiedName~FireflyNumericalTests.WideWeightedPricesVarianceAndFourMeansMatchFractions"
   },
   {
@@ -61754,8 +61754,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeGrandTrendForecastingFast",
-    "before": "\"LowerBand\" => point.Lower",
-    "after": "\"LowerBand\" => point.Upper",
+    "before": "IndicatorOutput.LowerBand => point.Lower",
+    "after": "IndicatorOutput.LowerBand => point.Upper",
     "filter": "FullyQualifiedName~GrandForecastNumericalTests.HandStartupForecastErrorsAndPartialMeans"
   },
   {
@@ -65426,7 +65426,7 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeKaseIndicatorFast(",
-    "before": "outputKey == \"KaseDn\" ? values.Down : values.Up",
+    "before": "outputKey == IndicatorOutput.KaseDn ? values.Down : values.Up",
     "after": "values.Up",
     "filter": "FullyQualifiedName~KaseRatioNumericalTests.EveryRouteMatchesIndependentRatios"
   },
@@ -66857,8 +66857,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeLBRPaintBarsFast(",
-    "before": "\"UpperBand\" => values.Upper",
-    "after": "\"UpperBand\" => values.Lower",
+    "before": "IndicatorOutput.UpperBand => values.Upper",
+    "after": "IndicatorOutput.UpperBand => values.Lower",
     "filter": "FullyQualifiedName~LbrPaintNumericalTests.HandCrossedBandsRetainExtremaAndMeanStartup"
   },
   {
@@ -67532,8 +67532,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeMacZIndicatorFast",
-    "before": "outputKey == \"Signal\" ? result.SignalLine",
-    "after": "outputKey == \"Signal\" ? result.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? result.SignalLine",
+    "after": "outputKey == IndicatorOutput.Signal ? result.Line",
     "filter": "FullyQualifiedName~MacZNumericalTests.HandValuesIncludeSignalHistogramAndWarmup"
   },
   {
@@ -67541,8 +67541,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeMacZIndicatorFast",
-    "before": "outputKey == \"Histogram\" ? result.Histogram",
-    "after": "outputKey == \"Histogram\" ? result.Line",
+    "before": "outputKey == IndicatorOutput.Histogram ? result.Histogram",
+    "after": "outputKey == IndicatorOutput.Histogram ? result.Line",
     "filter": "FullyQualifiedName~MacZNumericalTests.HandValuesIncludeSignalHistogramAndWarmup"
   },
   {
@@ -71410,8 +71410,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputePeakValleyEstimationFast(",
-    "before": "outputKey == \"Sign3\" ? values.Sign3",
-    "after": "outputKey == \"Sign3\" ? values.Sign2",
+    "before": "outputKey == IndicatorOutput.Sign3 ? values.Sign3",
+    "after": "outputKey == IndicatorOutput.Sign3 ? values.Sign2",
     "filter": "FullyQualifiedName~PeakValleyNumericalTests.ThresholdAndPeakTiesRemainExact"
   },
   {
@@ -74128,8 +74128,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeRainbowOscillatorFast",
-    "before": "outputKey == \"UpperBand\" ? result.Upper",
-    "after": "outputKey == \"UpperBand\" ? result.Lower",
+    "before": "outputKey == IndicatorOutput.UpperBand ? result.Upper",
+    "after": "outputKey == IndicatorOutput.UpperBand ? result.Lower",
     "filter": "FullyQualifiedName~RainbowNumericalTests.OpeningCascadeHasIndependentThreeOutputHand"
   },
   {
@@ -74137,8 +74137,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeRainbowOscillatorFast",
-    "before": "outputKey == \"LowerBand\" ? result.Lower",
-    "after": "outputKey == \"LowerBand\" ? result.Upper",
+    "before": "outputKey == IndicatorOutput.LowerBand ? result.Lower",
+    "after": "outputKey == IndicatorOutput.LowerBand ? result.Upper",
     "filter": "FullyQualifiedName~RainbowNumericalTests.OpeningCascadeHasIndependentThreeOutputHand"
   },
   {
@@ -74407,8 +74407,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeRandomWalkIndexFast",
-    "before": "outputKey == \"RwiLow\" ? result.Low : result.High",
-    "after": "outputKey == \"RwiLow\" ? result.High : result.Low",
+    "before": "outputKey == IndicatorOutput.RwiLow ? result.Low : result.High",
+    "after": "outputKey == IndicatorOutput.RwiLow ? result.High : result.Low",
     "filter": "FullyQualifiedName~RandomWalkNumericalTests.LagAndWilderStartupHaveIndependentRationalHand"
   },
   {
@@ -75654,8 +75654,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeSellGravitationIndexFast",
-    "before": "outputKey == \"Signal\" ? values.Signal : values.Line",
-    "after": "outputKey == \"Signal\" ? values.Line : values.Signal",
+    "before": "outputKey == IndicatorOutput.Signal ? values.Signal : values.Line",
+    "after": "outputKey == IndicatorOutput.Signal ? values.Line : values.Signal",
     "filter": "FullyQualifiedName~SellGravitationNumericalTests.HandBodyRatioAndTwoAverages"
   },
   {
@@ -76594,8 +76594,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeResidualVolatilityFast",
-    "before": "outputKey == \"Variance\" ? result.Variance : result.Deviation",
-    "after": "outputKey == \"Variance\" ? result.Deviation : result.Variance",
+    "before": "outputKey == IndicatorOutput.Variance ? result.Variance : result.Deviation",
+    "after": "outputKey == IndicatorOutput.Variance ? result.Deviation : result.Variance",
     "filter": "FullyQualifiedName~ResidualVolatilityNumericalTests.HandResidualSquaresAndThreeAverages"
   },
   {
@@ -78436,8 +78436,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeTrendAnalysisIndexFast",
-    "before": "outputKey == \"Signal\" ? values.SignalLine : values.Line",
-    "after": "outputKey == \"Signal\" ? values.Line : values.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line",
+    "after": "outputKey == IndicatorOutput.Signal ? values.Line : values.Line",
     "filter": "FullyQualifiedName~TrendAnalysisIndexNumericalTests.IndependentRangeSmoothingAndSignalHands"
   },
   {
@@ -78740,8 +78740,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeTrendAnalysisIndicatorFast",
-    "before": "outputKey == \"Signal\" ? values.SignalLine : values.Line",
-    "after": "outputKey == \"Signal\" ? values.Line : values.Line",
+    "before": "outputKey == IndicatorOutput.Signal ? values.SignalLine : values.Line",
+    "after": "outputKey == IndicatorOutput.Signal ? values.Line : values.Line",
     "filter": "FullyQualifiedName~TrendAnalysisIndicatorNumericalTests.IndependentPopulationDeviationAndSignalHands"
   },
   {
@@ -82845,8 +82845,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeVortexBandsFast(",
-    "before": "outputKey == \"LowerBand\" ? values.Lower",
-    "after": "outputKey == \"LowerBand\" ? values.Upper",
+    "before": "outputKey == IndicatorOutput.LowerBand ? values.Lower",
+    "after": "outputKey == IndicatorOutput.LowerBand ? values.Upper",
     "filter": "FullyQualifiedName~VortexBandsNumericalTests.SelectedPricesFeedEveryFastBand"
   },
   {
@@ -83178,7 +83178,7 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeWaddahAttarExplosionFast(",
-    "before": "values.Outputs[outputKey ?? \"T1\"]",
+    "before": "values.Outputs[(outputKey ?? IndicatorOutput.T1).ToKey()]",
     "after": "values.Outputs[\"T1\"]",
     "filter": "FullyQualifiedName~WaddahNumericalTests.SelectedPricesRetainOriginalFields"
   },
@@ -83187,7 +83187,7 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer? ComputeArm(",
-    "before": "WaddahAttarExplosionSpecOptions wae => ComputeWaddahAttarExplosionFast(data, context, wae.FastLength, wae.SlowLength, wae.Sensitivity, spec.OutputKey),",
+    "before": "WaddahAttarExplosionSpecOptions wae => ComputeWaddahAttarExplosionFast(data, context, wae.FastLength, wae.SlowLength, wae.Sensitivity, spec.Output),",
     "after": "",
     "filter": "FullyQualifiedName~WaddahNumericalTests.FiveOutputsMatchFourIndependentLaggedMacds"
   },
@@ -83637,8 +83637,8 @@
     "module": "numerical",
     "file": "src/Helpers/VolatilityQualityWindow.cs",
     "scope": "internal sealed class VolatilityQualityWindow",
-    "before": "fastOutput == \"FastSignal\" ? Mean(fast)",
-    "after": "fastOutput == \"FastSignal\" ? Mean(slow)",
+    "before": "requested == IndicatorOutput.FastSignal ? Mean(fast)",
+    "after": "requested == IndicatorOutput.FastSignal ? Mean(slow)",
     "filter": "FullyQualifiedName~VolatilityQualityNumericalTests.FastSignalsConsumeOneCallbackAndBatchBypassesRegisteredCallbacks"
   },
   {
@@ -83646,8 +83646,8 @@
     "module": "numerical",
     "file": "src/Helpers/VolatilityQualityWindow.cs",
     "scope": "internal sealed class VolatilityQualityWindow",
-    "before": "fastOutput == \"SlowSignal\" ? Mean(slow)",
-    "after": "fastOutput == \"SlowSignal\" ? Mean(fast)",
+    "before": "requested == IndicatorOutput.SlowSignal ? Mean(slow)",
+    "after": "requested == IndicatorOutput.SlowSignal ? Mean(fast)",
     "filter": "FullyQualifiedName~VolatilityQualityNumericalTests.FastSignalsConsumeOneCallbackAndBatchBypassesRegisteredCallbacks"
   },
   {
@@ -83781,8 +83781,8 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeVolatilityQualityIndexFast(",
-    "before": "var key = outputKey is \"FastSignal\" or \"SlowSignal\" ? outputKey : \"Vqi\";",
-    "after": "var key = \"Vqi\";",
+    "before": "var key = outputKey is IndicatorOutput.FastSignal or IndicatorOutput.SlowSignal ? outputKey : IndicatorOutput.Vqi;",
+    "after": "var key = IndicatorOutput.Vqi;",
     "filter": "FullyQualifiedName~VolatilityQualityNumericalTests.HandQualityCarryAndExactMarginTieDetermineSignals"
   },
   {
@@ -84114,7 +84114,7 @@
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeVolatilityBasedMomentumFast(",
-    "before": "var key = outputKey == \"Signal\" ? \"Signal\" : \"Vbm\";",
+    "before": "var key = outputKey == IndicatorOutput.Signal ? \"Signal\" : \"Vbm\";",
     "after": "var key = \"Vbm\";",
     "filter": "FullyQualifiedName~VolatilityMomentumNumericalTests.HandLagTrueRangeAndSignalUseDistinctPeriods"
   },
@@ -90703,7 +90703,7 @@
     "id": "time-money-exact-fast-output",
     "module": "time-money-numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "TimeMoneyWindow.Calculate(data, maType, length1, length2).Outputs[key]",
+    "before": "TimeMoneyWindow.Calculate(data, maType, length1, length2).Outputs[key.ToKey()]",
     "after": "TimeMoneyWindow.Calculate(data, maType, length1, length2).Outputs[\"Median\"]",
     "filter": "FullyQualifiedName~TimeMoneyNumericalTests.OverflowingReturnsAndWidthsStillProduceFiniteBands",
     "scope": "internal static ComputeBuffer ComputeTimeAndMoneyChannelFast("

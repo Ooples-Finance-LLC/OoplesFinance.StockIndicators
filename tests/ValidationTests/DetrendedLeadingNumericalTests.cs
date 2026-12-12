@@ -70,7 +70,7 @@ public sealed class DetrendedLeadingNumericalTests
         foreach (var key in expected.Keys)
         {
             var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeEhlersDetrendedLeadingIndicatorFast(direct, context, detrendedPrice: key == "Dsp"); Assert.Equal(expected[key], raw.ToArray());
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersDetrendedLeadingIndicator, new EhlersDetrendedLeadingIndicatorSpecOptions(14), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersDetrendedLeadingIndicator, new EhlersDetrendedLeadingIndicatorSpecOptions(14), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateEhlersDetrendedLeadingIndicator(); foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
     }

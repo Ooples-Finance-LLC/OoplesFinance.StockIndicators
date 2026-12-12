@@ -26,7 +26,7 @@ public sealed class ResidualPressureNumericalTests
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target)); using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                var spec = new IndicatorSpec(indicator.BatchName, options, pair.Key);
+                var spec = new IndicatorSpec(indicator.BatchName, options, Output(pair.Key));
                 Assert.Equal(pair.Value, BuilderArmBinding.Compute(Data(bars), spec, target).ToArray());
                 using var raw = IndicatorCompute.TryComputeFast(Data(bars), spec, context); Assert.NotNull(raw); Assert.Equal(pair.Value, raw.Value.ToArray());
                 using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Assert.Equal(pair.Value, arm.Value.ToArray());
@@ -85,7 +85,7 @@ public sealed class ResidualPressureNumericalTests
                 var values = pressure ? new[] { 2d, 4, 6 } : new[] { 2d, 4, 6, 8 };
                 var averages = values.Select(v => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, _) => input.Select(_ => v).ToArray())).ToArray();
                 using var armed = ComponentAverage.Arm(averages); using var context = new ComputeContext();
-                using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), pair.Key), context);
+                using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(raw); Assert.Equal(values.Length, ComponentAverage.Substitutions);
                 Assert.All(raw.Value.ToArray(), value => Assert.Equal(pair.Value, value));
             }

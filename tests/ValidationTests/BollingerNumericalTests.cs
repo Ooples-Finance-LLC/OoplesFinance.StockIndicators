@@ -98,7 +98,7 @@ public sealed class BollingerNumericalTests
             var projected = bars.Select((b, i) => new Bar(b.Time, selected[i], selected[i], selected[i], selected[i], b.Volume)).ToArray();
             var expected = BuiltInFormulaReferences.RoundedBollinger(projected, 3, 1, 2);
             var builtIn = (IBuiltInIndicator)indicator;
-            var keys = indicator.Outputs.Count == 1 ? new[] { (builtIn.BatchOutputKey ?? (builtIn.BatchName == IndicatorName.BollingerBandsWidth ? "BbWidth" : builtIn.BatchName == IndicatorName.BollingerBandsPercentB ? "PctB" : "MiddleBand")) } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
+            var keys = indicator.Outputs.Count == 1 ? new[] { (builtIn.BatchOutput?.ToKey() ?? (builtIn.BatchName == IndicatorName.BollingerBandsWidth ? "BbWidth" : builtIn.BatchName == IndicatorName.BollingerBandsPercentB ? "PctB" : "MiddleBand")) } : new[] { "UpperBand", "MiddleBand", "LowerBand" };
             for (var slot = 0; slot < keys.Length; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
             foreach (var chained in new[] { false, true })
             {

@@ -31,7 +31,7 @@ public sealed class AdaptiveRsiV1NumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, bool fisher = false, double fraction = .5)
     {
         var expected = BuiltInFormulaReferences.AdaptiveRsiV1Values(bars, fraction, fisher); var batch = Batch(Data(bars), fisher, fraction); Assert.Equal(expected.Outputs.Keys, batch.OutputValues.Keys); Assert.Equal(expected.Signals, batch.SignalsList); var primary = fisher ? "Earsift" : "Earsi"; Assert.Equal(expected.Outputs[primary], batch.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeAdaptiveRsiV1Fast(Data(bars), context, fraction, fisher, key); Assert.Equal(expected.Outputs[key], result.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeAdaptiveRsiV1Fast(Data(bars), context, fraction, fisher, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); }
         var state = State(fisher, fraction);
         try
         {
@@ -67,7 +67,7 @@ public sealed class AdaptiveRsiV1NumericalTests
     public void SelectedPricesReachBatchAndEveryFastOutput()
     {
         var selected = Enumerable.Range(0, 80).Select(i => Math.Sin(i * .3)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray();
-        foreach (var fisher in new[] { false, true }) { var expected = BuiltInFormulaReferences.AdaptiveRsiV1Values(selected.Select(Candle).ToArray(), fisher: fisher); var data = Data(bars); data.SetCustomValues(selected); Batch(data, fisher); Assert.Equal(expected.Signals, data.SignalsList); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeAdaptiveRsiV1Fast(source, context, .5, fisher, key); Assert.Equal(expected.Outputs[key], result.ToArray()); } }
+        foreach (var fisher in new[] { false, true }) { var expected = BuiltInFormulaReferences.AdaptiveRsiV1Values(selected.Select(Candle).ToArray(), fisher: fisher); var data = Data(bars); data.SetCustomValues(selected); Batch(data, fisher); Assert.Equal(expected.Signals, data.SignalsList); foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeAdaptiveRsiV1Fast(source, context, .5, fisher, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); } }
     }
     [Fact]
     public void InvalidCandlesCannotAdvanceAdaptiveOrTravelHistory()

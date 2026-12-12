@@ -38,7 +38,7 @@ public sealed class MissingOutputTests : GlobalTestData
     {
         var act = () => EvaluateSingleOutput("Signal");
 
-        act.Should().Throw<CalculationException>(
+        act.Should().Throw<ArgumentException>(
                 "an indicator asked for an output it does not publish must say so, not answer with another series")
             .WithMessage($"*{SingleOutput}*")
             .WithMessage("*Signal*");
@@ -50,7 +50,7 @@ public sealed class MissingOutputTests : GlobalTestData
     {
         var act = () => EvaluateSingleOutput("Histogram");
 
-        act.Should().Throw<CalculationException>().WithMessage("*Ema*");
+        act.Should().Throw<ArgumentException>().WithMessage("*Ema*");
     }
 
     /// <summary>
@@ -232,14 +232,18 @@ public sealed class MissingOutputTests : GlobalTestData
     }
 
     /// <summary>Asking for a key the indicator does not publish raises, and says what it does publish.</summary>
+    /// <remarks>
+    /// Jaws is a real output - the Alligator publishes it - so the request is expressible; a key no indicator
+    /// publishes is no longer an IndicatorOutput member at all.
+    /// </remarks>
     [Fact]
     public void AskingForAKeyTheIndicatorDoesNotPublishRaises()
     {
-        var act = () => Evaluate(IndicatorName.CamarillaPivotPoints, Array.Empty<object>(), "NotAKey");
+        var act = () => Evaluate(IndicatorName.CamarillaPivotPoints, Array.Empty<object>(), "Jaws");
 
-        act.Should().Throw<CalculationException>(
+        act.Should().Throw<ArgumentException>(
                 "a key the indicator does not publish must be refused, not answered with another series")
-            .WithMessage("*NotAKey*")
+            .WithMessage("*Jaws*")
             .WithMessage("*Pivot*");
     }
 
@@ -262,7 +266,7 @@ public sealed class MissingOutputTests : GlobalTestData
             var options = new GenericIndicatorOptions(parameters);
             var spec = outputKey is null
                 ? IndicatorSpecs.Create(indicator, options)
-                : IndicatorSpecs.Create(indicator, options, outputKey);
+                : IndicatorSpecs.Create(indicator, options, Output(outputKey));
             var price = catalog.Price();
             handle = builder.AddIndicator(spec, price, builder.ResolveSeriesKey(price), key: null);
         });

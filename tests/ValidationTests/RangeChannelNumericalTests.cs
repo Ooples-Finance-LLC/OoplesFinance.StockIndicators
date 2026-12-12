@@ -38,7 +38,7 @@ public sealed class RangeChannelNumericalTests
             foreach (var key in expected.Keys)
             {
                 Assert.Equal(expected[key], batch.OutputValues[key]);
-                var spec = rounded ? new IndicatorSpec(IndicatorName.AverageTrueRangeChannel, new AverageTrueRangeChannelSpecOptions(length, multiplier, kind), key) : new IndicatorSpec(IndicatorName.StollerAverageRangeChannels, new StollerAverageRangeChannelsSpecOptions(length, multiplier, kind), key);
+                var spec = rounded ? new IndicatorSpec(IndicatorName.AverageTrueRangeChannel, new AverageTrueRangeChannelSpecOptions(length, multiplier, kind), Output(key)) : new IndicatorSpec(IndicatorName.StollerAverageRangeChannels, new StollerAverageRangeChannelsSpecOptions(length, multiplier, kind), Output(key));
                 using var raw = IndicatorCompute.TryComputeFast(Data(bars), spec, context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
             }
             IStreamingIndicatorState state = rounded ? new AverageTrueRangeChannelState(kind, length, multiplier) : new StollerAverageRangeChannelsState(kind, length, multiplier);
@@ -63,7 +63,7 @@ public sealed class RangeChannelNumericalTests
         {
             var expected = BuiltInFormulaReferences.RangeChannelOutputs(bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, prices[i], b.Volume)).ToArray(), 2, 1, 2, rounded);
             var data = Data(bars); data.SetCustomValues(prices.ToList());
-            var spec = rounded ? new IndicatorSpec(IndicatorName.AverageTrueRangeChannel, new AverageTrueRangeChannelSpecOptions(2, 2), "UpperBand") : new IndicatorSpec(IndicatorName.StollerAverageRangeChannels, new StollerAverageRangeChannelsSpecOptions(2, 2), "UpperBand");
+            var spec = rounded ? new IndicatorSpec(IndicatorName.AverageTrueRangeChannel, new AverageTrueRangeChannelSpecOptions(2, 2), IndicatorOutput.UpperBand) : new IndicatorSpec(IndicatorName.StollerAverageRangeChannels, new StollerAverageRangeChannelsSpecOptions(2, 2), IndicatorOutput.UpperBand);
             using var raw = IndicatorCompute.TryComputeFast(data, spec, context); Assert.NotNull(raw); Assert.Equal(expected["UpperBand"], raw.Value.ToArray());
             foreach (var batch in new[] { false, true })
             {
@@ -90,7 +90,7 @@ public sealed class RangeChannelNumericalTests
         foreach (var rounded in new[] { false, true })
         {
             var batch = rounded ? Data(bars).CalculateAverageTrueRangeChannel(kind, 4, 2) : Data(bars).CalculateStollerAverageRangeChannels(kind, 4, 2);
-            var spec = rounded ? new IndicatorSpec(IndicatorName.AverageTrueRangeChannel, new AverageTrueRangeChannelSpecOptions(4, 2, kind), "UpperBand") : new IndicatorSpec(IndicatorName.StollerAverageRangeChannels, new StollerAverageRangeChannelsSpecOptions(4, 2, kind), "UpperBand");
+            var spec = rounded ? new IndicatorSpec(IndicatorName.AverageTrueRangeChannel, new AverageTrueRangeChannelSpecOptions(4, 2, kind), IndicatorOutput.UpperBand) : new IndicatorSpec(IndicatorName.StollerAverageRangeChannels, new StollerAverageRangeChannelsSpecOptions(4, 2, kind), IndicatorOutput.UpperBand);
             using var raw = IndicatorCompute.TryComputeFast(Data(bars), spec, context); Assert.NotNull(raw);
             for (var i = 0; i < bars.Length; i++)
             {

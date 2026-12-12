@@ -38,7 +38,7 @@ public sealed class SpencerNumericalTests
             {
                 var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
                 using var context = new ComputeContext();
-                using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(alias.BatchName, alias.CreateOptions(), key), context);
+                using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(alias.BatchName, alias.CreateOptions(), Output(key)), context);
                 Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             }
             IStreamingIndicatorState state = longer ? new Spencer21PointMovingAverageState() : new Spencer15PointMovingAverageState();

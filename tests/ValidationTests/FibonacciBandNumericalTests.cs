@@ -15,7 +15,7 @@ public sealed class FibonacciBandNumericalTests
         var indicator = new BollingerBandsFibonacciRatios();
         Assert.IsAssignableFrom<MultiOutputIndicatorBase>(indicator);
         Assert.Equal(3, indicator.Outputs.Count);
-        Assert.Equal(new[] { "UpperBand", "MiddleBand", "LowerBand" }, GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBandsFibonacciRatios));
+        Assert.Equal(new[] { "UpperBand", "MiddleBand", "LowerBand" }, PublishedKeys(IndicatorName.BollingerBandsFibonacciRatios));
     }
     [Fact]
     public void ThirdRatioAloneControlsPublishedBandsAcrossAllDirectRoutes()
@@ -34,7 +34,7 @@ public sealed class FibonacciBandNumericalTests
             foreach (var key in expected.Keys)
             {
                 Assert.Equal(expected[key], batch.OutputValues[key]);
-                using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.BollingerBandsFibonacciRatios, new BollingerBandsFibonacciRatiosSpecOptions(length, double.MaxValue, -double.MaxValue, multiplier, kind), key), context);
+                using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.BollingerBandsFibonacciRatios, new BollingerBandsFibonacciRatiosSpecOptions(length, double.MaxValue, -double.MaxValue, multiplier, kind), Output(key)), context);
                 Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
             }
             using var state = new BollingerBandsFibonacciRatiosState(kind, length, double.MaxValue, -double.MaxValue, multiplier);
@@ -63,7 +63,7 @@ public sealed class FibonacciBandNumericalTests
             if (batch) Assert.Equal(new[] { 11d, 11, 11 }, Data(bars).CalculateBollingerBandsFibonacciRatios(length: 2, fibRatio1: 7, fibRatio2: 8, fibRatio3: 4).OutputValues["UpperBand"]);
             else
             {
-                using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.BollingerBandsFibonacciRatios, new BollingerBandsFibonacciRatiosSpecOptions(2, 7, 8, 4), "UpperBand"), context);
+                using var raw = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.BollingerBandsFibonacciRatios, new BollingerBandsFibonacciRatiosSpecOptions(2, 7, 8, 4), IndicatorOutput.UpperBand), context);
                 Assert.NotNull(raw); Assert.Equal(new[] { 11d, 11, 11 }, raw.Value.ToArray());
             }
             Assert.Equal(2, ComponentAverage.Substitutions);

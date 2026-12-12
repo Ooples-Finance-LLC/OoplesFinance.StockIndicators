@@ -30,7 +30,7 @@ public sealed class PeakValleyNumericalTests
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList());
             using var context = new ComputeContext();
-            using var fast = IndicatorCompute.ComputePeakValleyEstimationFast(data, context, length, smooth, kind, key);
+            using var fast = IndicatorCompute.ComputePeakValleyEstimationFast(data, context, length, smooth, kind, Output(key));
             Assert.Equal(expected[key], fast.ToArray()); Assert.Equal(selected, data.ChainedValues);
             Assert.Equal(bars.Select(bar => bar.Close), data.ClosePrices);
         }
@@ -46,7 +46,7 @@ public sealed class PeakValleyNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]);
-            using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputePeakValleyEstimationFast(Data(bars), context, length, smooth, kind, key);
+            using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputePeakValleyEstimationFast(Data(bars), context, length, smooth, kind, Output(key));
             Assert.Equal(expected[key], fast.ToArray());
         }
         Assert.Equal(expected["Sign1"], batch.CustomValuesList);
@@ -125,7 +125,7 @@ public sealed class PeakValleyNumericalTests
             foreach (var key in expected.Keys)
             {
                 using var armed = ComponentAverage.Arm(new List<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>> { (_, _) => new double[2] });
-                using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputePeakValleyEstimationFast(Data(bars), context, 2, 1, outputKey: key);
+                using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputePeakValleyEstimationFast(Data(bars), context, 2, 1, outputKey: Output(key));
                 Assert.Equal(expected[key], actual.ToArray());
                 if (key == "Sign2") Assert.Equal(price < 4 ? -1d : 0, actual.ToArray()[1]);
                 if (key == "Sign3") Assert.Equal(price < 5 ? -1d : 0, actual.ToArray()[1]);
@@ -189,7 +189,7 @@ public sealed class PeakValleyNumericalTests
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList());
             using var armed = ComponentAverage.Arm(new List<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>> { (values, period) => { Assert.Equal(selected, values); Assert.Equal(2, period); return mean; } });
-            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputePeakValleyEstimationFast(data, context, 2, 3, outputKey: key);
+            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputePeakValleyEstimationFast(data, context, 2, 3, outputKey: Output(key));
             Assert.Equal(expected[key], actual.ToArray()); Assert.Equal(1, ComponentAverage.Requests); Assert.Equal(1, ComponentAverage.Substitutions); Assert.Equal(selected, data.ChainedValues);
         }
     }

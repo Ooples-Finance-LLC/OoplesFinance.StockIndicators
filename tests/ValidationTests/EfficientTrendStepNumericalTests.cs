@@ -24,7 +24,7 @@ public sealed class EfficientTrendStepNumericalTests
     private static void Check(Bar[] bars,int length,int fast,int slow)
     {
         var expected=BuiltInFormulaReferences.EfficientTrendStepOutputs(bars,length,fast,slow);var batch=Data(bars).CalculateEfficientTrendStepChannel(length,fast,slow);using var context=new ComputeContext();
-        foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"}) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeEfficientTrendStepFast(Data(bars),context,length,fast,slow,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"}) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeEfficientTrendStepFast(Data(bars),context,length,fast,slow,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new EfficientTrendStepChannelState(length,fast,slow);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"})Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]
@@ -32,7 +32,7 @@ public sealed class EfficientTrendStepNumericalTests
     {
         var prices=new[] {2d,4,6,3,8};var expected=BuiltInFormulaReferences.EfficientTrendStepOutputs(Bars(prices),2,3,4);using var context=new ComputeContext();foreach(var batch in new[] {false,true})
         {
-            var data=Data(Bars(new[] {4d,4,4,4,4}));data.SetCustomValues(prices.ToList());if(batch) {var output=data.CalculateEfficientTrendStepChannel(2,3,4);foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"})Assert.Equal(expected[key],output.OutputValues[key]);}else {using var raw=IndicatorCompute.ComputeEfficientTrendStepFast(data,context,2,3,4,"UpperBand");Assert.Equal(expected["UpperBand"],raw.Span.ToArray());}
+            var data=Data(Bars(new[] {4d,4,4,4,4}));data.SetCustomValues(prices.ToList());if(batch) {var output=data.CalculateEfficientTrendStepChannel(2,3,4);foreach(var key in new[] {"UpperBand","MiddleBand","LowerBand"})Assert.Equal(expected[key],output.OutputValues[key]);}else {using var raw=IndicatorCompute.ComputeEfficientTrendStepFast(data,context,2,3,4,IndicatorOutput.UpperBand);Assert.Equal(expected["UpperBand"],raw.Span.ToArray());}
         }
     }
     [Fact]
