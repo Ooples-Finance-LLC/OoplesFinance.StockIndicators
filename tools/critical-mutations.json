@@ -76567,8 +76567,8 @@
     "module": "numerical",
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class StandardDeviationVolatilityState",
-    "before": "StreamingInputValidation.Validate(bar);",
-    "after": "StreamingInputValidation.Finite(bar.Close, nameof(bar));",
+    "before": "var result = _window.Next(_input.GetValue(bar), isFinal);",
+    "after": "var result = _window.Next(bar.Close, isFinal); _input.GetValue(bar);",
     "filter": "FullyQualifiedName~ResidualVolatilityNumericalTests.NonfiniteCandlesCannotAdvanceAnyStage"
   },
   {
