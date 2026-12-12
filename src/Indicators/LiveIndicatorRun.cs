@@ -166,6 +166,12 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<Builder.Signals.SignalEvent> Signals => Builder.Signals.NoSignals.Events;
+
+    /// <inheritdoc/>
+    public Builder.Backtest.BacktestResults Backtest => throw Builder.Signals.NoSignals.NoBacktest();
+
+    /// <inheritdoc/>
     public void Dispose()
     {
         foreach (var state in _states.Values)
