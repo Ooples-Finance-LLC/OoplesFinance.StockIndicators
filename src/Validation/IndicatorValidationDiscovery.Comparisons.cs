@@ -19,6 +19,7 @@ public static partial class IndicatorValidationDiscovery
             || type == typeof(WindowMoneyFlowIndex) || type == typeof(WindowRegressionStatistics)
             || type == typeof(RegressionWithFinalLine) || type == typeof(RegressionWithChannels)
             || type == typeof(ConnorsStrength) || type == typeof(RelativeVolatilityStrength)
+            || type == typeof(Correlation)
             ? 2 : 1;
     }
 
