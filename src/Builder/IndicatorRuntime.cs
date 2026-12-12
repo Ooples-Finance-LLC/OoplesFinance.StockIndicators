@@ -1,15 +1,12 @@
 using System.Buffers;
 using OoplesFinance.StockIndicators.Builder.Compute;
-using OoplesFinance.StockIndicators.Builder.Notifications;
-using OoplesFinance.StockIndicators.Builder.Signals;
-using OoplesFinance.StockIndicators.Builder.Trading;
 using OoplesFinance.StockIndicators.Models;
 using OoplesFinance.StockIndicators.Streaming;
 
 namespace OoplesFinance.StockIndicators.Builder;
 
 /// <summary>
-/// Runtime for executing indicators and processing signals.
+/// Runtime for executing the legacy indicator graph.
 /// Implements IDisposable to manage buffer lifecycles and return all buffers to pool.
 /// </summary>
 public sealed class IndicatorRuntime : IDisposable
@@ -18,22 +15,11 @@ public sealed class IndicatorRuntime : IDisposable
     private readonly Dictionary<SeriesKey, StockData> _batchSources;
     private readonly Dictionary<SeriesHandle, SeriesNode> _nodes;
     private readonly Dictionary<IndicatorKey, SeriesHandle> _keys;
-    private readonly IReadOnlyList<SignalRule> _signals;
-    private readonly IReadOnlyList<SignalGroupRule> _groupSignals;
-    private readonly IReadOnlyList<SignalRangeRule> _rangeSignals;
-    private readonly IReadOnlyList<INotificationChannel> _notifications;
-    private readonly AutoTradingConfiguration _autoTrading;
     private readonly BehaviorOptions _behavior;
     private readonly HashSet<SeriesHandle> _activeSeries;
     private readonly IReadOnlyList<SymbolId> _symbols;
     private readonly StreamingOptions? _streamingOptions;
-    private readonly SignalOptions? _signalOptions;
-    private readonly BacktestOptions? _backtestOptions;
     private readonly BenchmarkOptions? _benchmarkOptions;
-    private readonly bool[] _signalStates;
-    private readonly double?[] _signalPrevious;
-    private readonly SignalGroupState[] _groupStates;
-    private readonly bool[] _rangeStates;
     private readonly object _statsLock = new();
     private bool _hasEmitted;
     private bool _started;
@@ -64,17 +50,10 @@ public sealed class IndicatorRuntime : IDisposable
         IndicatorDataSource source,
         Dictionary<SeriesHandle, SeriesNode> nodes,
         Dictionary<IndicatorKey, SeriesHandle> keys,
-        IReadOnlyList<SignalRule> signals,
-        IReadOnlyList<SignalGroupRule> groupSignals,
-        IReadOnlyList<SignalRangeRule> rangeSignals,
-        IReadOnlyList<INotificationChannel> notifications,
-        AutoTradingConfiguration autoTrading,
         BehaviorOptions behavior,
         IReadOnlyCollection<SeriesHandle> activeSeries,
         IReadOnlyList<SymbolId> symbols,
         StreamingOptions? streamingOptions,
-        SignalOptions? signalOptions,
-        BacktestOptions? backtestOptions,
         BenchmarkOptions? benchmarkOptions,
         Dictionary<SeriesKey, StockData>? batchSources = null,
         ArrayPool<double>? computePool = null)
@@ -83,28 +62,11 @@ public sealed class IndicatorRuntime : IDisposable
         _batchSources = batchSources is null ? new() : new(batchSources);
         _nodes = nodes;
         _keys = keys;
-        _signals = signals;
-        _groupSignals = groupSignals;
-        _rangeSignals = rangeSignals;
-        _notifications = notifications;
-        _autoTrading = autoTrading;
         _behavior = behavior;
         _activeSeries = new HashSet<SeriesHandle>(activeSeries);
         _symbols = symbols;
         _streamingOptions = streamingOptions;
-        _signalOptions = signalOptions;
-        _backtestOptions = backtestOptions;
         _benchmarkOptions = benchmarkOptions;
-        // Use Array.Empty for zero-length arrays to avoid allocations in the common case
-        _signalStates = signals.Count == 0 ? Array.Empty<bool>() : new bool[signals.Count];
-        _signalPrevious = signals.Count == 0 ? Array.Empty<double?>() : new double?[signals.Count];
-        _groupStates = groupSignals.Count == 0 ? Array.Empty<SignalGroupState>() : new SignalGroupState[groupSignals.Count];
-        _rangeStates = rangeSignals.Count == 0 ? Array.Empty<bool>() : new bool[rangeSignals.Count];
-        for (var i = 0; i < groupSignals.Count; i++)
-        {
-            _groupStates[i] = new SignalGroupState(groupSignals[i].Conditions.Length);
-        }
-
         // Initialize compute context for pooled fast-path computations
         _computeContext = new ComputeContext(computePool ?? ArrayPool<double>.Shared);
     }
@@ -320,8 +282,6 @@ public sealed class IndicatorRuntime : IDisposable
         _started = true;
 
         // Consume options to suppress unused warnings
-        _ = _signalOptions;
-        _ = _backtestOptions;
         _ = _benchmarkOptions;
 
         if (_source.Kind == IndicatorSourceKind.Batch)
@@ -725,174 +685,6 @@ public sealed class IndicatorRuntime : IDisposable
         _hasEmitted = true;
         Latest = snapshot;
         Updated?.Invoke(snapshot);
-        EvaluateSignals(snapshot);
-    }
-
-    private void EvaluateSignals(IndicatorSnapshot snapshot)
-    {
-        for (var i = 0; i < _signals.Count; i++)
-        {
-            var rule = _signals[i];
-            if (!rule.Series.TryResolve(snapshot, out var values))
-            {
-                continue;
-            }
-
-            var last = LastValue(values);
-            if (double.IsNaN(last))
-            {
-                continue;
-            }
-
-            if (rule.IsCross)
-            {
-                var triggered = rule.IsCrossTriggered(last, _signalPrevious[i]);
-                _signalPrevious[i] = last;
-                if (triggered)
-                {
-                    Dispatch(rule.Handle, rule.Name, last);
-                }
-
-                continue;
-            }
-
-            var active = rule.IsActive(last);
-            if (active && !_signalStates[i])
-            {
-                Dispatch(rule.Handle, rule.Name, last);
-            }
-
-            _signalStates[i] = active;
-            _signalPrevious[i] = last;
-        }
-
-        EvaluateGroupSignals(snapshot);
-        EvaluateRangeSignals(snapshot);
-    }
-
-    private void EvaluateRangeSignals(IndicatorSnapshot snapshot)
-    {
-        for (var i = 0; i < _rangeSignals.Count; i++)
-        {
-            var rule = _rangeSignals[i];
-            if (!rule.Series.TryResolve(snapshot, out var values))
-            {
-                continue;
-            }
-
-            var last = LastValue(values);
-            if (double.IsNaN(last))
-            {
-                continue;
-            }
-
-            var active = rule.IsActive(last);
-            if (active && !_rangeStates[i])
-            {
-                Dispatch(rule.Handle, rule.Name, last);
-            }
-
-            _rangeStates[i] = active;
-        }
-    }
-
-    private void EvaluateGroupSignals(IndicatorSnapshot snapshot)
-    {
-        for (var i = 0; i < _groupSignals.Count; i++)
-        {
-            var rule = _groupSignals[i];
-            var state = _groupStates[i];
-            var activeCount = 0;
-            var firstValue = double.NaN;
-
-            for (var j = 0; j < rule.Conditions.Length; j++)
-            {
-                var condition = rule.Conditions[j];
-                if (!snapshot.TryGetSeries(condition.Series, out var values))
-                {
-                    state.PreviousValues[j] = double.NaN;
-                    continue;
-                }
-
-                var last = LastValue(values);
-                if (double.IsNaN(last))
-                {
-                    state.PreviousValues[j] = last;
-                    continue;
-                }
-
-                if (double.IsNaN(firstValue))
-                {
-                    firstValue = last;
-                }
-
-                var triggered = condition.IsCross
-                    ? condition.IsCrossTriggered(last, state.PreviousValues[j])
-                    : condition.IsActive(last);
-
-                if (triggered)
-                {
-                    activeCount++;
-                }
-
-                state.PreviousValues[j] = last;
-            }
-
-            var groupActive = rule.IsGroupActive(activeCount);
-            if (groupActive)
-            {
-                state.ActiveBars++;
-                if (state.ActiveBars >= rule.Window.Bars && !state.IsActive)
-                {
-                    Dispatch(rule.Handle, rule.Name, firstValue);
-                    state.IsActive = true;
-                }
-            }
-            else
-            {
-                state.ActiveBars = 0;
-                state.IsActive = false;
-            }
-        }
-    }
-
-    private void Dispatch(SignalHandle handle, string name, double value)
-    {
-        var notification = new NotificationEvent(handle, name, value, DateTime.UtcNow);
-        for (var i = 0; i < _notifications.Count; i++)
-        {
-            // Fire-and-forget async notification with error handling
-            var channel = _notifications[i];
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await channel.NotifyAsync(notification).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    System.Console.WriteLine($"[Notification] Error dispatching to channel: {ex.Message}");
-                }
-            });
-        }
-
-        for (var i = 0; i < _autoTrading.Rules.Count; i++)
-        {
-            var ruleConfig = _autoTrading.Rules[i];
-            if (!ruleConfig.Signal.Equals(handle))
-            {
-                continue;
-            }
-
-            try
-            {
-                ruleConfig.Adapter.Execute(new TradeRequest(handle, ruleConfig.Action, DateTime.UtcNow));
-            }
-            catch (Exception ex)
-            {
-                System.Console.WriteLine($"[AutoTrading] Error executing trade: {ex.Message}");
-            }
-        }
     }
 
     private static double LastValue(ReadOnlyMemory<double> values)
