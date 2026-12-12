@@ -30,22 +30,71 @@ internal static class PercentileCandleComparison
             .ConfigureIndicators(indicator).BuildAsync().GetAwaiter().GetResult();
         return new(0, run.Held(indicator.Outputs[0]));
     }
-    internal static ComparisonSeries Competitor(string name, CompetitorData data, int period, decimal? percentile = null)
+    // Trady 3.2.8 recomputes the whole percentile series for every candle: LongDay.ComputeByIndexImpl calls
+    // Percentile over all of its inputs and then reads one index. One call over n bars therefore costs
+    // O(n^2 * period log period), about 280 s at the 10,000-bar benchmark fixture, and a check makes three
+    // calls on each route. A candle's result depends only on its own window, so an input longer than
+    // UnpartitionedLimit runs as blocks of the same public call, each with the window's lead-in bars in
+    // front, which is also the workload SharedPercentileCandleBenchmarks times. RequireBlocksMatch proves
+    // the blocks against one unpartitioned call over a span that crosses many block boundaries.
+    internal const int UnpartitionedLimit = 2048;
+    private const int BlockLength = 64;
+    // Three directional wrappers ignore their arguments and always use Trady's 20-bar default.
+    private const int TradyDefaultPeriod = 20;
+
+    internal static ComparisonSeries Competitor(string name, CompetitorData data, int period, decimal? percentile = null) =>
+        data.Count <= UnpartitionedLimit ? Unpartitioned(name, data, period, percentile) : Blocked(name, data, period, percentile);
+
+    private static ComparisonSeries Unpartitioned(string name, CompetitorData data, int period, decimal? percentile) =>
+        new(0, Native(name, data.Candles, period, percentile, null));
+
+    private static ComparisonSeries Blocked(string name, CompetitorData data, int period, decimal? percentile)
+    {
+        var leadIn = Math.Max(0, (IgnoresParameters(name) ? TradyDefaultPeriod : period) - 1);
+        var values = new double[data.Count];
+        for (var start = 0; start < data.Count; start += BlockLength)
+        {
+            var begin = Math.Max(0, start - leadIn);
+            var end = Math.Min(data.Count, start + BlockLength);
+            var block = Native(name, data.Candles.GetRange(begin, end - begin), period, percentile, start - begin);
+            if (block.Length != end - start)
+                throw new InvalidOperationException($"Trady.Candlestick.{name}: block at {start} returned {block.Length} values, expected {end - start}.");
+            block.CopyTo(values, start);
+        }
+        return new(0, values);
+    }
+
+    private static double[] Ticks<TTick>(IReadOnlyList<Trady.Analysis.AnalyzableTick<TTick>> ticks) =>
+        ticks.Select(tick => Equals(tick.Tick, true) ? 1d : 0d).ToArray();
+
+    /// <summary>
+    /// The blocked route must reproduce one unpartitioned public call exactly, startup bars included.
+    /// </summary>
+    internal static int RequireBlocksMatch(string name, CompetitorData data, int period)
+    {
+        var whole = Unpartitioned(name, data, period, null).Outputs["Value"].Values;
+        var blocked = Blocked(name, data, period, null).Outputs["Value"].Values;
+        for (var i = 0; i < whole.Length; i++)
+            if (whole[i].CompareTo(blocked[i]) != 0)
+                throw new InvalidOperationException($"Trady.Candlestick.{name}: blocked call differs from one unpartitioned call at bar {i} of {whole.Length} (period {period}).");
+        return whole.Length;
+    }
+
+    private static double[] Native(string name, IReadOnlyList<Trady.Core.Candle> candles, int period, decimal? percentile, int? start)
     {
         var q = percentile ?? (name.Contains("Short", StringComparison.Ordinal) || name == "LongLowerShadow" ? 0.25m : 0.75m);
-        var values = name switch
+        return name switch
         {
-            "LongDay" => new TC.LongDay(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "ShortDay" => new TC.ShortDay(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "BullishLongDay" => new TC.BullishLongDay(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "BearishLongDay" => new TC.BearishLongDay(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "BullishShortDay" => new TC.BullishShortDay(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "BearishShortDay" => new TC.BearishShortDay(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "LongUpperShadow" => new TC.LongUpperShadow(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
-            "LongLowerShadow" => new TC.LongLowerShadow(data.Candles, period, q).Compute().Select(r => r.Tick == true ? 1d : 0d).ToArray(),
+            "LongDay" => Ticks(new TC.LongDay(candles, period, q).Compute(start, null)),
+            "ShortDay" => Ticks(new TC.ShortDay(candles, period, q).Compute(start, null)),
+            "BullishLongDay" => Ticks(new TC.BullishLongDay(candles, period, q).Compute(start, null)),
+            "BearishLongDay" => Ticks(new TC.BearishLongDay(candles, period, q).Compute(start, null)),
+            "BullishShortDay" => Ticks(new TC.BullishShortDay(candles, period, q).Compute(start, null)),
+            "BearishShortDay" => Ticks(new TC.BearishShortDay(candles, period, q).Compute(start, null)),
+            "LongUpperShadow" => Ticks(new TC.LongUpperShadow(candles, period, q).Compute(start, null)),
+            "LongLowerShadow" => Ticks(new TC.LongLowerShadow(candles, period, q).Compute(start, null)),
             _ => throw new ArgumentException("Unknown percentile candle", nameof(name))
         };
-        return new(0, values);
     }
     private static ComparisonSeries Reference(string name, CompetitorData data, int requestedPeriod)
     {
