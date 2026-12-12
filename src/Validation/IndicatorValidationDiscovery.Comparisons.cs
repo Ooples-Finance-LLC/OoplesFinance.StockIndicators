@@ -19,7 +19,6 @@ public static partial class IndicatorValidationDiscovery
             || type == typeof(WindowMoneyFlowIndex) || type == typeof(WindowRegressionStatistics)
             || type == typeof(RegressionWithFinalLine) || type == typeof(RegressionWithChannels)
             || type == typeof(ConnorsStrength) || type == typeof(RelativeVolatilityStrength)
-            || type == typeof(Correlation)
             ? 2 : 1;
     }
 
@@ -60,6 +59,23 @@ public static partial class IndicatorValidationDiscovery
 
     private static IEnumerable<IndicatorValidationCase> ComparisonDependencyCases(Type type)
     {
+        if (type == typeof(Correlation))
+        {
+            // A correlation reads two series, so every case names them: close against open, and close against
+            // itself, whose coefficient is one wherever the window is not flat.
+            foreach (var (name, length, second) in new[]
+            {
+                ("default", 20, CandlePriceField.Open), ("minimum-periods", 2, CandlePriceField.Open),
+                ("longer-periods", 30, CandlePriceField.Open), ("same-series", 20, CandlePriceField.Close),
+            })
+            {
+                yield return new(type, name,
+                    () => new Correlation(length).Of(new CandleField(CandlePriceField.Close), new CandleField(second)),
+                    IndicatorValidationRule.Reference(0, bars => PairStatisticsReference
+                        .Calculate(bars, length, CandlePriceField.Close, second, true)[0].Select(v => v ?? 0).ToArray(),
+                        IndicatorErrorBudget.Exact));
+            }
+        }
         if (type == typeof(NormalizedConvolution))
         {
             yield return new(type, "default", () => new NormalizedConvolution(new[] { 1d, 2, 3 }));
