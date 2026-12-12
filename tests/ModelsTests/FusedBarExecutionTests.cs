@@ -293,10 +293,9 @@ public sealed class FusedBarExecutionTests
         Assert.False(((IndicatorRun)direct).HasLegacyRuntime);
         var configurations = new Action<StockIndicatorBuilder>[]
         {
-            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureNotifications(), b => b.ConfigureAutoTrading(),
-            b => b.ConfigureSignals(), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
+            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
             b => b.ConfigureData(new DataOptions()), b => b.ConfigureSymbols(new SymbolOptions()),
-            b => b.ConfigureBacktesting(), b => b.ConfigureBenchmarking()
+            b => b.ConfigureBenchmarking()
         };
         foreach (var configure in configurations)
         {
@@ -308,6 +307,23 @@ public sealed class FusedBarExecutionTests
             AssertBits(direct[asin.Value].ToArray(), legacy[asin.Value].ToArray());
             AssertBits(direct[asin.IsDefined].ToArray(), legacy[asin.IsDefined].ToArray());
         }
+        // Signals, notifications, auto-trading and the backtest are nodes over the typed run rather than
+        // legacy configuration: the indicators underneath keep the direct route and its exact values.
+        var nodes = new Action<StockIndicatorBuilder>[]
+        {
+            b => b.ConfigureNotifications(n => n.Console()), b => b.ConfigureAutoTrading(t => t.MaxPositions = 3),
+            b => b.ConfigureSignals(OoplesFinance.StockIndicators.Builder.Signals.Condition.When(sma).IsAbove(0)), b => b.ConfigureBacktesting()
+        };
+        foreach (var configure in nodes)
+        {
+            var builder = Builder();
+            configure(builder);
+            using var node = await builder.BuildAsync();
+            Assert.IsNotType<IndicatorRun>(node);
+            AssertBits(direct[sma].ToArray(), node[sma].ToArray());
+            AssertBits(direct[asin.Value].ToArray(), node[asin.Value].ToArray());
+            AssertBits(direct[asin.IsDefined].ToArray(), node[asin.IsDefined].ToArray());
+        }
         var laterBuilder = Builder();
         using var initial = await laterBuilder.BuildAsync();
         laterBuilder.ConfigureIndicators(c => c.Sma(20));
@@ -318,43 +334,4 @@ public sealed class FusedBarExecutionTests
 
     private static void AssertBits(double[] expected, double[] actual) => Assert.Equal(
         expected.Select(BitConverter.DoubleToInt64Bits), actual.Select(BitConverter.DoubleToInt64Bits));
-
-    [Fact]
-    public async Task SynchronousLegacyCallbackCanChangeTypedSourcesAndAddIndicators()
-    {
-        async Task<(double[] Asin, double[] Added)> Build(bool projected)
-        {
-            var bars = BarsFor(Enumerable.Range(0, 30).Select(i => (i % 7) / 8d).ToArray());
-            var asin = new PriceCircularTransform(PriceCircularOperation.ArcSine);
-            var added = new Sma(3);
-            var builder = new StockIndicatorBuilder().ConfigureSource(projected ? Bars.From(bars, b => b) : Bars.From(bars))
-                .ConfigureIndicators(asin);
-            using (await builder.BuildAsync()) { }
-            SeriesHandle price = default;
-            SignalHandle signal = default;
-            builder.ConfigureIndicators(c => price = c.Price());
-            builder.ConfigureSignals(s => signal = s.When(price).Above(-1).Emit("test callback"));
-            var calls = 0;
-            builder.ConfigureAutoTrading(t => t.AddAdapter(new CallbackAdapter(() =>
-            {
-                calls++;
-                asin.Of(new Sma(2));
-                builder.ConfigureIndicators(added);
-            })).OnSignal(signal).MarketBuy());
-            using var run = await builder.BuildAsync();
-            Assert.Equal(1, calls);
-            Assert.True(((IndicatorRun)run).HasLegacyRuntime);
-            Assert.Equal(bars.Length, run[added].Length);
-            return (run[asin.Value].ToArray(), run[added].ToArray());
-        }
-        var expected = await Build(true);
-        var actual = await Build(false);
-        AssertBits(expected.Asin, actual.Asin);
-        AssertBits(expected.Added, actual.Added);
-    }
-
-    private sealed class CallbackAdapter(Action callback) : Builder.Trading.IAutoTradeAdapter
-    {
-        public void Execute(Builder.Trading.TradeRequest request) => callback();
-    }
 }

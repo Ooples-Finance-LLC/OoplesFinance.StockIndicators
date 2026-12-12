@@ -1,6 +1,8 @@
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Catalogs;
+using OoplesFinance.StockIndicators.Builder.Signals;
 using OoplesFinance.StockIndicators.Builder.Trading;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 using Xunit;
 
@@ -214,187 +216,101 @@ public class AutoTradingTests
         Assert.Equal("SPY", settings.DefaultSymbol);
     }
 
-    [Fact]
-    public void AutoTradingCatalog_OnSignal_CreatesRule()
+    private static StockIndicatorBuilder Builder()
     {
-        // Arrange
-        var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        var bars = CreateTestData().Select(t => new Bar(t.Date, t.Open, t.High, t.Low, t.Close, t.Volume)).ToArray();
+        return new StockIndicatorBuilder().ConfigureSource(Bars.From(bars));
+    }
 
-        SeriesHandle rsi = default;
-
-        // Act
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("RSI Oversold Exit");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            trading.OnSignal("RSI Oversold Exit")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .Execute();
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert - Build succeeds without errors
-        Assert.NotNull(runtime);
+    private static AutoTradingConfiguration Configured(Action<AutoTradingCatalog> configure)
+    {
+        var catalog = new AutoTradingCatalog();
+        configure(catalog);
+        return catalog.Build();
     }
 
     [Fact]
-    public void AutoTradingCatalog_OnSignal_WithStopLoss_CreatesRule()
+    public async Task AutoTradingCatalog_OnSignal_CreatesRule()
     {
-        // Arrange
-        var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        var rsi = new Rsi(14);
+        var exit = Condition.When(rsi).CrossesAbove(30).Named("RSI Oversold Exit");
+        void Configure(AutoTradingCatalog trading) =>
+            trading.OnSignal("RSI Oversold Exit").Buy().WithSize(PositionSize.Fixed(100)).Execute();
 
-        SeriesHandle rsi = default;
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(exit).ConfigureAutoTrading(Configure).BuildAsync();
 
-        // Act
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("Buy Signal");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            trading.OnSignal("Buy Signal")
-                   .Buy()
-                   .WithSize(PositionSize.PercentOfEquity(5))
-                   .WithStopLoss(StopLoss.Percent(2))
-                   .WithTakeProfit(TakeProfit.Percent(10))
-                   .Execute();
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        var rule = Assert.Single(Configured(Configure).ExtendedRules);
+        Assert.Equal(TradeAction.MarketBuy, rule.Action);
+        Assert.Equal(100m, rule.PositionSize?.Value);
+        Assert.True(rule.Matches(exit.Name));
+        Assert.All(run.Signals, fired => Assert.Same(exit, fired.Signal));
     }
 
     [Fact]
-    public void AutoTradingCatalog_Sell_AllPositions_CreatesRule()
+    public async Task AutoTradingCatalog_OnSignal_WithStopLoss_CreatesRule()
     {
-        // Arrange
-        var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        var rsi = new Rsi(14);
+        var buy = Condition.When(rsi).CrossesAbove(30).Named("Buy Signal");
+        void Configure(AutoTradingCatalog trading) => trading.OnSignal(buy).Buy()
+            .WithSize(PositionSize.PercentOfEquity(5)).WithStopLoss(StopLoss.Percent(2)).WithTakeProfit(TakeProfit.Percent(10))
+            .Execute();
 
-        SeriesHandle rsi = default;
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(buy).ConfigureAutoTrading(Configure).BuildAsync();
 
-        // Act
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesBelow(70).Emit("RSI Overbought Exit");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            trading.OnSignal("RSI Overbought Exit")
-                   .Sell()
-                   .AllPositions();
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        var rule = Assert.Single(Configured(Configure).ExtendedRules);
+        Assert.Same(buy, rule.Signal);
+        Assert.Equal(2m, rule.StopLoss?.Value);
+        Assert.Equal(10m, rule.TakeProfit?.Value);
     }
 
     [Fact]
-    public void AutoTradingCatalog_MultipleRules_Integration()
+    public async Task AutoTradingCatalog_Sell_AllPositions_CreatesRule()
     {
-        // Arrange
-        var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        var rsi = new Rsi(14);
+        var exit = Condition.When(rsi).CrossesBelow(70).Named("RSI Overbought Exit");
+        void Configure(AutoTradingCatalog trading) => trading.OnSignal("RSI Overbought Exit").Sell().AllPositions();
 
-        SeriesHandle rsi = default;
-        SeriesHandle macdLine = default;
-        SeriesHandle macdSignal = default;
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(exit).ConfigureAutoTrading(Configure).BuildAsync();
 
-        // Act
-        builder.ConfigureIndicators(catalog =>
+        var rule = Assert.Single(Configured(Configure).ExtendedRules);
+        Assert.Equal(TradeAction.MarketSell, rule.Action);
+        Assert.True(rule.CloseAllPositions);
+    }
+
+    [Fact]
+    public async Task AutoTradingCatalog_MultipleRules_Integration()
+    {
+        var rsi = new Rsi(14);
+        var macd = new Macd(12, 26, 9);
+        var rsiBuy = Condition.When(rsi).CrossesAbove(30).Named("RSI Buy");
+        var rsiSell = Condition.When(rsi).CrossesBelow(70).Named("RSI Sell");
+        var macdBullish = Condition.When(macd.Value).CrossesAbove(macd.Signal).Named("MACD Bullish");
+        void Configure(AutoTradingCatalog trading)
         {
-            rsi = catalog.Rsi(14);
-            var macd = catalog.Macd(12, 26, 9);
-            macdLine = macd.Primary;
-            macdSignal = macd.Signal;
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("RSI Buy");
-            signals.When(rsi).CrossesBelow(70).Emit("RSI Sell");
-            // Use Signal() for series-to-series comparison
-            signals.Signal(macdLine).CrossesAbove(macdSignal).Named("MACD Bullish");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            // Set global trading parameters
             trading.MaxPositions = 5;
             trading.DailyLossLimit = 0.03m;
             trading.DefaultSymbol = "AAPL";
+            trading.OnSignal("RSI Buy").Buy().WithSize(PositionSize.Fixed(50)).WithStopLoss(StopLoss.Percent(2)).Execute();
+            trading.OnSignal("RSI Sell").Sell().AllPositions();
+            trading.OnSignal(macdBullish).Buy().WithSize(PositionSize.PercentOfEquity(3))
+                .WithStopLoss(StopLoss.TrailingPercent(5)).Execute();
+        }
 
-            // Map signals to actions
-            trading.OnSignal("RSI Buy")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(50))
-                   .WithStopLoss(StopLoss.Percent(2))
-                   .Execute();
+        using var run = await Builder().ConfigureIndicators(rsi, macd).ConfigureSignals(rsiBuy, rsiSell, macdBullish)
+            .ConfigureAutoTrading(Configure).BuildAsync();
 
-            trading.OnSignal("RSI Sell")
-                   .Sell()
-                   .AllPositions();
-
-            trading.OnSignal("MACD Bullish")
-                   .Buy()
-                   .WithSize(PositionSize.PercentOfEquity(3))
-                   .WithStopLoss(StopLoss.TrailingPercent(5))
-                   .Execute();
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        var configuration = Configured(Configure);
+        Assert.Equal(3, configuration.ExtendedRules.Count);
+        Assert.Equal(5, configuration.Settings.MaxPositions);
+        Assert.Equal(0.03m, configuration.Settings.DailyLossLimit);
+        Assert.Equal("AAPL", configuration.Settings.DefaultSymbol);
+        Assert.All(run.Signals, fired => Assert.Contains(fired.Signal, new[] { rsiBuy, rsiSell, macdBullish }));
     }
 
     [Fact]
-    public void AutoTradingCatalog_Properties_SetCorrectly()
+    public async Task AutoTradingCatalog_Properties_SetCorrectly()
     {
-        // Arrange
-        var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
-        // Act - just configure trading without indicators/signals to test properties
-        builder.ConfigureAutoTrading(trading =>
+        void Configure(AutoTradingCatalog trading)
         {
             trading.MaxPositions = 15;
             trading.MaxPositionSize = 8m;
@@ -402,12 +318,18 @@ public class AutoTradingTests
             trading.RequireConfirmation = true;
             trading.EmergencyStop = false;
             trading.DefaultSymbol = "QQQ";
-        });
+        }
 
-        using var runtime = builder.Build();
+        using var run = await Builder().ConfigureIndicators(new Rsi(14)).ConfigureAutoTrading(Configure).BuildAsync();
 
-        // Assert - Build succeeds with custom settings
-        Assert.NotNull(runtime);
+        var settings = Configured(Configure).Settings;
+        Assert.Equal(15, settings.MaxPositions);
+        Assert.Equal(8m, settings.MaxPositionSize);
+        Assert.Equal(0.05m, settings.DailyLossLimit);
+        Assert.True(settings.RequireConfirmation);
+        Assert.False(settings.EmergencyStop);
+        Assert.Equal("QQQ", settings.DefaultSymbol);
+        Assert.Empty(run.Signals);
     }
 
     [Fact]
@@ -581,7 +503,7 @@ public class AutoTradingTests
         // Arrange
         var adapter = new ConsoleTradeAdapter();
         var request = new TradeRequest(
-            new SignalHandle(1),
+            Condition.When(new Sma(1)).IsAbove(1),
             TradeAction.MarketBuy,
             DateTime.Now);
 
