@@ -1264,6 +1264,11 @@ internal static class ComparisonVerifier
         }
         if (pair.IsCandle)
         {
+            // Inputs longer than PercentileCandleComparison.UnpartitionedLimit, the benchmark fixtures
+            // above among them, reach Trady as blocks; this proves the blocks against one whole call.
+            if (PercentileCandleComparison.Pairs.Any(p => p.Id == pair.Id))
+                foreach (var period in new[] { 1, 3, 20 })
+                    PercentileCandleComparison.RequireBlocksMatch(pair.Id.Split('.')[^1], CompetitorData.Create(600), period);
             foreach (var period in new[] { 1, 3, 20 })
             {
                 comparisons += Check(pair, CandleComparison.Fixture(), period);
