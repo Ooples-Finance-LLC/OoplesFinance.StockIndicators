@@ -67156,7 +67156,7 @@
     "scope": "internal static ComputeBuffer ComputeLiquidRelativeStrengthIndexFast(",
     "before": "data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues",
     "after": "data.InputValues",
-    "filter": "FullyQualifiedName~LiquidRsiNumericalTests.SelectedSourcePreservesVolume"
+    "filter": "FullyQualifiedName~LiquidRsiNumericalTests.ExplicitFastSelectedInputIsPreserved"
   },
   {
     "id": "liquid-rsi-wide-batch-slope",
