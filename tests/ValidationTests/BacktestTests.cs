@@ -1,5 +1,6 @@
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Backtest;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 using Xunit;
 
@@ -40,70 +41,62 @@ public class BacktestTests
         return data;
     }
 
+    private static StockIndicatorBuilder Builder(List<TickerData> data) => new StockIndicatorBuilder()
+        .ConfigureSource(Bars.From(data, t => new Bar(t.Date, t.Open, t.High, t.Low, t.Close, t.Volume)));
+
     [Fact]
-    public void Backtest_WithDefaultOptions_ReturnsResults()
+    public async Task Backtest_WithDefaultOptions_ReturnsResults()
     {
         // Arrange
         var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            catalog.Rsi(14);
-        });
+        var rsi = new Rsi(14);
 
         // Act
-        var results = builder.Backtest();
+        using var run = await Builder(testData).ConfigureIndicators(rsi).ConfigureBacktesting().BuildAsync();
+        var results = run.Backtest;
 
-        // Assert
-        Assert.NotNull(results);
+        // Assert - no trade rules, so the capital is untouched and the curve covers every bar
         Assert.Equal(100_000, results.InitialCapital);
-        Assert.True(results.StartDate <= results.EndDate);
-        Assert.NotNull(results.EquityCurve);
-        Assert.NotNull(results.Trades);
+        Assert.Equal(100_000, results.FinalCapital);
+        Assert.Equal(testData[0].Date, results.StartDate);
+        Assert.Equal(testData[testData.Count - 1].Date, results.EndDate);
+        Assert.Equal(testData.Count, results.EquityCurve.Count);
+        Assert.Empty(results.Trades);
     }
 
     [Fact]
-    public void Backtest_WithCustomOptions_ReturnsResults()
+    public async Task Backtest_WithCustomOptions_ReturnsResults()
     {
         // Arrange
         var testData = CreateTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
-        builder.ConfigureIndicators(catalog =>
+        var sma = new Sma(20);
+        var options = new BacktestOptions
         {
-            catalog.Sma(20);
-        });
-
-        // Act
-        var results = builder.Backtest(options =>
-        {
-            options.InitialCapital = 50_000;
-            options.FeeModel = FeeModel.Percent;
-            options.PercentFee = 0.1;
-            options.SlippageModel = SlippageModel.Percent;
-            options.SlippagePercent = 0.05;
-            options.PositionSizing = new PositionSizingOptions
+            InitialCapital = 50_000,
+            FeeModel = FeeModel.Percent,
+            PercentFee = 0.1,
+            SlippageModel = SlippageModel.Percent,
+            SlippagePercent = 0.05,
+            PositionSizing = new PositionSizingOptions
             {
                 Method = PositionSizingMethod.FixedUnits,
                 FixedUnits = 50
-            };
-            options.RiskManagement = new RiskManagementOptions
+            },
+            RiskManagement = new RiskManagementOptions
             {
                 StopLossType = StopLossType.FixedPercent,
                 StopLossValue = 5,
                 TakeProfitType = TakeProfitType.FixedPercent,
                 TakeProfitValue = 10
-            };
-        });
+            }
+        };
+
+        // Act
+        using var run = await Builder(testData).ConfigureIndicators(sma).ConfigureBacktesting(options).BuildAsync();
 
         // Assert
-        Assert.NotNull(results);
-        Assert.Equal(50_000, results.InitialCapital);
+        Assert.Equal(50_000, run.Backtest.InitialCapital);
+        Assert.Equal(50_000, run.Backtest.FinalCapital);
     }
 
     [Fact]
