@@ -112,13 +112,17 @@ jobs:
             // real failure and still throws.
             const isPermissionError = e => e && (e.status === 403 || e.status === 404);
 
+            // The summary is HTML and addTable does not escape cells, so a title such as
+            // "Add List<T> support" would lose its "<T>". & goes first so it is not escaped twice.
+            const escapeHtml = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
             await core.summary
               .addHeading('Suggested conventional PR title', 3)
               .addTable([
                 [{ data: 'Original', header: true }, { data: 'Suggested', header: true }, { data: 'Type', header: true }],
-                [prTitle, newTitle, `${type} (${reasoning})`]
+                [escapeHtml(prTitle), escapeHtml(newTitle), escapeHtml(`${type} (${reasoning})`)]
               ])
-              .addRaw(`Version impact: ${bump}`, true)
+              .addRaw(`Version impact: ${escapeHtml(bump)}`, true)
               .write();
 
             let titleUpdated = false;

@@ -10,20 +10,30 @@ name: Cancel in-progress runs on PR close
 # pull_request, not pull_request_target: GitHub now restricts pull_request_target on public
 # repositories by default, and from 2026-12-03 this workflow hit startup_failure on every PR.
 #
-# actions: write is what `gh run cancel` needs. A same-repo PR gets it. A fork PR's pull_request
-# event is handed a read-only token whatever this block asks for, so there the cancel calls return
-# 403: the job reports each run it could not cancel as a warning and still succeeds, because the
-# contributor cannot fix the token and the orphaned runs time out on their own. The job never checks
-# out or executes pull-request content; it only calls the Actions API. Keep it that way.
+# pull_request leaves two gaps, and the scheduled sweep closes both:
+# - A fork PR's pull_request event is handed a read-only token whatever this block asks for, so
+#   `gh run cancel` (which needs actions: write) returns 403. The close-time job reports each run it
+#   could not cancel as a warning and still succeeds; the contributor cannot fix the token.
+# - GitHub does not start pull_request workflows at all while the PR has a merge conflict, so
+#   closing a conflicted PR triggers nothing here.
+# The schedule runs in the base repository with the full token. Every 30 minutes it takes the PRs
+# closed in the last 90 minutes and cancels their leftover runs by the same head ref + SHA rule.
+#
+# The job never checks out or executes pull-request content; it only calls the Actions API.
+# Keep it that way.
 on:
   pull_request:
     types: [closed]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
 
 permissions:
   actions: write
+  pull-requests: read
 
 concurrency:
-  group: cancel-on-pr-close-${{ github.event.pull_request.number }}
+  group: cancel-on-pr-close-${{ github.event.pull_request.number || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
@@ -32,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Cancel in-progress and queued runs for this PR
+      - name: Cancel in-progress and queued runs for closed PRs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -41,36 +51,51 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           SELF_RUN_ID: ${{ github.run_id }}
+          SWEEP_MINUTES: '90'
         run: |
           set -euo pipefail
-          if [ "$PR_HEAD_REPO" != "$REPO" ]; then
-            echo "::notice::PR #$PR_NUMBER comes from ${PR_HEAD_REPO:-a deleted fork}; its token is read-only, so cancelling may be refused."
-          fi
           cancelled=0
           refused=0
-          # Queued runs are cancelled as well as in-progress ones: a queued run still holds a slot
-          # in the FIFO, so leaving it only moves the waste later.
-          for status in in_progress queued; do
-            echo "::group::$status runs on $PR_HEAD_REF"
-            # Only runs for this PR's head SHA. Branch names get reused, and a run belonging to a
-            # later PR on the same branch name must not be killed here. This job's own run is
-            # skipped too.
-            ids=$(gh api -X GET "repos/$REPO/actions/runs" \
-                    -f branch="$PR_HEAD_REF" -f status="$status" -f head_sha="$PR_HEAD_SHA" -F per_page=100 \
-                    --jq ".workflow_runs[] | select(.id != $SELF_RUN_ID) | .id") || {
-              echo "::warning::Could not list $status runs for $PR_HEAD_REF; skipping."
-              echo "::endgroup::"
-              continue
-            }
-            for run_id in $ids; do
-              if gh run cancel "$run_id" --repo "$REPO"; then
-                echo "Cancelled run $run_id for PR #$PR_NUMBER"
-                cancelled=$((cancelled + 1))
-              else
-                echo "::warning::Could not cancel run $run_id for PR #$PR_NUMBER (it may have just finished, or the token is read-only)."
-                refused=$((refused + 1))
+
+          # Cancel the in-progress and queued runs of one closed PR. Queued runs count too: a queued
+          # run still holds a slot in the FIFO, so leaving it only moves the waste later. Only runs
+          # for the PR's head SHA are touched, because branch names get reused and a run belonging
+          # to a later PR on the same branch name must not be killed here.
+          cancel_pr() {
+            local number=$1 ref=$2 sha=$3 status ids run_id
+            for status in in_progress queued; do
+              echo "::group::PR #$number: $status runs on $ref"
+              if ! ids=$(gh api -X GET "repos/$REPO/actions/runs" \
+                           -f branch="$ref" -f status="$status" -f head_sha="$sha" -F per_page=100 \
+                           --jq ".workflow_runs[] | select(.id != $SELF_RUN_ID) | .id"); then
+                echo "::warning::Could not list $status runs for PR #$number ($ref); skipping."
+                echo "::endgroup::"
+                continue
               fi
+              for run_id in $ids; do
+                if gh run cancel "$run_id" --repo "$REPO"; then
+                  echo "Cancelled run $run_id for PR #$number"
+                  cancelled=$((cancelled + 1))
+                else
+                  echo "::warning::Could not cancel run $run_id for PR #$number (it may have just finished, or the token is read-only)."
+                  refused=$((refused + 1))
+                fi
+              done
+              echo "::endgroup::"
             done
-            echo "::endgroup::"
-          done
+          }
+
+          if [ -n "$PR_NUMBER" ]; then
+            if [ "$PR_HEAD_REPO" != "$REPO" ]; then
+              echo "::notice::PR #$PR_NUMBER comes from ${PR_HEAD_REPO:-a deleted fork}; its token is read-only, so cancelling may be refused. The scheduled sweep retries with the base repository token."
+            fi
+            cancel_pr "$PR_NUMBER" "$PR_HEAD_REF" "$PR_HEAD_SHA"
+          else
+            since=$(date -u -d "-$SWEEP_MINUTES minutes" +%Y-%m-%dT%H:%M:%SZ)
+            closed=$(gh api -X GET "repos/$REPO/pulls" -f state=closed -f sort=updated -f direction=desc -F per_page=100 \
+                       --jq ".[] | select(.closed_at != null and .closed_at >= \"$since\") | \"\(.number) \(.head.ref) \(.head.sha)\"")
+            while read -r number ref sha; do
+              [ -n "$number" ] && cancel_pr "$number" "$ref" "$sha"
+            done <<< "$closed"
+          fi
           echo "Cancelled $cancelled run(s); $refused could not be cancelled." | tee -a "$GITHUB_STEP_SUMMARY"
