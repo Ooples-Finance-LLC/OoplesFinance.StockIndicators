@@ -144,10 +144,6 @@ public enum SlippageModel
 }
 
 /// <summary>
-/// Indicator output types.
-/// </summary>
-
-/// <summary>
 /// Formula operations for computed series.
 /// </summary>
 public enum FormulaOp
