@@ -43,6 +43,20 @@ public sealed class IndicatorAttribute : Attribute
         Name = name;
     }
 
+    /// <summary>
+    /// Marks the type as an indicator with a display name and the category it belongs to.
+    /// </summary>
+    /// <param name="name">The name to show, for example "Gap Percent".</param>
+    /// <param name="category">The category, which matches the category interface the type implements.</param>
+    public IndicatorAttribute(string name, Enums.IndicatorType category)
+    {
+        Name = name;
+        Category = category;
+    }
+
+    /// <summary>The category, or null when none was stated.</summary>
+    public Enums.IndicatorType? Category { get; }
+
     /// <summary>The display name, or null to use the type name.</summary>
     public string? Name { get; }
 
