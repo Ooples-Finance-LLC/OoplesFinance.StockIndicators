@@ -143,38 +143,27 @@ The v2.0 builder API provides zero-allocation indicator computation with fluent 
 
 ```csharp
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Builder.Notifications;
+using OoplesFinance.StockIndicators.Builder.Signals;
+using OoplesFinance.StockIndicators.Builder.Trading;
+using OoplesFinance.StockIndicators.Indicators;
 
-// Create data source
-var stockData = new StockData(opens, highs, lows, closes, volumes, dates);
-var source = IndicatorDataSource.FromBatch(stockData);
+// Indicators and signals are objects; the object is how a result is read back.
+var sma = new Sma(20);
+var rsi = new Rsi(14);
+var bands = new BollingerBands(20, 2);
+var macd = new Macd(12, 26, 9);
 
-// Declare handles at outer scope for cross-lambda access
-SeriesHandle sma = default, rsi = default;
-SignalHandle overboughtSignal = default;
+var overbought = Condition.When(rsi).CrossesAbove(70).Named("overbought");
+var oversold = Condition.When(rsi).CrossesBelow(30).Named("oversold");
+var bullish = Condition.All(Condition.When(rsi).IsAbove(50), Condition.When(sma).IsAbove(100))
+    .ForBars(3)
+    .Named("bullish");
 
-// Configure indicators with the fluent builder
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(indicators =>
-    {
-        sma = indicators.Sma(20);
-        rsi = indicators.Rsi(14);
-        var bb = indicators.BollingerBands(20, 2);
-        var macd = indicators.Macd(12, 26, 9);
-    })
-    .ConfigureSignals(signals =>
-    {
-        // Define trading signals
-        overboughtSignal = signals.When(rsi).CrossesAbove(70).Emit("overbought");
-        signals.When(rsi).CrossesBelow(30).Emit("oversold");
-
-        // Group conditions
-        signals.Group(
-            SignalCondition.Above(rsi, 50),
-            SignalCondition.Above(sma, 100))
-            .All()
-            .ForBars(3)
-            .Emit("bullish");
-    })
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(bars))
+    .ConfigureIndicators(sma, rsi, bands, macd)
+    .ConfigureSignals(overbought, oversold, bullish)
     .ConfigureNotifications(notify =>
     {
         notify.Console();
@@ -184,15 +173,18 @@ var builder = new StockIndicatorBuilder(source)
     .ConfigureAutoTrading(trade =>
     {
         trade.Alpaca(new AlpacaOptions { UsePaper = true })
-            .OnSignal(overboughtSignal)
+            .OnSignal(overbought)
             .MarketSell();
-    });
+    })
+    .BuildAsync();
 
-// Build and use
-using var runtime = builder.Build();
-var smaBuffer = runtime.GetSeries(sma);
-var values = smaBuffer.AsSpan(); // Zero-allocation access
+ReadOnlySpan<double> values = run[sma];      // the whole series
+foreach (var fired in run.Signals)           // every firing, in bar order
+    Console.WriteLine($"{fired.Time:d} {fired.Name} {fired.Value}");
 ```
+
+Signals fire on the bar their condition becomes true. A live source notifies and trades on every bar as it is
+published; a finite one only on its last bar, so building over history never sends the past to a channel or a broker.
 
 ### Numerics: fast by default, exact on request
 
@@ -281,13 +273,12 @@ When processing real-time data with incremental updates, v2.0's streaming engine
 Write your indicator logic once, use it for both historical analysis and live trading:
 
 ```csharp
-// Same builder configuration works for both modes
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(ind => { sma = ind.Sma(20); rsi = ind.Rsi(14); })
-    .ConfigureSignals(sig => sig.When(rsi).CrossesAbove(70).Emit("overbought"));
-
-// Batch mode: source = IndicatorDataSource.FromBatch(stockData)
-// Streaming mode: source = IndicatorDataSource.FromStreaming(options)
+// The same program for history and for a live feed: only the source differs.
+var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(history))          // or Bars.Live(), a feed that does not end
+    .ConfigureIndicators(sma, rsi)
+    .ConfigureSignals(Condition.When(rsi).CrossesAbove(70).Named("overbought"))
+    .BuildAsync();
 ```
 
 ### Natural Indicator Chaining
@@ -308,21 +299,18 @@ indicators.Then(sma).Rsi(14);  // RSI of SMA - automatic!
 Detect trading signals declaratively:
 
 ```csharp
-.ConfigureSignals(signals =>
-{
-    // Crossover detection
-    signals.When(fastMa).CrossesAbove(slowMa).Emit("golden_cross");
-    signals.When(rsi).CrossesBelow(30).Emit("oversold");
+var goldenCross = Condition.When(fastMa).CrossesAbove(slowMa).Named("golden_cross");
+var oversold = Condition.When(rsi).CrossesBelow(30).Named("oversold");
 
-    // Multi-condition groups
-    signals.Group(
-        SignalCondition.Above(rsi, 50),
-        SignalCondition.Above(price, sma200))
-        .All()
-        .ForBars(3)
-        .Emit("bullish_confirmation");
-})
+// Several conditions on the same bar, held for three bars in a row
+var confirmed = Condition.All(Condition.When(rsi).IsAbove(50), Condition.When(close).IsAbove(sma200))
+    .ForBars(3)
+    .Named("bullish_confirmation");
+
+builder.ConfigureSignals(goldenCross, oversold, confirmed);
 ```
+
+Read where they fired with `run.Signals`, or per bar with `bar[goldenCross]` while enumerating the run.
 
 ### Integrated Notifications
 
@@ -349,8 +337,23 @@ Execute trades automatically when signals fire:
 {
     trade.Alpaca(new AlpacaOptions { UsePaper = true })
         .OnSignal(buySignal)
-        .MarketBuy(quantity: 10);
+        .MarketBuy();
 })
+```
+
+### Backtesting
+
+The backtest simulates the same trade rules against every bar the run reads, without touching the broker:
+
+```csharp
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(history))
+    .ConfigureSignals(buySignal, sellSignal)
+    .ConfigureAutoTrading(trade => trade.OnSignal(buySignal).Buy().Execute())
+    .ConfigureBacktesting(new BacktestOptions { InitialCapital = 100_000 })
+    .BuildAsync();
+
+BacktestResults results = run.Backtest;   // final over history; the paper results to date over a live feed
 ```
 
 ### When to Use Each API

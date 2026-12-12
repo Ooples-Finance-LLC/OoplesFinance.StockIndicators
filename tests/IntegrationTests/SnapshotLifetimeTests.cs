@@ -56,7 +56,6 @@ public sealed class SnapshotLifetimeTests : GlobalTestData
             IndicatorDataSource.FromBatch(new StockData(StockTestData.Take(SampleSize))));
         SeriesHandle active = default, deferred = default;
         builder.ConfigureIndicators(catalog => { active = catalog.Sma(20); deferred = catalog.Ema(15); });
-        builder.ConfigureSignals(signals => signals.When(active).CrossesAbove(0).Emit("active"));
         double[] expected;
         using (var control = builder.Build())
         {
@@ -85,7 +84,6 @@ public sealed class SnapshotLifetimeTests : GlobalTestData
         builder.AddDataSource("market", IndicatorDataSource.FromBatch(market));
         SeriesHandle active = default, deferred = default;
         builder.ConfigureIndicators(catalog => { active = catalog.Sma(2); deferred = catalog.Price("market"); });
-        builder.ConfigureSignals(signals => signals.When(active).CrossesAbove(0).Emit("active"));
         IndicatorSnapshot snapshot;
         using (var runtime = builder.Build())
         {

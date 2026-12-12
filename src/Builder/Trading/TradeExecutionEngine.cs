@@ -110,7 +110,7 @@ public sealed class TradeExecutionEngine : IDisposable
         CancellationToken cancellationToken = default)
     {
         var notification = new NotificationEvent(
-            new SignalHandle(0),
+            null,
             signalName,
             signalValue,
             DateTime.UtcNow);
@@ -125,7 +125,7 @@ public sealed class TradeExecutionEngine : IDisposable
         foreach (var rule in _rules)
         {
             // Match by handle
-            if (rule.SignalHandle.HasValue && rule.SignalHandle.Value.Id == notification.Signal.Id)
+            if (rule.Signal is { } signal && ReferenceEquals(signal, notification.Signal))
             {
                 matching.Add(rule);
                 continue;

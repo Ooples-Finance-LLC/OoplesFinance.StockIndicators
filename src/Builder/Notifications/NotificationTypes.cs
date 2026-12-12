@@ -1,4 +1,6 @@
-﻿namespace OoplesFinance.StockIndicators.Builder.Notifications;
+﻿using OoplesFinance.StockIndicators.Builder.Signals;
+
+namespace OoplesFinance.StockIndicators.Builder.Notifications;
 
 /// <summary>
 /// Interface for notification channels.
@@ -19,7 +21,7 @@ public sealed class NotificationEvent
     /// <summary>
     /// Creates a new notification event.
     /// </summary>
-    public NotificationEvent(SignalHandle signal, string name, double value, DateTime timestamp)
+    public NotificationEvent(ISignal? signal, string name, double value, DateTime timestamp)
     {
         Signal = signal;
         Name = name;
@@ -30,7 +32,7 @@ public sealed class NotificationEvent
     /// <summary>
     /// Gets the signal handle.
     /// </summary>
-    public SignalHandle Signal { get; }
+    public ISignal? Signal { get; }
 
     /// <summary>
     /// Gets the signal name.
@@ -359,8 +361,7 @@ public sealed class WebhookNotificationChannel : INotificationChannel
             {
                 signal = notification.Name,
                 value = notification.Value,
-                timestamp = notification.Timestamp.ToString("o"),
-                signalId = notification.Signal.Id
+                timestamp = notification.Timestamp.ToString("o")
             });
 
             var contentType = _options.ContentType ?? "application/json";
@@ -597,8 +598,7 @@ public sealed class WebSocketNotificationChannel : INotificationChannel, IDispos
                 type = "signal",
                 signal = notification.Name,
                 value = notification.Value,
-                timestamp = notification.Timestamp.ToString("o"),
-                signalId = notification.Signal.Id
+                timestamp = notification.Timestamp.ToString("o")
             });
 
             var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
@@ -725,7 +725,7 @@ public sealed class NotificationRoute
     /// <summary>
     /// Gets or sets specific signal handles to match.
     /// </summary>
-    public List<SignalHandle>? SignalHandles { get; set; }
+    public List<ISignal>? Signals { get; set; }
 
     /// <summary>
     /// Gets or sets the notification channels for this route.
@@ -738,9 +738,9 @@ public sealed class NotificationRoute
     public bool Matches(NotificationEvent notification)
     {
         // Match by handle
-        if (SignalHandles is not null && SignalHandles.Count > 0)
+        if (Signals is not null && notification.Signal is { } signal)
         {
-            if (SignalHandles.Contains(notification.Signal))
+            if (Signals.Exists(candidate => ReferenceEquals(candidate, signal)))
             {
                 return true;
             }
@@ -765,9 +765,9 @@ public sealed class NotificationRouteBuilder
         _onComplete = onComplete;
     }
 
-    internal NotificationRouteBuilder(SignalHandle handle, Action<NotificationRoute> onComplete)
+    internal NotificationRouteBuilder(ISignal signal, Action<NotificationRoute> onComplete)
     {
-        _route.SignalHandles = new List<SignalHandle> { handle };
+        _route.Signals = new List<ISignal> { signal };
         _onComplete = onComplete;
     }
 

@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Builder.Notifications;
+using OoplesFinance.StockIndicators.Builder.Signals;
 
 namespace OoplesFinance.StockIndicators.Builder.Catalogs;
 
@@ -126,8 +127,9 @@ public sealed class NotificationCatalog
     /// </summary>
     /// <param name="signal">The signal handle.</param>
     /// <returns>A route builder for configuring notification channels.</returns>
-    public NotificationRouteBuilder OnSignal(SignalHandle signal)
+    public NotificationRouteBuilder OnSignal(ISignal signal)
     {
+        if (signal is null) throw new ArgumentNullException(nameof(signal));
         // Complete any previous route builder
         _currentRouteBuilder?.Complete();
 

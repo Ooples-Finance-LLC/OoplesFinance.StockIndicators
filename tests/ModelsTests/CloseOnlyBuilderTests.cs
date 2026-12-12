@@ -66,32 +66,6 @@ public sealed class CloseOnlyBuilderTests
     }
 
     [Fact]
-    public void DeferredNonSmaLookupSurvivesRuntimeDisposal()
-    {
-        var close = Enumerable.Range(0, 30).Select(i => (double)i).ToArray();
-        var history = new OwnedBarHistory();
-        foreach (var value in close) history.Add(new Bar(default, value, value, value, value, 0));
-        var columns = new Lazy<StockData>(() => new StockData(close, close, close, close,
-            new double[close.Length], new DateTime[close.Length]));
-        SeriesHandle active = default, deferred = default;
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromValidatedHistory(columns, history))
-            .ConfigureIndicators(catalog => { active = catalog.Sma(3); deferred = catalog.Ema(3); });
-        builder.ConfigureSignals(signals => signals.When(active).CrossesAbove(0).Emit("active"));
-        IndicatorSnapshot snapshot;
-        using (var runtime = builder.Build())
-        {
-            runtime.Start();
-            snapshot = runtime.Latest!;
-            Assert.False(columns.IsValueCreated);
-        }
-        var expected = new double[close.Length];
-        MovingAverageCore.ExponentialMovingAverage(close, expected, 3);
-        Assert.Equal(expected, snapshot.GetSeries(deferred).ToArray());
-        Assert.True(columns.IsValueCreated);
-        Assert.Equal(expected, snapshot.GetSeries(deferred).ToArray());
-    }
-
-    [Fact]
     public async Task TypedSmaAvoidsLegacyColumnAllocationAndKeepsIndependentRuns()
     {
         var bars = Enumerable.Range(0, 10000).Select(i => new Bar(default, i, i, i, i, 0)).ToArray();

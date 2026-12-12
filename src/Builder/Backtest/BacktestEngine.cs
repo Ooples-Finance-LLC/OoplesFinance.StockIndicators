@@ -1,17 +1,32 @@
-using OoplesFinance.StockIndicators.Models;
+using OoplesFinance.StockIndicators.Builder.Signals;
+using OoplesFinance.StockIndicators.Builder.Trading;
+using OoplesFinance.StockIndicators.Indicators;
 
 namespace OoplesFinance.StockIndicators.Builder.Backtest;
 
 /// <summary>
-/// Engine for running backtests on historical data.
+/// Simulates the configured trade rules against the bars and signals of a run, one bar at a time.
 /// </summary>
-public sealed class BacktestEngine
+/// <remarks>
+/// <para>
+/// This is the backtest node on a run: the same rules that <see cref="StockIndicatorBuilder.ConfigureAutoTrading"/>
+/// sends to a broker are filled here against each bar's close instead, so backtesting a strategy is the
+/// same program as running it. It advances with the run, so over a finite source the results cover the
+/// whole history, and over a live one they are the paper results to date.
+/// </para>
+/// <para>
+/// A buy rule closes a short and opens a long; a sell rule closes a long and opens a short; a close rule
+/// closes whatever is open. Stops, targets and the holding limit come from
+/// <see cref="BacktestOptions.RiskManagement"/>, and are checked before the bar's signals are acted on.
+/// </para>
+/// </remarks>
+internal sealed class BacktestEngine
 {
-    private readonly IndicatorRuntime _runtime;
     private readonly BacktestOptions _options;
     private readonly PositionSizingOptions _positionSizing;
     private readonly RiskManagementOptions _riskManagement;
-    private readonly StockData _data;
+    private readonly IReadOnlyList<AutoTradeRule> _rules;
+    private readonly IReadOnlyList<ExtendedAutoTradeRule> _extendedRules;
     private readonly List<TradeRecord> _trades = new();
     private readonly List<EquityPoint> _equityCurve = new();
     private readonly Dictionary<string, double> _monthlyReturns = new();
@@ -27,115 +42,125 @@ public sealed class BacktestEngine
     private double _totalSlippage;
     private DateTime _dailyStart;
     private double _dailyStartEquity;
+    private bool _started;
+    private bool _finished;
+    private DateTime _firstTime;
+    private Bar _lastBar;
+    private int _lastIndex = -1;
 
-    /// <summary>
-    /// Creates a new backtest engine.
-    /// </summary>
-    /// <param name="runtime">The indicator runtime with computed signals.</param>
-    /// <param name="data">The historical stock data.</param>
-    /// <param name="options">Backtest configuration options.</param>
-    /// <param name="positionSizing">Position sizing configuration.</param>
-    /// <param name="riskManagement">Risk management configuration.</param>
-    public BacktestEngine(
-        IndicatorRuntime runtime,
-        StockData data,
-        BacktestOptions? options = null,
-        PositionSizingOptions? positionSizing = null,
-        RiskManagementOptions? riskManagement = null)
+    internal BacktestEngine(BacktestOptions options, AutoTradingConfiguration trading)
     {
-        _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
-        _data = data ?? throw new ArgumentNullException(nameof(data));
-        _options = options ?? new BacktestOptions();
-        _positionSizing = positionSizing ?? new PositionSizingOptions();
-        _riskManagement = riskManagement ?? new RiskManagementOptions();
-        _equity = _options.InitialCapital ?? 100_000;
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _positionSizing = options.PositionSizing ?? new PositionSizingOptions();
+        _riskManagement = options.RiskManagement ?? new RiskManagementOptions();
+        _rules = trading.Rules;
+        _extendedRules = trading.ExtendedRules;
+        _equity = options.InitialCapital ?? 100_000;
         _peakEquity = _equity;
-    }
-
-    /// <summary>
-    /// Runs the backtest and returns results.
-    /// </summary>
-    public BacktestResults Run()
-    {
-        var startDate = _options.StartDate ?? GetFirstDate();
-        var endDate = _options.EndDate ?? GetLastDate();
-
-        _equity = _options.InitialCapital ?? 100_000;
-        _peakEquity = _equity;
-        _maxDrawdown = 0;
-        _maxDrawdownPercent = 0;
-        _drawdownStart = startDate;
-        _dailyStart = startDate;
         _dailyStartEquity = _equity;
-
-        var snapshot = _runtime.Latest;
-        if (snapshot is null)
-        {
-            return CreateEmptyResults(startDate, endDate);
-        }
-
-        var bars = _data.TickerDataList;
-        var startIndex = FindBarIndex(bars, startDate);
-        var endIndex = FindBarIndex(bars, endDate);
-
-        for (var i = startIndex; i <= endIndex && i < bars.Count; i++)
-        {
-            var bar = bars[i];
-            ProcessBar(bar, i, snapshot);
-        }
-
-        // Close any remaining position at end of backtest
-        if (_currentPosition is not null)
-        {
-            var lastBar = bars[Math.Min(endIndex, bars.Count - 1)];
-            ClosePosition(lastBar, endIndex, TradeExitReason.EndOfBacktest);
-        }
-
-        return CalculateResults(startDate, endDate);
     }
 
-    private void ProcessBar(TickerData bar, int barIndex, IndicatorSnapshot snapshot)
+    /// <summary>Advances the simulation by one bar and the signals that fired on it.</summary>
+    internal void OnBar(Bar bar, int index, IReadOnlyList<SignalEvent> fired)
     {
-        // Check for new day
-        if (bar.Date.Date != _dailyStart.Date)
+        if (_finished) return;
+        if (_options.StartDate is { } from && bar.Time < from) return;
+        if (_options.EndDate is { } until && bar.Time > until) return;
+
+        if (!_started)
         {
-            _dailyStart = bar.Date;
+            _started = true;
+            _firstTime = bar.Time;
+            _drawdownStart = bar.Time;
+            _dailyStart = bar.Time;
+        }
+
+        _lastBar = bar;
+        _lastIndex = index;
+
+        if (bar.Time.Date != _dailyStart.Date)
+        {
+            _dailyStart = bar.Time;
             _dailyStartEquity = _equity;
         }
 
-        // Update position P&L
         if (_currentPosition is not null)
         {
             UpdatePositionPnL(bar);
-
-            // Check risk management exits
-            if (CheckRiskManagementExit(bar, barIndex))
-            {
-                return; // Position was closed
-            }
+            CheckRiskManagementExit(bar, index);
         }
 
-        // Check for entry signals (only if no position)
-        if (_currentPosition is null && !IsDailyLimitReached())
+        for (var i = 0; i < fired.Count; i++)
         {
-            CheckEntrySignals(bar, barIndex, snapshot);
+            Act(bar, index, fired[i]);
         }
 
-        // Update equity curve
         UpdateEquityCurve(bar);
     }
 
-    private void CheckEntrySignals(TickerData bar, int barIndex, IndicatorSnapshot snapshot)
+    /// <summary>Closes what is still open at the last bar, once the source has run out.</summary>
+    internal void Finish()
     {
-        // For now, use simple price-based entry logic
-        // In full implementation, this would evaluate configured signals
-        // This is a placeholder for signal evaluation
+        if (_finished) return;
+        _finished = true;
+        if (_currentPosition is not null && _lastIndex >= 0)
+        {
+            ClosePosition(_lastBar, _lastIndex, TradeExitReason.EndOfBacktest);
+        }
+    }
+
+    /// <summary>The results so far: everything, once <see cref="Finish"/> has run.</summary>
+    internal BacktestResults Results()
+    {
+        var startDate = _options.StartDate ?? (_started ? _firstTime : DateTime.MinValue);
+        var endDate = _options.EndDate ?? (_started ? _lastBar.Time : DateTime.MinValue);
+        return _started ? CalculateResults(startDate, endDate) : CreateEmptyResults(startDate, endDate);
+    }
+
+    private void Act(Bar bar, int index, SignalEvent fired)
+    {
+        for (var i = 0; i < _rules.Count; i++)
+        {
+            if (ReferenceEquals(_rules[i].Signal, fired.Signal))
+            {
+                Apply(bar, index, _rules[i].Action, fired.Name);
+            }
+        }
+
+        for (var i = 0; i < _extendedRules.Count; i++)
+        {
+            var rule = _extendedRules[i];
+            if (rule.Signal is { } signal ? ReferenceEquals(signal, fired.Signal) : rule.Matches(fired.Name))
+            {
+                Apply(bar, index, rule.Action, fired.Name);
+            }
+        }
+    }
+
+    private void Apply(Bar bar, int index, TradeAction action, string signalName)
+    {
+        var direction = action switch
+        {
+            TradeAction.MarketBuy => 1,
+            TradeAction.MarketSell => -1,
+            _ => 0
+        };
+
+        if (_currentPosition is not null && _currentPosition.Direction != direction)
+        {
+            ClosePosition(bar, index, TradeExitReason.Signal, signalName);
+        }
+
+        if (direction != 0 && _currentPosition is null && !IsDailyLimitReached())
+        {
+            OpenPosition(bar, index, direction, signalName);
+        }
     }
 
     /// <summary>
     /// Opens a new position (called by signal evaluation).
     /// </summary>
-    internal void OpenPosition(TickerData bar, int barIndex, int direction, string? signalName = null)
+    private void OpenPosition(Bar bar, int barIndex, int direction, string? signalName = null)
     {
         if (_currentPosition is not null)
         {
@@ -154,7 +179,7 @@ public sealed class BacktestEngine
 
         _currentPosition = new Position
         {
-            EntryTime = bar.Date,
+            EntryTime = bar.Time,
             EntryPrice = entryPrice,
             EntryBar = barIndex,
             Direction = direction,
@@ -171,7 +196,7 @@ public sealed class BacktestEngine
         _totalSlippage += Math.Abs(slippage) * quantity;
     }
 
-    private void ClosePosition(TickerData bar, int barIndex, TradeExitReason reason, string? signalName = null)
+    private void ClosePosition(Bar bar, int barIndex, TradeExitReason reason, string? signalName = null)
     {
         if (_currentPosition is null)
         {
@@ -190,7 +215,7 @@ public sealed class BacktestEngine
         var trade = new TradeRecord
         {
             EntryTime = pos.EntryTime,
-            ExitTime = bar.Date,
+            ExitTime = bar.Time,
             Symbol = "STOCK",
             Direction = direction,
             EntryPrice = pos.EntryPrice,
@@ -213,12 +238,12 @@ public sealed class BacktestEngine
         };
 
         _trades.Add(trade);
-        _equity += netPnL - fees; // fees already subtracted at entry
+        _equity += grossPnL - fees; // the entry fee left equity when the position opened
         _totalFees += fees;
         _totalSlippage += Math.Abs(slippage) * pos.Quantity;
 
         // Track monthly returns
-        var monthKey = bar.Date.ToString("yyyy-MM");
+        var monthKey = bar.Time.ToString("yyyy-MM");
         if (!_monthlyReturns.ContainsKey(monthKey))
         {
             _monthlyReturns[monthKey] = 0;
@@ -228,7 +253,7 @@ public sealed class BacktestEngine
         _currentPosition = null;
     }
 
-    private void UpdatePositionPnL(TickerData bar)
+    private void UpdatePositionPnL(Bar bar)
     {
         if (_currentPosition is null)
         {
@@ -246,7 +271,7 @@ public sealed class BacktestEngine
         }
     }
 
-    private bool CheckRiskManagementExit(TickerData bar, int barIndex)
+    private bool CheckRiskManagementExit(Bar bar, int barIndex)
     {
         if (_currentPosition is null)
         {
@@ -477,7 +502,7 @@ public sealed class BacktestEngine
         return slippageAmount * direction;
     }
 
-    private void UpdateEquityCurve(TickerData bar)
+    private void UpdateEquityCurve(Bar bar)
     {
         // Calculate unrealized P&L if in a position
         var unrealizedPnL = 0.0;
@@ -492,7 +517,7 @@ public sealed class BacktestEngine
         if (totalEquity > _peakEquity)
         {
             _peakEquity = totalEquity;
-            _drawdownStart = bar.Date;
+            _drawdownStart = bar.Time;
         }
 
         var drawdown = _peakEquity - totalEquity;
@@ -502,10 +527,10 @@ public sealed class BacktestEngine
         {
             _maxDrawdown = drawdown;
             _maxDrawdownPercent = drawdownPercent;
-            _maxDrawdownDays = (bar.Date - _drawdownStart).Days;
+            _maxDrawdownDays = (bar.Time - _drawdownStart).Days;
         }
 
-        _equityCurve.Add(new EquityPoint(bar.Date, totalEquity, drawdown, drawdownPercent));
+        _equityCurve.Add(new EquityPoint(bar.Time, totalEquity, drawdown, drawdownPercent));
     }
 
     private BacktestResults CalculateResults(DateTime startDate, DateTime endDate)
@@ -572,7 +597,7 @@ public sealed class BacktestEngine
             AverageTradeDurationBars = _trades.Count > 0 ? _trades.Average(t => t.DurationBars) : 0,
             EquityCurve = _equityCurve.ToArray(),
             Trades = _trades.ToArray(),
-            MonthlyReturns = _monthlyReturns,
+            MonthlyReturns = new Dictionary<string, double>(_monthlyReturns),
             Cagr = cagr
         };
     }
@@ -712,30 +737,6 @@ public sealed class BacktestEngine
             MonthlyReturns = new Dictionary<string, double>(),
             Cagr = 0
         };
-    }
-
-    private DateTime GetFirstDate()
-    {
-        var bars = _data.TickerDataList;
-        return bars.Count > 0 ? bars[0].Date : DateTime.MinValue;
-    }
-
-    private DateTime GetLastDate()
-    {
-        var bars = _data.TickerDataList;
-        return bars.Count > 0 ? bars[bars.Count - 1].Date : DateTime.MaxValue;
-    }
-
-    private static int FindBarIndex(IList<TickerData> bars, DateTime date)
-    {
-        for (var i = 0; i < bars.Count; i++)
-        {
-            if (bars[i].Date >= date)
-            {
-                return i;
-            }
-        }
-        return Math.Max(0, bars.Count - 1);
     }
 
     /// <summary>
