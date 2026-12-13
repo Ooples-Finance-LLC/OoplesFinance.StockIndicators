@@ -3763,8 +3763,8 @@
     "id": "stochastic-macd-factory-discards-range-period",
     "file": "src/Builder/Evaluation/StreamingIndicatorFactory.cs",
     "scope": "public static IStreamingIndicatorState? CreateState",
-    "before": "new StochasticMovingAverageConvergenceDivergenceOscillatorState(length: stochastic.Length)",
-    "after": "new StochasticMovingAverageConvergenceDivergenceOscillatorState()",
+    "before": "new StochasticMovingAverageConvergenceDivergenceOscillatorState(length: stochastic.Length, fastLength:",
+    "after": "new StochasticMovingAverageConvergenceDivergenceOscillatorState(fastLength:",
     "filter": "FullyQualifiedName~StochasticMacdNumericalTests.EveryRouteMatchesIndependentRangeFormula"
   },
   {
@@ -4177,8 +4177,8 @@
     "id": "breadth-mcclellan-uses-obsolete-length",
     "file": "src/Builder/Evaluation/StatefulIndicatorFactory.cs",
     "scope": "private static IStreamingIndicatorState? TryCreateFromTypedOptions",
-    "before": "new McClellanOscillatorState(breadth.MaType)",
-    "after": "new McClellanOscillatorState(breadth.MaType, fastLength: (int)breadth.GetType().GetProperty(\"Length\")!.GetValue(breadth)!)",
+    "before": "new McClellanOscillatorState(breadth.MaType, breadth.FastLength,",
+    "after": "new McClellanOscillatorState(breadth.MaType, (int)breadth.GetType().GetProperty(\"Length\")!.GetValue(breadth)!,",
     "filter": "FullyQualifiedName~NaturalBreadthNumericalTests.AllRoutesMatchIndependentFormulasIncludingPreviewAndReset"
   },
   {
@@ -4850,8 +4850,8 @@
     "id": "osc-wrong-short-period-map",
     "module": "numerical",
     "file": "src/Builder/Compute/BuilderArmTargets.cs",
-    "before": "[typeof(OscOscillatorSpecOptions)] = new(IndicatorName.OscOscillator, null, new BuilderArgument(\"Length\", \"fastLength\", v => v is int n ? Math.Max(1, n / 2) : v)",
-    "after": "[typeof(OscOscillatorSpecOptions)] = new(IndicatorName.OscOscillator, null, new BuilderArgument(\"Length\", \"fastLength\", v => v is int n ? Math.Max(2, n / 2) : v)",
+    "before": "[typeof(OscOscillatorSpecOptions)] = new(IndicatorName.OscOscillator, null, new BuilderArgument(\"Length\", \"slowLength\"))",
+    "after": "[typeof(OscOscillatorSpecOptions)] = new(IndicatorName.OscOscillator, null, new BuilderArgument(\"Length\", \"slowLength\"), new BuilderArgument(\"FastLength\", \"fastLength\", v => v is int n ? Math.Max(2, n) : v))",
     "filter": "FullyQualifiedName~OscNumericalTests.EveryPublishedOutputRejectsAnInjectedValueFault"
   },
   {
@@ -4867,7 +4867,7 @@
     "id": "osc-native-loses-fast-period",
     "module": "numerical",
     "file": "src/Builder/Evaluation/StatefulIndicatorFactory.cs",
-    "before": "new OscOscillatorState(osc.MaType, Math.Max(1, osc.Length / 2), osc.Length)",
+    "before": "new OscOscillatorState(osc.MaType, osc.FastLength, osc.Length)",
     "after": "new OscOscillatorState(osc.MaType, osc.Length, osc.Length)",
     "filter": "FullyQualifiedName~OscNumericalTests.PublishedDifferencePreservesStartupSignAndExtremeMeans"
   },
@@ -21641,7 +21641,7 @@
     "module": "numerical",
     "file": "src/Builder/Evaluation/StatefulIndicatorFactory.cs",
     "scope": "private static IStreamingIndicatorState? TryCreateFromTypedOptions(",
-    "before": "new NarrowSidewaysChannelState(narrow.MaType, narrow.Length)",
+    "before": "new NarrowSidewaysChannelState(narrow.MaType, narrow.Length, narrow.StdDevMult)",
     "after": "new NarrowSidewaysChannelState(narrow.MaType, narrow.Length, (double)narrow.GetType().GetProperty(\"Pct\")!.GetValue(narrow)!)",
     "filter": "FullyQualifiedName~NarrowChannelNumericalTests.ObsoletePercentageDoesNotReplaceTheThreeDeviationContract"
   },
@@ -91748,8 +91748,8 @@
     "id": "ehlers-vidya-native-defaults",
     "module": "ehlers-vidya-numerical",
     "file": "src/Builder/Evaluation/StatefulIndicatorFactory.cs",
-    "before": "new EhlersVariableIndexDynamicAverageState(evidya.MaType, 9, 30)",
-    "after": "new EhlersVariableIndexDynamicAverageState(evidya.MaType, 10, 30)",
+    "before": "new EhlersVariableIndexDynamicAverageState(evidya.MaType, evidya.FastLength, evidya.SlowLength)",
+    "after": "new EhlersVariableIndexDynamicAverageState(evidya.MaType, 10, evidya.SlowLength)",
     "filter": "FullyQualifiedName~EhlersVidyaNumericalTests.RoutesMatchIndependentResidualRmsRatio"
   },
   {
