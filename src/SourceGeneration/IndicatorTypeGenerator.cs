@@ -125,6 +125,24 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         "Sma", "Ema", "BollingerBands"
     };
 
+    // The series the indicator stands for when it is not the first one published and its batch does not say so
+    // in a way the published-output reading can pick up, written as an expression over the type's members. The
+    // members keep their names; only PrimaryOutput moves. Each entry is the value the indicator's own state has
+    // always reported as the indicator's value, so run[indicator] means what the catalogue's Calculate meant.
+    private static readonly Dictionary<string, string> PrimaryOutputOf = new(StringComparer.Ordinal)
+    {
+        // Calculate sets CustomValues from the Tdi output and from %b, after an earlier intermediate call.
+        ["TradersDynamicIndex"] = "Tdi",
+        ["VervoortModifiedBollingerBandIndicator"] = "PercentB",
+        // These publish no CustomValues; their states report the fast average, the prime probability and the
+        // bypassed series.
+        ["MovingAverageBands"] = "FastMa",
+        ["BayesianOscillator"] = "ProbPrime",
+        ["EhlersDominantCycleTunedBypassFilter"] = "V2",
+        // Calculate publishes the filter of the order it was asked for, so Poles decides the primary series.
+        ["EhlersGaussianFilter"] = "Poles switch { 1 => Egf1, 2 => Egf2, 3 => Egf3, _ => Egf4 }",
+    };
+
     // Preserve the existing Value series when a former single-output type exposes its remaining series.
     // These batch methods publish no CustomValues primary, so it cannot be inferred from their bodies.
     private static readonly Dictionary<string, string> ExpandedPrimary = new(StringComparer.Ordinal)
@@ -910,11 +928,28 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 }
             }
 
-            var signature = string.Join(", ", options.Parameters.Select((p, i) =>
+            // The extra averages follow the average they extend and every parameter the options type requires.
+            // A knob the options type defaults for itself is optional and comes after them, so adding one later
+            // leaves new Ema(...) handed in by position as the second average meaning the second average.
+            var declared = options.Parameters.Select((p, i) =>
                 asComponent[i]
                     ? "IMovingAverage? " + p.Name + " = null"
                     : p.Type + " " + p.Name + (resolved[i] is null ? string.Empty : " = " + resolved[i]))
-                .Concat(extraAverages.Select(a => "IMovingAverage? " + a + " = null")));
+                .ToList();
+            var extrasAt = declared.Count;
+            if (extraAverages.Count > 0)
+            {
+                extrasAt = Array.FindLastIndex(asComponent, value => value) + 1;
+                for (var i = extrasAt; i < options.Parameters.Count; i++)
+                {
+                    if (options.Parameters[i].Default is null)
+                    {
+                        extrasAt = i + 1;
+                    }
+                }
+            }
+            declared.InsertRange(extrasAt, extraAverages.Select(a => "IMovingAverage? " + a + " = null"));
+            var signature = string.Join(", ", declared);
 
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
@@ -993,7 +1028,13 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
             // The batch's key order decides Outputs, and it does not always publish the indicator's own
             // value first, so name the member that stands for the indicator instead of taking Outputs[0].
-            if (primarySlot > 0)
+            if (PrimaryOutputOf.TryGetValue(typeName, out var primaryExpression))
+            {
+                builder.AppendLine();
+                builder.AppendLine("    /// <inheritdoc/>");
+                builder.AppendLine("    public override IIndicatorOutput PrimaryOutput => " + primaryExpression + ";");
+            }
+            else if (primarySlot > 0)
             {
                 builder.AppendLine();
                 builder.AppendLine("    /// <inheritdoc/>");
