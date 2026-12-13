@@ -9,7 +9,8 @@ internal static partial class BuiltInFormulaReferences
         var options = indicator.CreateOptions();
         var twice = indicator.BatchName == IndicatorName.DoubleSmoothedRelativeStrengthIndex;
         var kind = twice ? 3 : AverageKind(options, 3);
-        var lookback = Integer(options, "Length1", 2);
+        // The double-smoothed batch floors its range lookback at two bars.
+        var lookback = twice ? Math.Max(2, Integer(options, "Length1", 2)) : Integer(options, "Length1", 2);
         var periods = twice ? new[] { Integer(options, "Length2", 5), Integer(options, "Length3", 25) } : new[] { Integer(options, "Length2", 14) };
         var prices = bars.Select(b => ReferenceFraction.FromDouble(b.Close)).ToArray();
         var up = new ReferenceFraction[bars.Count]; var down = new ReferenceFraction[bars.Count];

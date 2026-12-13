@@ -176,7 +176,7 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.EhlersFisherizedDeviationScaledOscillator:
                 var fisherDeviation = indicator.BatchName == IndicatorName.EhlersFisherizedDeviationScaledOscillator;
                 var deviationKey = fisherDeviation ? "Efdso" : "Edsma"; var deviationFast = Math.Max(1, Integer(options, "Length", 20));
-                return new(deviationKey, new[] { deviationKey }, bars => Outputs((deviationKey, DeviationScaledValues(bars, deviationFast, fisherDeviation ? 40 : checked(2 * deviationFast), fisherDeviation))));
+                return new(deviationKey, new[] { deviationKey }, bars => Outputs((deviationKey, DeviationScaledValues(bars, deviationFast, fisherDeviation ? 40 : Math.Max(1, Integer(options, "SlowLength", 40)), fisherDeviation))));
             case IndicatorName.EhlersRecursiveMedianOscillator:
                 return new("Ermo", new[] { "Ermo" }, bars =>
                 {
