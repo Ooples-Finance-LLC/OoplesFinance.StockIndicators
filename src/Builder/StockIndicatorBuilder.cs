@@ -511,6 +511,20 @@ public sealed class StockIndicatorBuilder
 
     private async Task<Indicators.IIndicatorRun> BuildWithHistoryAsync(CancellationToken cancellationToken)
     {
+        // A build that fails reports no execution, whichever stage it failed in.
+        try
+        {
+            return await BuildWithHistoryCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            LastExecution = null;
+            throw;
+        }
+    }
+
+    private async Task<Indicators.IIndicatorRun> BuildWithHistoryCoreAsync(CancellationToken cancellationToken)
+    {
         LastExecution = null;
         var execution = new IndicatorExecutionInfo(IndicatorExecutionBackend.Cpu, null, "Ordinary CPU graph execution.");
         var source = _materializedSource ?? _barSource ?? throw new InvalidOperationException(
