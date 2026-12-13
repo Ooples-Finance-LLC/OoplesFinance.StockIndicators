@@ -1327,7 +1327,7 @@ public sealed class VhfSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TrueRangeSpecOptions : IIndicatorSpecOptions
 {
-    public TrueRangeSpecOptions(int length)
+    public TrueRangeSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -1999,7 +1999,7 @@ public sealed class QstickSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class SpecialKSpecOptions : IIndicatorSpecOptions
 {
-    public SpecialKSpecOptions(int length)
+    public SpecialKSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2120,7 +2120,7 @@ public sealed class VwmaSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class VwapSpecOptions : IIndicatorSpecOptions
 {
-    public VwapSpecOptions(int length)
+    public VwapSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2257,7 +2257,7 @@ public sealed class IchimokuKijunSenSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TypicalPriceSpecOptions : IIndicatorSpecOptions
 {
-    public TypicalPriceSpecOptions(int length)
+    public TypicalPriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2271,7 +2271,7 @@ public sealed class TypicalPriceSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class MedianPriceSpecOptions : IIndicatorSpecOptions
 {
-    public MedianPriceSpecOptions(int length)
+    public MedianPriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2285,7 +2285,7 @@ public sealed class MedianPriceSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class WeightedCloseSpecOptions : IIndicatorSpecOptions
 {
-    public WeightedCloseSpecOptions(int length)
+    public WeightedCloseSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2299,7 +2299,7 @@ public sealed class WeightedCloseSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AveragePriceSpecOptions : IIndicatorSpecOptions
 {
-    public AveragePriceSpecOptions(int length)
+    public AveragePriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2476,7 +2476,7 @@ public sealed class DerivativeOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class FractalChaosOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public FractalChaosOscillatorSpecOptions(int length)
+    public FractalChaosOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2681,7 +2681,7 @@ public sealed class VolumeZoneOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class NetVolumeSpecOptions : IIndicatorSpecOptions
 {
-    public NetVolumeSpecOptions(int length)
+    public NetVolumeSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2894,7 +2894,7 @@ public sealed class KeltnerChannelMiddleSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TrendDetectionSpecOptions : IIndicatorSpecOptions
 {
-    public TrendDetectionSpecOptions(int length)
+    public TrendDetectionSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2973,7 +2973,7 @@ public sealed class ZigZagSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class PivotPointSpecOptions : IIndicatorSpecOptions
 {
-    public PivotPointSpecOptions(int length)
+    public PivotPointSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2987,7 +2987,7 @@ public sealed class PivotPointSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class RangeSpecOptions : IIndicatorSpecOptions
 {
-    public RangeSpecOptions(int length)
+    public RangeSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3047,7 +3047,7 @@ public sealed class TwiggsMoneyFlowSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class DemandIndexSpecOptions : IIndicatorSpecOptions
 {
-    public DemandIndexSpecOptions(int length)
+    public DemandIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3144,7 +3144,7 @@ public sealed class MassThrustSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class WilliamsADSpecOptions : IIndicatorSpecOptions
 {
-    public WilliamsADSpecOptions(int length)
+    public WilliamsADSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3158,7 +3158,7 @@ public sealed class WilliamsADSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class CumulativeVolumeIndexSpecOptions : IIndicatorSpecOptions
 {
-    public CumulativeVolumeIndexSpecOptions(int length)
+    public CumulativeVolumeIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3729,7 +3729,7 @@ public sealed class CommoditySelectionIndexSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AlphaDecreasingEmaSpecOptions : IIndicatorSpecOptions
 {
-    public AlphaDecreasingEmaSpecOptions(int length)
+    public AlphaDecreasingEmaSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4206,7 +4206,7 @@ public sealed class HighLowIndexSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class MarketFacilitationIndexSpecOptions : IIndicatorSpecOptions
 {
-    public MarketFacilitationIndexSpecOptions(int length)
+    public MarketFacilitationIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4437,7 +4437,7 @@ public sealed class HalfTrendSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class ChandeMomentumOscillatorAbsoluteAverageSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeMomentumOscillatorAbsoluteAverageSpecOptions(int length)
+    public ChandeMomentumOscillatorAbsoluteAverageSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4451,7 +4451,7 @@ public sealed class ChandeMomentumOscillatorAbsoluteAverageSpecOptions : IIndica
 /// </summary>
 public sealed class ChandeMomentumOscillatorAverageSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeMomentumOscillatorAverageSpecOptions(int length)
+    public ChandeMomentumOscillatorAverageSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4574,7 +4574,7 @@ public sealed class DemandOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class DoubleSmoothedRelativeStrengthIndexSpecOptions : IIndicatorSpecOptions
 {
-    public DoubleSmoothedRelativeStrengthIndexSpecOptions(int length)
+    public DoubleSmoothedRelativeStrengthIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4660,7 +4660,7 @@ public sealed class DMIStochasticSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class CCTStochRelativeStrengthIndexSpecOptions : IIndicatorSpecOptions
 {
-    public CCTStochRelativeStrengthIndexSpecOptions(int length)
+    public CCTStochRelativeStrengthIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4698,7 +4698,7 @@ public sealed class BilateralStochasticOscillatorSpecOptions : IIndicatorSpecOpt
 /// </summary>
 public sealed class ChandeMomentumOscillatorAverageDisparityIndexSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeMomentumOscillatorAverageDisparityIndexSpecOptions(int length)
+    public ChandeMomentumOscillatorAverageDisparityIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4732,7 +4732,7 @@ public sealed class ChandeMomentumOscillatorFilterSpecOptions : IIndicatorSpecOp
 /// </summary>
 public sealed class DiNapoliPercentagePriceOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public DiNapoliPercentagePriceOscillatorSpecOptions(int length)
+    public DiNapoliPercentagePriceOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4800,7 +4800,7 @@ public sealed class FastSlowKurtosisOscillatorSpecOptions : IIndicatorSpecOption
 /// </summary>
 public sealed class FastSlowRsiOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public FastSlowRsiOscillatorSpecOptions(int length)
+    public FastSlowRsiOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4814,7 +4814,7 @@ public sealed class FastSlowRsiOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class FastSlowStochasticOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public FastSlowStochasticOscillatorSpecOptions(int length)
+    public FastSlowStochasticOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -5478,7 +5478,7 @@ public sealed class TickLineMomentumOscillatorSpecOptions : IIndicatorSpecOption
 /// </summary>
 public sealed class SupportAndResistanceOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public SupportAndResistanceOscillatorSpecOptions(int length)
+    public SupportAndResistanceOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -5955,7 +5955,7 @@ public sealed class SquareRootWeightedMovingAverageSpecOptions : IIndicatorSpecO
 /// </summary>
 public sealed class Spencer15PointMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public Spencer15PointMovingAverageSpecOptions(int length)
+    public Spencer15PointMovingAverageSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -5969,7 +5969,7 @@ public sealed class Spencer15PointMovingAverageSpecOptions : IIndicatorSpecOptio
 /// </summary>
 public sealed class Spencer21PointMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public Spencer21PointMovingAverageSpecOptions(int length)
+    public Spencer21PointMovingAverageSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6181,7 +6181,7 @@ public sealed class IchimokuSenkouSpanBSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class IchimokuChikouSpanSpecOptions : IIndicatorSpecOptions
 {
-    public IchimokuChikouSpanSpecOptions(int length)
+    public IchimokuChikouSpanSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6581,7 +6581,7 @@ public sealed class EhlersHammingMovingAverageSpecOptions : IIndicatorSpecOption
 /// </summary>
 public sealed class EhlersLeadingIndicatorSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersLeadingIndicatorSpecOptions(int length)
+    public EhlersLeadingIndicatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6717,7 +6717,7 @@ public sealed class SimpleLinesSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class DoubleExponentialSmoothingSpecOptions : IIndicatorSpecOptions
 {
-    public DoubleExponentialSmoothingSpecOptions(int length)
+    public DoubleExponentialSmoothingSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6744,7 +6744,7 @@ public sealed class DetrendedSyntheticPriceSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class BelkhayateTimingSpecOptions : IIndicatorSpecOptions
 {
-    public BelkhayateTimingSpecOptions(int length)
+    public BelkhayateTimingSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6797,7 +6797,7 @@ public sealed class PsychologicalLineSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class MoveTrackerSpecOptions : IIndicatorSpecOptions
 {
-    public MoveTrackerSpecOptions(int length)
+    public MoveTrackerSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6854,7 +6854,7 @@ public sealed class MorphedSineWaveSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class FullTypicalPriceSpecOptions : IIndicatorSpecOptions
 {
-    public FullTypicalPriceSpecOptions(int length)
+    public FullTypicalPriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6921,7 +6921,7 @@ public sealed class FastZScoreSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class KurtosisIndicatorSpecOptions : IIndicatorSpecOptions
 {
-    public KurtosisIndicatorSpecOptions(int length)
+    public KurtosisIndicatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -7340,7 +7340,7 @@ public sealed class EhlersKaufmanAdaptiveMovingAverageSpecOptions : IIndicatorSp
 /// </summary>
 public sealed class EhlersModifiedOptimumEllipticFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersModifiedOptimumEllipticFilterSpecOptions(int length) { Length = Math.Max(1, length); }
+    public EhlersModifiedOptimumEllipticFilterSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersModifiedOptimumEllipticFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7359,7 +7359,7 @@ public sealed class EhlersNoiseEliminationTechnologySpecOptions : IIndicatorSpec
 /// </summary>
 public sealed class EhlersOptimumEllipticFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersOptimumEllipticFilterSpecOptions(int length) { Length = Math.Max(1, length); }
+    public EhlersOptimumEllipticFilterSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersOptimumEllipticFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7428,7 +7428,7 @@ public sealed class FisherLeastSquaresMovingAverageSpecOptions : IIndicatorSpecO
 /// </summary>
 public sealed class FollowingAdaptiveMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public FollowingAdaptiveMovingAverageSpecOptions(int length) { Length = Math.Max(1, length); }
+    public FollowingAdaptiveMovingAverageSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersMotherOfAdaptiveMovingAverages has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7492,7 +7492,7 @@ public sealed class InverseDistanceWeightedMovingAverageSpecOptions : IIndicator
 /// </summary>
 public sealed class InverseFisherTransformCoreSpecOptions : IIndicatorSpecOptions
 {
-    public InverseFisherTransformCoreSpecOptions(int length) { Length = Math.Max(1, length); }
+    public InverseFisherTransformCoreSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersInverseFisherTransform has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7922,7 +7922,7 @@ public sealed class SequentiallyFilteredMovingAverageSpecOptions : IIndicatorSpe
 /// </summary>
 public sealed class SettingLessTrendStepFilteringSpecOptions : IIndicatorSpecOptions
 {
-    public SettingLessTrendStepFilteringSpecOptions(int length) { Length = Math.Max(1, length); }
+    public SettingLessTrendStepFilteringSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: SettingLessTrendStepFiltering has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
