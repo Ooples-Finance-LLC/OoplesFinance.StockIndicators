@@ -12403,15 +12403,12 @@ public sealed class BearPowerIndicatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class BollingerBandsAvgTrueRangeSpecOptions : IIndicatorSpecOptions
 {
-    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength, int length, double stdDevMult)
+    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength = 22, int length = 55, double stdDevMult = 2)
         : this(atrLength, length, stdDevMult, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    // The defaults sit here because the batch this stands for is CalculateBollingerBandsAvgTrueRange, not
-    // Calculate + its IndicatorName, so the type generator cannot read them off the batch.
-    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength = 22, int length = 55, double stdDevMult = 2,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
+    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength, int length, double stdDevMult, MovingAvgType maType)
     {
         AtrLength = Math.Max(1, atrLength);
         Length = Math.Max(1, length);
