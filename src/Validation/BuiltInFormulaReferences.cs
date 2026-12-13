@@ -995,7 +995,7 @@ internal static partial class BuiltInFormulaReferences
             var superDeviationOptions = (EhlersDeviationScaledSuperSmootherSpecOptions)builtIn.CreateOptions();
             if (superDeviationOptions.MaType is MovingAvgType.EhlersHannMovingAverage or MovingAvgType.WeightedMovingAverage)
             {
-                yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DeviationSuperValues(bars, superDeviationOptions.Length, 50, superDeviationOptions.MaType), IndicatorErrorBudget.Exact);
+                yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DeviationSuperValues(bars, superDeviationOptions.Length, superDeviationOptions.Length2, superDeviationOptions.MaType), IndicatorErrorBudget.Exact);
                 yield break;
             }
         }
