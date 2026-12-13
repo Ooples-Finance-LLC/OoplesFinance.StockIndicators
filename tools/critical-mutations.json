@@ -83782,7 +83782,7 @@
     "file": "src/Builder/Compute/IndicatorCompute.cs",
     "scope": "internal static ComputeBuffer ComputeVolatilityQualityIndexFast(",
     "before": "var key = outputKey is IndicatorOutput.FastSignal or IndicatorOutput.SlowSignal ? outputKey : IndicatorOutput.Vqi;",
-    "after": "var key = IndicatorOutput.Vqi;",
+    "after": "var key = (IndicatorOutput?)IndicatorOutput.Vqi;",
     "filter": "FullyQualifiedName~VolatilityQualityNumericalTests.HandQualityCarryAndExactMarginTieDetermineSignals"
   },
   {
