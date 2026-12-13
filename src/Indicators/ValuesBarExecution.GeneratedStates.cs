@@ -59,7 +59,7 @@ internal static partial class ValuesBarExecution
         indicator is TotalPowerIndicator { MaType: null, Length1: > 0 } ||
         indicator is _4MovingAverageConvergenceDivergence fourMacd && double.IsFinite(fourMacd.BlueMult) && double.IsFinite(fourMacd.YellowMult) ||
         indicator is _4PercentagePriceOscillator fourPpo && double.IsFinite(fourPpo.BlueMult) && double.IsFinite(fourPpo.YellowMult) ||
-        indicator is StochasticMacdOscillator ||
+        indicator is StochasticMacdOscillator { FastLength: 12, SlowLength: 26, SignalLength: 9 } ||
         indicator is PivotPointAverage { MaType: null } ||
         indicator is PivotDetectorOscillator { MaType: null } ||
         indicator is TheRangeIndicator { MaType: null } ||
@@ -284,7 +284,7 @@ internal static partial class ValuesBarExecution
             or AdaptiveStochastic or ApirineSlowRelativeStrengthIndex { MaType: null }
             or PoweredKaufmanAdaptiveMovingAverage
             or AdaptiveTrailingStop { Multiplier: >= double.MinValue and <= double.MaxValue }
-            or AverageAbsoluteErrorNormalization or BelkhayateTiming or BayesianOscillator { MaType: null }
+            or AverageAbsoluteErrorNormalization or BelkhayateTiming or BayesianOscillator { MaType: null, StdDevMult: 2.5, LowerThreshold: 15 }
             or AtrTrailingStops { MaType: null, Multiplier: >= double.MinValue and <= double.MaxValue }
             or AverageTrueRangeTrailingStops { MaType: null, Multiplier: >= double.MinValue and <= double.MaxValue }
             or ChandelierExit { MaType: null, Mult: >= double.MinValue and <= double.MaxValue }
@@ -308,7 +308,7 @@ internal static partial class ValuesBarExecution
             or CoppockCurve { MaType: null } or DerivativeOscillator { MaType: null } or DidiIndex { MaType: null }
             or Pmo { MaType: null } or PriceMomentumOscillator { MaType: null } or DecisionPointPriceMomentumOscillator
             or DoubleSmoothedStochastic { MaType: null } or DTOscillator { MaType: null }
-            or DoubleStochasticOscillator { MaType: null } or DMIStochastic { MaType: null }
+            or DoubleStochasticOscillator { MaType: null } or DMIStochastic { MaType: null, Length2: 10, Length3: 3, Length4: 3 }
             or CalmarRatio
             or DemandIndex or DemandOscillator { MaType: null }
             or DampingIndex { MaType: null }
@@ -363,7 +363,7 @@ internal static partial class ValuesBarExecution
             or KaseIndicator { MaType: null }
             or KaseConvergenceDivergence { MaType: null }
             or KasePeakOscillatorV1
-            or KasePeakOscillatorV2 { MaType: null }
+            or KasePeakOscillatorV2 { MaType: null, Length3: 50, DevFactor: 2 }
             or KarobeinOscillator { MaType: null } or KwanIndicator { MaType: null }
             or LindaRaschke310Oscillator { MaType: null, SecondAverage: null, ThirdAverage: null, FourthAverage: null }
             or LinearQuadraticConvergenceDivergenceOscillator
@@ -534,7 +534,7 @@ internal static partial class ValuesBarExecution
             or MovingAverageDisplacedEnvelope { Pct: > double.NegativeInfinity and < double.PositiveInfinity }
             or SmartEnvelope { Factor: > double.NegativeInfinity and < double.PositiveInfinity }
             or DEnvelope { DevFactor: > double.NegativeInfinity and < double.PositiveInfinity } or GChannels
-            or ChandeTrendScore { Length: < int.MaxValue } or TrendScore { Length: < int.MaxValue }
+            or ChandeTrendScore { Length: < int.MaxValue, StartLength: 11 } or TrendScore { Length: < int.MaxValue, StartLength: 11 }
             or KeltnerChannelMiddle or KeltnerChannels { MultFactor: > double.NegativeInfinity and < double.PositiveInfinity }
             or PriceCycleOscillator
             or Qstick or DailyAveragePriceDelta or DrunkardWalk
@@ -593,7 +593,7 @@ internal static partial class ValuesBarExecution
         VervoortSmoothedOscillator smooth => new GeneratedVervoortSmoothedState(smooth.Length1, smooth.Length2, smooth.Length3, smooth.SmoothLength, smooth.StdDevMult, volumeFlowCustomRange),
         OnBalanceVolumeDisparityIndicator obv => new GeneratedObvDisparityState(obv.Length, obv.SignalLength, obv.Top, obv.Bottom),
         VixTradingSystem vix => new GeneratedVixState(vix.Length, count),
-        RahulMohindarOscillator rmo => new GeneratedRmoState(2, rmo.Length, 30, 81),
+        RahulMohindarOscillator rmo => new GeneratedRmoState(rmo.Length1, rmo.Length, rmo.Length3, rmo.Length4),
         QuantitativeQualitativeEstimation qqe => new GeneratedQqeState(qqe.Length, qqe.SmoothLength, qqe.FastFactor, qqe.SlowFactor),
         SwamiStochastics swami => new GeneratedSwamiState(swami.FastLength, swami.SlowLength),
         TradersDynamicIndex tdi => new GeneratedTradersDynamicState(tdi.Length1, tdi.Length2, tdi.Length3, tdi.Length4),
@@ -615,7 +615,7 @@ internal static partial class ValuesBarExecution
         ImpulseMovingAverageConvergenceDivergence impulse => new GeneratedImpulsePairState(impulse.Length, impulse.SignalLength, count, false),
         ImpulsePercentagePriceOscillator impulse => new GeneratedImpulsePairState(impulse.Length, 9, count, true),
         DecisionPointBreadthSwenlinTradingOscillator breadth => new GeneratedSwenlinState(breadth.Length),
-        OscOscillator oscillator => new GeneratedOscState(oscillator.Length, count),
+        OscOscillator oscillator => new GeneratedOscState(oscillator.FastLength, oscillator.Length, count),
         UtBotAlerts bot => new GeneratedUtBotState(bot.Length, bot.KeyValue),
         OptimizedTrendTracker trend => new GeneratedOptimizedTrendState(trend.Length, trend.Percent),
         MartinRatio martin => new GeneratedMartinRatioState(martin.Length, martin.Bmk, count),
@@ -668,11 +668,12 @@ internal static partial class ValuesBarExecution
         KaseSerialDependencyIndex index => new GeneratedKaseSerialState(index.Length, count),
         LiquidRelativeStrengthIndex oscillator => new GeneratedNaturalLiquidState(oscillator.Length),
         Kama average => new GeneratedKamaState(average.Length, count),
-        Jma average => new GeneratedRecursiveAliasState(average.Length),
+        Jma average => new GeneratedRecursiveAliasState(average.Length, average.Phase, average.Power),
         FloorPivotPointS1 => new GeneratedFloorAliasScalarState(1),
         FloorPivotPointR1 => new GeneratedFloorAliasScalarState(4),
         PivotPoint => new GeneratedFloorAliasState(),
-        GatorOscillator gator => new GeneratedGatorMeannessState(gator.Length, false),
+        GatorOscillator gator => new GeneratedGatorMeannessState(gator.Length, false, gator.JawOffset, gator.TeethLength,
+            gator.TeethOffset, gator.LipsLength, gator.LipsOffset),
         MarketMeannessIndex meanness => new GeneratedGatorMeannessState(meanness.Length, true),
         GOscillator oscillator => new GeneratedGOscillatorState(oscillator.Length, count),
         GannSwingOscillator swing => new GeneratedGannTrendState(Math.Max(1, Math.Min(swing.Length, count))),
@@ -747,7 +748,7 @@ internal static partial class ValuesBarExecution
         Pvo oscillator => new GeneratedVolumeGapState(oscillator.Length, 26, oscillator.SignalLength),
         PercentageVolumeOscillator oscillator => new GeneratedVolumeGapState(oscillator.FastLength, oscillator.SlowLength, oscillator.SignalLength),
         VolumeOscillator oscillator => new GeneratedVolumeSmaGapState(oscillator.Length, count),
-        PriceVolumeOscillator oscillator => new GeneratedPriceVolumeBalanceState(oscillator.Length, count),
+        PriceVolumeOscillator oscillator => new GeneratedPriceVolumeBalanceState(oscillator.Length, oscillator.Length2, count),
         Macd oscillator => new GeneratedEmaGapSignalState(oscillator.FastLength, oscillator.SlowLength, oscillator.SignalLength),
         Aroon oscillator => new GeneratedAroonState(Math.Max(1, oscillator.Length)),
         Dpo oscillator => new GeneratedDetrendedState(Math.Max(1, oscillator.Length), count),
@@ -764,7 +765,7 @@ internal static partial class ValuesBarExecution
         Vroc volume => new GeneratedVolumeRatioState(Math.Max(1, volume.Length), count),
         Pvt volume => new GeneratedVolumeTrendState(volume.Length),
         Adx direction => new GeneratedDirectionalState(direction.Length, count),
-        MassIndex mass => new GeneratedMassState(mass.EmaLength, mass.SumLength, count),
+        MassIndex mass => new GeneratedMassState(mass.EmaLength, mass.SecondEmaLength, mass.SumLength, mass.SignalLength, count),
         ChaikinOscillator flow => new GeneratedChaikinOscillatorState(flow.FastLength, flow.SlowLength),
         Emv => new GeneratedEaseState(),
         EaseOfMovement ease => new GeneratedEaseState(ease.Divisor),
@@ -788,7 +789,7 @@ internal static partial class ValuesBarExecution
         McNichollMovingAverage average => new GeneratedMcNichollState(average.Length),
         WellRoundedMovingAverage average => new GeneratedWellRoundedState(average.Length),
         EhlersBetterExponentialMovingAverage average => new GeneratedBetterEmaState(average.Length),
-        HoltExponentialMovingAverage average => new GeneratedHoltState(average.Length),
+        HoltExponentialMovingAverage average => new GeneratedHoltState(average.Length, average.GammaLength),
         RegularizedEma average => new GeneratedRegularizedState(average.Length),
         EhlersAdaptiveLaguerreFilter filter => new GeneratedAdaptiveLaguerreState(filter.Length),
         EhlersLaguerreRelativeStrengthIndexWithSelfAdjustingAlpha strength => new GeneratedSelfAdjustingLaguerreState(strength.Length),
@@ -804,8 +805,10 @@ internal static partial class ValuesBarExecution
         RecursiveMovingTrendAverage average => new GeneratedRecursiveTrendState(average.Length),
         EhlersIirFilter filter => new GeneratedEhlersIirState(filter.Length),
         EhlersInfiniteImpulseResponseFilter filter => new GeneratedEhlersIirState(filter.Length),
-        EhlersFirFilter filter => new GeneratedEhlersFirState(),
-        EhlersFiniteImpulseResponseFilter filter => new GeneratedEhlersFirState(),
+        EhlersFirFilter filter => new GeneratedEhlersFirState(filter.Coef1, filter.Coef2, filter.Coef3, filter.Coef4, filter.Coef5,
+            filter.Coef6, filter.Coef7),
+        EhlersFiniteImpulseResponseFilter filter => new GeneratedEhlersFirState(filter.Coef1, filter.Coef2, filter.Coef3, filter.Coef4,
+            filter.Coef5, filter.Coef6, filter.Coef7),
         EhlersOptimumEllipticFilter filter => new GeneratedEllipticState(false),
         EhlersModifiedOptimumEllipticFilter filter => new GeneratedEllipticState(true),
         Spencer15PointMovingAverage => new GeneratedSpencerState(false),
@@ -862,7 +865,7 @@ internal static partial class ValuesBarExecution
         InterquartileRangeBands channel => new GeneratedIqrBandState(Math.Max(1, channel.Length), channel.Mult, count),
         RangeBands channel => new GeneratedRangeBandState(Math.Max(1, channel.Length), channel.StdDevFactor, count),
         BollingerBands channel => new GeneratedBollingerState(Math.Max(1, channel.Length), Math.Max(.001, channel.StdDev), count, 0),
-        BollingerBandsWidth channel => new GeneratedBollingerState(Math.Max(1, channel.Length), 2, count, 1),
+        BollingerBandsWidth channel => new GeneratedBollingerState(Math.Max(1, channel.Length), channel.StdDevMult, count, 1),
         BollingerBandsPercentB channel => new GeneratedBollingerState(Math.Max(1, channel.Length), channel.Multiplier, count, 2),
         // The legacy facade ignores its obsolete Pct option and uses three deviations.
         NarrowSidewaysChannel channel => new GeneratedBollingerState(Math.Max(1, channel.Length), 3, count, 0),
@@ -898,9 +901,9 @@ internal static partial class ValuesBarExecution
         StandardErrorCore error => new GeneratedMeanErrorState(error.Length, count),
         AdaptiveErgodicCandlestickOscillator candle => new GeneratedAdaptiveErgodicCandleState(candle.SmoothLength, candle.StochLength, candle.SignalLength, count),
         ErgodicCommoditySelectionIndex selection => new GeneratedErgodicSelectionState(selection.Length, selection.SmoothLength, selection.PointValue),
-        ErgodicCandlestickOscillator candle => new GeneratedErgodicCandleState(candle.Length, count),
+        ErgodicCandlestickOscillator candle => new GeneratedErgodicCandleState(candle.Length1, candle.Length, count),
         ErgodicMovingAverageConvergenceDivergence oscillator => new GeneratedEmaGapSignalState(oscillator.Length1, oscillator.Length2, oscillator.Length3),
-        ErgodicPercentagePriceOscillator oscillator => new GeneratedEmaGapSignalState(32, oscillator.Length, 5, percentage: true),
+        ErgodicPercentagePriceOscillator oscillator => new GeneratedEmaGapSignalState(oscillator.Length1, oscillator.Length, oscillator.Length3, percentage: true),
         ErgodicTrueStrengthIndexV2 strength => new GeneratedErgodicStrengthPairState([strength.Length1, strength.Length2, strength.Length3], [strength.Length4, strength.Length5, strength.Length6], strength.SignalLength, count),
         ErgodicMeanDeviationIndicator deviation => new GeneratedErgodicDeviationState(deviation.Length1, deviation.Length2, deviation.Length3, deviation.SignalLength),
         EhlersAllPassPhaseShifter filter => new GeneratedAllPassPhaseState(Math.Max(1, filter.Length)),
@@ -912,7 +915,7 @@ internal static partial class ValuesBarExecution
         EhlersSimpleWindowIndicator filter => new GeneratedEhlersSimpleWindowState(filter.Length),
         EhlersTripleDelayLineDetrender filter => new GeneratedTripleDelayState(filter.Length),
         EhlersStochasticCenterOfGravityOscillator oscillator => new GeneratedStochasticGravityState(oscillator.Length, count),
-        EhlersStochastic oscillator => new GeneratedRoofingStochasticState(oscillator.Length),
+        EhlersStochastic oscillator => new GeneratedRoofingStochasticState(oscillator.Length1, oscillator.Length3, oscillator.Length),
         EhlersStochasticCyberCycle oscillator => new GeneratedStochasticCyberState(oscillator.Length, Math.Max(.01, Math.Min(.99, oscillator.Alpha))),
         EhlersRelativeVigorIndex oscillator => new GeneratedEhlersVigorState(oscillator.Length, oscillator.SignalLength, count),
         EhlersModifiedRelativeStrengthIndex oscillator => new GeneratedModifiedRsiState(oscillator.Length1, oscillator.Length2, oscillator.Length3),
@@ -981,7 +984,7 @@ internal static partial class ValuesBarExecution
         WilliamsAD => new GeneratedWilliamsAccumulationState(),
         KlingerSignal signal => new GeneratedKlingerSignalState(signal.FastLength, signal.SlowLength, signal.SignalLength),
         ChandeMomentumOscillatorSignal signal => new GeneratedChandeSignalState(signal.Length, count, signal.SignalLength),
-        MassIndexCore mass => new GeneratedMassState(21, mass.Length, count),
+        MassIndexCore mass => new GeneratedMassState(21, 21, mass.Length, 9, count),
         MacdLine oscillator => new GeneratedEmaGapSignalState(oscillator.FastLength, oscillator.SlowLength, 9),
         MacdSignal oscillator => new GeneratedMacdAliasState(oscillator.FastLength, oscillator.SlowLength, oscillator.SignalLength, 1),
         MacdHistogram oscillator => new GeneratedMacdAliasState(oscillator.FastLength, oscillator.SlowLength, oscillator.SignalLength, 2),
@@ -990,34 +993,35 @@ internal static partial class ValuesBarExecution
         VolumePriceTrend volume => new GeneratedVolumeTrendState(volume.Length),
         StandardDevation deviation => new GeneratedStandardDeviationAliasState(Math.Max(1, deviation.Length), count),
         Vhf filter => new GeneratedVerticalHorizontalState(filter.Length, count),
-        Ama average => new GeneratedAdaptiveRangeState(average.Length),
+        Ama average => new GeneratedAdaptiveRangeState(average.FastLength, average.SlowLength, average.Length),
         AdaptiveRsi => new GeneratedAdaptivePriceRsiState(14, count),
         AdaptiveRelativeStrengthIndex average => new GeneratedAdaptivePriceRsiState(Math.Max(1, average.Length), count),
         AsymmetricalRsi oscillator => new GeneratedAsymmetricRsiState(oscillator.UpLength, count),
         AsymmetricalRelativeStrengthIndex oscillator => new GeneratedAsymmetricRsiState(oscillator.Length, count),
-        AdaptiveStochastic oscillator => new GeneratedAdaptiveStochasticState(oscillator.MinLength, oscillator.MaxLength),
+        AdaptiveStochastic oscillator => new GeneratedAdaptiveStochasticState(oscillator.Length, oscillator.MinLength, oscillator.MaxLength),
         ApirineSlowRelativeStrengthIndex oscillator => new GeneratedApirineRsiState(oscillator.Length, oscillator.SmoothLength, count),
         PoweredKaufmanAdaptiveMovingAverage average => new GeneratedPoweredKaufmanState(average.Length),
         AdaptiveTrailingStop stop => new GeneratedAdaptiveStopState(stop.Length, stop.Multiplier),
         AverageAbsoluteErrorNormalization normalization => new GeneratedAbsoluteErrorState(normalization.Length),
         BelkhayateTiming => new GeneratedBelkhayateState(),
         BayesianOscillator oscillator => new GeneratedBayesianState(oscillator.Length),
-        AtrTrailingStops stop => new GeneratedAtrStopsState(stop.Length, stop.Multiplier, count),
-        AverageTrueRangeTrailingStops stop => new GeneratedAtrStopsState(stop.Length, stop.Multiplier, count),
+        AtrTrailingStops stop => new GeneratedAtrStopsState(stop.Length1, stop.Length, stop.Multiplier, count),
+        AverageTrueRangeTrailingStops stop => new GeneratedAtrStopsState(stop.Length1, stop.Length, stop.Multiplier, count),
         ChandelierExit stop => new GeneratedChandelierAliasState(stop.Length, stop.Mult, false),
         ChandelierExitLong stop => new GeneratedChandelierAliasState(stop.Length, 3, false),
         ChandelierExitShort stop => new GeneratedChandelierAliasState(stop.Length, 3, true),
         MotionToAttractionTrailingStop stop => new GeneratedMotionStopState(stop.Length),
-        ElderSafeZoneStops stop => new GeneratedElderSafeStopState(stop.Length, stop.Mult),
+        ElderSafeZoneStops stop => new GeneratedElderSafeStopState(stop.Length1, stop.Length, stop.Length3, stop.Mult),
         KaseDevStopV1 stop => new GeneratedKaseStopV1State(stop),
         KaseDevStopV2 stop => new GeneratedKaseStopV2State(stop),
         LinearTrailingStop stop => new GeneratedLinearStopState(Math.Max(1, stop.Length), stop.Mult),
         PercentageTrailingStops stop => new GeneratedPercentageStopsState(stop.Length, stop.Pct, count),
-        BilateralStochasticOscillator oscillator => new GeneratedBilateralState(oscillator.Length),
+        BilateralStochasticOscillator oscillator => new GeneratedBilateralState(oscillator.Length, oscillator.SignalLength),
         BreakoutRsi rsi => new GeneratedBreakoutRsiState(rsi.Length),
         CCTStochRelativeStrengthIndex => new GeneratedCctRsiState(5, 8, 13, 14, 21, 3, 8, MovingAvgType.ExponentialMovingAverage, count),
         CCTStochRSI rsi => new GeneratedCctRsiState(rsi.Length1, rsi.Length2, rsi.Length3, rsi.Length4, rsi.Length5, rsi.SmoothLength1, rsi.SmoothLength2, rsi.MaType, count),
-        ChandeCompositeMomentumIndex => new GeneratedChandeCompositeState(),
+        ChandeCompositeMomentumIndex composite => new GeneratedChandeCompositeState(composite.Length1, composite.Length2, composite.Length3,
+            composite.SmoothLength),
         ChandeForecastOscillator forecast => new GeneratedChandeForecastState(forecast.Length, count),
         ChandeKrollRSquaredIndex kroll => new GeneratedChandeKrollState(kroll.Length),
         ChandeMomentumOscillatorAbsolute oscillator => new GeneratedChandeAbsoluteState(Math.Max(1, oscillator.Length), count),
@@ -1028,17 +1032,17 @@ internal static partial class ValuesBarExecution
         ChartmillValueIndicator chart => new GeneratedChartmillState(chart.Length, count),
         CenterOfLinearity center => new GeneratedCenterLinearityState(center.Length),
         ChopZone chop => new GeneratedChopZoneState(chop.Length, count),
-        CommoditySelectionIndex commodity => new GeneratedCommoditySelectionState(commodity.Length),
+        CommoditySelectionIndex commodity => new GeneratedCommoditySelectionState(commodity.Length, commodity.PointValue, commodity.Margin, commodity.Commission),
         ConstanceBrownCompositeIndex brown => new GeneratedBrownCompositeState(brown),
         ConfluenceIndicator confluence => new GeneratedConfluenceState(confluence.Length),
         CoppockCurve curve => new GeneratedCoppockState(curve.Length, count),
-        DerivativeOscillator derivative => new GeneratedDerivativeState(derivative.Length),
+        DerivativeOscillator derivative => new GeneratedDerivativeState(derivative.Length, derivative.Length2, derivative.Length3, derivative.Length4),
         DidiIndex didi => new GeneratedDidiState(didi.ShortLength, didi.MediumLength, didi.LongLength, count),
         Pmo pmo => new GeneratedPriceMomentumState(pmo.Length, 20, pmo.SignalLength, count, false),
         PriceMomentumOscillator pmo => new GeneratedPriceMomentumState(pmo.Length1, pmo.Length2, pmo.SignalLength, count, false),
         DecisionPointPriceMomentumOscillator pmo => new GeneratedPriceMomentumState(checked(Math.Max(1, pmo.Length) * 2 + 7), checked(Math.Max(1, pmo.Length) + 6), 10, count, true),
-        DoubleSmoothedStochastic stochastic => new GeneratedDoubleSmoothedStochasticState(stochastic.Length),
-        DTOscillator oscillator => new GeneratedDtOscillatorState(oscillator.Length),
+        DoubleSmoothedStochastic stochastic => new GeneratedDoubleSmoothedStochasticState(stochastic.Length, stochastic.Length2, stochastic.Length3, stochastic.Length4),
+        DTOscillator oscillator => new GeneratedDtOscillatorState(oscillator.Length, oscillator.Length2, oscillator.Length3, oscillator.Length4),
         DoubleStochasticOscillator stochastic => new GeneratedDoubleStochasticState(Math.Max(1, stochastic.Length)),
         DMIStochastic stochastic => new GeneratedDmiStochasticState(Math.Max(1, stochastic.Length), count),
         CalmarRatio ratio => new GeneratedCalmarState(ratio.Length),
@@ -1123,7 +1127,7 @@ internal static partial class ValuesBarExecution
         KaseIndicator kase => new GeneratedKaseRatioState(kase.Length),
         KaseConvergenceDivergence kase => new GeneratedKaseConvergenceState(kase.Length1, kase.Length2, kase.Length3),
         KasePeakOscillatorV1 peak => new GeneratedKasePeakV1State(peak.Length, peak.SmoothLength),
-        KasePeakOscillatorV2 peak => new GeneratedKasePeakV2State(peak.Length),
+        KasePeakOscillatorV2 peak => new GeneratedKasePeakV2State(peak.FastLength, peak.SlowLength, peak.Length1, peak.Length, peak.SmoothLength, peak.Sensitivity),
         KaufmanAdaptiveBands bands => new GeneratedKaufmanBandsState(bands.Length, bands.StdDevFactor),
         KaufmanBinaryWave wave => new GeneratedKaufmanBinaryState(wave.Length, wave.FastSc, wave.SlowSc, wave.FilterPct),
         KarobeinOscillator oscillator => new GeneratedKarobeinState(oscillator.Length),
@@ -1140,7 +1144,7 @@ internal static partial class ValuesBarExecution
         MassThrust mass => new GeneratedMassThrustState(false, mass.Length),
         MassThrustIndicator mass => new GeneratedMassThrustState(false, mass.Length),
         MassThrustOscillator mass => new GeneratedMassThrustState(true, mass.Length),
-        MobilityOscillator mobility => new GeneratedMobilityState(mobility.Length),
+        MobilityOscillator mobility => new GeneratedMobilityState(mobility.Length1, mobility.Length, mobility.SignalLength),
         McClellanOscillator => new GeneratedMcClellanState(),
         MidpointOscillator midpoint => new GeneratedMidpointOscillatorState(midpoint.Length, count),
         ModifiedGannHiloActivator gann => new GeneratedModifiedGannState(gann.Length),
@@ -1315,7 +1319,7 @@ internal static partial class ValuesBarExecution
         EhlersDistanceCoefficientFilter filter => new GeneratedDistanceCoefficientState(filter.Length),
         EhlersReflexIndicator filter => new GeneratedTrendflexState(filter.Length, true),
         EhlersTrendflexIndicator filter => new GeneratedTrendflexState(filter.Length, false),
-        EhlersDeviationScaledMovingAverage average => new GeneratedDeviationScaledState(average.Length, DeviationScaledWindow.ResolveSlow(average.Length), false),
+        EhlersDeviationScaledMovingAverage average => new GeneratedDeviationScaledState(average.Length, average.SlowLength, false),
         EhlersFisherizedDeviationScaledOscillator oscillator => new GeneratedDeviationScaledState(oscillator.Length, 40, true),
         EhlersDeviationScaledSuperSmoother average => new GeneratedDeviationSuperState(average.Length),
         TypicalPriceVolatility volatility => new GeneratedTypicalVolatilityState(Math.Max(1, volatility.Length), count),
@@ -1392,12 +1396,12 @@ internal static partial class ValuesBarExecution
         AutoDispersionBands bands => new GeneratedAutoDispersionState(bands.Length, bands.SmoothLength, count),
         AwesomeOscillator oscillator => new GeneratedAwesomeState(oscillator.Length, count, false),
         AcceleratorOscillator oscillator => new GeneratedAwesomeState(oscillator.Length, count, true),
-        AnchoredMomentum momentum => new GeneratedAnchoredMomentumState(momentum.Length, count),
+        AnchoredMomentum momentum => new GeneratedAnchoredMomentumState(momentum.SmoothLength, momentum.SignalLength, momentum.Length, count),
         AccumulativeSwingIndex swing => new GeneratedAccumulatedSwingState(swing.Length, swing.LimitMove, count),
         AbsoluteStrengthIndex strength => new GeneratedAbsoluteStrengthState(strength.Length),
         AbsoluteStrengthMTFIndicator strength => new GeneratedAbsoluteStrengthMtfState(strength.Length, strength.SmoothLength, count),
         WilsonRelativePriceChannel channel => new GeneratedWilsonState(channel),
-        Vpci vpci => new GeneratedVpciState(vpci.Length),
+        Vpci vpci => new GeneratedVpciState(vpci.FastLength, vpci.SlowLength, vpci.Length),
         VolumeWeightedRsi rsi => new GeneratedVolumeWeightedRsiState(rsi.Length),
         VortexBands bands => new GeneratedVortexBandsState(bands.Length),
         WoodieCommodityChannelIndex cci => new GeneratedWoodieCciState(cci.FastLength, cci.SlowLength, count),
@@ -1635,11 +1639,11 @@ internal static partial class ValuesBarExecution
         public void Dispose() { _fast?.Dispose(); _slow?.Dispose(); }
     }
 
-    private sealed class GeneratedPriceVolumeBalanceState(int period, int count) : IMultiOutputState, IDisposable
+    private sealed class GeneratedPriceVolumeBalanceState(int period, int volumePeriod, int count) : IMultiOutputState, IDisposable
     {
         // A lag that cannot be reached contributes only exact zero changes.
         private readonly LaggedBalanceWindow? _price = Math.Max(1, period) < count ? new(period) : null;
-        private readonly LaggedBalanceWindow? _volume = count > 14 ? new(14) : null;
+        private readonly LaggedBalanceWindow? _volume = count > Math.Max(1, volumePeriod) ? new(volumePeriod) : null;
         public void Reset() { _price?.Reset(); _volume?.Reset(); }
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -1717,9 +1721,9 @@ internal static partial class ValuesBarExecution
         public double Update(in Bar bar) => _window.Next(bar.Close, true);
     }
 
-    private sealed class GeneratedHoltState(int period) : IIndicatorState
+    private sealed class GeneratedHoltState(int alphaPeriod, int gammaPeriod) : IIndicatorState
     {
-        private readonly HoltWindow _window = new(period, period);
+        private readonly HoltWindow _window = new(alphaPeriod, gammaPeriod);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, true);
     }
@@ -1820,9 +1824,10 @@ internal static partial class ValuesBarExecution
         public void Dispose() => _window.Dispose();
     }
 
-    private sealed class GeneratedEhlersFirState : IIndicatorState, IDisposable
+    private sealed class GeneratedEhlersFirState(double coef1, double coef2, double coef3, double coef4, double coef5, double coef6,
+        double coef7) : IIndicatorState, IDisposable
     {
-        private readonly EhlersFirWindow _window = new();
+        private readonly EhlersFirWindow _window = new(coef1, coef2, coef3, coef4, coef5, coef6, coef7);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, true);
         public void Dispose() => _window.Dispose();
@@ -3038,9 +3043,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { Reset(); _fast?.Dispose(); _slow?.Dispose(); _signal?.Dispose(); }
     }
 
-    private sealed class GeneratedAnchoredMomentumState(int length, int count) : IMultiOutputState, IDisposable
+    private sealed class GeneratedAnchoredMomentumState(int smooth, int signal, int length, int count) : IMultiOutputState, IDisposable
     {
-        private readonly AnchoredMomentumWindow _window = new(MovingAvgType.ExponentialMovingAverage, 7, 8, Math.Max(1, length), count);
+        private readonly AnchoredMomentumWindow _window = new(MovingAvgType.ExponentialMovingAverage, smooth, signal, Math.Max(1, length), count);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -3104,9 +3109,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedVpciState(int length) : IMultiOutputState, IDisposable
+    private sealed class GeneratedVpciState(int fast, int slow, int length) : IMultiOutputState, IDisposable
     {
-        private readonly VpciWindow _window = new(MovingAvgType.SimpleMovingAverage, 5, 20, length);
+        private readonly VpciWindow _window = new(MovingAvgType.SimpleMovingAverage, fast, slow, length);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -4369,9 +4374,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() => _window.Dispose();
     }
 
-    private sealed class GeneratedRoofingStochasticState(int length) : IIndicatorState, IDisposable
+    private sealed class GeneratedRoofingStochasticState(int highPass, int lowPass, int length) : IIndicatorState, IDisposable
     {
-        private readonly RoofingStochasticWindow _window = new(MovingAvgType.Ehlers2PoleSuperSmootherFilterV1, 48, 10, length, false);
+        private readonly RoofingStochasticWindow _window = new(MovingAvgType.Ehlers2PoleSuperSmootherFilterV1, highPass, lowPass, length, false);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, true);
         public void Dispose() => _window.Dispose();
@@ -4927,9 +4932,9 @@ internal static partial class ValuesBarExecution
         }
     }
 
-    private sealed class GeneratedAdaptiveRangeState(int period) : IIndicatorState, IDisposable
+    private sealed class GeneratedAdaptiveRangeState(int fast, int slow, int period) : IIndicatorState, IDisposable
     {
-        private readonly AdaptiveRangeMeanWindow _window = new(2, 14, period);
+        private readonly AdaptiveRangeMeanWindow _window = new(fast, slow, period);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, bar.High, bar.Low, true);
         public void Dispose() => _window.Dispose();
@@ -4952,9 +4957,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() => _window.Dispose();
     }
 
-    private sealed class GeneratedAdaptiveStochasticState(int fast, int slow) : IIndicatorState, IDisposable
+    private sealed class GeneratedAdaptiveStochasticState(int length, int fast, int slow) : IIndicatorState, IDisposable
     {
-        private readonly AdaptiveStochasticWindow _window = new(50, fast, slow);
+        private readonly AdaptiveStochasticWindow _window = new(length, fast, slow);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, true).Value;
         public void Dispose() => _window.Reset();
@@ -5019,9 +5024,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { _window.Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedAtrStopsState(int period, double factor, int count) : IIndicatorState, IDisposable
+    private sealed class GeneratedAtrStopsState(int atrPeriod, int period, double factor, int count) : IIndicatorState, IDisposable
     {
-        private readonly AtrTrailingWindow _window = new(MovingAvgType.ExponentialMovingAverage, 63, period, factor, false, Math.Max(1, count));
+        private readonly AtrTrailingWindow _window = new(MovingAvgType.ExponentialMovingAverage, atrPeriod, period, factor, false, Math.Max(1, count));
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.High, bar.Low, bar.Close, true);
         public void Dispose() => _window.Dispose();
@@ -5046,9 +5051,9 @@ internal static partial class ValuesBarExecution
         public double Update(in Bar bar) => _window.Next(bar.Close, true).Stop;
     }
 
-    private sealed class GeneratedElderSafeStopState(int period, double factor) : IIndicatorState, IDisposable
+    private sealed class GeneratedElderSafeStopState(int first, int period, int lookback, double factor) : IIndicatorState, IDisposable
     {
-        private readonly ElderSafeZoneWindow _window = new(MovingAvgType.ExponentialMovingAverage, 63, period, 3, factor);
+        private readonly ElderSafeZoneWindow _window = new(MovingAvgType.ExponentialMovingAverage, first, period, lookback, factor);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.High, bar.Low, bar.Close, true).Value;
         public void Dispose() { _window.Reset(); _window.Dispose(); }
@@ -5123,9 +5128,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { _high.Dispose(); _low.Dispose(); }
     }
 
-    private sealed class GeneratedBilateralState(int length) : IMultiOutputState, IDisposable
+    private sealed class GeneratedBilateralState(int length, int signal) : IMultiOutputState, IDisposable
     {
-        private readonly BilateralStochasticWindow _window = new(MovingAvgType.SimpleMovingAverage, length, 20);
+        private readonly BilateralStochasticWindow _window = new(MovingAvgType.SimpleMovingAverage, length, signal);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -5205,9 +5210,9 @@ internal static partial class ValuesBarExecution
         }
     }
 
-    private sealed class GeneratedChandeCompositeState : IMultiOutputState, IDisposable
+    private sealed class GeneratedChandeCompositeState(int length1, int length2, int length3, int smoothLength) : IMultiOutputState, IDisposable
     {
-        private readonly ChandeCompositeWindow _window = new(MovingAvgType.DoubleExponentialMovingAverage, 5, 10, 20, 3);
+        private readonly ChandeCompositeWindow _window = new(MovingAvgType.DoubleExponentialMovingAverage, length1, length2, length3, smoothLength);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -5304,9 +5309,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedCommoditySelectionState(int length) : IMultiOutputState, IDisposable
+    private sealed class GeneratedCommoditySelectionState(int length, double pointValue, double margin, double commission) : IMultiOutputState, IDisposable
     {
-        private readonly CommoditySelectionWindow _window = new(MovingAvgType.WildersSmoothingMethod, length, 50, 3000, 10);
+        private readonly CommoditySelectionWindow _window = new(MovingAvgType.WildersSmoothingMethod, length, pointValue, margin, commission);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -5350,9 +5355,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() => _window.Dispose();
     }
 
-    private sealed class GeneratedDerivativeState(int length) : IIndicatorState, IDisposable
+    private sealed class GeneratedDerivativeState(int length, int length2, int length3, int length4) : IIndicatorState, IDisposable
     {
-        private readonly DerivativeWindow _window = new(MovingAvgType.ExponentialMovingAverage, Math.Max(1, length), 9, 5, 3);
+        private readonly DerivativeWindow _window = new(MovingAvgType.ExponentialMovingAverage, Math.Max(1, length), length2, length3, length4);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, true);
         public void Dispose() => _window.Dispose();
@@ -5391,9 +5396,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() => _window.Dispose();
     }
 
-    private sealed class GeneratedDoubleSmoothedStochasticState(int length) : IMultiOutputState, IDisposable
+    private sealed class GeneratedDoubleSmoothedStochasticState(int length, int length2, int length3, int length4) : IMultiOutputState, IDisposable
     {
-        private readonly DoubleSmoothedStochasticWindow _window = new(MovingAvgType.ExponentialMovingAverage, length, 3, 15, 3);
+        private readonly DoubleSmoothedStochasticWindow _window = new(MovingAvgType.ExponentialMovingAverage, length, length2, length3, length4);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -5403,9 +5408,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedDtOscillatorState(int length) : IMultiOutputState, IDisposable
+    private sealed class GeneratedDtOscillatorState(int length, int length2, int length3, int length4) : IMultiOutputState, IDisposable
     {
-        private readonly DtOscillatorWindow _window = new(MovingAvgType.WildersSmoothingMethod, length, 8, 5, 3);
+        private readonly DtOscillatorWindow _window = new(MovingAvgType.WildersSmoothingMethod, length, length2, length3, length4);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -6475,9 +6480,9 @@ internal static partial class ValuesBarExecution
         }
         public void Dispose() { _window.Reset(); _window.Dispose(); }
     }
-    private sealed class GeneratedKasePeakV2State(int length) : IIndicatorState, IDisposable
+    private sealed class GeneratedKasePeakV2State(int fast, int slow, int first, int length, int smooth, double sensitivity) : IIndicatorState, IDisposable
     {
-        private readonly KasePeakV2Window _window = new(MovingAvgType.SimpleMovingAverage, 8, 65, 9, length, 3, 40);
+        private readonly KasePeakV2Window _window = new(MovingAvgType.SimpleMovingAverage, fast, slow, first, length, smooth, sensitivity);
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.High, bar.Low, bar.Close, true).Value;
         public void Dispose() { _window.Reset(); _window.Dispose(); }
@@ -6630,9 +6635,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() { _window.Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedMobilityState(int length) : IMultiOutputState, IDisposable
+    private sealed class GeneratedMobilityState(int first, int length, int signal) : IMultiOutputState, IDisposable
     {
-        private readonly MobilityWindow _window = new(MovingAvgType.WeightedMovingAverage, 10, length, 7);
+        private readonly MobilityWindow _window = new(MovingAvgType.WeightedMovingAverage, first, length, signal);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -9116,9 +9121,9 @@ internal static partial class ValuesBarExecution
         public void Dispose() => _window.Reset();
     }
 
-    private sealed class GeneratedErgodicCandleState(int length, int count) : IMultiOutputState, IDisposable
+    private sealed class GeneratedErgodicCandleState(int first, int length, int count) : IMultiOutputState, IDisposable
     {
-        private readonly ErgodicCandleWindow _window = new(MovingAvgType.ExponentialMovingAverage, 32, length, count);
+        private readonly ErgodicCandleWindow _window = new(MovingAvgType.ExponentialMovingAverage, first, length, count);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
@@ -9411,9 +9416,9 @@ internal static partial class ValuesBarExecution
         }
     }
 
-    private sealed class GeneratedMassState(int averagePeriod, int sumPeriod, int count) : IMultiOutputState, IDisposable
+    private sealed class GeneratedMassState(int averagePeriod, int secondAveragePeriod, int sumPeriod, int signalPeriod, int count) : IMultiOutputState, IDisposable
     {
-        private readonly MassIndexWindow _window = new(MovingAvgType.ExponentialMovingAverage, averagePeriod, averagePeriod, sumPeriod, 9, count);
+        private readonly MassIndexWindow _window = new(MovingAvgType.ExponentialMovingAverage, averagePeriod, secondAveragePeriod, sumPeriod, signalPeriod, count);
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {

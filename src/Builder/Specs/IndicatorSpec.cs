@@ -916,16 +916,24 @@ public sealed class MassIndexSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public MassIndexSpecOptions(int emaLength, int sumLength, MovingAvgType maType)
+    public MassIndexSpecOptions(int emaLength, int sumLength, MovingAvgType maType, int secondEmaLength = 21, int signalLength = 9)
     {
         EmaLength = Math.Max(1, emaLength);
         SumLength = Math.Max(1, sumLength);
         MaType = maType;
+        SecondEmaLength = Math.Max(1, secondEmaLength);
+        SignalLength = Math.Max(1, signalLength);
     }
 
     public int EmaLength { get; }
     public int SumLength { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The length of the second, double-smoothing average.</summary>
+    public int SecondEmaLength { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
 }
 
 /// <summary>
@@ -1620,12 +1628,20 @@ public sealed class FramaSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AmaSpecOptions : IIndicatorSpecOptions
 {
-    public AmaSpecOptions(int length)
+    public AmaSpecOptions(int length, int fastLength = 2, int slowLength = 14)
     {
         Length = Math.Max(1, length);
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The fast end of the smoothing range, as a length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow end of the smoothing range, as a length.</summary>
+    public int SlowLength { get; }
 }
 
 /// <summary>
@@ -1633,12 +1649,20 @@ public sealed class AmaSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class JmaSpecOptions : IIndicatorSpecOptions
 {
-    public JmaSpecOptions(int length)
+    public JmaSpecOptions(int length, double phase = 50, double power = 2)
     {
         Length = Math.Max(1, length);
+        Phase = phase;
+        Power = power;
     }
 
     public int Length { get; }
+
+    /// <summary>Jurik's phase, from -100 (lagging) to 100 (overshooting).</summary>
+    public double Phase { get; }
+
+    /// <summary>The exponent applied to the volatility ratio.</summary>
+    public double Power { get; }
 }
 
 /// <summary>
@@ -2132,12 +2156,32 @@ public sealed class ElliottWaveOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class GatorOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public GatorOscillatorSpecOptions(int length)
+    public GatorOscillatorSpecOptions(int length, int jawOffset = 8, int teethLength = 8, int teethOffset = 5, int lipsLength = 5, int lipsOffset = 3)
     {
         Length = Math.Max(1, length);
+        JawOffset = jawOffset;
+        TeethLength = Math.Max(1, teethLength);
+        TeethOffset = teethOffset;
+        LipsLength = Math.Max(1, lipsLength);
+        LipsOffset = lipsOffset;
     }
 
     public int Length { get; }
+
+    /// <summary>The jaw displacement.</summary>
+    public int JawOffset { get; }
+
+    /// <summary>The teeth length.</summary>
+    public int TeethLength { get; }
+
+    /// <summary>The teeth displacement.</summary>
+    public int TeethOffset { get; }
+
+    /// <summary>The lips length.</summary>
+    public int LipsLength { get; }
+
+    /// <summary>The lips displacement.</summary>
+    public int LipsOffset { get; }
 }
 
 /// <summary>
@@ -2405,14 +2449,26 @@ public sealed class DerivativeOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DerivativeOscillatorSpecOptions(int length, MovingAvgType maType)
+    public DerivativeOscillatorSpecOptions(int length, MovingAvgType maType, int length2 = 9, int length3 = 5, int length4 = 3)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2);
+        Length3 = Math.Max(1, length3);
+        Length4 = Math.Max(1, length4);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The second smoothing length.</summary>
+    public int Length4 { get; }
 }
 
 /// <summary>
@@ -2683,14 +2739,26 @@ public sealed class DoubleSmoothedStochasticSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DoubleSmoothedStochasticSpecOptions(int length, MovingAvgType maType)
+    public DoubleSmoothedStochasticSpecOptions(int length, MovingAvgType maType, int length2 = 3, int length3 = 15, int length4 = 3)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2);
+        Length3 = Math.Max(1, length3);
+        Length4 = Math.Max(1, length4);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The second smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length4 { get; }
 }
 
 /// <summary>
@@ -2785,12 +2853,20 @@ public sealed class BollingerBandsMiddleSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class VpciSpecOptions : IIndicatorSpecOptions
 {
-    public VpciSpecOptions(int length)
+    public VpciSpecOptions(int length, int fastLength = 5, int slowLength = 20)
     {
         Length = Math.Max(1, length);
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The fast average length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow average length.</summary>
+    public int SlowLength { get; }
 }
 
 /// <summary>
@@ -3010,14 +3086,18 @@ public sealed class ErgodicCandlestickOscillatorSpecOptions : IIndicatorSpecOpti
     {
     }
 
-    public ErgodicCandlestickOscillatorSpecOptions(int length, MovingAvgType maType)
+    public ErgodicCandlestickOscillatorSpecOptions(int length, MovingAvgType maType, int length1 = 32)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length1 { get; }
 }
 
 /// <summary>
@@ -3155,16 +3235,32 @@ public sealed class VolumeWeightedRsiSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class ChandeCompositeMomentumIndexSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeCompositeMomentumIndexSpecOptions(int shortLength = 3, int longLength = 10)
+    public ChandeCompositeMomentumIndexSpecOptions(int shortLength = 3, int longLength = 10, int length1 = 5, int length2 = 10, int length3 = 20, int smoothLength = 3)
     {
         ShortLength = Math.Max(1, shortLength);
         LongLength = Math.Max(1, longLength);
+        Length1 = Math.Max(1, length1);
+        Length2 = Math.Max(1, length2);
+        Length3 = Math.Max(1, length3);
+        SmoothLength = Math.Max(1, smoothLength);
     }
 
     [Obsolete("Has no effect: ChandeCompositeMomentumIndex has no parameter this option could set. It will be removed in the next major version.")]
     public int ShortLength { get; }
     [Obsolete("Has no effect: ChandeCompositeMomentumIndex has no parameter this option could set. It will be removed in the next major version.")]
     public int LongLength { get; }
+
+    /// <summary>The shortest momentum lookback.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The middle momentum lookback.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The longest momentum lookback.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The smoothing length.</summary>
+    public int SmoothLength { get; }
 }
 
 /// <summary>
@@ -3197,14 +3293,22 @@ public sealed class BayesianOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public BayesianOscillatorSpecOptions(int length, MovingAvgType maType)
+    public BayesianOscillatorSpecOptions(int length, MovingAvgType maType, double stdDevMult = 2.5, double lowerThreshold = 15)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        StdDevMult = stdDevMult;
+        LowerThreshold = lowerThreshold;
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The band width in standard deviations.</summary>
+    public double StdDevMult { get; }
+
+    /// <summary>The probability threshold for a signal.</summary>
+    public double LowerThreshold { get; }
 }
 
 /// <summary>
@@ -3217,14 +3321,22 @@ public sealed class AnchoredMomentumSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public AnchoredMomentumSpecOptions(int length, MovingAvgType maType)
+    public AnchoredMomentumSpecOptions(int length, MovingAvgType maType, int smoothLength = 7, int signalLength = 8)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        SmoothLength = Math.Max(1, smoothLength);
+        SignalLength = Math.Max(1, signalLength);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The smoothing length applied to price.</summary>
+    public int SmoothLength { get; }
+
+    /// <summary>The anchor average length.</summary>
+    public int SignalLength { get; }
 }
 
 /// <summary>
@@ -3294,14 +3406,18 @@ public sealed class AsymmetricalRsiSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AdaptiveStochasticSpecOptions : IIndicatorSpecOptions
 {
-    public AdaptiveStochasticSpecOptions(int minLength = 5, int maxLength = 20)
+    public AdaptiveStochasticSpecOptions(int minLength = 5, int maxLength = 20, int length = 50)
     {
         MinLength = Math.Max(1, minLength);
         MaxLength = Math.Max(1, maxLength);
+        Length = Math.Max(1, length);
     }
 
     public int MinLength { get; }
     public int MaxLength { get; }
+
+    /// <summary>The stochastic lookback.</summary>
+    public int Length { get; }
 }
 
 /// <summary>
@@ -3326,12 +3442,16 @@ public sealed class AdaptiveRsiSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class ChandeTrendScoreSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeTrendScoreSpecOptions(int length)
+    public ChandeTrendScoreSpecOptions(int length, int startLength = 11)
     {
         Length = Math.Max(1, length);
+        StartLength = Math.Max(1, startLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The shortest comparison distance.</summary>
+    public int StartLength { get; }
 }
 
 /// <summary>
@@ -3436,16 +3556,20 @@ public sealed class AtrTrailingStopsSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public AtrTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType)
+    public AtrTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType, int length1 = 63)
     {
         Length = Math.Max(1, length);
         Multiplier = multiplier;
         MaType = maType;
+        Length1 = Math.Max(1, length1);
     }
 
     public int Length { get; }
     public double Multiplier { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The average true range length.</summary>
+    public int Length1 { get; }
 }
 
 /// <summary>
@@ -3578,14 +3702,26 @@ public sealed class CommoditySelectionIndexSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public CommoditySelectionIndexSpecOptions(int length, MovingAvgType maType)
+    public CommoditySelectionIndexSpecOptions(int length, MovingAvgType maType, double pointValue = 50, double margin = 3000, double commission = 10)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        PointValue = pointValue;
+        Margin = margin;
+        Commission = commission;
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The dollar value of a one point move.</summary>
+    public double PointValue { get; }
+
+    /// <summary>The margin per contract.</summary>
+    public double Margin { get; }
+
+    /// <summary>The commission per trade.</summary>
+    public double Commission { get; }
 }
 
 /// <summary>
@@ -4084,12 +4220,16 @@ public sealed class MarketFacilitationIndexSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TrendScoreSpecOptions : IIndicatorSpecOptions
 {
-    public TrendScoreSpecOptions(int length)
+    public TrendScoreSpecOptions(int length, int startLength = 11)
     {
         Length = Math.Max(1, length);
+        StartLength = Math.Max(1, startLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The shortest comparison distance.</summary>
+    public int StartLength { get; }
 }
 
 /// <summary>
@@ -4350,14 +4490,26 @@ public sealed class DTOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DTOscillatorSpecOptions(int length, MovingAvgType maType)
+    public DTOscillatorSpecOptions(int length, MovingAvgType maType, int length2 = 8, int length3 = 5, int length4 = 3)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2);
+        Length3 = Math.Max(1, length3);
+        Length4 = Math.Max(1, length4);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The stochastic lookback.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length4 { get; }
 }
 
 /// <summary>
@@ -4481,14 +4633,26 @@ public sealed class DMIStochasticSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DMIStochasticSpecOptions(int length, MovingAvgType maType)
+    public DMIStochasticSpecOptions(int length, MovingAvgType maType, int length2 = 10, int length3 = 3, int length4 = 3)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2);
+        Length3 = Math.Max(1, length3);
+        Length4 = Math.Max(1, length4);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The stochastic lookback.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The second smoothing length.</summary>
+    public int Length4 { get; }
 }
 
 /// <summary>
@@ -4515,14 +4679,18 @@ public sealed class BilateralStochasticOscillatorSpecOptions : IIndicatorSpecOpt
     {
     }
 
-    public BilateralStochasticOscillatorSpecOptions(int length, MovingAvgType maType)
+    public BilateralStochasticOscillatorSpecOptions(int length, MovingAvgType maType, int signalLength = 20)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        SignalLength = Math.Max(1, signalLength);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
 }
 
 /// <summary>
@@ -4596,14 +4764,22 @@ public sealed class ErgodicPercentagePriceOscillatorSpecOptions : IIndicatorSpec
     {
     }
 
-    public ErgodicPercentagePriceOscillatorSpecOptions(int length, MovingAvgType maType)
+    public ErgodicPercentagePriceOscillatorSpecOptions(int length, MovingAvgType maType, int length1 = 32, int length3 = 5)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1);
+        Length3 = Math.Max(1, length3);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The slow average length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length3 { get; }
 }
 
 /// <summary>
@@ -4830,14 +5006,22 @@ public sealed class MobilityOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public MobilityOscillatorSpecOptions(int length, MovingAvgType maType)
+    public MobilityOscillatorSpecOptions(int length, MovingAvgType maType, int length1 = 10, int signalLength = 7)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1);
+        SignalLength = Math.Max(1, signalLength);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The first lookback.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
 }
 
 /// <summary>
@@ -4885,13 +5069,17 @@ public sealed class PriceCycleOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class PriceVolumeOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public PriceVolumeOscillatorSpecOptions(int length)
+    public PriceVolumeOscillatorSpecOptions(int length, int length2 = 14)
     {
         Length = Math.Max(1, length);
+        Length2 = Math.Max(1, length2);
     }
 
     /// <summary>The number of bars the price change is measured over, which is the only length the "Po" series reads.</summary>
     public int Length { get; }
+
+    /// <summary>The volume average length.</summary>
+    public int Length2 { get; }
 }
 
 /// <summary>
@@ -5186,14 +5374,42 @@ public sealed class KasePeakOscillatorV2SpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType)
+    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType, int fastLength = 8, int slowLength = 65, int length1 = 9, int length3 = 50, int smoothLength = 3, double devFactor = 2, double sensitivity = 40)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
+        Length1 = Math.Max(1, length1);
+        Length3 = Math.Max(1, length3);
+        SmoothLength = Math.Max(1, smoothLength);
+        DevFactor = devFactor;
+        Sensitivity = sensitivity;
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The fast length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>The first lookback.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The third lookback.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The smoothing length.</summary>
+    public int SmoothLength { get; }
+
+    /// <summary>The deviation factor.</summary>
+    public double DevFactor { get; }
+
+    /// <summary>The sensitivity.</summary>
+    public double Sensitivity { get; }
 }
 
 /// <summary>
@@ -5307,14 +5523,18 @@ public sealed class OscOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public OscOscillatorSpecOptions(int length, MovingAvgType maType)
+    public OscOscillatorSpecOptions(int length, MovingAvgType maType, int fastLength = 7)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        FastLength = Math.Max(1, fastLength);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The fast average length.</summary>
+    public int FastLength { get; }
 }
 
 /// <summary>
@@ -5534,12 +5754,24 @@ public sealed class KaufmanAdaptiveCorrelationOscillatorSpecOptions : IIndicator
 /// </summary>
 public sealed class StochasticMacdOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public StochasticMacdOscillatorSpecOptions(int length)
+    public StochasticMacdOscillatorSpecOptions(int length, int fastLength = 12, int slowLength = 26, int signalLength = 9)
     {
         Length = Math.Max(1, length);
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
+        SignalLength = Math.Max(1, signalLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The fast average length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow average length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
 }
 
 /// <summary>
@@ -5817,12 +6049,16 @@ public sealed class EhlersBetterExponentialMovingAverageSpecOptions : IIndicator
 /// </summary>
 public sealed class EhlersDeviationScaledMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersDeviationScaledMovingAverageSpecOptions(int length)
+    public EhlersDeviationScaledMovingAverageSpecOptions(int length, int slowLength = 40)
     {
         Length = Math.Max(1, length);
+        SlowLength = Math.Max(1, slowLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The length of the deviation (RMS) window.</summary>
+    public int SlowLength { get; }
 }
 
 /// <summary>
@@ -5876,12 +6112,16 @@ public sealed class ElasticVolumeWeightedMovingAverageV1SpecOptions : IIndicator
 /// </summary>
 public sealed class HoltExponentialMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public HoltExponentialMovingAverageSpecOptions(int length)
+    public HoltExponentialMovingAverageSpecOptions(int length, int gammaLength = 20)
     {
         Length = Math.Max(1, length);
+        GammaLength = Math.Max(1, gammaLength);
     }
 
     public int Length { get; }
+
+    /// <summary>The trend smoothing length.</summary>
+    public int GammaLength { get; }
 }
 
 /// <summary>
@@ -6110,14 +6350,22 @@ public sealed class EhlersStochasticSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public EhlersStochasticSpecOptions(int length, MovingAvgType maType)
+    public EhlersStochasticSpecOptions(int length, MovingAvgType maType, int length1 = 48, int length3 = 10)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1);
+        Length3 = Math.Max(1, length3);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The roofing filter high-pass length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The roofing filter low-pass length.</summary>
+    public int Length3 { get; }
 }
 
 /// <summary>
@@ -6386,13 +6634,41 @@ public sealed class EhlersFilterSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class EhlersFirFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersFirFilterSpecOptions(int length)
+    public EhlersFirFilterSpecOptions(int length, double coef1 = 1, double coef2 = 3.5, double coef3 = 4.5, double coef4 = 3, double coef5 = 0.5, double coef6 = -0.5, double coef7 = -1.5)
     {
         Length = Math.Max(1, length);
+        Coef1 = coef1;
+        Coef2 = coef2;
+        Coef3 = coef3;
+        Coef4 = coef4;
+        Coef5 = coef5;
+        Coef6 = coef6;
+        Coef7 = coef7;
     }
 
     [Obsolete("Has no effect: EhlersFiniteImpulseResponseFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>The first tap weight.</summary>
+    public double Coef1 { get; }
+
+    /// <summary>The second tap weight.</summary>
+    public double Coef2 { get; }
+
+    /// <summary>The third tap weight.</summary>
+    public double Coef3 { get; }
+
+    /// <summary>The fourth tap weight.</summary>
+    public double Coef4 { get; }
+
+    /// <summary>The fifth tap weight.</summary>
+    public double Coef5 { get; }
+
+    /// <summary>The sixth tap weight.</summary>
+    public double Coef6 { get; }
+
+    /// <summary>The seventh tap weight.</summary>
+    public double Coef7 { get; }
 }
 
 /// <summary>
@@ -6715,12 +6991,16 @@ public sealed class DemarkReversalPointsSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class BollingerBandsWidthSpecOptions : IIndicatorSpecOptions
 {
-    public BollingerBandsWidthSpecOptions(int length)
+    public BollingerBandsWidthSpecOptions(int length, double stdDevMult = 2)
     {
         Length = Math.Max(1, length);
+        StdDevMult = stdDevMult;
     }
 
     public int Length { get; }
+
+    /// <summary>The band width in standard deviations.</summary>
+    public double StdDevMult { get; }
 }
 
 /// <summary>
@@ -6783,12 +7063,24 @@ public sealed class MassIndexCoreSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class RahulMohindarOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public RahulMohindarOscillatorSpecOptions(int length)
+    public RahulMohindarOscillatorSpecOptions(int length, int length1 = 2, int length3 = 30, int length4 = 81)
     {
         Length = Math.Max(1, length);
+        Length1 = Math.Max(1, length1);
+        Length3 = Math.Max(1, length3);
+        Length4 = Math.Max(1, length4);
     }
 
     public int Length { get; }
+
+    /// <summary>The base average length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The highest/lowest lookback.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length4 { get; }
 }
 
 /// <summary>
@@ -6859,7 +7151,27 @@ public sealed class GeneralizedDoubleExponentialMovingAverageSpecOptions : IIndi
 /// </summary>
 public sealed class EhlersFiniteImpulseResponseFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersFiniteImpulseResponseFilterSpecOptions(int length = 20) { Length = Math.Max(1, length); }
+    public EhlersFiniteImpulseResponseFilterSpecOptions(int length = 20, double coef1 = 1, double coef2 = 3.5, double coef3 = 4.5,
+        double coef4 = 3, double coef5 = 0.5, double coef6 = -0.5, double coef7 = -1.5)
+    {
+        Length = Math.Max(1, length);
+        Coef1 = coef1; Coef2 = coef2; Coef3 = coef3; Coef4 = coef4; Coef5 = coef5; Coef6 = coef6; Coef7 = coef7;
+    }
+
+    /// <summary>The tap weights, newest bar first; their sum is the divisor.</summary>
+    public double Coef1 { get; }
+    /// <summary>The second tap weight.</summary>
+    public double Coef2 { get; }
+    /// <summary>The third tap weight.</summary>
+    public double Coef3 { get; }
+    /// <summary>The fourth tap weight.</summary>
+    public double Coef4 { get; }
+    /// <summary>The fifth tap weight.</summary>
+    public double Coef5 { get; }
+    /// <summary>The sixth tap weight.</summary>
+    public double Coef6 { get; }
+    /// <summary>The seventh tap weight.</summary>
+    public double Coef7 { get; }
     [Obsolete("Has no effect: EhlersFiniteImpulseResponseFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -9373,16 +9685,20 @@ public sealed class AverageTrueRangeTrailingStopsSpecOptions : IIndicatorSpecOpt
     {
     }
 
-    public AverageTrueRangeTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType)
+    public AverageTrueRangeTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType, int length1 = 63)
     {
         Length = Math.Max(1, length);
         Multiplier = multiplier;
         MaType = maType;
+        Length1 = Math.Max(1, length1);
     }
 
     public int Length { get; }
     public double Multiplier { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The average true range length.</summary>
+    public int Length1 { get; }
 }
 
 /// <summary>
@@ -12087,12 +12403,15 @@ public sealed class BearPowerIndicatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class BollingerBandsAvgTrueRangeSpecOptions : IIndicatorSpecOptions
 {
-    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength = 22, int length = 55, double stdDevMult = 2)
+    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength, int length, double stdDevMult)
         : this(atrLength, length, stdDevMult, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength, int length, double stdDevMult, MovingAvgType maType)
+    // The defaults sit here because the batch this stands for is CalculateBollingerBandsAvgTrueRange, not
+    // Calculate + its IndicatorName, so the type generator cannot read them off the batch.
+    public BollingerBandsAvgTrueRangeSpecOptions(int atrLength = 22, int length = 55, double stdDevMult = 2,
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
     {
         AtrLength = Math.Max(1, atrLength);
         Length = Math.Max(1, length);
@@ -12421,16 +12740,24 @@ public sealed class ElderSafeZoneStopsSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public ElderSafeZoneStopsSpecOptions(int length, double mult, MovingAvgType maType)
+    public ElderSafeZoneStopsSpecOptions(int length, double mult, MovingAvgType maType, int length1 = 63, int length3 = 3)
     {
         Length = Math.Max(1, length);
         Mult = mult;
         MaType = maType;
+        Length1 = Math.Max(1, length1);
+        Length3 = Math.Max(1, length3);
     }
 
     public int Length { get; }
     public double Mult { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The penetration average length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The stop lookback.</summary>
+    public int Length3 { get; }
 }
 
 /// <summary>
