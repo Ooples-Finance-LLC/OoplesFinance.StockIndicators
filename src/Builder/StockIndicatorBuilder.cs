@@ -265,7 +265,9 @@ public sealed class StockIndicatorBuilder
     private bool CanUseDirectFusedExecution => !_requiresRuntime && (_nodes is null || _nodes.Count == 0)
         && (_keys is null || _keys.Count == 0) && (_namedSources is null || _namedSources.Count == 0)
         && _indicatorOptions is null
-        && _symbolOptions is null && _dataOptions is null && _benchmarkOptions is null;
+        && _symbolOptions is null && _dataOptions is null && _benchmarkOptions is null
+        // The direct paths implement batch-only parameters at their defaults; see IBatchKnobs.
+        && !Specs.BatchKnobs.AwayFromDefaults(_configuredIndicators);
 
     /// <summary>
     /// Creates a new stock indicator builder.

@@ -132,7 +132,7 @@ internal static class StreamingIndicatorFactory
             IndicatorName._4MovingAverageConvergenceDivergence when spec.Options is _4MovingAverageConvergenceDivergenceSpecOptions four_4MovingAverageConvergenceDivergence => new _4MovingAverageConvergenceDivergenceState(four_4MovingAverageConvergenceDivergence.MaType, four_4MovingAverageConvergenceDivergence.Length1, four_4MovingAverageConvergenceDivergence.Length2, four_4MovingAverageConvergenceDivergence.Length3, four_4MovingAverageConvergenceDivergence.Length4, four_4MovingAverageConvergenceDivergence.Length5, four_4MovingAverageConvergenceDivergence.Length6, four_4MovingAverageConvergenceDivergence.BlueMult, four_4MovingAverageConvergenceDivergence.YellowMult),
             IndicatorName._4PercentagePriceOscillator when spec.Options is _4PercentagePriceOscillatorSpecOptions four_4PercentagePriceOscillator => new _4PercentagePriceOscillatorState(four_4PercentagePriceOscillator.MaType, four_4PercentagePriceOscillator.Length1, four_4PercentagePriceOscillator.Length2, four_4PercentagePriceOscillator.Length3, four_4PercentagePriceOscillator.Length4, four_4PercentagePriceOscillator.Length5, four_4PercentagePriceOscillator.Length6, four_4PercentagePriceOscillator.BlueMult, four_4PercentagePriceOscillator.YellowMult),
             IndicatorName.DiNapoliMovingAverageConvergenceDivergence when spec.Options is DiNapoliMovingAverageConvergenceDivergenceSpecOptions diNapoliMacd => new DiNapoliMovingAverageConvergenceDivergenceState(diNapoliMacd.Lc, diNapoliMacd.Sc, diNapoliMacd.Sp),
-            IndicatorName.DiNapoliPercentagePriceOscillator when spec.Options is DiNapoliPercentagePriceOscillatorSpecOptions => new DiNapoliPercentagePriceOscillatorState(),
+            IndicatorName.DiNapoliPercentagePriceOscillator when spec.Options is DiNapoliPercentagePriceOscillatorSpecOptions diNapoliPpo => new DiNapoliPercentagePriceOscillatorState(diNapoliPpo.Lc, diNapoliPpo.Sc, diNapoliPpo.Sp),
             IndicatorName.DidiIndex when spec.Options is DidiIndexSpecOptions didi => new DidiIndexState(didi.MaType, didi.ShortLength, didi.MediumLength, didi.LongLength),
             IndicatorName.CumulativeSum => new CumulativeSumState(),
             IndicatorName.PercentageVolumeOscillator when spec.Options is PvoSpecOptions pvo => new PercentageVolumeOscillatorState(pvo.MaType, pvo.Length, 26, pvo.SignalLength),
@@ -217,10 +217,10 @@ internal static class StreamingIndicatorFactory
                 => new StochasticOscillatorState(stochasticFull.MaType, stochasticFull.Length, stochasticFull.SmoothLength1, stochasticFull.SmoothLength2),
             IndicatorName.StochasticOscillator when spec.Options is StochasticDSpecOptions stochasticD
                 => new StochasticOscillatorState(length: stochasticD.Length),
-            IndicatorName.ChandeMomentumOscillatorAverage when spec.Options is ChandeMomentumOscillatorAverageSpecOptions
-                => new ChandeMomentumOscillatorAverageState(),
-            IndicatorName.ChandeMomentumOscillatorAbsoluteAverage when spec.Options is ChandeMomentumOscillatorAbsoluteAverageSpecOptions
-                => new ChandeMomentumOscillatorAbsoluteAverageState(),
+            IndicatorName.ChandeMomentumOscillatorAverage when spec.Options is ChandeMomentumOscillatorAverageSpecOptions cmoAvg
+                => new ChandeMomentumOscillatorAverageState(cmoAvg.Length1, cmoAvg.Length2, cmoAvg.Length3),
+            IndicatorName.ChandeMomentumOscillatorAbsoluteAverage when spec.Options is ChandeMomentumOscillatorAbsoluteAverageSpecOptions cmoAbs
+                => new ChandeMomentumOscillatorAbsoluteAverageState(cmoAbs.Length1, cmoAbs.Length2, cmoAbs.Length3),
             IndicatorName.ChandeMomentumOscillatorFilter when spec.Options is ChandeMomentumOscillatorFilterSpecOptions filteredChande
                 => new ChandeMomentumOscillatorFilterState(filteredChande.MaType, filteredChande.Length),
             IndicatorName.ChandeMomentumOscillatorAbsolute when spec.Options is ChandeMomentumOscillatorAbsoluteSpecOptions absoluteChande
