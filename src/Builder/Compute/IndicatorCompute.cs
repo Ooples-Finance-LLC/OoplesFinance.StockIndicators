@@ -152,7 +152,10 @@ internal static partial class IndicatorCompute
         // A typed arm is served only once BuilderArmTests has shown it computes its batch indicator. Every other
         // typed spec with a batch indicator is computed by that indicator; see BuilderArmBinding.
         var optionsType = spec.Options.GetType();
-        if (BuilderArmTargets.Targets.ContainsKey(optionsType) && !BuilderVerifiedArms.Arms.Contains(optionsType))
+        // A verified arm was checked at the batch defaults of any batch-only parameter; once one moves, the batch
+        // reads it and the arm would not.
+        if (BuilderArmTargets.Targets.ContainsKey(optionsType)
+            && (!BuilderVerifiedArms.Arms.Contains(optionsType) || BatchKnobs.AwayFromDefaults(spec.Options)))
         {
             return BuilderArmBinding.TryCompute(data, spec, context);
         }
