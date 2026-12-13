@@ -134,6 +134,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         // Calculate sets CustomValues from the Tdi output and from %b, after an earlier intermediate call.
         ["TradersDynamicIndex"] = "Tdi",
         ["VervoortModifiedBollingerBandIndicator"] = "PercentB",
+        // Sets CustomValues first from the ratio-adjusted net advances, then from the oscillator itself.
+        ["McClellanOscillator"] = "Mo",
         // These publish no CustomValues; their states report the fast average, the prime probability and the
         // bypassed series.
         ["MovingAverageBands"] = "FastMa",
