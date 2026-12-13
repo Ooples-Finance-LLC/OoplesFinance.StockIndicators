@@ -615,7 +615,7 @@ internal static partial class ValuesBarExecution
         ImpulseMovingAverageConvergenceDivergence impulse => new GeneratedImpulsePairState(impulse.Length, impulse.SignalLength, count, false),
         ImpulsePercentagePriceOscillator impulse => new GeneratedImpulsePairState(impulse.Length, 9, count, true),
         DecisionPointBreadthSwenlinTradingOscillator breadth => new GeneratedSwenlinState(breadth.Length),
-        OscOscillator oscillator => new GeneratedOscState(oscillator.FastLength, oscillator.Length, count),
+        OscOscillator oscillator => new GeneratedOscState(oscillator.FastLength ?? Math.Max(1, oscillator.Length) / 2, oscillator.Length, count),
         UtBotAlerts bot => new GeneratedUtBotState(bot.Length, bot.KeyValue),
         OptimizedTrendTracker trend => new GeneratedOptimizedTrendState(trend.Length, trend.Percent),
         MartinRatio martin => new GeneratedMartinRatioState(martin.Length, martin.Bmk, count),
