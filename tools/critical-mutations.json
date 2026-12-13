@@ -4849,9 +4849,9 @@
   {
     "id": "osc-wrong-short-period-map",
     "module": "numerical",
-    "file": "src/Builder/Compute/BuilderArmTargets.cs",
-    "before": "[typeof(OscOscillatorSpecOptions)] = new(IndicatorName.OscOscillator, null, new BuilderArgument(\"Length\", \"slowLength\"))",
-    "after": "[typeof(OscOscillatorSpecOptions)] = new(IndicatorName.OscOscillator, null, new BuilderArgument(\"Length\", \"slowLength\"), new BuilderArgument(\"FastLength\", \"fastLength\", v => v is int n ? Math.Max(2, n) : v))",
+    "file": "src/Builder/Specs/IndicatorSpec.cs",
+    "before": "FastLength = Math.Max(1, fastLength ?? Length / 2);",
+    "after": "FastLength = Math.Max(2, fastLength ?? Length / 2);",
     "filter": "FullyQualifiedName~OscNumericalTests.EveryPublishedOutputRejectsAnInjectedValueFault"
   },
   {

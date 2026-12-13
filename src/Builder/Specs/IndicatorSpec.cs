@@ -5665,11 +5665,13 @@ public sealed class OscOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public OscOscillatorSpecOptions(int length, MovingAvgType maType, int fastLength = 7)
+    public OscOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
-        FastLength = Math.Max(1, fastLength);
+        // Unset, the fast average is half the slow one, as it has always been for the typed indicator; the
+        // batch's own default of 7 is that same half of its default 14.
+        FastLength = Math.Max(1, fastLength ?? Length / 2);
     }
 
     public int Length { get; }
