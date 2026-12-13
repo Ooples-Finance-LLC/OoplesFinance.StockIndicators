@@ -8,14 +8,15 @@ internal static partial class ValuesBarExecution
     {
         private readonly MeannessWindow? _meanness;
         private readonly AlligatorLineWindow? _jaw, _teeth, _lips;
-        public GeneratedGatorMeannessState(int length, bool meanness)
+        public GeneratedGatorMeannessState(int length, bool meanness, int jawOffset = 8, int teethLength = 8, int teethOffset = 5,
+            int lipsLength = 5, int lipsOffset = 3)
         {
             if (meanness) _meanness = new(MovingAvgType.EhlersNoiseEliminationTechnology, length);
             else
             {
-                _jaw = new(MovingAvgType.WildersSmoothingMethod, length, 8);
-                _teeth = new(MovingAvgType.WildersSmoothingMethod, 8, 5);
-                _lips = new(MovingAvgType.WildersSmoothingMethod, 5, 3);
+                _jaw = new(MovingAvgType.WildersSmoothingMethod, length, jawOffset);
+                _teeth = new(MovingAvgType.WildersSmoothingMethod, teethLength, teethOffset);
+                _lips = new(MovingAvgType.WildersSmoothingMethod, lipsLength, lipsOffset);
             }
         }
         public void Update(in Bar bar, Span<double> outputs)
