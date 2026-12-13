@@ -152,10 +152,7 @@ internal static partial class IndicatorCompute
         // A typed arm is served only once BuilderArmTests has shown it computes its batch indicator. Every other
         // typed spec with a batch indicator is computed by that indicator; see BuilderArmBinding.
         var optionsType = spec.Options.GetType();
-        // A verified arm was checked at the batch defaults of any batch-only parameter; once one moves, the batch
-        // reads it and the arm would not.
-        if (BuilderArmTargets.Targets.ContainsKey(optionsType)
-            && (!BuilderVerifiedArms.Arms.Contains(optionsType) || BatchKnobs.AwayFromDefaults(spec.Options)))
+        if (BuilderArmTargets.Targets.ContainsKey(optionsType) && !BuilderVerifiedArms.Arms.Contains(optionsType))
         {
             return BuilderArmBinding.TryCompute(data, spec, context);
         }
@@ -168,6 +165,10 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer? ComputeArm(StockData data, IndicatorSpec spec, ComputeContext context)
     {
+        // The arms implement batch-only parameters at their defaults (see IBatchKnobs); once one moves, the batch
+        // reads it and these arms would not.
+        if (BatchKnobs.AwayFromDefaults(spec.Options)) return BuilderArmBinding.TryCompute(data, spec, context);
+
         return spec.Options switch
         {
             // Multi-output indicators, dispatched on the key the caller named. A spec that names none wants the
