@@ -118,6 +118,14 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["EhlersGaussianFilter"] = "$ * 3",
         ["CompoundRatioMovingAverage"] = "$ * 2",
         ["VolatilityMovingAverage"] = "$ * 2",
+
+        // Their length has no effect, so the warm-up cannot scale with it. The fixed-weight and fixed-pole
+        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest
+        // gain, measured to settle within 17.7 and 19 time constants at their defaults (1761 and 66 bars).
+        ["Spencer21PointMovingAverage"] = "21",
+        ["EhlersOptimumEllipticFilter"] = "50",
+        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Bars(17.7, Alpha)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Bars(19, System.Math.Min(Alpha1, Alpha2))",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
@@ -125,25 +133,6 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         "Sma", "Ema", "BollingerBands"
     };
 
-    // The series the indicator stands for when it is not the first one published and its batch does not say so
-    // in a way the published-output reading can pick up, written as an expression over the type's members. The
-    // members keep their names; only PrimaryOutput moves. Each entry is the value the indicator's own state has
-    // always reported as the indicator's value, so run[indicator] means what the catalogue's Calculate meant.
-    private static readonly Dictionary<string, string> PrimaryOutputOf = new(StringComparer.Ordinal)
-    {
-        // Calculate sets CustomValues from the Tdi output and from %b, after an earlier intermediate call.
-        ["TradersDynamicIndex"] = "Tdi",
-        ["VervoortModifiedBollingerBandIndicator"] = "PercentB",
-        // Sets CustomValues first from the ratio-adjusted net advances, then from the oscillator itself.
-        ["McClellanOscillator"] = "Mo",
-        // These publish no CustomValues; their states report the fast average, the prime probability and the
-        // bypassed series.
-        ["MovingAverageBands"] = "FastMa",
-        ["BayesianOscillator"] = "ProbPrime",
-        ["EhlersDominantCycleTunedBypassFilter"] = "V2",
-        // Calculate publishes the filter of the order it was asked for, so Poles decides the primary series.
-        ["EhlersGaussianFilter"] = "Poles switch { 1 => Egf1, 2 => Egf2, 3 => Egf3, _ => Egf4 }",
-    };
 
     // Preserve the existing Value series when a former single-output type exposes its remaining series.
     // These batch methods publish no CustomValues primary, so it cannot be inferred from their bodies.
@@ -1030,13 +1019,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
             // The batch's key order decides Outputs, and it does not always publish the indicator's own
             // value first, so name the member that stands for the indicator instead of taking Outputs[0].
-            if (PrimaryOutputOf.TryGetValue(typeName, out var primaryExpression))
-            {
-                builder.AppendLine();
-                builder.AppendLine("    /// <inheritdoc/>");
-                builder.AppendLine("    public override IIndicatorOutput PrimaryOutput => " + primaryExpression + ";");
-            }
-            else if (primarySlot > 0)
+            if (primarySlot > 0)
             {
                 builder.AppendLine();
                 builder.AppendLine("    /// <inheritdoc/>");
