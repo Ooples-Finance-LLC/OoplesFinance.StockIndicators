@@ -26,7 +26,7 @@ public sealed class MobilityOscillatorNumericalTests
     {
         var o = (MobilityOscillatorSpecOptions)((IBuiltInIndicator)c.Factory()).CreateOptions();
         new OrdinalFamilyNumericalTests().CheckRoutes(c, route,
-            bars => BuiltInFormulaReferences.MobilityValues(bars, o.Length, o.MaType), IndicatorErrorBudget.Exact);
+            bars => BuiltInFormulaReferences.MobilityValues(bars, o.Length, o.MaType, o.Length1, o.SignalLength), IndicatorErrorBudget.Exact);
     }
     [Theory, MemberData(nameof(Cases))]
     public Task SelectedSourceRetainsOriginalCandles(IndicatorValidationCase c)

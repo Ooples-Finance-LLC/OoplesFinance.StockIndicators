@@ -5,7 +5,7 @@ namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string, double[]> AdaptiveStochasticOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator)
-    { var options = indicator.CreateOptions(); return AdaptiveStochasticValues(bars, 50, Integer(options, "MinLength", 5), Integer(options, "MaxLength", 20)).Outputs; }
+    { var options = indicator.CreateOptions(); return AdaptiveStochasticValues(bars, Integer(options, "Length", 50), Integer(options, "MinLength", 5), Integer(options, "MaxLength", 20)).Outputs; }
 
     internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) AdaptiveStochasticValues(IReadOnlyList<Bar> bars, int length, int fastLength, int slowLength)
     {
