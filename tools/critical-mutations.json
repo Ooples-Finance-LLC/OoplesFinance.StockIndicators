@@ -39054,10 +39054,9 @@
   {
     "id": "laguerre-rsi-bound-length",
     "module": "numerical",
-    "file": "src/Builder/Compute/BuilderArmTargets.cs",
-    "scope": null,
-    "before": "new BuilderArgument(\"Length\", \"gamma\", v => v is int n ? 1 - (2.0 / (Math.Max(1, n) + 1d)) : v)",
-    "after": "new BuilderArgument(\"Length\", \"gamma\", v => v is int n ? 1 - (2.0 / (Math.Max(1, n) + 1)) : v)",
+    "file": "src/Builder/Specs/IndicatorSpec.cs",
+    "before": "Gamma = gamma ?? 1 - (2.0 / (Length + 1d));",
+    "after": "Gamma = gamma ?? 1 - (2.0 / (Length + 1));",
     "filter": "FullyQualifiedName~LaguerreRsiNumericalTests.MaximumPublicLengthPreservesBoundBatchAndNativeMapping"
   },
   {

@@ -6001,12 +6001,25 @@ public sealed class DecisionPointBreadthSwenlinTradingOscillatorSpecOptions : II
 /// </summary>
 public sealed class DecisionPointPriceMomentumOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public DecisionPointPriceMomentumOscillatorSpecOptions(int length)
+    public DecisionPointPriceMomentumOscillatorSpecOptions(int length, int? length1 = null, int? length2 = null)
     {
         Length = Math.Max(1, length);
+        _length1 = length1.HasValue ? Math.Max(1, length1.Value) : null;
+        _length2 = length2.HasValue ? Math.Max(1, length2.Value) : null;
     }
 
+    private readonly int? _length1, _length2;
+
     public int Length { get; }
+
+    // Unset, each smoothing length derives from length as it always has, and a derivation that overflows still
+    // throws where the indicator is computed rather than when the options are made. Set, each is the batch's own.
+
+    /// <summary>The first smoothing length; 2 * length + 7 unless set.</summary>
+    public int Length1 => _length1 ?? checked((2 * Length) + 7);
+
+    /// <summary>The second smoothing length; length + 6 unless set.</summary>
+    public int Length2 => _length2 ?? checked(Length + 6);
 }
 
 /// <summary>
@@ -6433,14 +6446,25 @@ public sealed class EhlersLaguerreFilterSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Ehlers Laguerre RSI indicator options.
 /// </summary>
-public sealed class EhlersLaguerreRsiSpecOptions : IIndicatorSpecOptions
+public sealed class EhlersLaguerreRsiSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public EhlersLaguerreRsiSpecOptions(int length)
+    public EhlersLaguerreRsiSpecOptions(int length, double? gamma = null)
     {
         Length = Math.Max(1, length);
+        // Unset, the damping factor derives from length as it always has; set, it is the batch's gamma as given.
+        Gamma = gamma ?? 1 - (2.0 / (Length + 1d));
+        _gammaSet = gamma.HasValue;
     }
 
+    private readonly bool _gammaSet;
+
     public int Length { get; }
+
+    /// <summary>The Laguerre damping factor; 1 - 2 / (length + 1) unless set.</summary>
+    public double Gamma { get; }
+
+    // The length-derived states compute gamma from length; one given directly takes the batch's route.
+    bool IBatchKnobs.KnobsAtDefaults => !_gammaSet;
 }
 
 /// <summary>

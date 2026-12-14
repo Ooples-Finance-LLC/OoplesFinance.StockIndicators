@@ -808,7 +808,7 @@ internal static partial class IndicatorCompute
                 ? ComputePercentChangeOscillatorFast(data, context, pcco.Length, pcco.MaType, signal: true)
                 : ComputePercentChangeOscillatorFast(data, context),
             DecisionPointPriceMomentumOscillatorSpecOptions dppmo => ComputeDecisionPointPriceMomentumOscillatorFast(data, context,
-                (dppmo.Length * 2) + 7, dppmo.Length + 6, spec.Output),
+                dppmo.Length1, dppmo.Length2, spec.Output),
 
             // Batch 6 - Demand/Volume oscillators
             // Length is declared obsolete because CalculateDemandOscillator has no parameter it could
