@@ -6,6 +6,8 @@ internal static partial class ValuesBarExecution
     private sealed class GeneratedOscState : IIndicatorState, IDisposable
     {
         private readonly StrengthAverage _short, _long;
+        // Half the slow average, the fast length's derivation when none is set.
+        public GeneratedOscState(int length, int count) : this(Math.Max(1, Math.Max(1, length) / 2), length, count) { }
         public GeneratedOscState(int fastLength, int length, int count)
         {
             length = Math.Max(1, length);
