@@ -58,7 +58,7 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Fact]
     public void OutputOrderAndPrimaryRemainStable()
     {
-        var breadth = new McClellanOscillator(14); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.Mo, breadth.PrimaryOutput);
+        var breadth = new McClellanOscillator(14); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.AdvSum, breadth.PrimaryOutput);
         var midpoint = new MidpointOscillator(); Assert.Equal(new[] { midpoint.Value, midpoint.Signal }, midpoint.Outputs); Assert.Same(midpoint.Value, midpoint.PrimaryOutput);
     }
     [Theory] [InlineData(0)] [InlineData(1)]
