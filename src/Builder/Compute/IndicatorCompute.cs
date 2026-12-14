@@ -9961,18 +9961,18 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Deviation Scaled Moving Average using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersDeviationScaledMovingAverageFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.Ehlers2PoleSuperSmootherFilterV2, int slowLength = 40)
+        MovingAvgType maType = MovingAvgType.Ehlers2PoleSuperSmootherFilterV2, int? slowLength = null)
     {
-        // The spec binds its length to fastLength and its own slowLength to the deviation window, which is
-        // what the helper below is given. Reading the close rather than the chained series, as this arm used to, made
+        // The spec binds its length to fastLength and its own slowLength to the deviation window, twice the
+        // length unless set, which is what the helper below is given. Reading the close rather than the chained series, as this arm used to, made
         // the average ignore whatever it was chained onto.
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var count = inputList.Count;
         length = Math.Max(length, 1);
 
-        slowLength = Math.Max(1, slowLength);
+        var slow = slowLength.HasValue ? Math.Max(1, slowLength.Value) : DeviationScaledWindow.ResolveSlow(length);
         var buffer = context.Rent(count);
-        EhlersDeviationScaledMovingAverage(data, context, SpanCompat.AsReadOnlySpan(inputList), length, slowLength, maType,
+        EhlersDeviationScaledMovingAverage(data, context, SpanCompat.AsReadOnlySpan(inputList), length, slow, maType,
             buffer.WritableSpan);
         return buffer;
     }
