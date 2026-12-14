@@ -1040,7 +1040,7 @@ internal static partial class ValuesBarExecution
         DidiIndex didi => new GeneratedDidiState(didi.ShortLength, didi.MediumLength, didi.LongLength, count),
         Pmo pmo => new GeneratedPriceMomentumState(pmo.Length, 20, pmo.SignalLength, count, false),
         PriceMomentumOscillator pmo => new GeneratedPriceMomentumState(pmo.Length1, pmo.Length2, pmo.SignalLength, count, false),
-        DecisionPointPriceMomentumOscillator pmo => new GeneratedPriceMomentumState(checked(Math.Max(1, pmo.Length) * 2 + 7), checked(Math.Max(1, pmo.Length) + 6), 10, count, true),
+        DecisionPointPriceMomentumOscillator pmo => new GeneratedPriceMomentumState(Math.Max(1, pmo.Length1 ?? checked(Math.Max(1, pmo.Length) * 2 + 7)), Math.Max(1, pmo.Length2 ?? checked(Math.Max(1, pmo.Length) + 6)), 10, count, true),
         DoubleSmoothedStochastic stochastic => new GeneratedDoubleSmoothedStochasticState(stochastic.Length, stochastic.Length2, stochastic.Length3, stochastic.Length4),
         DTOscillator oscillator => new GeneratedDtOscillatorState(oscillator.Length, oscillator.Length2, oscillator.Length3, oscillator.Length4),
         DoubleStochasticOscillator stochastic => new GeneratedDoubleStochasticState(Math.Max(1, stochastic.Length)),
@@ -4960,6 +4960,8 @@ internal static partial class ValuesBarExecution
     private sealed class GeneratedAdaptiveStochasticState(int length, int fast, int slow) : IIndicatorState, IDisposable
     {
         private readonly AdaptiveStochasticWindow _window = new(length, fast, slow);
+        // The batch's own 50-bar efficiency window, as the state always had before the length could be set.
+        public GeneratedAdaptiveStochasticState(int fast, int slow) : this(50, fast, slow) { }
         public void Reset() => _window.Reset();
         public double Update(in Bar bar) => _window.Next(bar.Close, true).Value;
         public void Dispose() => _window.Reset();
@@ -6638,6 +6640,8 @@ internal static partial class ValuesBarExecution
     private sealed class GeneratedMobilityState(int first, int length, int signal) : IMultiOutputState, IDisposable
     {
         private readonly MobilityWindow _window = new(MovingAvgType.WeightedMovingAverage, first, length, signal);
+        // The batch's 10 bins and 7-bar signal, as the state always had before they could be set.
+        public GeneratedMobilityState(int length) : this(10, length, 7) { }
         public void Reset() => _window.Reset();
         public void Update(in Bar bar, Span<double> outputs)
         {
