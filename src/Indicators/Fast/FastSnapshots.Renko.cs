@@ -28,11 +28,25 @@ internal static partial class FastSnapshots
             low = reset ? bar.Low : Math.Min(low, bar.Low);
             volume = reset ? bar.Volume : volume + bar.Volume;
             long upper = Math.Max(open, close), lower = Math.Min(open, close);
-            var count = highLow
-                ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
-                : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            // The fast chart is one list, which cannot hold more than RenkoSnapshot.MaxBricks bricks. A brick size far
+            // below the price moves (an ATR that has decayed toward zero, say) asks for trillions, or for more than a
+            // long counts; growing the list toward that only runs out of memory, so it is refused at the bar that asks,
+            // before any of its bricks.
+            long count;
+            try
+            {
+                count = highLow
+                    ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
+                    : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            }
+            catch (OverflowException)
+            {
+                throw RenkoSnapshot.TooManyBricks(bar.Time, i);
+            }
             reset = count != 0;
             if (count == 0) continue;
+            var room = RenkoSnapshot.MaxBricks - bricks.Count;
+            if (count > room || count < -room) throw RenkoSnapshot.TooManyBricks(bar.Time, i);
             var quantity = Math.Abs(count);
             var share = volume / quantity;
             if (double.IsNaN(share) || double.IsInfinity(share)) throw new OverflowException("Renko volume is not representable.");
