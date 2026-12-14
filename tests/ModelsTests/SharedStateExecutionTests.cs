@@ -87,10 +87,9 @@ public sealed class SharedStateExecutionTests
     {
         var configurations = new Action<StockIndicatorBuilder>[]
         {
-            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureNotifications(), b => b.ConfigureAutoTrading(),
-            b => b.ConfigureSignals(), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
+            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
             b => b.ConfigureData(new DataOptions()), b => b.ConfigureSymbols(new SymbolOptions()),
-            b => b.ConfigureBacktesting(), b => b.ConfigureBenchmarking()
+            b => b.ConfigureBenchmarking()
         };
         foreach (var configure in configurations)
         {
@@ -99,6 +98,27 @@ public sealed class SharedStateExecutionTests
             configure(builder);
             using var run = await builder.BuildAsync();
             Assert.True(((IndicatorRun)run).HasLegacyRuntime);
+        }
+    }
+
+    // Signals, notifications, auto-trading and backtesting run on the v2 run itself (99e5192b4), so configuring
+    // them is not a legacy configuration and must not pull the legacy runtime in.
+    [Fact]
+    public async Task RunNodeConfigurationsNeedNoRuntime()
+    {
+        var configurations = new Action<StockIndicatorBuilder>[]
+        {
+            b => b.ConfigureNotifications(), b => b.ConfigureAutoTrading(), b => b.ConfigureSignals(),
+            b => b.ConfigureBacktesting()
+        };
+        foreach (var configure in configurations)
+        {
+            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(Input(41)))
+                .ConfigureIndicators(new RollingPriceSum(7));
+            configure(builder);
+            using var run = await builder.BuildAsync();
+            var indicators = run is Builder.Signals.SignalRun signals ? signals.Inner : run;
+            Assert.False(((IndicatorRun)indicators).HasLegacyRuntime);
         }
     }
 
