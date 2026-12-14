@@ -1174,7 +1174,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             var parameter = parameters[i];
             string? value = null;
 
-            if (batchDefaults is not null)
+            // An options parameter that is nullable and defaults to null means "derive it": unset, the options
+            // type computes the value from its other parameters. The batch's default would always set it.
+            var derived = parameter.Type.EndsWith("?", StringComparison.Ordinal) && parameter.Default == "null";
+
+            if (batchDefaults is not null && !derived)
             {
                 var batchName = parameter.Name;
                 foreach (var rename in target.Renames)
