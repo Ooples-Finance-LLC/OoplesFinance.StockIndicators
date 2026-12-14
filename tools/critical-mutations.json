@@ -39045,10 +39045,10 @@
   {
     "id": "laguerre-rsi-native-length",
     "module": "numerical",
-    "file": "src/Builder/Evaluation/StatefulIndicatorFactory.cs",
+    "file": "src/Builder/Specs/IndicatorSpec.cs",
     "scope": null,
-    "before": "Math.Max(1, laguerreRsi.Length) + 1d",
-    "after": "Math.Max(1, laguerreRsi.Length) + 1",
+    "before": "1 - (2.0 / (Length + 1d))",
+    "after": "1 - (2.0 / (Length + 1))",
     "filter": "FullyQualifiedName~LaguerreRsiNumericalTests.PeriodConversionNormalizesAndDoesNotOverflow"
   },
   {
