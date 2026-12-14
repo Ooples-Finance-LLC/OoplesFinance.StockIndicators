@@ -10,8 +10,8 @@ public sealed class MacZAdditionArithmeticTests
     {
         var type = typeof(MacZWindow.Number);
         object Read(string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(value)!;
-        var denominator = (BigInteger)Read("_denominator");
-        return ((BigInteger)Read("_coefficient"), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
+        var denominator = (BigInteger)(ExactInteger)Read("_denominator");
+        return ((BigInteger)(ExactInteger)Read("_coefficient"), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
     }
 
     [Theory]
