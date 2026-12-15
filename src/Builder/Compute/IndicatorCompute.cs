@@ -625,7 +625,7 @@ internal static partial class IndicatorCompute
             // Batch 5 - Oscillators
             ErgodicCandlestickOscillatorSpecOptions eco => ComputeErgodicCandlestickOscillatorFast(data, context, eco.Length1, eco.Length, eco.MaType, key: spec.Output),
             BetterVolumeIndicatorSpecOptions betterVolume => ComputeBetterVolumeFast(data, context, betterVolume.Length, betterVolume.LbLength),
-            BayesianOscillatorSpecOptions bayes when bayes.LowerThreshold != 15 => BuilderArmBinding.TryCompute(data, spec, context),
+            BayesianOscillatorSpecOptions bayes when bayes.LowerThreshold != 15 => BuilderArmBinding.TryCompute(data, spec, context), // NOSONAR: S1244 - Only the exact default literal keeps the fast arm; any other value was set and goes to the batch.
             BayesianOscillatorSpecOptions bayes => ComputeBayesianOscillatorFast(data, context, bayes.Length, bayes.MaType, bayes.StdDevMult, key: spec.Output),
             AnchoredMomentumSpecOptions amom => ComputeAnchoredMomentumFast(data, context, amom.Length, amom.MaType, amom.SmoothLength, signal: spec.Output == IndicatorOutput.Signal, signalLength: amom.SignalLength),
             ChartmillValueIndicatorSpecOptions cmvi => ComputeChartmillValueIndicatorFast(data, context, cmvi.Length,
@@ -928,7 +928,7 @@ internal static partial class IndicatorCompute
             // Batch 6 - Kase oscillators
             KasePeakOscillatorV1SpecOptions kpo1 => ComputeKasePeakOscillatorV1Fast(data, context, kpo1.Length, kpo1.SmoothLength,
                 spec.Output == IndicatorOutput.Pk ? KasePeakSeries.Pk : KasePeakSeries.Kpo),
-            KasePeakOscillatorV2SpecOptions kpo2 when kpo2.Length3 != 50 || kpo2.DevFactor != 2 => BuilderArmBinding.TryCompute(data, spec, context),
+            KasePeakOscillatorV2SpecOptions kpo2 when kpo2.Length3 != 50 || kpo2.DevFactor != 2 => BuilderArmBinding.TryCompute(data, spec, context), // NOSONAR: S1244 - Only the exact default literal keeps the fast arm; any other value was set and goes to the batch.
             KasePeakOscillatorV2SpecOptions kpo2 => ComputeKasePeakOscillatorV2Fast(data, context, kpo2.Length, kpo2.MaType,
                 kpo2.FastLength, kpo2.SlowLength, kpo2.Length1, kpo2.SmoothLength, kpo2.Sensitivity),
 
