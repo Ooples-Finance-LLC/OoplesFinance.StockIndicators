@@ -120,12 +120,13 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["VolatilityMovingAverage"] = "$ * 2",
 
         // Their length has no effect, so the warm-up cannot scale with it. The fixed-weight and fixed-pole
-        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest
-        // gain, measured to settle within 17.7 and 19 time constants at their defaults (1761 and 66 bars).
+        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest mode
+        // (|1 - alpha| for the leading filter, the companion matrix's spectral radius for double smoothing,
+        // where gamma matters too), measured to settle within 17.7 and 19 time constants at their defaults.
         ["Spencer21PointMovingAverage"] = "21",
         ["EhlersOptimumEllipticFilter"] = "50",
-        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Bars(17.7, Alpha)",
-        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Bars(19, System.Math.Min(Alpha1, Alpha2))",
+        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.DoubleSmoothing(17.7, Alpha, Gamma)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Bars(19, Alpha1, Alpha2)",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
