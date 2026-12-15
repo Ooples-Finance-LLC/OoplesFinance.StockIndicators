@@ -200,11 +200,11 @@ public sealed class StockIndicatorBuilder
 #if !NETFRAMEWORK
         if (_executionBackend == IndicatorExecutionBackend.Gpu && CanUseDirectFusedExecution
             && (source as Indicators.ISynchronousBarSource)?.DirectBars is { } gpuSource
-            && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators))
+            && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators) && KnobsAtDefaults)
             return ExecutePointwiseGpu(gpuSource, null, cancellationToken);
         if (_executionBackend != IndicatorExecutionBackend.Gpu && CanUseDirectFusedExecution
             && (source as Indicators.ISynchronousBarSource)?.DirectBars is { } direct
-            && Indicators.ValuesBarExecution.Supports(_configuredIndicators))
+            && Indicators.ValuesBarExecution.Supports(_configuredIndicators) && KnobsAtDefaults)
         {
             var values = Indicators.ValuesBarExecution.Execute(direct, _configuredIndicators, cancellationToken);
             LastExecution = new(IndicatorExecutionBackend.Cpu, null, "CPU values execution without retained bar history.");
@@ -212,7 +212,7 @@ public sealed class StockIndicatorBuilder
         }
         if (CanUseDirectFusedExecution
             && (source as Indicators.ISynchronousBarSource)?.DirectBars is { } fusedSource
-            && Indicators.FusedBarExecution.TryCreate(_configuredIndicators, fusedSource.Length) is { } plan)
+            && Indicators.FusedBarExecution.TryCreate(_configuredIndicators, fusedSource.Length) is { } plan && KnobsAtDefaults)
         {
             var execution = plan.Execute(fusedSource, null, cancellationToken, _executionBackend);
             var outputs = new Dictionary<Indicators.IIndicatorOutput, double[]>();
@@ -266,6 +266,10 @@ public sealed class StockIndicatorBuilder
         && (_keys is null || _keys.Count == 0) && (_namedSources is null || _namedSources.Count == 0)
         && _indicatorOptions is null
         && _symbolOptions is null && _dataOptions is null && _benchmarkOptions is null;
+
+    // The direct paths implement batch-only parameters at their defaults; see IBatchKnobs. Asked only once a direct
+    // path has accepted the graph, so an options value that is invalid keeps the error its own path raises.
+    private bool KnobsAtDefaults => !Specs.BatchKnobs.AwayFromDefaults(_configuredIndicators);
 
     /// <summary>
     /// Creates a new stock indicator builder.
@@ -507,6 +511,20 @@ public sealed class StockIndicatorBuilder
 
     private async Task<Indicators.IIndicatorRun> BuildWithHistoryAsync(CancellationToken cancellationToken)
     {
+        // A build that fails reports no execution, whichever stage it failed in.
+        try
+        {
+            return await BuildWithHistoryCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            LastExecution = null;
+            throw;
+        }
+    }
+
+    private async Task<Indicators.IIndicatorRun> BuildWithHistoryCoreAsync(CancellationToken cancellationToken)
+    {
         LastExecution = null;
         var execution = new IndicatorExecutionInfo(IndicatorExecutionBackend.Cpu, null, "Ordinary CPU graph execution.");
         var source = _materializedSource ?? _barSource ?? throw new InvalidOperationException(
@@ -537,20 +555,21 @@ public sealed class StockIndicatorBuilder
         var direct = (source as Indicators.ISynchronousBarSource)?.DirectBars;
         var fused = warmupCount == 0 && direct is not null && CanUseDirectFusedExecution
             ? Indicators.FusedBarExecution.TryCreate(_configuredIndicators, direct.Length) : null;
+        if (fused is not null && !KnobsAtDefaults) fused = null;
         if (fused is not null)
         {
             execution = fused.Execute(direct!, bars, cancellationToken, _executionBackend);
         }
 #if !NETFRAMEWORK
         else if (_executionBackend == IndicatorExecutionBackend.Gpu && warmupCount == 0 && direct is not null
-            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators))
+            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators) && KnobsAtDefaults)
         {
             var result = ExecutePointwiseGpu(direct, bars, cancellationToken);
             _configuredSource = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(() => CreateOwnedBatch(bars)), bars);
             return result;
         }
         else if (_executionBackend != IndicatorExecutionBackend.Gpu && warmupCount == 0 && direct is not null
-            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsOwned(_configuredIndicators))
+            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsOwned(_configuredIndicators) && KnobsAtDefaults)
         {
             var result = Indicators.ValuesBarExecution.Execute(direct, _configuredIndicators, cancellationToken, bars);
             _configuredSource = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(() => CreateOwnedBatch(bars)), bars);
@@ -660,7 +679,7 @@ public sealed class StockIndicatorBuilder
         // the entire graph: a source/component can carry callbacks or require the
         // built-in evaluator even when the configured root does not.
         if (warmupCount == 0 && direct is not null && CanUseDirectFusedExecution
-            && reachable.Count != 0 && reachable.All(CanExecuteWithoutLegacyRuntime))
+            && reachable.Count != 0 && reachable.All(CanExecuteWithoutLegacyRuntime) && KnobsAtDefaults)
         {
             var engine = new Indicators.CustomIndicatorEngine(bars, _ => null, finiteInputValidated: true);
             var outputs = new Dictionary<Indicators.IIndicatorOutput, double[]>();

@@ -2,7 +2,7 @@ using OoplesFinance.StockIndicators.Indicators;
 namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
-    internal static IReadOnlyDictionary<string, double[]> ChandeDisparityOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator) => ChandeDisparityValues(bars, 200, 50, 20, 3).Outputs;
+    internal static IReadOnlyDictionary<string, double[]> ChandeDisparityOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator) => ChandeDisparityValues(bars, Integer(indicator.CreateOptions(), "Length1", 200), Integer(indicator.CreateOptions(), "Length2", 50), Integer(indicator.CreateOptions(), "Length3", 20), 3).Outputs;
     internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) ChandeDisparityValues(IReadOnlyList<Bar> bars, int length1, int length2, int length3, int kind, double[][]? external = null)
     {
         ReferenceFraction R(double v) => ReferenceFraction.FromDouble(v); var prices = bars.Select(b => R(b.Close)).ToArray(); var periods = new[] { length1, length2, length3 };

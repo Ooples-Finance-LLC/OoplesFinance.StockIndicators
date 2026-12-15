@@ -3,7 +3,7 @@ namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string, double[]> DtOscillatorOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator)
-    { var o = indicator.CreateOptions(); return DtOscillatorValues(bars, Integer(o, "Length", 13), 8, 5, 3, AverageKind(o, 6)).Outputs; }
+    { var o = indicator.CreateOptions(); return DtOscillatorValues(bars, Integer(o, "Length", 13), Integer(o, "Length2", 8), Integer(o, "Length3", 5), Integer(o, "Length4", 3), AverageKind(o, 6)).Outputs; }
     internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) DtOscillatorValues(IReadOnlyList<Bar> bars, int length, int range, int first, int second, int kind, double[]? suppliedRsi = null)
     {
         length = Math.Max(1, length); range = Math.Max(1, range); first = Math.Max(1, first); second = Math.Max(1, second);

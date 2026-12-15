@@ -118,12 +118,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["EhlersGaussianFilter"] = "$ * 3",
         ["CompoundRatioMovingAverage"] = "$ * 2",
         ["VolatilityMovingAverage"] = "$ * 2",
+
+        // Their length has no effect, so the warm-up cannot scale with it. The fixed-weight and fixed-pole
+        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest mode
+        // (|1 - alpha| for the leading filter, the companion matrix's spectral radius for double smoothing,
+        // where gamma matters too), measured to settle within 17.7 and 19 time constants at their defaults.
+        ["Spencer21PointMovingAverage"] = "21",
+        ["EhlersOptimumEllipticFilter"] = "50",
+        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.DoubleSmoothing(17.7, Alpha, Gamma)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Leading(19, Alpha1, Alpha2)",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
     {
         "Sma", "Ema", "BollingerBands"
     };
+
 
     // Preserve the existing Value series when a former single-output type exposes its remaining series.
     // These batch methods publish no CustomValues primary, so it cannot be inferred from their bodies.
@@ -910,11 +920,28 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 }
             }
 
-            var signature = string.Join(", ", options.Parameters.Select((p, i) =>
+            // The extra averages follow the average they extend and every parameter the options type requires.
+            // A knob the options type defaults for itself is optional and comes after them, so adding one later
+            // leaves new Ema(...) handed in by position as the second average meaning the second average.
+            var declared = options.Parameters.Select((p, i) =>
                 asComponent[i]
                     ? "IMovingAverage? " + p.Name + " = null"
                     : p.Type + " " + p.Name + (resolved[i] is null ? string.Empty : " = " + resolved[i]))
-                .Concat(extraAverages.Select(a => "IMovingAverage? " + a + " = null")));
+                .ToList();
+            var extrasAt = declared.Count;
+            if (extraAverages.Count > 0)
+            {
+                extrasAt = Array.FindLastIndex(asComponent, value => value) + 1;
+                for (var i = extrasAt; i < options.Parameters.Count; i++)
+                {
+                    if (options.Parameters[i].Default is null)
+                    {
+                        extrasAt = i + 1;
+                    }
+                }
+            }
+            declared.InsertRange(extrasAt, extraAverages.Select(a => "IMovingAverage? " + a + " = null"));
+            var signature = string.Join(", ", declared);
 
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
@@ -1131,7 +1158,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             var parameter = parameters[i];
             string? value = null;
 
-            if (batchDefaults is not null)
+            // An options parameter that is nullable and defaults to null means "derive it": unset, the options
+            // type computes the value from its other parameters. The batch's default would always set it.
+            var derived = parameter.Type.EndsWith("?", StringComparison.Ordinal) && parameter.Default == "null";
+
+            if (batchDefaults is not null && !derived)
             {
                 var batchName = parameter.Name;
                 foreach (var rename in target.Renames)
