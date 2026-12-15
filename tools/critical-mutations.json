@@ -39045,18 +39045,18 @@
   {
     "id": "laguerre-rsi-native-length",
     "module": "numerical",
-    "file": "src/Builder/Specs/IndicatorSpec.cs",
+    "file": "src/Builder/Evaluation/StatefulIndicatorFactory.cs",
     "scope": null,
-    "before": "1 - (2.0 / (Length + 1d))",
-    "after": "1 - (2.0 / (Length + 1))",
+    "before": "new EhlersLaguerreRelativeStrengthIndexState(laguerreRsi.Gamma)",
+    "after": "new EhlersLaguerreRelativeStrengthIndexState(1 - (2.0 / (laguerreRsi.Length + 1)))",
     "filter": "FullyQualifiedName~LaguerreRsiNumericalTests.PeriodConversionNormalizesAndDoesNotOverflow"
   },
   {
     "id": "laguerre-rsi-bound-length",
     "module": "numerical",
-    "file": "src/Builder/Specs/IndicatorSpec.cs",
-    "before": "Gamma = gamma ?? 1 - (2.0 / (Length + 1d));",
-    "after": "Gamma = gamma ?? 1 - (2.0 / (Length + 1));",
+    "file": "src/Builder/Compute/BuilderArmTargets.cs",
+    "before": "new BuilderArgument(\"Gamma\", \"gamma\")",
+    "after": "new BuilderArgument(\"Length\", \"gamma\", v => v is int n ? 1 - (2.0 / (n + 1)) : v)",
     "filter": "FullyQualifiedName~LaguerreRsiNumericalTests.MaximumPublicLengthPreservesBoundBatchAndNativeMapping"
   },
   {
@@ -88127,8 +88127,8 @@
     "id": "mobility-exact-reference-mode",
     "module": "mobility-numerical",
     "file": "src/Validation/BuiltInFormulaReferences.Mobility.cs",
-    "before": "if (mass.CompareTo(masses[mode]) > 0)",
-    "after": "if (mass.CompareTo(masses[mode]) < 0)",
+    "before": "if (mode < 0 || mass.CompareTo(modeMass) > 0)",
+    "after": "if (mode < 0 || mass.CompareTo(modeMass) < 0)",
     "filter": "FullyQualifiedName~MobilityOscillatorNumericalTests.EveryRouteMatchesIndependentCandleCdf"
   },
   {
