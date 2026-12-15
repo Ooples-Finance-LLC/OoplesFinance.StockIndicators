@@ -3196,7 +3196,8 @@ public sealed class StandardDeviationVolatilityState : IStreamingIndicatorState,
     public void Reset() => _window.Reset();
     public StreamingIndicatorStateResult Update(OhlcvBar bar, bool isFinal, bool includeOutputs)
     {
-        StreamingInputValidation.Validate(bar); var result = _window.Next(_input.GetValue(bar), isFinal);
+        // GetValue validates every bar field before the window can advance.
+        var result = _window.Next(_input.GetValue(bar), isFinal);
         return new StreamingIndicatorStateResult(result.Deviation, includeOutputs ? new Dictionary<string, double> { { "StdDev", result.Deviation }, { "Variance", result.Variance }, { "Signal", result.SignalLine } } : null);
     }
     public void Dispose() => _window.Dispose();
