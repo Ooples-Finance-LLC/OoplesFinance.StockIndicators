@@ -71,5 +71,28 @@ class LocalGpuEvidenceTests(unittest.TestCase):
             self.assertNotEqual(before, gpu.source_fingerprint(root))
 
 
+    def test_evidence_directory_is_keyed_by_the_source_fingerprint(self):
+        # Two sources record into different paths, so two branches' recordings never edit the same file.
+        first, second = "a" * 64, "b" * 64
+        self.assertNotEqual(gpu.evidence_dir(first), gpu.evidence_dir(second))
+        self.assertEqual(gpu.EVIDENCE / first[:gpu.KEY_LENGTH], gpu.evidence_dir(first))
+
+    def test_verify_refuses_a_source_with_no_recording(self):
+        # A merged source has a fingerprint of its own: with only its parents' recordings present it must be stale.
+        with tempfile.TemporaryDirectory() as folder:
+            original = gpu.EVIDENCE
+            try:
+                gpu.EVIDENCE = Path(folder)
+                parent = Path(folder) / ("c" * gpu.KEY_LENGTH)
+                parent.mkdir()
+                (parent / "receipt.json").write_text("{}")
+                (parent / "gpu.trx.gz").write_bytes(b"")
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    gpu.load_recording("d" * 64)
+                self.assertEqual(({}, b""), (gpu.load_recording("c" * 64)[0], b""))
+            finally:
+                gpu.EVIDENCE = original
+
+
 if __name__ == "__main__":
     unittest.main()

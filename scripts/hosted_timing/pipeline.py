@@ -93,6 +93,19 @@ def phase_sources(plan, phase):
     return dict(zip(('old', 'new'), (plan['sources'][k] for k in keys)))
 
 
+LOCAL_GPU_EVIDENCE = 'benchmarks/results/shared-rollout/local-gpu-contracts/'
+
+
+def local_gpu_evidence_path(commit):
+    # Older commits hold one flat recording; newer ones key it by source fingerprint, with exactly one directory.
+    names = git('ls-tree', '--name-only', commit + ':' + LOCAL_GPU_EVIDENCE).split()
+    if 'receipt.json' in names:
+        return LOCAL_GPU_EVIDENCE
+    if len(names) != 1:
+        raise ValueError(f'{commit} holds {len(names)} local GPU recordings; expected exactly one')
+    return LOCAL_GPU_EVIDENCE + names[0] + '/'
+
+
 def original_gpu_source(plan, label):
     legacy = '6bc51bec06a49e2fa2e86e634ec6e2163ee4faaa' if label == 'variants' else plan['sources'][label]
     return plan.get('gpu_sources', {}).get(label, legacy)
@@ -224,8 +237,9 @@ def prepare(out, reuse_from=None):
         # fixture; repaired plans pin fresh evidence for their complete source.
         gpu_source = original_gpu_source(plan, label)
         assert git('rev-parse', gpu_source + ':src') == source_trees[label]
+        evidence_path = local_gpu_evidence_path(gpu_source)
         for name in ('receipt.json', 'gpu.trx.gz'):
-            raw = subprocess.check_output(['git', 'show', gpu_source + ':benchmarks/results/shared-rollout/local-gpu-contracts/' + name], cwd=REPO)
+            raw = subprocess.check_output(['git', 'show', gpu_source + ':' + evidence_path + name], cwd=REPO)
             (evidence / (label + '-original-gpu-' + name)).write_bytes(raw)
         gpu_receipt = read(evidence / (label + '-original-gpu-receipt.json'))
         gpu_trx = gzip.decompress((evidence / (label + '-original-gpu-gpu.trx.gz')).read_bytes())

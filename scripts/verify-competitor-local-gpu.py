@@ -5,12 +5,22 @@ import importlib.util
 import json
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "benchmarks/results/shared-rollout/local-gpu-contracts"
+# Evidence lives in a directory named for the source fingerprint it was recorded on. Branches that record on different
+# sources write different paths, so merging them never conflicts textually; the merged source has a fingerprint of its
+# own and no directory yet, so `verify` still refuses it until it is re-recorded. A recording removes every other
+# directory: they are immutable once written, so that deletion also merges cleanly.
+KEY_LENGTH = 16
+
+
+def evidence_dir(fingerprint):
+    return EVIDENCE / fingerprint[:KEY_LENGTH]
 METHODS = ROOT / "scripts/competitor-gpu-methods.json"
 PROJECT = "benchmarks/OoplesFinance.StockIndicators.CompetitorTests"
 RELEASE_VERSION = b"x-release-please-version"
@@ -34,6 +44,14 @@ def source_fingerprint(root):
         content = b"\n".join(line for line in content.split(b"\n") if RELEASE_VERSION not in line)
         digest.update(name.encode() + b"\0" + hashlib.sha256(content).digest())
     return digest.hexdigest()
+
+
+def load_recording(fingerprint):
+    folder = evidence_dir(fingerprint)
+    if not (folder / "receipt.json").is_file() or not (folder / "gpu.trx.gz").is_file():
+        raise ValueError("Local GPU evidence is stale for this source or method inventory: no recording for source "
+                         f"{fingerprint[:KEY_LENGTH]}; run `record` on this source")
+    return json.loads((folder / "receipt.json").read_text()), gzip.decompress((folder / "gpu.trx.gz").read_bytes())
 
 
 def partition(methods, gpu):
@@ -84,9 +102,16 @@ def record(device):
                "test_assembly_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                "note": "Actual RequiredGPU fixture execution; correctness evidence, not performance qualification."}
     verify_evidence(receipt, trx, gpu, before)
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
-    (EVIDENCE / "gpu.trx.gz").write_bytes(gzip.compress(trx, mtime=0))
-    (EVIDENCE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    target = evidence_dir(before)
+    if EVIDENCE.exists():
+        for stale in EVIDENCE.iterdir():
+            if stale.is_dir() and stale != target:
+                shutil.rmtree(stale)
+            elif stale.name in ("receipt.json", "gpu.trx.gz"):
+                stale.unlink()   # the pre-keyed flat layout; the README stays
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "gpu.trx.gz").write_bytes(gzip.compress(trx, mtime=0))
+    (target / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(f"Recorded {count} passing local GPU cases across {len(gpu)} methods")
 
 
@@ -97,9 +122,9 @@ def main(args):
         methods = json.loads(Path(args[1]).read_text())
         gpu = json.loads(METHODS.read_text())
         cpu = partition(methods, gpu)
-        receipt = json.loads((EVIDENCE / "receipt.json").read_text())
-        count = verify_evidence(receipt, gzip.decompress((EVIDENCE / "gpu.trx.gz").read_bytes()),
-                                gpu, source_fingerprint(ROOT))
+        fingerprint = source_fingerprint(ROOT)
+        receipt, trx = load_recording(fingerprint)
+        count = verify_evidence(receipt, trx, gpu, fingerprint)
         Path(args[2]).write_text(json.dumps(cpu, indent=2) + "\n", encoding="utf-8")
         print(f"Verified {count} local GPU cases; {len(cpu)} methods remain assigned to hosted CI")
     else:
