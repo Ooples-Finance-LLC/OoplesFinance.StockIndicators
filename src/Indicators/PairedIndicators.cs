@@ -111,93 +111,119 @@ public abstract class PairedIndicatorBase : IPairedIndicator, IPrimaryOutputIndi
     /// <summary>
     /// Computes every output over the run's bars, pairing each with the second source's bars by time.
     /// </summary>
-    /// <remarks>
-    /// The two series are merged in time order the way a live multi-series feed delivers them: every
-    /// second-source bar at or before a bar of the run is applied first, then that bar. Where the two share
-    /// every timestamp this is the same sequence the aligned batch calculation applies, so the values are
-    /// identical to it; where they do not, <see cref="Alignment"/> decides what a bar is paired with.
-    /// </remarks>
-    /// <exception cref="ArgumentException">Thrown when either series is not strictly increasing in time.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when a bar is outside the indicator's input domain.</exception>
     internal double[][] CalculateHistory(IReadOnlyList<Bar> bars, IReadOnlyList<Bar> second)
     {
-        var primaryKey = new SeriesKey("PRIMARY", Timeframe);
-        var secondKey = new SeriesKey(SecondSource, Timeframe);
+        var primaryKey = new SeriesKey(PairedHistory.PrimarySymbol, PairedHistory.Timeframe);
+        var secondKey = new SeriesKey(SecondSource, PairedHistory.Timeframe);
         var state = CreateState(primaryKey, secondKey);
         try
         {
-            // The whole pair is checked before the state sees a bar, so an invalid bar late in either series
-            // cannot leave a partial answer behind.
-            var domains = state as Validation.IMultiSeriesInputDomainContract;
-            ValidateSeries(bars, domains?.PrimaryInputDomain, nameof(bars));
-            ValidateSeries(second, domains?.BenchmarkInputDomain, nameof(second));
-
-            var keys = OutputKeys;
-            var results = new double[keys.Length][];
-            for (var slot = 0; slot < results.Length; slot++) results[slot] = new double[bars.Count];
-
-            state.Reset();
-            var store = new SeriesStore();
-            var context = new MultiSeriesContext(store, Alignment, MaximumSecondSourceAge);
-            var next = 0;
-            for (var i = 0; i < bars.Count; i++)
-            {
-                var time = bars[i].Time;
-                while (next < second.Count && second[next].Time <= time)
-                {
-                    var secondBar = ToOhlcv(second[next], SecondSource);
-                    store.Update(secondKey, secondBar);
-                    state.Update(context, secondKey, secondBar, isFinal: true, includeOutputs: false);
-                    next++;
-                }
-
-                RequirePairing(bars[i], i, next == 0 ? null : second[next - 1].Time);
-                var bar = ToOhlcv(bars[i], primaryKey.Symbol);
-                store.Update(primaryKey, bar);
-                var result = state.Update(context, primaryKey, bar, isFinal: true, includeOutputs: keys.Length > 1);
-                if (!result.HasValue)
-                    throw new InvalidOperationException(GetType().Name + " published no value for paired bar " + i + ".");
-
-                results[0][i] = result.Value;
-                for (var slot = 1; slot < results.Length; slot++)
-                {
-                    results[slot][i] = result.Outputs is not null && result.Outputs.TryGetValue(keys[slot], out var value)
-                        ? value
-                        : throw new InvalidOperationException(GetType().Name + " did not publish its "
-                            + keys[slot] + " output.");
-                }
-            }
-
-            return results;
+            return PairedHistory.Compute(state, primaryKey, secondKey, bars, second, Alignment, MaximumSecondSourceAge,
+                OutputKeys, GetType().Name);
         }
         finally
         {
             (state as IDisposable)?.Dispose();
         }
     }
+}
+
+/// <summary>
+/// Drives a multi-series state over two finite bar series paired by time.
+/// </summary>
+internal static class PairedHistory
+{
+    internal const string PrimarySymbol = "PRIMARY";
+    internal static readonly BarTimeframe Timeframe = BarTimeframe.Days(1);
+
+    /// <summary>
+    /// Every output of <paramref name="state"/> over <paramref name="bars"/>, one value per bar.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The two series are merged in time order the way a live multi-series feed delivers them: every
+    /// second-source bar at or before a bar of the run is applied first, then that bar. Where the two share
+    /// every timestamp this is the sequence the aligned batch calculation applies, so the values are identical
+    /// to it; where they do not, <paramref name="alignment"/> decides what a bar is paired with.
+    /// </para>
+    /// <para>
+    /// The whole pair - domain, order and pairing - is checked before the state sees a bar, so a problem late
+    /// in either series cannot leave a partial answer or a half-advanced state behind.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when either series is out of order, or a bar has nothing to
+    /// pair with.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when a bar is outside the state's input domain.</exception>
+    internal static double[][] Compute(IMultiSeriesIndicatorState state, SeriesKey primaryKey, SeriesKey secondKey,
+        IReadOnlyList<Bar> bars, IReadOnlyList<Bar> second, SeriesAlignmentPolicy alignment, TimeSpan? maximumAge,
+        IReadOnlyList<string> keys, string name)
+    {
+        var domains = state as Validation.IMultiSeriesInputDomainContract;
+        ValidateSeries(bars, domains?.PrimaryInputDomain, nameof(bars));
+        ValidateSeries(second, domains?.BenchmarkInputDomain, nameof(second));
+        for (int i = 0, next = 0; i < bars.Count; i++)
+        {
+            while (next < second.Count && second[next].Time <= bars[i].Time) next++;
+            RequirePairing(bars[i], i, next == 0 ? null : second[next - 1].Time, secondKey.Symbol, alignment, maximumAge);
+        }
+
+        var results = new double[keys.Count][];
+        for (var slot = 0; slot < results.Length; slot++) results[slot] = new double[bars.Count];
+
+        state.Reset();
+        var store = new SeriesStore();
+        var context = new MultiSeriesContext(store, alignment, maximumAge);
+        for (int i = 0, next = 0; i < bars.Count; i++)
+        {
+            while (next < second.Count && second[next].Time <= bars[i].Time)
+            {
+                var secondBar = ToOhlcv(second[next], secondKey);
+                store.Update(secondKey, secondBar);
+                state.Update(context, secondKey, secondBar, isFinal: true, includeOutputs: false);
+                next++;
+            }
+
+            var bar = ToOhlcv(bars[i], primaryKey);
+            store.Update(primaryKey, bar);
+            var result = state.Update(context, primaryKey, bar, isFinal: true, includeOutputs: keys.Count > 1);
+            if (!result.HasValue)
+                throw new InvalidOperationException(name + " published no value for paired bar " + i + ".");
+
+            results[0][i] = result.Value;
+            for (var slot = 1; slot < results.Length; slot++)
+            {
+                results[slot][i] = result.Outputs is not null && result.Outputs.TryGetValue(keys[slot], out var value)
+                    ? value
+                    : throw new InvalidOperationException(name + " did not publish its " + keys[slot] + " output.");
+            }
+        }
+
+        return results;
+    }
 
     // Every bar of the run publishes a finite value, so a bar with nothing to pair with is refused by name rather
     // than published as a gap: a series that silently skips the days one feed is missing answers a different
     // question from the one asked.
-    private void RequirePairing(in Bar bar, int index, DateTime? latestSecond)
+    private static void RequirePairing(in Bar bar, int index, DateTime? latestSecond, string secondName,
+        SeriesAlignmentPolicy alignment, TimeSpan? maximumAge)
     {
         string? problem = null;
         if (latestSecond is not { } paired)
-            problem = "has no bar of '" + SecondSource + "' at or before it";
-        else if (Alignment == SeriesAlignmentPolicy.Strict && paired != bar.Time)
-            problem = "has no bar of '" + SecondSource + "' at the same time; pass SeriesAlignmentPolicy.LastKnown "
+            problem = "has no bar of '" + secondName + "' at or before it";
+        else if (alignment == SeriesAlignmentPolicy.Strict && (paired != bar.Time || paired.Kind != bar.Time.Kind))
+            problem = "has no bar of '" + secondName + "' at the same time; pass SeriesAlignmentPolicy.LastKnown "
                 + "to pair it with the latest earlier one";
-        else if (MaximumSecondSourceAge is { } age && bar.Time - paired > age)
-            problem = "would be paired with a bar of '" + SecondSource + "' older than " + age;
+        else if (paired.Kind != bar.Time.Kind)
+            problem = "would be paired with a bar of '" + secondName + "' whose timestamp is of another kind";
+        else if (maximumAge is { } age && bar.Time - paired > age)
+            problem = "would be paired with a bar of '" + secondName + "' older than " + age;
         if (problem is not null)
-            throw new ArgumentException("Bar " + index + " at " + bar.Time.ToString("o", System.Globalization.CultureInfo.InvariantCulture)
-                + " " + problem + ".", "bars");
+            throw new ArgumentException("Bar " + index + " at "
+                + bar.Time.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + " " + problem + ".", "bars");
     }
 
-    private static readonly BarTimeframe Timeframe = BarTimeframe.Days(1);
-
-    private static OhlcvBar ToOhlcv(in Bar bar, string symbol) =>
-        new(symbol, Timeframe, bar.Time, bar.Time, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume, isFinal: true);
+    private static OhlcvBar ToOhlcv(in Bar bar, SeriesKey key) =>
+        new(key.Symbol, key.Timeframe, bar.Time, bar.Time, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume, isFinal: true);
 
     private static void ValidateSeries(IReadOnlyList<Bar> bars, Validation.IndicatorInputDomain? domain, string name)
     {

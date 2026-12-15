@@ -293,7 +293,7 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
 
         // Every key any indicator publishes, once, under the member name callers write. A flat enum rather
         // than one per indicator: the indicator a key belongs to is checked where the two meet
-        // (IndicatorKey, IndicatorSpec), and a single name lets the library's own tables - the arm targets,
+        // (IndicatorSpec), and a single name lets the library's own tables - the arm targets,
         // the primary-output attributes, the fast-path dispatch - say which key they mean in a form the
         // compiler checks, instead of a string that drifts the moment a calculation renames its output.
         var allKeys = new SortedSet<string>(StringComparer.Ordinal);
