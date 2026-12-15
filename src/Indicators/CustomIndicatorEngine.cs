@@ -60,7 +60,7 @@ internal sealed class CustomIndicatorEngine
     private readonly Func<IIndicator, double[][]?> _resolveBuiltIn;
 
     // The bars of a second named source, for an indicator that pairs the run's bars with them by time.
-    private readonly Func<IPairedIndicator, IReadOnlyList<Bar>?>? _resolveSecondSource;
+    private readonly Func<ISecondSourceIndicator, IReadOnlyList<Bar>?>? _resolveSecondSource;
 
     // A built-in the evaluator could not be asked for - because it reads another indicator's series, or
     // takes a component the evaluator has no handle for - is driven here instead, through the same
@@ -116,7 +116,7 @@ internal sealed class CustomIndicatorEngine
         Func<IIndicator, (object? State, IReadOnlyList<IndicatorOutput>? Keys)>? createBuiltInState = null,
         Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
             (double[][]? Values, int Requests)>? computeWithAverage = null,
-        bool finiteInputValidated = false, Func<IPairedIndicator, IReadOnlyList<Bar>?>? resolveSecondSource = null)
+        bool finiteInputValidated = false, Func<ISecondSourceIndicator, IReadOnlyList<Bar>?>? resolveSecondSource = null)
     {
         _bars = bars;
         _resolveSecondSource = resolveSecondSource;
@@ -160,7 +160,7 @@ internal sealed class CustomIndicatorEngine
             return Remember(indicator, builtIn);
         }
 
-        if (indicator is PairedIndicatorBase paired)
+        if (indicator is SecondSourceIndicatorBase paired)
         {
             var second = _resolveSecondSource?.Invoke(paired) ?? throw new InvalidOperationException(
                 paired.GetType().Name + " reads the second source '" + paired.SecondSource + "', and this run has none.");

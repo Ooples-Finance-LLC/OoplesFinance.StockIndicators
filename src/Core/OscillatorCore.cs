@@ -2845,7 +2845,7 @@ internal static class OscillatorCore
     /// a second series' PMO from the first's; this reads one series, so it can only be the PMO half. It is the
     /// same shape as <see cref="PriceMomentumOscillator"/> with different default lengths and a signal line, and
     /// it has no callers: ComputeComparePriceMomentumOscillatorFast refuses instead, and the compare indicator
-    /// is served from ComparePriceMomentumOscillatorState by the paired indicator. Anything that
+    /// is served from ComparePriceMomentumOscillatorState by the second-source indicator. Anything that
     /// wires this up as the compare indicator is publishing a different indicator under that name.
     /// </remarks>
     internal static void ComparePriceMomentumOscillator(ReadOnlySpan<double> input, Span<double> output, int firstLength = 35, int secondLength = 10, int signalLength = 10)

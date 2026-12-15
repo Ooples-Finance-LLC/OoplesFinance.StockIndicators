@@ -218,7 +218,7 @@ public sealed class StockIndicatorBuilder
     // ConfigureBehavior sends a finite run through the general route, past every direct path, and a paired
     // indicator is computed only there: none of the direct paths reads a second source.
     private bool CanUseDirectFusedExecution => !_requiresEvaluator
-        && !_configuredIndicators.Exists(indicator => indicator is Indicators.IPairedIndicator);
+        && !_configuredIndicators.Exists(indicator => indicator is Indicators.ISecondSourceIndicator);
 
     // The direct paths implement batch-only parameters at their defaults; see IBatchKnobs. Asked only once a direct
     // path has accepted the graph, so an options value that is invalid keeps the error its own path raises.
@@ -234,13 +234,13 @@ public sealed class StockIndicatorBuilder
     /// <summary>
     /// Registers a second bar source under a name, for indicators that read one next to the run's own bars.
     /// </summary>
-    /// <param name="name">The name an <see cref="Indicators.IPairedIndicator"/> gives as its second source.
+    /// <param name="name">The name an <see cref="Indicators.ISecondSourceIndicator"/> gives as its second source.
     /// Matched without regard to case.</param>
     /// <param name="source">A finite source of the second series' bars.</param>
     /// <returns>This builder for chaining.</returns>
     /// <remarks>
     /// The source is read only when a configured indicator names it, and its bars are paired with the run's by
-    /// time: see <see cref="Indicators.IPairedIndicator.Alignment"/>. Registering a name again replaces it.
+    /// time: see <see cref="Indicators.ISecondSourceIndicator.Alignment"/>. Registering a name again replaces it.
     /// </remarks>
     /// <exception cref="ArgumentException">Thrown when name is empty.</exception>
     /// <exception cref="ArgumentNullException">Thrown when source is null.</exception>
@@ -253,7 +253,7 @@ public sealed class StockIndicatorBuilder
     }
 
     /// <summary>
-    /// Reads every second source a reachable paired indicator names, once each, in full.
+    /// Reads every second source a reachable second-source indicator names, once each, in full.
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown when a named source was never registered.</exception>
     /// <exception cref="NotSupportedException">Thrown when a named source is live.</exception>
@@ -263,7 +263,7 @@ public sealed class StockIndicatorBuilder
         Dictionary<string, IReadOnlyList<Indicators.Bar>>? read = null;
         foreach (var indicator in reachable)
         {
-            if (indicator is not Indicators.IPairedIndicator paired) continue;
+            if (indicator is not Indicators.ISecondSourceIndicator paired) continue;
             read ??= new(StringComparer.OrdinalIgnoreCase);
             if (read.ContainsKey(paired.SecondSource)) continue;
             if (_secondSources is null || !_secondSources.TryGetValue(paired.SecondSource, out var source))
@@ -271,7 +271,7 @@ public sealed class StockIndicatorBuilder
                     + paired.SecondSource + "', which was never registered. Call AddDataSource(\""
                     + paired.SecondSource + "\", source) before BuildAsync.");
             if (!source.IsFinite)
-                throw new NotSupportedException("The second source '" + paired.SecondSource + "' is live. A paired "
+                throw new NotSupportedException("The second source '" + paired.SecondSource + "' is live. A second-source "
                     + "indicator reads a finite second source.");
 
             // A second source's warm-up bars are history like any other: they come first, and nothing about the
@@ -591,7 +591,7 @@ public sealed class StockIndicatorBuilder
         }
 
         var secondSources = await ReadSecondSourcesAsync(reachable, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<Indicators.Bar>? ResolveSecondSource(Indicators.IPairedIndicator paired) =>
+        IReadOnlyList<Indicators.Bar>? ResolveSecondSource(Indicators.ISecondSourceIndicator paired) =>
             secondSources is not null && secondSources.TryGetValue(paired.SecondSource, out var read) ? read : null;
 
         foreach (var indicator in reachable)
@@ -812,7 +812,7 @@ public sealed class StockIndicatorBuilder
         {
             Indicators.IndicatorContract.RequireComputable(indicator);
 
-            if (indicator is Indicators.IPairedIndicator)
+            if (indicator is Indicators.ISecondSourceIndicator)
                 throw new NotSupportedException(indicator.GetType().Name + " pairs the run's bars with a second "
                     + "source by time, which a live source cannot offer yet. Use a finite source.");
 

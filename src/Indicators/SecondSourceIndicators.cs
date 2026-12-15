@@ -30,7 +30,7 @@ namespace OoplesFinance.StockIndicators.Indicators;
 /// the bar, rather than leaving a gap in the series.
 /// </para>
 /// </remarks>
-public interface IPairedIndicator : IIndicator
+public interface ISecondSourceIndicator : IIndicator
 {
     /// <summary>The name the second source was registered under.</summary>
     string SecondSource { get; }
@@ -57,11 +57,11 @@ public interface IPairedIndicator : IIndicator
 /// a finite run and a live feed answer from one implementation. Callers cannot derive from it: the pairing is
 /// part of the library's contract, not an extension point.
 /// </remarks>
-public abstract class PairedIndicatorBase : IPairedIndicator, IPrimaryOutputIndicator
+public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrimaryOutputIndicator
 {
     private readonly IIndicatorOutput[] _outputs;
 
-    private protected PairedIndicatorBase(string secondSource, int outputCount, SeriesAlignmentPolicy alignment,
+    private protected SecondSourceIndicatorBase(string secondSource, int outputCount, SeriesAlignmentPolicy alignment,
         TimeSpan? maximumSecondSourceAge)
     {
         if (string.IsNullOrWhiteSpace(secondSource))
@@ -87,7 +87,7 @@ public abstract class PairedIndicatorBase : IPairedIndicator, IPrimaryOutputIndi
     /// <inheritdoc/>
     public TimeSpan? MaximumSecondSourceAge { get; }
 
-    /// <summary>Always null: a paired indicator reads the run's bars and its second source directly.</summary>
+    /// <summary>Always null: a second-source indicator reads the run's bars and its second source directly.</summary>
     public IIndicator? Source => null;
 
     /// <inheritdoc/>
@@ -113,12 +113,12 @@ public abstract class PairedIndicatorBase : IPairedIndicator, IPrimaryOutputIndi
     /// </summary>
     internal double[][] CalculateHistory(IReadOnlyList<Bar> bars, IReadOnlyList<Bar> second)
     {
-        var primaryKey = new SeriesKey(PairedHistory.PrimarySymbol, PairedHistory.Timeframe);
-        var secondKey = new SeriesKey(SecondSource, PairedHistory.Timeframe);
+        var primaryKey = new SeriesKey(SecondSourceHistory.PrimarySymbol, SecondSourceHistory.Timeframe);
+        var secondKey = new SeriesKey(SecondSource, SecondSourceHistory.Timeframe);
         var state = CreateState(primaryKey, secondKey);
         try
         {
-            return PairedHistory.Compute(state, primaryKey, secondKey, bars, second, Alignment, MaximumSecondSourceAge,
+            return SecondSourceHistory.Compute(state, primaryKey, secondKey, bars, second, Alignment, MaximumSecondSourceAge,
                 OutputKeys, GetType().Name);
         }
         finally
@@ -131,7 +131,7 @@ public abstract class PairedIndicatorBase : IPairedIndicator, IPrimaryOutputIndi
 /// <summary>
 /// Drives a multi-series state over two finite bar series paired by time.
 /// </summary>
-internal static class PairedHistory
+internal static class SecondSourceHistory
 {
     internal const string PrimarySymbol = "PRIMARY";
     internal static readonly BarTimeframe Timeframe = BarTimeframe.Days(1);
@@ -243,7 +243,7 @@ internal static class PairedHistory
 /// Relative Strength (RSMK): the smoothed change in the log ratio of the run's close to the second
 /// source's close over <see cref="Length"/> bars, times 100.
 /// </summary>
-public sealed class Rsmk : PairedIndicatorBase, IMomentumIndicator
+public sealed class Rsmk : SecondSourceIndicatorBase, IMomentumIndicator
 {
     /// <summary>Creates the indicator reading <paramref name="secondSource"/>.</summary>
     /// <exception cref="ArgumentException">Thrown when secondSource is empty.</exception>
@@ -278,7 +278,7 @@ public sealed class Rsmk : PairedIndicatorBase, IMomentumIndicator
 /// <summary>
 /// Compare Price Momentum Oscillator: the run's price momentum oscillator less the second source's.
 /// </summary>
-public sealed class ComparePriceMomentumOscillator : PairedIndicatorBase, IMomentumIndicator
+public sealed class ComparePriceMomentumOscillator : SecondSourceIndicatorBase, IMomentumIndicator
 {
     /// <summary>Creates the indicator reading <paramref name="secondSource"/>.</summary>
     /// <exception cref="ArgumentException">Thrown when secondSource is empty.</exception>
@@ -308,7 +308,7 @@ public sealed class ComparePriceMomentumOscillator : PairedIndicatorBase, IMomen
 /// <summary>
 /// Kaufman Stress Indicator: how far the run's stochastic position departs from the second source's.
 /// </summary>
-public sealed class KaufmanStress : PairedIndicatorBase, IMomentumIndicator
+public sealed class KaufmanStress : SecondSourceIndicatorBase, IMomentumIndicator
 {
     /// <summary>Creates the indicator reading <paramref name="secondSource"/>.</summary>
     /// <exception cref="ArgumentException">Thrown when secondSource is empty.</exception>
@@ -334,7 +334,7 @@ public sealed class KaufmanStress : PairedIndicatorBase, IMomentumIndicator
 /// <summary>
 /// Relative Normalized Volatility: the run's normalized volatility relative to the second source's.
 /// </summary>
-public sealed class RelativeNormalizedVolatility : PairedIndicatorBase, IVolatilityIndicator
+public sealed class RelativeNormalizedVolatility : SecondSourceIndicatorBase, IVolatilityIndicator
 {
     /// <summary>Creates the indicator reading <paramref name="secondSource"/>.</summary>
     /// <exception cref="ArgumentException">Thrown when secondSource is empty.</exception>
@@ -365,7 +365,7 @@ public sealed class RelativeNormalizedVolatility : PairedIndicatorBase, IVolatil
 /// <summary>
 /// Relative Strength 3D: the run's strength against the second source across five look-backs.
 /// </summary>
-public sealed class RelativeStrength3D : PairedIndicatorBase, IMomentumIndicator
+public sealed class RelativeStrength3D : SecondSourceIndicatorBase, IMomentumIndicator
 {
     /// <summary>Creates the indicator reading <paramref name="secondSource"/>.</summary>
     /// <exception cref="ArgumentException">Thrown when secondSource is empty.</exception>
@@ -414,7 +414,7 @@ public sealed class RelativeStrength3D : PairedIndicatorBase, IMomentumIndicator
 /// Sector Rotation Model: the run's fast-over-slow momentum relative to the second source's, with its
 /// signal line.
 /// </summary>
-public sealed class SectorRotationModel : PairedIndicatorBase, ITrendIndicator
+public sealed class SectorRotationModel : SecondSourceIndicatorBase, ITrendIndicator
 {
     /// <summary>Creates the indicator reading <paramref name="secondSource"/>.</summary>
     /// <exception cref="ArgumentException">Thrown when secondSource is empty.</exception>

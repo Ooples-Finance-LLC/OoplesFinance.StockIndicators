@@ -64,7 +64,7 @@ internal static class IndicatorContract
     {
         if (indicator is null) throw new ArgumentNullException(nameof(indicator));
 
-        if (indicator is IBuiltInIndicator or IHistoricalIndicator or PairedIndicatorBase)
+        if (indicator is IBuiltInIndicator or IHistoricalIndicator or SecondSourceIndicatorBase)
         {
             return;
         }

@@ -7243,7 +7243,7 @@ internal static partial class IndicatorCompute
     /// CalculateComparePriceMomentumOscillator is PMO(stock) - PMO(market): it takes a second StockData and
     /// subtracts that series' oscillator. A one-series arm has nothing to subtract, and this one used to hand
     /// back a plain single-series PMO under the compare indicator's name - a different indicator, served
-    /// silently. The paired path is the one that computes this: the typed
+    /// silently. The second-source path is the one that computes this: the typed
     /// <see cref="Indicators.ComparePriceMomentumOscillator"/> reads a second named source and drives
     /// ComparePriceMomentumOscillatorState. Refusing here keeps the wrong series from reaching a caller if the
     /// obsolete one-series options type is ever served.
