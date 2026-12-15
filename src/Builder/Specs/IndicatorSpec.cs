@@ -4458,57 +4458,39 @@ public sealed class HalfTrendSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Chande Momentum Oscillator Absolute Average indicator options.
 /// </summary>
-public sealed class ChandeMomentumOscillatorAbsoluteAverageSpecOptions : IIndicatorSpecOptions, IBatchKnobs
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: Fast CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: Middle CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Slow CMO length.</para>
+/// </remarks>
+public sealed class ChandeMomentumOscillatorAbsoluteAverageSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
     public ChandeMomentumOscillatorAbsoluteAverageSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 5, 10, 20)
     {
-        Length = Math.Max(1, length);
-        Length1 = Math.Max(1, length1 ?? 5);
-        Length2 = Math.Max(1, length2 ?? 10);
-        Length3 = Math.Max(1, length3 ?? 20);
     }
 
     [Obsolete("Has no effect: ChandeMomentumOscillatorAbsoluteAverage has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
-
-    /// <summary>Fast CMO length.</summary>
-    public int Length1 { get; }
-
-    /// <summary>Middle CMO length.</summary>
-    public int Length2 { get; }
-
-    /// <summary>Slow CMO length.</summary>
-    public int Length3 { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => Length1 == 5 && Length2 == 10 && Length3 == 20;
+    public int Length => UnusedLength;
 }
 
 /// <summary>
 /// Chande Momentum Oscillator Average indicator options.
 /// </summary>
-public sealed class ChandeMomentumOscillatorAverageSpecOptions : IIndicatorSpecOptions, IBatchKnobs
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: Fast CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: Middle CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Slow CMO length.</para>
+/// </remarks>
+public sealed class ChandeMomentumOscillatorAverageSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
     public ChandeMomentumOscillatorAverageSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 5, 10, 20)
     {
-        Length = Math.Max(1, length);
-        Length1 = Math.Max(1, length1 ?? 5);
-        Length2 = Math.Max(1, length2 ?? 10);
-        Length3 = Math.Max(1, length3 ?? 20);
     }
 
     [Obsolete("Has no effect: ChandeMomentumOscillatorAverage has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
-
-    /// <summary>Fast CMO length.</summary>
-    public int Length1 { get; }
-
-    /// <summary>Middle CMO length.</summary>
-    public int Length2 { get; }
-
-    /// <summary>Slow CMO length.</summary>
-    public int Length3 { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => Length1 == 5 && Length2 == 10 && Length3 == 20;
+    public int Length => UnusedLength;
 }
 
 /// <summary>
@@ -4637,29 +4619,20 @@ public sealed class DemandOscillatorSpecOptions : IIndicatorSpecOptions, IBatchK
 /// <summary>
 /// Double Smoothed Relative Strength Index indicator options.
 /// </summary>
-public sealed class DoubleSmoothedRelativeStrengthIndexSpecOptions : IIndicatorSpecOptions, IBatchKnobs
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: RSI length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: First smoothing length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Second smoothing length.</para>
+/// </remarks>
+public sealed class DoubleSmoothedRelativeStrengthIndexSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
     public DoubleSmoothedRelativeStrengthIndexSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 2, 5, 25)
     {
-        Length = Math.Max(1, length);
-        Length1 = Math.Max(1, length1 ?? 2);
-        Length2 = Math.Max(1, length2 ?? 5);
-        Length3 = Math.Max(1, length3 ?? 25);
     }
 
     [Obsolete("Has no effect: DoubleSmoothedRelativeStrengthIndex has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
-
-    /// <summary>RSI length.</summary>
-    public int Length1 { get; }
-
-    /// <summary>First smoothing length.</summary>
-    public int Length2 { get; }
-
-    /// <summary>Second smoothing length.</summary>
-    public int Length3 { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => Length1 == 2 && Length2 == 5 && Length3 == 25;
+    public int Length => UnusedLength;
 }
 
 /// <summary>
@@ -4775,29 +4748,20 @@ public sealed class BilateralStochasticOscillatorSpecOptions : IIndicatorSpecOpt
 /// <summary>
 /// Chande Momentum Oscillator Average Disparity Index indicator options.
 /// </summary>
-public sealed class ChandeMomentumOscillatorAverageDisparityIndexSpecOptions : IIndicatorSpecOptions, IBatchKnobs
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: Long average length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: Middle average length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Short average length.</para>
+/// </remarks>
+public sealed class ChandeMomentumOscillatorAverageDisparityIndexSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
     public ChandeMomentumOscillatorAverageDisparityIndexSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 200, 50, 20)
     {
-        Length = Math.Max(1, length);
-        Length1 = Math.Max(1, length1 ?? 200);
-        Length2 = Math.Max(1, length2 ?? 50);
-        Length3 = Math.Max(1, length3 ?? 20);
     }
 
     [Obsolete("Has no effect: ChandeMomentumOscillatorAverageDisparityIndex has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
-
-    /// <summary>Long average length.</summary>
-    public int Length1 { get; }
-
-    /// <summary>Middle average length.</summary>
-    public int Length2 { get; }
-
-    /// <summary>Short average length.</summary>
-    public int Length3 { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => Length1 == 200 && Length2 == 50 && Length3 == 20;
+    public int Length => UnusedLength;
 }
 
 /// <summary>
@@ -4845,7 +4809,7 @@ public sealed class DiNapoliPercentagePriceOscillatorSpecOptions : IIndicatorSpe
     /// <summary>Signal smoothing constant.</summary>
     public double Sp { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => Lc == 17.5185 && Sc == 8.3896 && Sp == 9.0503;
+    bool IBatchKnobs.KnobsAtDefaults => Lc == 17.5185 && Sc == 8.3896 && Sp == 9.0503; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 /// <summary>
@@ -4905,65 +4869,41 @@ public sealed class FastSlowKurtosisOscillatorSpecOptions : IIndicatorSpecOption
 /// <summary>
 /// Fast Slow RSI Oscillator indicator options.
 /// </summary>
-public sealed class FastSlowRsiOscillatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
+/// <remarks>
+/// <para><see cref="FourLengthOptionsBase.Length1"/>: Fast length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length2"/>: Slow length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length3"/>: RSI length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length4"/>: Signal length.</para>
+/// </remarks>
+public sealed class FastSlowRsiOscillatorSpecOptions : FourLengthOptionsBase, IIndicatorSpecOptions
 {
     public FastSlowRsiOscillatorSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null, int? length4 = null)
+        : base(length, length1, length2, length3, length4, 3, 6, 9, 6)
     {
-        Length = Math.Max(1, length);
-        Length1 = Math.Max(1, length1 ?? 3);
-        Length2 = Math.Max(1, length2 ?? 6);
-        Length3 = Math.Max(1, length3 ?? 9);
-        Length4 = Math.Max(1, length4 ?? 6);
     }
 
     [Obsolete("Has no effect: FastandSlowRelativeStrengthIndexOscillator has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
-
-    /// <summary>Fast length.</summary>
-    public int Length1 { get; }
-
-    /// <summary>Slow length.</summary>
-    public int Length2 { get; }
-
-    /// <summary>RSI length.</summary>
-    public int Length3 { get; }
-
-    /// <summary>Signal length.</summary>
-    public int Length4 { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => Length1 == 3 && Length2 == 6 && Length3 == 9 && Length4 == 6;
+    public int Length => UnusedLength;
 }
 
 /// <summary>
 /// Fast Slow Stochastic Oscillator indicator options.
 /// </summary>
-public sealed class FastSlowStochasticOscillatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
+/// <remarks>
+/// <para><see cref="FourLengthOptionsBase.Length1"/>: Fast length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length2"/>: Slow length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length3"/>: Stochastic length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length4"/>: Signal length.</para>
+/// </remarks>
+public sealed class FastSlowStochasticOscillatorSpecOptions : FourLengthOptionsBase, IIndicatorSpecOptions
 {
     public FastSlowStochasticOscillatorSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null, int? length4 = null)
+        : base(length, length1, length2, length3, length4, 3, 6, 9, 9)
     {
-        Length = Math.Max(1, length);
-        Length1 = Math.Max(1, length1 ?? 3);
-        Length2 = Math.Max(1, length2 ?? 6);
-        Length3 = Math.Max(1, length3 ?? 9);
-        Length4 = Math.Max(1, length4 ?? 9);
     }
 
     [Obsolete("Has no effect: FastandSlowStochasticOscillator has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
-
-    /// <summary>Fast length.</summary>
-    public int Length1 { get; }
-
-    /// <summary>Slow length.</summary>
-    public int Length2 { get; }
-
-    /// <summary>Stochastic length.</summary>
-    public int Length3 { get; }
-
-    /// <summary>Signal length.</summary>
-    public int Length4 { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => Length1 == 3 && Length2 == 6 && Length3 == 9 && Length4 == 9;
+    public int Length => UnusedLength;
 }
 
 /// <summary>
@@ -5955,7 +5895,7 @@ public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions, IBat
     /// <summary>Breadth multiplier.</summary>
     public double Mult { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9 && Mult == 1000;
+    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9 && Mult == 1000; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 /// <summary>
@@ -6788,7 +6728,7 @@ public sealed class EhlersLeadingIndicatorSpecOptions : IIndicatorSpecOptions, I
     /// <summary>Net-lead smoothing factor.</summary>
     public double Alpha2 { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => Alpha1 == 0.25 && Alpha2 == 0.33;
+    bool IBatchKnobs.KnobsAtDefaults => Alpha1 == 0.25 && Alpha2 == 0.33; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 /// <summary>
@@ -6934,7 +6874,7 @@ public sealed class DoubleExponentialSmoothingSpecOptions : IIndicatorSpecOption
     /// <summary>Trend smoothing factor.</summary>
     public double Gamma { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => Alpha == 0.01 && Gamma == 0.9;
+    bool IBatchKnobs.KnobsAtDefaults => Alpha == 0.01 && Gamma == 0.9; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 /// <summary>
@@ -7680,7 +7620,7 @@ public sealed class FollowingAdaptiveMovingAverageSpecOptions : IIndicatorSpecOp
     /// <summary>Slow limit.</summary>
     public double SlowAlpha { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => FastAlpha == 0.5 && SlowAlpha == 0.05;
+    bool IBatchKnobs.KnobsAtDefaults => FastAlpha == 0.5 && SlowAlpha == 0.05; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 
     [Obsolete("Has no effect: EhlersMotherOfAdaptiveMovingAverages has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
@@ -9203,7 +9143,7 @@ public sealed class TurboScalerSpecOptions : IIndicatorSpecOptions, IBatchKnobs
     /// <summary>Smoothing factor.</summary>
     public double Alpha { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => Alpha == 0.5;
+    bool IBatchKnobs.KnobsAtDefaults => Alpha == 0.5; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 /// <summary>
@@ -13934,7 +13874,7 @@ public sealed class ModifiedGannHiloActivatorSpecOptions : IIndicatorSpecOptions
     /// <summary>Band multiplier.</summary>
     public double Mult { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => Mult == 1;
+    bool IBatchKnobs.KnobsAtDefaults => Mult == 1; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 public sealed class MomentumOscillatorSpecOptions : IIndicatorSpecOptions
@@ -14054,7 +13994,7 @@ public sealed class NarrowSidewaysChannelSpecOptions : IIndicatorSpecOptions, IB
     /// <summary>Standard deviation multiplier.</summary>
     public double StdDevMult { get; }
 
-    bool IBatchKnobs.KnobsAtDefaults => StdDevMult == 3;
+    bool IBatchKnobs.KnobsAtDefaults => StdDevMult == 3; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
 }
 
 public sealed class NaturalStochasticIndicatorSpecOptions : IIndicatorSpecOptions
@@ -15236,3 +15176,69 @@ public sealed class KaseDevStopV2SpecOptions : IIndicatorSpecOptions
     public MovingAvgType MaType { get; }
 }
 
+/// <summary>
+/// Options for an indicator whose own length has no effect and whose three lengths reach only the batch path:
+/// each is its batch default unless set.
+/// </summary>
+public abstract class ThreeLengthOptionsBase : IIndicatorSpecOptions, IBatchKnobs
+{
+    private readonly int _default1, _default2, _default3;
+
+    private protected ThreeLengthOptionsBase(int length, int? length1, int? length2, int? length3, int default1, int default2, int default3)
+    {
+        UnusedLength = Math.Max(1, length);
+        _default1 = default1; _default2 = default2; _default3 = default3;
+        Length1 = Math.Max(1, length1 ?? default1);
+        Length2 = Math.Max(1, length2 ?? default2);
+        Length3 = Math.Max(1, length3 ?? default3);
+    }
+
+    private protected int UnusedLength { get; }
+
+    /// <summary>First length; see the indicator's remarks.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Second length; see the indicator's remarks.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Third length; see the indicator's remarks.</summary>
+    public int Length3 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == _default1 && Length2 == _default2 && Length3 == _default3;
+}
+
+/// <summary>
+/// Options for an indicator whose own length has no effect and whose four lengths reach only the batch path:
+/// each is its batch default unless set.
+/// </summary>
+public abstract class FourLengthOptionsBase : IIndicatorSpecOptions, IBatchKnobs
+{
+    private readonly int _default1, _default2, _default3, _default4;
+
+    private protected FourLengthOptionsBase(int length, int? length1, int? length2, int? length3, int? length4,
+        int default1, int default2, int default3, int default4)
+    {
+        UnusedLength = Math.Max(1, length);
+        _default1 = default1; _default2 = default2; _default3 = default3; _default4 = default4;
+        Length1 = Math.Max(1, length1 ?? default1);
+        Length2 = Math.Max(1, length2 ?? default2);
+        Length3 = Math.Max(1, length3 ?? default3);
+        Length4 = Math.Max(1, length4 ?? default4);
+    }
+
+    private protected int UnusedLength { get; }
+
+    /// <summary>First length; see the indicator's remarks.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Second length; see the indicator's remarks.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Third length; see the indicator's remarks.</summary>
+    public int Length3 { get; }
+
+    /// <summary>Fourth length; see the indicator's remarks.</summary>
+    public int Length4 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == _default1 && Length2 == _default2 && Length3 == _default3 && Length4 == _default4;
+}
