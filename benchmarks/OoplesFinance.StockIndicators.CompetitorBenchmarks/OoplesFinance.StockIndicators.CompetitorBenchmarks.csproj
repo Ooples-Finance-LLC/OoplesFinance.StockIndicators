@@ -19,7 +19,7 @@
   <!-- Benchmark-only dependencies. Nothing here ships: this project is never packed, and the library
        itself takes no reference on any of them. -->
   <ItemGroup>
-    <PackageReference Include="Skender.Stock.Indicators" Version="2.7.3" />
+    <PackageReference Include="Skender.Stock.Indicators" Version="2.7.4" />
     <PackageReference Include="TALib.NETCore" Version="0.5.0" />
     <PackageReference Include="Trady.Analysis" Version="3.2.8" />
     <PackageReference Include="QuanTAlib" Version="1.0.0" />
