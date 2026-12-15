@@ -17,6 +17,13 @@ internal static class RecurrenceWarmup
         Decaying(timeConstants, Math.Max(Math.Abs(1 - gain1), Math.Abs(1 - gain2)));
 
     /// <summary>
+    /// Ehlers' leading filter: its lead reads the previous price as well as the previous lead, so even when both poles
+    /// forget at once (gains of one) the first value still holds the zero seed price; two bars is the least it needs.
+    /// </summary>
+    internal static int Leading(double timeConstants, double alpha1, double alpha2) =>
+        Math.Max(2, Bars(timeConstants, alpha1, alpha2));
+
+    /// <summary>
     /// Double exponential smoothing: v = alpha*price + (1 - alpha)*(v1 + gamma*(2 - gamma)*(v1 - v2)), a second-order
     /// recurrence whose decay is the spectral radius of its companion matrix, so gamma matters as much as alpha.
     /// </summary>

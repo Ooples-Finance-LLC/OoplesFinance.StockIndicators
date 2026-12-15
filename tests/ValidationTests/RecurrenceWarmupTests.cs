@@ -8,7 +8,7 @@ public sealed class RecurrenceWarmupTests
     public void DefaultsKeepTheirMeasuredWarmups()
     {
         Assert.Equal(1762, RecurrenceWarmup.DoubleSmoothing(17.7, .01, .9));
-        Assert.Equal(67, RecurrenceWarmup.Bars(19, .25, .33));
+        Assert.Equal(67, RecurrenceWarmup.Leading(19, .25, .33));
     }
 
     [Theory]
@@ -46,6 +46,15 @@ public sealed class RecurrenceWarmupTests
         for (var i = 0; i < bars; i++) value = window.Next(50, true);
         // 17.7 time constants leave e^-17.7 (about 2e-8) of the seed's error of 50.
         Assert.InRange(Math.Abs(value - 50), 0, 50 * 1e-6);
+    }
+
+    [Fact]
+    public void TheLeadingFilterNeedsThePreviousPriceEvenWhenItsPolesForgetAtOnce()
+    {
+        Assert.Equal(2, RecurrenceWarmup.Leading(19, 1, 1));
+        var window = new LeadingWindow(1, 1);
+        Assert.NotEqual(50, window.Next(50, true));
+        Assert.Equal(50, window.Next(50, true));
     }
 
     [Fact]
