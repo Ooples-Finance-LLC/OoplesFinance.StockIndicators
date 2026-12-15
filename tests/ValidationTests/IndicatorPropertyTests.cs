@@ -1,6 +1,7 @@
 using FluentAssertions;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Enums;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 using OoplesFinance.StockIndicators.Streaming;
 
@@ -182,11 +183,10 @@ public sealed class IndicatorPropertyTests
     /// Tests that all indicators produce valid numeric values (no NaN/Infinity) after warmup.
     /// </summary>
     [Fact]
-    public void AllIndicators_ShouldNotProduceNaNOrInfinity_AfterWarmup()
+    public async Task AllIndicators_ShouldNotProduceNaNOrInfinity_AfterWarmup()
     {
         var testData = CreateTestData(TestDataSize);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         var allIndicators = Enum.GetValues<IndicatorName>()
             .Where(n => n != IndicatorName.None)
@@ -200,21 +200,11 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var series = await TypedDefaults.RunDefaultAsync(indicatorName, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (series is not null)
                 {
-                    handle = catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var values = runtime.GetSeries(handle.Value).ToList();
+                    var values = series.ToList();
 
                     // Check values after warmup period
                     for (var i = WarmupPeriod; i < values.Count; i++)
@@ -256,11 +246,10 @@ public sealed class IndicatorPropertyTests
     /// Tests that oscillators bounded 0-100 stay within bounds.
     /// </summary>
     [Fact]
-    public void BoundedOscillators_ShouldStayWithinZeroToHundred()
+    public async Task BoundedOscillators_ShouldStayWithinZeroToHundred()
     {
         var testData = CreateTestData(TestDataSize);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         var failures = new List<string>();
 
@@ -268,21 +257,11 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var series = await TypedDefaults.RunDefaultAsync(indicatorName, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (series is not null)
                 {
-                    handle = catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var values = runtime.GetSeries(handle.Value).ToList();
+                    var values = series.ToList();
 
                     for (var i = WarmupPeriod; i < values.Count; i++)
                     {
@@ -320,11 +299,10 @@ public sealed class IndicatorPropertyTests
     /// Tests that volatility and standard deviation indicators are non-negative.
     /// </summary>
     [Fact]
-    public void NonNegativeIndicators_ShouldBeNonNegative()
+    public async Task NonNegativeIndicators_ShouldBeNonNegative()
     {
         var testData = CreateTestData(TestDataSize);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         var failures = new List<string>();
 
@@ -332,21 +310,11 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var series = await TypedDefaults.RunDefaultAsync(indicatorName, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (series is not null)
                 {
-                    handle = catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var values = runtime.GetSeries(handle.Value).ToList();
+                    var values = series.ToList();
 
                     for (var i = WarmupPeriod; i < values.Count; i++)
                     {
@@ -383,11 +351,10 @@ public sealed class IndicatorPropertyTests
     /// Tests that moving averages stay within the price range.
     /// </summary>
     [Fact]
-    public void MovingAverages_ShouldStayWithinPriceRange()
+    public async Task MovingAverages_ShouldStayWithinPriceRange()
     {
         var testData = CreateTestData(TestDataSize);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         // Calculate price bounds
         var minPrice = testData.Min(t => t.Low);
@@ -399,21 +366,11 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var series = await TypedDefaults.RunDefaultAsync(indicatorName, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (series is not null)
                 {
-                    handle = catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var values = runtime.GetSeries(handle.Value).ToList();
+                    var values = series.ToList();
 
                     for (var i = WarmupPeriod; i < values.Count; i++)
                     {
@@ -452,11 +409,10 @@ public sealed class IndicatorPropertyTests
     /// Tests that correlation indicators stay within [-1, 1].
     /// </summary>
     [Fact]
-    public void CorrelationIndicators_ShouldStayWithinNeg1To1()
+    public async Task CorrelationIndicators_ShouldStayWithinNeg1To1()
     {
         var testData = CreateTestData(TestDataSize);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         var failures = new List<string>();
 
@@ -464,21 +420,11 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var series = await TypedDefaults.RunDefaultAsync(indicatorName, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (series is not null)
                 {
-                    handle = catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var values = runtime.GetSeries(handle.Value).ToList();
+                    var values = series.ToList();
 
                     for (var i = WarmupPeriod; i < values.Count; i++)
                     {
@@ -515,25 +461,14 @@ public sealed class IndicatorPropertyTests
     /// Tests that RSI trends higher during uptrends.
     /// </summary>
     [Fact]
-    public void RSI_ShouldTrendHigherDuringUptrend()
+    public async Task RSI_ShouldTrendHigherDuringUptrend()
     {
         var uptrendData = CreateTrendingData(TestDataSize, uptrend: true);
-        var stockData = new StockData(uptrendData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Rsi(14);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(uptrendData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Rsi(14);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var values = runtime.GetSeries(handle!.Value).ToList();
+        var values = run[TypedDefaults.Primary(indicator)].ToArray().ToList();
 
         // During strong uptrend, RSI should average above 50
         var avgRsi = values.Skip(WarmupPeriod).Where(v => !double.IsNaN(v)).Average();
@@ -544,25 +479,14 @@ public sealed class IndicatorPropertyTests
     /// Tests that RSI trends lower during downtrends.
     /// </summary>
     [Fact]
-    public void RSI_ShouldTrendLowerDuringDowntrend()
+    public async Task RSI_ShouldTrendLowerDuringDowntrend()
     {
         var downtrendData = CreateTrendingData(TestDataSize, uptrend: false);
-        var stockData = new StockData(downtrendData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Rsi(14);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(downtrendData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Rsi(14);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var values = runtime.GetSeries(handle!.Value).ToList();
+        var values = run[TypedDefaults.Primary(indicator)].ToArray().ToList();
 
         // During strong downtrend, RSI should average below 50
         var avgRsi = values.Skip(WarmupPeriod).Where(v => !double.IsNaN(v)).Average();
@@ -573,29 +497,16 @@ public sealed class IndicatorPropertyTests
     /// Tests that volatility indicators are positive when prices vary.
     /// </summary>
     [Fact]
-    public void VolatilityIndicators_ShouldBePositiveWhenPricesVary()
+    public async Task VolatilityIndicators_ShouldBePositiveWhenPricesVary()
     {
         var testData = CreateTestData(TestDataSize, volatility: 0.05); // High volatility
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? atrHandle = null;
-        SeriesHandle? stdHandle = null;
+        var atrIndicator = new Atr(14);
+        var stdIndicator = new StdDev(20);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(atrIndicator, stdIndicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            atrHandle = catalog.Atr(14);
-            stdHandle = catalog.StdDev(20);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(atrHandle!.Value);
-        runtime.Subscribe(stdHandle!.Value);
-
-        var atrValues = runtime.GetSeries(atrHandle!.Value).ToList();
-        var stdValues = runtime.GetSeries(stdHandle!.Value).ToList();
+        var atrValues = run[TypedDefaults.Primary(atrIndicator)].ToArray().ToList();
+        var stdValues = run[TypedDefaults.Primary(stdIndicator)].ToArray().ToList();
 
         // ATR should be positive when prices vary
         var avgAtr = atrValues.Skip(WarmupPeriod).Where(v => !double.IsNaN(v)).Average();
@@ -610,25 +521,14 @@ public sealed class IndicatorPropertyTests
     /// Tests that moving averages lag behind price during trends.
     /// </summary>
     [Fact]
-    public void MovingAverages_ShouldLagBehindPriceDuringUptrend()
+    public async Task MovingAverages_ShouldLagBehindPriceDuringUptrend()
     {
         var uptrendData = CreateTrendingData(TestDataSize, uptrend: true);
-        var stockData = new StockData(uptrendData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? smaHandle = null;
+        var smaIndicator = new Sma(20);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(uptrendData)).ConfigureIndicators(smaIndicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            smaHandle = catalog.Sma(20);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(smaHandle!.Value);
-
-        var smaValues = runtime.GetSeries(smaHandle!.Value).ToList();
+        var smaValues = run[TypedDefaults.Primary(smaIndicator)].ToArray().ToList();
         var closeValues = uptrendData.Select(t => t.Close).ToList();
 
         // During uptrend, SMA should generally be below current price (lagging)
@@ -653,11 +553,10 @@ public sealed class IndicatorPropertyTests
     /// Tests all indicators with minimum data (2 bars).
     /// </summary>
     [Fact]
-    public void AllIndicators_ShouldNotCrashWithMinimumData()
+    public async Task AllIndicators_ShouldNotCrashWithMinimumData()
     {
         var testData = CreateTestData(2);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         var allIndicators = Enum.GetValues<IndicatorName>()
             .Where(n => n != IndicatorName.None)
@@ -670,14 +569,7 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                builder.ConfigureIndicators(catalog =>
-                {
-                    catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
+                await TypedDefaults.RunDefaultAsync(indicatorName, bars);
             }
             catch (NotSupportedException)
             {
@@ -701,11 +593,10 @@ public sealed class IndicatorPropertyTests
     /// Tests all indicators with single bar.
     /// </summary>
     [Fact]
-    public void AllIndicators_ShouldNotCrashWithSingleBar()
+    public async Task AllIndicators_ShouldNotCrashWithSingleBar()
     {
         var testData = CreateTestData(1);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(testData);
 
         var allIndicators = Enum.GetValues<IndicatorName>()
             .Where(n => n != IndicatorName.None)
@@ -718,14 +609,7 @@ public sealed class IndicatorPropertyTests
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                builder.ConfigureIndicators(catalog =>
-                {
-                    catalog.Calculate(indicatorName);
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
+                await TypedDefaults.RunDefaultAsync(indicatorName, bars);
             }
             catch (NotSupportedException)
             {

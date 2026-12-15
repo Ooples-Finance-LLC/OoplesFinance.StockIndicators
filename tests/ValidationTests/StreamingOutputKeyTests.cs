@@ -6,14 +6,15 @@ using OoplesFinance.StockIndicators.Streaming;
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 
 /// <summary>
-/// A streaming runtime can never be started with an output the indicator does not publish.
+/// A streaming state can never be created for an output the indicator does not publish.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Since output keys became <see cref="IndicatorOutput"/> members, such a request is refused one step earlier
-/// than the history below describes: constructing the spec raises, so it never reaches <c>Start</c>. Both arms
+/// than the history below describes: constructing the spec raises, so it never reaches a state. Both arms
 /// still go through the same path, and the refusal still has to name the indicator, the output and what it
-/// does publish.
+/// does publish. The streaming runtime the history names is gone; the path is now the spec and the stateful
+/// factory every streaming state comes from.
 /// </para>
 /// <para>
 /// <c>IndicatorRuntime.StartStreaming</c> registered the state without looking at <c>spec.OutputKey</c>, and the
@@ -75,43 +76,11 @@ public sealed class StreamingOutputKeyTests
             "a published key must register, or the test above would pass for any reason Start happened to throw");
     }
 
-    /// <summary>Builds a streaming runtime over a stub stream and starts it, which is what registers.</summary>
+    /// <summary>Makes the spec and the streaming state it stands for, which is where a key is checked.</summary>
     private static void Start(IndicatorOutput output)
     {
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromStreaming(new StubStreamSource()));
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            var spec = new IndicatorSpec(
-                IndicatorName.BollingerBands, new BollingerBandsSpecOptions(20, 2.0), output);
-            var price = catalog.Price();
-            builder.AddIndicator(spec, price, builder.ResolveSeriesKey(price), key: null);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-    }
-
-    /// <summary>A stream that yields nothing: the registration is what is under test, not any bar.</summary>
-    private sealed class StubStreamSource : IStreamSource
-    {
-        public IStreamSubscription Subscribe(StreamSubscriptionRequest request, IStreamObserver observer) =>
-            new StubSubscription();
-    }
-
-    private sealed class StubSubscription : IStreamSubscription
-    {
-        public void Start()
-        {
-            // Nothing to deliver: no bar has to arrive for a registration to be refused.
-        }
-
-        public void Stop()
-        {
-        }
-
-        public void Dispose()
-        {
-        }
+        var spec = new IndicatorSpec(
+            IndicatorName.BollingerBands, new BollingerBandsSpecOptions(20, 2.0), output);
+        (StatefulIndicatorFactory.Create(spec) as IDisposable)?.Dispose();
     }
 }

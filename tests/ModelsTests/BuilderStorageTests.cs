@@ -10,7 +10,7 @@ public sealed class BuilderStorageTests
     private static Bar Candle(int i) => new(DateTime.UnixEpoch.AddMinutes(i), i + 1, i + 3, i, i + 2, 100);
 
     [Fact]
-    public async Task LegacyCatalogsRetainConfigurationAndStayIsolatedAfterTypedBuild()
+    public async Task CatalogsAndSourcesRetainConfigurationAndStayIsolatedAfterTypedBuild()
     {
         var bars = Enumerable.Range(0, 9).Select(Candle).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
@@ -21,7 +21,6 @@ public sealed class BuilderStorageTests
         using var otherRun = await second.BuildAsync();
         Action<StockIndicatorBuilder, Action<object>>[] configure =
         [
-            (b, capture) => b.ConfigureIndicators(c => capture(c)),
             (b, capture) => b.ConfigureNotifications(c => capture(c)),
             (b, capture) => b.ConfigureAutoTrading(c => capture(c)),
             (b, capture) => b.ConfigureBehavior(c => capture(c))
@@ -37,11 +36,12 @@ public sealed class BuilderStorageTests
         first.ConfigureBehavior(b => b.SkipFirstUpdate = true);
         first.ConfigureBehavior(b => Assert.True(b.SkipFirstUpdate));
         second.ConfigureBehavior(b => Assert.False(b.SkipFirstUpdate));
-        var source = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(() =>
-            new StockData(new[] { 1d }, new[] { 2d }, new[] { 0d }, new[] { 1d }, new[] { 1d }, new[] { DateTime.UnixEpoch })));
-        first.AddDataSource("Market", source);
-        Assert.Same(source, first.GetNamedSource("MARKET"));
-        Assert.Null(second.GetNamedSource("market"));
+        first.AddDataSource("Market", Bars.From(bars));
+        var paired = new RelativeNormalizedVolatility("MARKET", 3);
+        using var withMarket = await first.ConfigureIndicators(paired).BuildAsync();
+        Assert.Equal(bars.Length, withMarket[paired].Length);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => second.ConfigureIndicators(new RelativeNormalizedVolatility("market", 3)).BuildAsync());
     }
 
     [Fact]
@@ -146,65 +146,14 @@ public sealed class BuilderStorageTests
     }
 
     [Fact]
-    public void EmptyLegacyGraphStillPublishesWithoutMaterializingValidatedHistory()
+    public async Task NamedSourcesStillReceiveFullValidation()
     {
-        var deferred = new Lazy<StockData>(() => throw new InvalidOperationException("Unnecessary column materialization"));
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromValidatedHistory(deferred)).Build();
-        var publications = 0;
-        runtime.Updated += _ => publications++;
-        runtime.Start();
-        runtime.Start();
-        Assert.Equal(1, publications);
-        Assert.NotNull(runtime.Latest);
-        Assert.False(deferred.IsValueCreated);
-    }
-
-    [Fact]
-    public void UnknownLegacySubscriptionPreservesTheOrdinaryEvaluatorError()
-    {
-        static StockData Data() => new(new[] { 1d }, new[] { 2d }, new[] { 0d }, new[] { 1d }, new[] { 0d }, new[] { DateTime.UnixEpoch });
-        using var ordinary = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(Data())).Build();
-        var deferred = new Lazy<StockData>(Data);
-        using var optimized = new StockIndicatorBuilder(IndicatorDataSource.FromValidatedHistory(deferred)).Build();
-        ordinary.Subscribe(default(SeriesHandle));
-        optimized.Subscribe(default(SeriesHandle));
-        var expected = Record.Exception(() => ordinary.Start());
-        var actual = Record.Exception(() => optimized.Start());
-        Assert.NotNull(expected);
-        Assert.NotNull(actual);
-        Assert.Equal(expected.GetType(), actual.GetType());
-        Assert.Equal(expected.Message, actual.Message);
-        Assert.True(deferred.IsValueCreated);
-    }
-
-    [Fact]
-    public async Task DeferredHistoryRemainsAvailableForLaterLegacyEvaluation()
-    {
-        var bars = Enumerable.Range(0, 6).Select(Candle).ToArray();
-        var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
-            .ConfigureIndicators(new ScaledTrueRange());
-        using var typed = await builder.BuildAsync();
-        bars[0] = Candle(1000);
-        SeriesHandle average = default;
-        using var legacy = builder.ConfigureIndicators(catalog => average = catalog.Sma(3)).Build();
-        legacy.Start();
-        Assert.Equal(new[] { 0d, 0d, 3d, 4d, 5d, 6d }, legacy.GetSeries(average).ToArray());
-    }
-
-    [Fact]
-    public void MaterializedDeferredDataAndNamedSourcesStillReceiveFullValidation()
-    {
-        static StockData Data() => new(new[] { 1d }, new[] { 2d }, new[] { 0d }, new[] { 1d }, new[] { 0d }, new[] { DateTime.UnixEpoch });
-        var source = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(Data));
-        source.BatchData!.OpenPrices[0] = double.NaN;
-        using var changed = new StockIndicatorBuilder(source).Build();
-        Assert.Throws<ArgumentOutOfRangeException>(() => changed.Start());
-        var named = Data();
-        named.ClosePrices[0] = double.NaN;
-        var untouched = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(Data));
-        using var withNamed = new StockIndicatorBuilder(untouched)
-            .AddDataSource("invalid", IndicatorDataSource.FromBatch(named)).Build();
-        Assert.Throws<ArgumentOutOfRangeException>(() => withNamed.Start());
+        var bar = new Bar(DateTime.UnixEpoch, 1, 2, 0, 1, 0);
+        var named = new Bar(DateTime.UnixEpoch, 1, 2, 0, double.NaN, 0);
+        var withNamed = new StockIndicatorBuilder().ConfigureSource(Bars.From(new[] { bar }))
+            .AddDataSource("invalid", Bars.From(new[] { named }))
+            .ConfigureIndicators(new RelativeNormalizedVolatility("invalid", 1));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => withNamed.BuildAsync());
     }
 
     [Fact]

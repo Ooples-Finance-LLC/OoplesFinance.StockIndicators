@@ -120,7 +120,7 @@ public sealed class IndicatorValuesTests
     }
 
     [Fact]
-    public async Task FullWorkerSmaHistoryFeedsLegacyBuildAfterMutationAndDisposal()
+    public async Task FullWorkerSmaHistoryKeepsItsLatestBarAfterMutationAndDisposal()
     {
         int previous = AiDotNet.Tensors.Helpers.CpuParallelSettings.MaxDegreeOfParallelism;
         try
@@ -131,13 +131,6 @@ public sealed class IndicatorValuesTests
             var builder = Builder(bars, new Sma(20));
             using var run = await builder.ConfigureHistory(IndicatorHistoryMode.Full).BuildAsync();
             run.Dispose(); Array.Clear(bars);
-            SeriesHandle average = default;
-            using var legacy = builder.ConfigureIndicators(catalog => average = catalog.Ema(3)).Build();
-            legacy.Start();
-            var expected = new double[original.Length];
-            OoplesFinance.StockIndicators.Core.MovingAverageCore.ExponentialMovingAverage(
-                original.Select(b => b.Close).ToArray(), expected, 3);
-            Bits(expected, legacy.GetSeries(average).ToArray());
             Assert.Equal(original[^1], run.Latest.Bar);
         }
         finally { AiDotNet.Tensors.Helpers.CpuParallelSettings.MaxDegreeOfParallelism = previous; }

@@ -268,7 +268,7 @@ public sealed class StockIndicatorBuilder
             if (read.ContainsKey(paired.SecondSource)) continue;
             if (_secondSources is null || !_secondSources.TryGetValue(paired.SecondSource, out var source))
                 throw new InvalidOperationException(indicator.GetType().Name + " reads the second source '"
-                    + paired.SecondSource + "', which was never registered. Call AddDataSource(\""
+                    + paired.SecondSource + "', which was not found: it was never registered. Call AddDataSource(\""
                     + paired.SecondSource + "\", source) before BuildAsync.");
             if (!source.IsFinite)
                 throw new NotSupportedException("The second source '" + paired.SecondSource + "' is live. A second-source "
