@@ -126,7 +126,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["Spencer21PointMovingAverage"] = "21",
         ["EhlersOptimumEllipticFilter"] = "50",
         ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.DoubleSmoothing(17.7, Alpha, Gamma)",
-        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Bars(19, Alpha1, Alpha2)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Leading(19, Alpha1, Alpha2)",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
