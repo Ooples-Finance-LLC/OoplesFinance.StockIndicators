@@ -155,9 +155,9 @@ internal static partial class IndicatorCompute
             var up = a + (Math.Abs(a - prevA) * mult);
             var dn = a - (Math.Abs(a - prevA) * mult);
             var prevUpper = i >= 1 ? upper[i - 1] : 0;
-            upper[i] = up == a ? prevUpper : up;
+            upper[i] = up == a ? prevUpper : up; // NOSONAR: S1244 - The reference holds the band exactly when its offset is zero.
             var prevLower = i >= 1 ? lower[i - 1] : 0;
-            lower[i] = dn == a ? prevLower : dn;
+            lower[i] = dn == a ? prevLower : dn; // NOSONAR: S1244 - The reference holds the band exactly when its offset is zero.
         }
     }
 
@@ -589,16 +589,19 @@ internal static partial class IndicatorCompute
         var buffer = context.Rent(input.Count);
         var span = buffer.WritableSpan;
         var sum = new ExactMeanAccumulator();
-        double prevA = 0, prevB = 0, c = 0, d = 0;
+        // The reference's a and b are 0/1 breakout flags, and "a - prevA == 1" is a rising edge; as booleans
+        // the same tests need no floating-point equality.
+        bool prevA = false, prevB = false;
+        double c = 0, d = 0;
         for (var i = 0; i < input.Count; i++)
         {
             var currentValue = input[i];
             var prevHighest = i >= 1 ? highest[i - 1] : 0;
             var prevLowest = i >= 1 ? lowest[i - 1] : 0;
-            double a = currentValue > prevHighest ? 1 : 0;
-            double b = currentValue < prevLowest ? 1 : 0;
-            c = a == 1 ? c + 1 : b - prevB == 1 ? 0 : c;
-            d = b == 1 ? d + 1 : a - prevA == 1 ? 0 : d;
+            var a = currentValue > prevHighest;
+            var b = currentValue < prevLowest;
+            c = a ? c + 1 : b && !prevB ? 0 : c;
+            d = b ? d + 1 : a && !prevA ? 0 : d;
             var avg = (c + d) / 2;
             sum.Add(avg);
             span[i] = avg - sum.Mean(i + 1);
