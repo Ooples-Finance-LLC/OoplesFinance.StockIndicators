@@ -14,15 +14,14 @@ namespace OoplesFinance.StockIndicators.Builder;
 /// v1 surface has always used, so a typed run publishes the numbers the batch publishes.
 /// </para>
 /// <para>
-/// The columns are assembled from the bars the first time a built-in is asked for, and validated then, once.
-/// A run of custom indicators never pays for them.
+/// The columns are assembled from the bars the first time a built-in is asked for, so a run of custom
+/// indicators never pays for them. The bars were validated as they were read, so the columns are not again.
 /// </para>
 /// </remarks>
 internal sealed class BuiltInBatchExecutor : IDisposable
 {
     private readonly Lazy<StockData> _batch;
     private readonly ComputeContext _context = new();
-    private bool _validated;
 
     internal BuiltInBatchExecutor(Lazy<StockData> batch)
     {
@@ -30,16 +29,10 @@ internal sealed class BuiltInBatchExecutor : IDisposable
     }
 
     /// <summary>The series <paramref name="spec"/> names, in an array the caller owns.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when a column holds a non-finite value.</exception>
     internal double[] Compute(IndicatorSpec spec)
     {
         if (spec is null) throw new ArgumentNullException(nameof(spec));
         var data = _batch.Value;
-        if (!_validated)
-        {
-            Validation.BatchInputValidation.Validate(data);
-            _validated = true;
-        }
 
         if (IndicatorCompute.TryComputeFast(data, spec, _context) is { } buffer)
         {
