@@ -1,3 +1,5 @@
+using Range = System.Range;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Builder;
 using Skender.Stock.Indicators;
 using TALib;
@@ -108,12 +110,9 @@ internal static class AgreementCheck
                 (decimal)closes[i], (decimal)volumes[i]));
         }
 
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(new Models.StockData(
-                [.. opens], [.. highs], [.. lows], [.. closes], [.. volumes], [.. dates])))
-            .ConfigureIndicators(indicators => handle = indicators.Atr(AtrLength))
-            .Build();
-        runtime.Start();
+        var handle = new Atr(AtrLength);
+        using var runtime = TypedRun.Over(new Models.StockData(
+                [.. opens], [.. highs], [.. lows], [.. closes], [.. volumes], [.. dates]), handle);
 
         var taLib = new double[bars];
         Functions.Atr<double>(highs, lows, closes, Range.All, taLib, out var taLibRange, AtrLength);
@@ -128,7 +127,7 @@ internal static class AgreementCheck
 
         output.WriteLine("Control: ATR(14) where every true range is exactly " + trueRange
             + ", so the answer is " + trueRange);
-        output.WriteLine(OoplesV2Row + runtime.GetSeries(handle).AsSpan()[^1].ToString("R"));
+        output.WriteLine(OoplesV2Row + runtime[handle][^1].ToString("R"));
         output.WriteLine(SkenderRow + (quotes.GetAtr(AtrLength).Last().Atr ?? double.NaN).ToString("R"));
         output.WriteLine(TaLibRow + LastOf(taLib, taLibRange).ToString("R"));
         output.WriteLine(TradyRow + ((double)(candles.Atr(AtrLength)[^1].Tick ?? 0m)).ToString("R"));
@@ -153,11 +152,8 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> Sma(CompetitorData data)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Sma(Length))
-            .Build();
-        runtime.Start();
+        var handle = new Sma(Length);
+        using var runtime = TypedRun.Over(data.NewStockData(), handle);
 
         var taLib = new double[data.Count];
         Functions.Sma<double>(data.Closes, Range.All, taLib, out var taLibRange, Length);
@@ -171,7 +167,7 @@ internal static class AgreementCheck
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(handle).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[handle][^1]),
             (CompetitorLibrary.OoplesV1,
                 data.NewStockData().CalculateSimpleMovingAverage(Length).CustomValuesList[^1]),
             (CompetitorLibrary.Skender, data.Quotes.GetSma(Length).Last().Sma ?? double.NaN),
@@ -183,11 +179,8 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> Ema(CompetitorData data)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Ema(Length))
-            .Build();
-        runtime.Start();
+        var handle = new Ema(Length);
+        using var runtime = TypedRun.Over(data.NewStockData(), handle);
 
         var taLib = new double[data.Count];
         Functions.Ema<double>(data.Closes, Range.All, taLib, out var taLibRange, Length);
@@ -201,7 +194,7 @@ internal static class AgreementCheck
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(handle).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[handle][^1]),
             (CompetitorLibrary.OoplesV1,
                 data.NewStockData().CalculateExponentialMovingAverage(Length).CustomValuesList[^1]),
             (CompetitorLibrary.Skender, data.Quotes.GetEma(Length).Last().Ema ?? double.NaN),
@@ -213,18 +206,15 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> Rsi(CompetitorData data)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Rsi(RsiLength))
-            .Build();
-        runtime.Start();
+        var handle = new Rsi(RsiLength);
+        using var runtime = TypedRun.Over(data.NewStockData(), handle);
 
         var taLib = new double[data.Count];
         Functions.Rsi<double>(data.Closes, Range.All, taLib, out var taLibRange, RsiLength);
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(handle).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[handle][^1]),
             (CompetitorLibrary.OoplesV1,
                 data.NewStockData().CalculateRelativeStrengthIndex(length: RsiLength).CustomValuesList[^1]),
             (CompetitorLibrary.Skender, data.Quotes.GetRsi(RsiLength).Last().Rsi ?? double.NaN),
@@ -235,11 +225,8 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> Atr(CompetitorData data)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Atr(AtrLength))
-            .Build();
-        runtime.Start();
+        var handle = new Atr(AtrLength);
+        using var runtime = TypedRun.Over(data.NewStockData(), handle);
 
         var taLib = new double[data.Count];
         Functions.Atr<double>(data.Highs, data.Lows, data.Closes, Range.All, taLib, out var taLibRange,
@@ -254,7 +241,7 @@ internal static class AgreementCheck
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(handle).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[handle][^1]),
             (CompetitorLibrary.OoplesV1,
                 data.NewStockData().CalculateAverageTrueRange(length: AtrLength).CustomValuesList[^1]),
             (CompetitorLibrary.Skender, data.Quotes.GetAtr(AtrLength).Last().Atr ?? double.NaN),
@@ -266,11 +253,8 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> BollingerUpper(CompetitorData data)
     {
-        var bands = default(Builder.BollingerBandsResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => bands = indicators.BollingerBands(Length, BollingerStdDev))
-            .Build();
-        runtime.Start();
+        var bands = new BollingerBands(Length, BollingerStdDev);
+        using var runtime = TypedRun.Over(data.NewStockData(), bands);
 
         var upper = new double[data.Count];
         var middle = new double[data.Count];
@@ -280,7 +264,7 @@ internal static class AgreementCheck
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(bands.Upper).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[bands.Upper][^1]),
             (CompetitorLibrary.OoplesV1, data.NewStockData()
                 .CalculateBollingerBands(stdDevMult: BollingerStdDev, length: Length)
                 .OutputValues["UpperBand"][^1]),
@@ -294,11 +278,8 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> MacdLine(CompetitorData data)
     {
-        var macd = default(Builder.MacdResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => macd = indicators.Macd(MacdFast, MacdSlow, MacdSignal))
-            .Build();
-        runtime.Start();
+        var macd = new Macd(MacdFast, MacdSlow, MacdSignal);
+        using var runtime = TypedRun.Over(data.NewStockData(), macd);
 
         var line = new double[data.Count];
         var signal = new double[data.Count];
@@ -308,7 +289,7 @@ internal static class AgreementCheck
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(macd.Primary).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[macd.Value][^1]),
             (CompetitorLibrary.OoplesV1, data.NewStockData().CalculateMovingAverageConvergenceDivergence(
                 fastLength: MacdFast, slowLength: MacdSlow, signalLength: MacdSignal).OutputValues["Macd"][^1]),
             (CompetitorLibrary.Skender,
@@ -321,11 +302,8 @@ internal static class AgreementCheck
 
     private static List<(CompetitorLibrary, double)> StochasticK(CompetitorData data)
     {
-        var stochastic = default(StochasticResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => stochastic = indicators.Stochastic(StochasticLength, StochasticSmooth))
-            .Build();
-        runtime.Start();
+        var stochastic = new Stochastic(StochasticLength, StochasticSmooth);
+        using var runtime = TypedRun.Over(data.NewStockData(), stochastic);
 
         var slowK = new double[data.Count];
         var slowD = new double[data.Count];
@@ -334,7 +312,7 @@ internal static class AgreementCheck
 
         return
         [
-            (CompetitorLibrary.OoplesV2, runtime.GetSeries(stochastic.K).AsSpan()[^1]),
+            (CompetitorLibrary.OoplesV2, runtime[stochastic.Value][^1]),
             (CompetitorLibrary.OoplesV1, data.NewStockData().CalculateStochasticOscillator(
                     length: StochasticLength, smoothLength1: StochasticSmooth, smoothLength2: StochasticSmooth)
                 .OutputValues["FastK"][^1]),
@@ -402,12 +380,9 @@ internal static class AgreementCheck
         Models.StockData NewStockData() => new([.. opens], [.. highs], [.. lows], [.. closes], [.. volumes],
             [.. dates]);
 
-        var macd = default(Builder.MacdResult);
-        using (var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(NewStockData()))
-            .ConfigureIndicators(indicators => macd = indicators.Macd(MacdFast, MacdSlow, MacdSignal))
-            .Build())
+        var macd = new Macd(MacdFast, MacdSlow, MacdSignal);
+        using (var runtime = TypedRun.Over(NewStockData(), macd))
         {
-            runtime.Start();
 
             var line = new double[bars];
             var signalLine = new double[bars];
@@ -417,7 +392,7 @@ internal static class AgreementCheck
 
             output.WriteLine("Control: MACD(12,26,9) on a unit-slope ramp, so the answer is "
                 + (((MacdSlow - 1) / 2.0) - ((MacdFast - 1) / 2.0)).ToString("R"));
-            output.WriteLine(OoplesV2Row + runtime.GetSeries(macd.Primary).AsSpan()[^1].ToString("R"));
+            output.WriteLine(OoplesV2Row + runtime[macd.Value][^1].ToString("R"));
             output.WriteLine(OoplesV1Row + NewStockData().CalculateMovingAverageConvergenceDivergence(
                 fastLength: MacdFast, slowLength: MacdSlow, signalLength: MacdSignal)
                 .OutputValues["Macd"][^1].ToString("R"));
@@ -429,13 +404,9 @@ internal static class AgreementCheck
             output.WriteLine();
         }
 
-        var stochastic = default(StochasticResult);
-        using (var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(NewStockData()))
-            .ConfigureIndicators(indicators =>
-                stochastic = indicators.Stochastic(StochasticLength, StochasticSmooth))
-            .Build())
+        var stochastic = new Stochastic(StochasticLength, StochasticSmooth);
+        using (var runtime = TypedRun.Over(NewStockData(), stochastic))
         {
-            runtime.Start();
 
             var slowK = new double[bars];
             var slowD = new double[bars];
@@ -444,7 +415,7 @@ internal static class AgreementCheck
                 TALib.Core.MAType.Sma);
 
             output.WriteLine("Control: Stochastic %K on a strictly rising ramp, so the answer is 100");
-            output.WriteLine(OoplesV2Row + runtime.GetSeries(stochastic.K).AsSpan()[^1].ToString("R"));
+            output.WriteLine(OoplesV2Row + runtime[stochastic.Value][^1].ToString("R"));
             output.WriteLine(OoplesV1Row + NewStockData().CalculateStochasticOscillator(
                     length: StochasticLength, smoothLength1: StochasticSmooth, smoothLength2: StochasticSmooth)
                 .OutputValues["FastK"][^1].ToString("R"));
@@ -455,12 +426,9 @@ internal static class AgreementCheck
             output.WriteLine();
         }
 
-        var bands = default(Builder.BollingerBandsResult);
-        using (var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(NewStockData()))
-            .ConfigureIndicators(indicators => bands = indicators.BollingerBands(Length, BollingerStdDev))
-            .Build())
+        var bands = new BollingerBands(Length, BollingerStdDev);
+        using (var runtime = TypedRun.Over(NewStockData(), bands))
         {
-            runtime.Start();
 
             var upper = new double[bars];
             var middle = new double[bars];
@@ -475,8 +443,8 @@ internal static class AgreementCheck
             output.WriteLine("Control: BollingerBands(20,2) upper minus middle on a unit-slope ramp, so the "
                 + "answer is " + population.ToString("R") + " with a population sigma or " + sample.ToString("R")
                 + " with a sample sigma");
-            output.WriteLine(OoplesV2Row + (runtime.GetSeries(bands.Upper).AsSpan()[^1]
-                - runtime.GetSeries(bands.Middle).AsSpan()[^1]).ToString("R"));
+            output.WriteLine(OoplesV2Row + (runtime[bands.Upper][^1]
+                - runtime[bands.Middle][^1]).ToString("R"));
             output.WriteLine(OoplesV1Row
                 + (v1.OutputValues["UpperBand"][^1] - v1.OutputValues["MiddleBand"][^1]).ToString("R"));
             var skender = quotes.GetBollingerBands(Length, BollingerStdDev).Last();
@@ -551,12 +519,8 @@ internal static class AgreementCheck
         Models.StockData NewStockData() => new([.. opens], [.. highs], [.. lows], [.. closes], [.. volumes],
             [.. dates]);
 
-        var stochastic = default(StochasticResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(NewStockData()))
-            .ConfigureIndicators(indicators =>
-                stochastic = indicators.Stochastic(StochasticLength, StochasticSmooth))
-            .Build();
-        runtime.Start();
+        var stochastic = new Stochastic(StochasticLength, StochasticSmooth);
+        using var runtime = TypedRun.Over(NewStockData(), stochastic);
 
         var slowK = new double[bars];
         var slowD = new double[bars];
@@ -565,7 +529,7 @@ internal static class AgreementCheck
 
         output.WriteLine("Control: Stochastic %K where the last three raw %K values are 100, 50 and 0, so the "
             + "answer is 0 for a raw fast %K or 50 for a %K smoothed over 3");
-        output.WriteLine(OoplesV2Row + runtime.GetSeries(stochastic.K).AsSpan()[^1].ToString("R"));
+        output.WriteLine(OoplesV2Row + runtime[stochastic.Value][^1].ToString("R"));
         output.WriteLine(OoplesV1Row + NewStockData().CalculateStochasticOscillator(
                 length: StochasticLength, smoothLength1: StochasticSmooth, smoothLength2: StochasticSmooth)
             .OutputValues["FastK"][^1].ToString("R"));
