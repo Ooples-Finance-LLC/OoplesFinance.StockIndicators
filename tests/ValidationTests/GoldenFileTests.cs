@@ -4138,7 +4138,7 @@ public sealed class GoldenFileTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var expected = new StockData(testData).CalculateGatorOscillator(MovingAvgType.WildersSmoothingMethod, 13, 8, 8, 5, 5, 3).OutputValues["Top"];
-        actual.Should().Equal(expected, "the typed indicator computes the batch Gator at Williams' lengths");
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(expected.Select(BitConverter.DoubleToInt64Bits), "the typed indicator computes the batch Gator at Williams' lengths");
 
         var postWarmupValues = actual.Skip(14).Where(v => !double.IsNaN(v)).ToArray();
         postWarmupValues.Should().NotBeEmpty("Gator Oscillator should have values");
@@ -4243,7 +4243,7 @@ public sealed class GoldenFileTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var expected = new StockData(testData).CalculateMassIndex(MovingAvgType.ExponentialMovingAverage, 9, 9, 25).CustomValuesList;
-        actual.Should().Equal(expected, "the typed indicator computes the batch Mass Index at Dorsey's lengths");
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(expected.Select(BitConverter.DoubleToInt64Bits), "the typed indicator computes the batch Mass Index at Dorsey's lengths");
 
         var postWarmupValues = actual.Skip(26).Where(v => !double.IsNaN(v)).ToArray();
 
@@ -4294,7 +4294,7 @@ public sealed class GoldenFileTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var expected = new StockData(testData).CalculateElderSafeZoneStops(MovingAvgType.ExponentialMovingAverage, 63, 10, 3, 2).CustomValuesList;
-        actual.Should().Equal(expected, "the typed indicator computes the batch safe-zone stops at length 10, factor 2");
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(expected.Select(BitConverter.DoubleToInt64Bits), "the typed indicator computes the batch safe-zone stops at length 10, factor 2");
 
         var postWarmupValues = actual.Skip(11).Where(v => !double.IsNaN(v)).ToArray();
         postWarmupValues.Should().NotBeEmpty("Elder Safe Zone Stops should have values");
@@ -4730,7 +4730,7 @@ public sealed class GoldenFileTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var expected = new StockData(testData).CalculateAverageTrueRangeTrailingStops(MovingAvgType.ExponentialMovingAverage, 63, 14, 2.5).CustomValuesList;
-        actual.Should().Equal(expected, "the typed indicator computes the batch ATR stops at ATR 14, factor 2.5");
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(expected.Select(BitConverter.DoubleToInt64Bits), "the typed indicator computes the batch ATR stops at ATR 14, factor 2.5");
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
 
@@ -17236,7 +17236,7 @@ public sealed class GoldenFileTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var expected = new StockData(testData).CalculateEhlersLeadingIndicator().CustomValuesList;
-        actual.Should().Equal(expected, "the typed indicator computes the batch leading indicator at its defaults");
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(expected.Select(BitConverter.DoubleToInt64Bits), "the typed indicator computes the batch leading indicator at its defaults");
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Leading should be finite"); }
     }
@@ -18025,7 +18025,7 @@ public sealed class GoldenFileTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var expected = new StockData(testData).CalculateEhlersLaguerreRelativeStrengthIndex(1 - 2.0 / 15).CustomValuesList;
-        actual.Should().Equal(expected, "the typed indicator computes the batch Laguerre RSI at the gamma length 14 derives");
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(expected.Select(BitConverter.DoubleToInt64Bits), "the typed indicator computes the batch Laguerre RSI at the gamma length 14 derives");
         actual.Should().Contain(v => v != 0, "a responsive gamma moves the oscillator");
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Laguerre RSI should be finite"); }
