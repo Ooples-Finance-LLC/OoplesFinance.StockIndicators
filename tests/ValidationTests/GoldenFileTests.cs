@@ -4132,9 +4132,13 @@ public sealed class GoldenFileTests
     public async Task GatorOscillator_GoldenFile_WilliamsFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new GatorOscillator(length: 13, jawOffset: 8, teethLength: 5);
+        // Williams' jaw, teeth and lips are 13, 8 and 5 bars; positional binding had put the 8 into the jaw offset
+        // and the 5 into the teeth.
+        var indicator = new GatorOscillator(length: 13, teethLength: 8, lipsLength: 5);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
+        var expected = new StockData(testData).CalculateGatorOscillator(MovingAvgType.WildersSmoothingMethod, 13, 8, 8, 5, 5, 3).OutputValues["Top"];
+        actual.Should().Equal(expected, "the typed indicator computes the batch Gator at Williams' lengths");
 
         var postWarmupValues = actual.Skip(14).Where(v => !double.IsNaN(v)).ToArray();
         postWarmupValues.Should().NotBeEmpty("Gator Oscillator should have values");
@@ -4234,9 +4238,12 @@ public sealed class GoldenFileTests
     public async Task MassIndex_GoldenFile_DorseyFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new MassIndex(emaLength: 9, secondEmaLength: 25);
+        // Dorsey: two 9-period EMAs and a 25-period sum; positional binding had put the 25 into the second EMA.
+        var indicator = new MassIndex(emaLength: 9, sumLength: 25);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
+        var expected = new StockData(testData).CalculateMassIndex(MovingAvgType.ExponentialMovingAverage, 9, 9, 25).CustomValuesList;
+        actual.Should().Equal(expected, "the typed indicator computes the batch Mass Index at Dorsey's lengths");
 
         var postWarmupValues = actual.Skip(26).Where(v => !double.IsNaN(v)).ToArray();
 
@@ -4282,9 +4289,12 @@ public sealed class GoldenFileTests
     public async Task ElderSafeZoneStops_GoldenFile_ElderFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new ElderSafeZoneStops(length1: 10, length: 2);
+        // A 10-bar stop with factor 2; positional binding had put the 10 into the trend length and the 2 into the stop.
+        var indicator = new ElderSafeZoneStops(length: 10, mult: 2);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
+        var expected = new StockData(testData).CalculateElderSafeZoneStops(MovingAvgType.ExponentialMovingAverage, 63, 10, 3, 2).CustomValuesList;
+        actual.Should().Equal(expected, "the typed indicator computes the batch safe-zone stops at length 10, factor 2");
 
         var postWarmupValues = actual.Skip(11).Where(v => !double.IsNaN(v)).ToArray();
         postWarmupValues.Should().NotBeEmpty("Elder Safe Zone Stops should have values");
@@ -4715,9 +4725,12 @@ public sealed class GoldenFileTests
     public async Task AverageTrueRangeTrailingStops_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new AtrTrailingStops(length1: 14, length: 2);
+        // A 14-bar ATR times 2.5; positional binding had put the 14 into the trend length and 2 into the ATR length.
+        var indicator = new AtrTrailingStops(length: 14, multiplier: 2.5);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
+        var expected = new StockData(testData).CalculateAverageTrueRangeTrailingStops(MovingAvgType.ExponentialMovingAverage, 63, 14, 2.5).CustomValuesList;
+        actual.Should().Equal(expected, "the typed indicator computes the batch ATR stops at ATR 14, factor 2.5");
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
 
@@ -17217,9 +17230,13 @@ public sealed class GoldenFileTests
     public async Task EhlersLeadingIndicator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersLeadingIndicator(alpha1: 14);
+        // The 14 was a length, which this indicator does not have; positional binding had made it alpha1, a coefficient
+        // of -13 on the previous lead. It meant the defaults.
+        var indicator = new EhlersLeadingIndicator();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
+        var expected = new StockData(testData).CalculateEhlersLeadingIndicator().CustomValuesList;
+        actual.Should().Equal(expected, "the typed indicator computes the batch leading indicator at its defaults");
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Leading should be finite"); }
     }
@@ -18003,9 +18020,13 @@ public sealed class GoldenFileTests
     public async Task EhlersLaguerreRelativeStrengthIndex_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersLaguerreRsi(length: 14, gamma: 14);
+        // The 14 was a length; positional binding had made it gamma, which clamps to 1 and leaves every value zero.
+        var indicator = new EhlersLaguerreRsi(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
+        var expected = new StockData(testData).CalculateEhlersLaguerreRelativeStrengthIndex(1 - 2.0 / 15).CustomValuesList;
+        actual.Should().Equal(expected, "the typed indicator computes the batch Laguerre RSI at the gamma length 14 derives");
+        actual.Should().Contain(v => v != 0, "a responsive gamma moves the oscillator");
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Laguerre RSI should be finite"); }
     }
