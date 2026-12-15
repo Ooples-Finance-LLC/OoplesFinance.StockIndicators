@@ -47,7 +47,7 @@ internal static partial class ValuesBarExecution
                 cancellation.ThrowIfCancellationRequested();
                 double scaled = Math.ScaleB(average[i], -grid);
                 long unit = (long)scaled;
-                if (scaled != unit || Math.ScaleB((double)unit, grid) != average[i])
+                if (scaled != unit || Math.ScaleB((double)unit, grid) != average[i]) // NOSONAR: S1244 - Exact lattice membership; a tolerance would admit values the integer path cannot represent.
                 {
                     ReplayCaptured(average, values, cancellation, captureFailure);
                     return latest;
@@ -108,7 +108,7 @@ internal static partial class ValuesBarExecution
             {
                 cancellation.ThrowIfCancellationRequested();
                 var price = JurikDyadic.FromDouble(Math.ScaleB((double)units[i], grid));
-                if (i < owner.Period || owner.ResetFlat && prefix[i] == prefix[i - owner.Period])
+                if (i < owner.Period || owner.ResetFlat && prefix[i] == prefix[i - owner.Period]) // NOSONAR: S1244 - The prefix holds exact integers; only an exactly flat window resets, as in the serial recurrence.
                     current = price;
                 else current = Blend(current, price, average[i]);
                 bool present = i >= owner.FirstOutputIndex;
