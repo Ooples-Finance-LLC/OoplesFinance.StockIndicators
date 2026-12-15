@@ -50,6 +50,22 @@ public sealed class LiquidRsiNumericalTests
         }
         return batch.CustomValuesList.ToArray();
     }
+    /// <summary>
+    /// A chained or selected series reaches the fast path through ChainedValues; the candle volume still
+    /// weights it. Closes and the selected series differ, so reading the raw input cannot pass.
+    /// </summary>
+    [Fact]
+    public void ExplicitFastSelectedInputIsPreserved()
+    {
+        var bars = Bars(Enumerable.Range(0, 40).Select(i => (20d + i % 7, 1d + i % 5)).ToArray());
+        var selected = bars.Select((_, i) => 1d + i % 11).ToArray();
+        var expected = BuiltInFormulaReferences.LiquidRsiValues(Bars(selected.Select((s, i) => (s, bars[i].Volume)).ToArray()), 3);
+        var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
+        using var actual = IndicatorCompute.ComputeLiquidRelativeStrengthIndexFast(data, context, 3);
+        var values = actual.ToArray(); Assert.Equal(bars.Length, values.Length);
+        for (var i = 0; i < values.Length; i++) Equal(expected[i], values[i]);
+        Assert.Equal(selected, data.ChainedValues);
+    }
     [Fact]
     public void HandProductsStartAtZeroAndRequireBothChangesToRise()
     {
