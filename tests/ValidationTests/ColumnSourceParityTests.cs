@@ -108,7 +108,7 @@ public sealed class ColumnSourceParityTests
     public void AnAdoptedColumnStillAnswersAsAList()
     {
         var bars = Bars(BarCount);
-        var data = StockData.FromColumnViews(
+        var data = StockData.FromColumns(
             bars.Opens, bars.Highs, bars.Lows, bars.Closes, bars.Volumes, bars.Dates);
 
 
@@ -127,7 +127,7 @@ public sealed class ColumnSourceParityTests
     {
         var bars = Bars(BarCount);
 
-        var act = () => StockData.FromColumnViews(
+        var act = () => StockData.FromColumns(
             bars.Opens, bars.Highs, bars.Lows, bars.Closes.AsMemory(0, BarCount - 1), bars.Volumes, bars.Dates);
 
         act.Should().Throw<ArgumentException>()

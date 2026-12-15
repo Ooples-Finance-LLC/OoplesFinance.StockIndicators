@@ -511,7 +511,7 @@ public class StockData : IStockData
             || dates.Length != openPrices.Length)
         {
             throw new ArgumentException(
-                "Every column must describe the same bars: got " + openPrices.Length + " opens, "
+                "Every column must have the same length, one element per bar: got " + openPrices.Length + " opens, "
                 + highPrices.Length + " highs, " + lowPrices.Length + " lows, " + closePrices.Length
                 + " closes, " + volumes.Length + " volumes and " + dates.Length + " dates.", nameof(openPrices));
         }
