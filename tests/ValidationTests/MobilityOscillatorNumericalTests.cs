@@ -1,3 +1,4 @@
+using AiDotNet.Tensors.Helpers;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Compute;
 using OoplesFinance.StockIndicators.Builder.Specs;
@@ -73,6 +74,35 @@ public sealed class MobilityOscillatorNumericalTests
         using var lazy = new MobilityOscillatorState(length1: int.MaxValue, length2: int.MaxValue, signalLength: int.MaxValue);
         Assert.All(bars, b => Assert.Equal(0d, lazy.Update(Native(b), true, false).Value));
         Assert.Empty(Data([]).CalculateMobilityOscillator(length1: int.MaxValue, length2: int.MaxValue).OutputValues["Mo"]);
+    }
+
+    [Fact]
+    public void ReferenceEvaluatesExtremeBinCountsSparsely()
+    {
+        var bars = Points(1, 0, 2);
+        var reference = BuiltInFormulaReferences.MobilityValues(bars, 2, MovingAvgType.WeightedMovingAverage, int.MaxValue, 1);
+        var data = Data(bars).CalculateMobilityOscillator(length1: int.MaxValue, length2: 2, signalLength: 1);
+        Assert.Equal(new[] { 0d, 0, -100 }, reference["Mo"]);
+        Assert.Equal(data.OutputValues["Mo"], reference["Mo"]);
+    }
+
+    [Theory]
+    [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(7)] [InlineData(10)] [InlineData(37)] [InlineData(1000)]
+    public void SparseReferenceMatchesTheIndicatorAtOrdinaryBinCounts(int bins)
+    {
+        var random = RandomHelper.CreateSeededRandom(bins);
+        var close = 100d;
+        var bars = Enumerable.Range(0, 60).Select(i =>
+        {
+            var open = close; close = Math.Round(close + (random.NextDouble() - .5) * 4, 2);
+            // Every fifth bar has no range, so point masses meet the candle integrals.
+            var spread = i % 5 == 0 ? 0 : Math.Round(random.NextDouble() * 2, 2);
+            return new Bar(DateTime.UnixEpoch.AddMinutes(i), open, Math.Max(open, close) + spread, Math.Min(open, close) - spread, close, 1);
+        }).ToArray();
+        var reference = BuiltInFormulaReferences.MobilityValues(bars, 14, MovingAvgType.WeightedMovingAverage, bins, 7);
+        var data = Data(bars).CalculateMobilityOscillator(length1: bins, length2: 14, signalLength: 7);
+        Assert.Equal(data.OutputValues["Mo"], reference["Mo"]);
+        Assert.Equal(data.OutputValues["Signal"], reference["Signal"]);
     }
 
     [Fact]
