@@ -1,3 +1,4 @@
+using OoplesFinance.StockIndicators.Builder.Signals;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Indicators;
 
@@ -106,19 +107,37 @@ public sealed class SharedStateExecutionTests
     [Fact]
     public async Task RunNodeConfigurationsNeedNoRuntime()
     {
-        var configurations = new Action<StockIndicatorBuilder>[]
+        // Each configuration adds a real node on the indicator, so the build has to wrap the run in a SignalRun; an
+        // empty configuration would return the plain run and check nothing.
+        var configurations = new Func<IIndicator, Action<StockIndicatorBuilder>>[]
         {
-            b => b.ConfigureNotifications(), b => b.ConfigureAutoTrading(), b => b.ConfigureSignals(),
-            b => b.ConfigureBacktesting()
+            sum => b => b.ConfigureSignals(Condition.When(sum).IsAbove(0)),
+            sum => b => b.ConfigureNotifications(n => n.OnSignal(Condition.When(sum).IsAbove(0)).SendTo(new NullChannel())),
+            sum => b => b.ConfigureAutoTrading(t => t.AddAdapter(new NullAdapter()).OnSignal(Condition.When(sum).IsAbove(0)).MarketBuy()),
+            _ => b => b.ConfigureBacktesting(),
         };
         foreach (var configure in configurations)
         {
-            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(Input(41)))
-                .ConfigureIndicators(new RollingPriceSum(7));
-            configure(builder);
+            var sum = new RollingPriceSum(7);
+            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(Input(41))).ConfigureIndicators(sum);
+            configure(sum)(builder);
             using var run = await builder.BuildAsync();
-            var indicators = run is Builder.Signals.SignalRun signals ? signals.Inner : run;
-            Assert.False(((IndicatorRun)indicators).HasLegacyRuntime);
+            var signals = Assert.IsType<Builder.Signals.SignalRun>(run);
+            Assert.False(((IndicatorRun)signals.Inner).HasLegacyRuntime);
+        }
+    }
+
+    private sealed class NullChannel : Builder.Notifications.INotificationChannel
+    {
+        public Task NotifyAsync(Builder.Notifications.NotificationEvent notification, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class NullAdapter : Builder.Trading.IAutoTradeAdapter
+    {
+        public void Execute(Builder.Trading.TradeRequest request)
+        {
+            // Trades are not under test here; the adapter only makes the trading node real.
         }
     }
 

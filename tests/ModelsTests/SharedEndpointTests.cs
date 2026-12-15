@@ -84,12 +84,16 @@ public sealed class SharedEndpointTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => builder.BuildAsync(cancel.Token));
         // The endpoint average has a GPU kernel (#255): a required GPU run either runs on a double-precision device and
         // matches the CPU bit for bit, or refuses where the host has none. It never falls back to the CPU silently.
+        // Both backends read the original prices: on the cleared bars every weighted sum is zero, so a wrong
+        // denominator or weight would still agree.
+        original.CopyTo(bars, 0);
         using var cpu = await builder.ConfigureExecution(IndicatorExecutionBackend.Cpu).BuildAsync();
         if (TensorsGpuExecution.TryGet(out _, out _))
         {
             using var gpu = await builder.ConfigureExecution(IndicatorExecutionBackend.Gpu).BuildAsync();
             Assert.Equal(IndicatorExecutionBackend.Gpu, builder.LastExecution?.Backend);
             Bits(cpu[endpoint].ToArray(), gpu[endpoint].ToArray());
+            Bits(saved[endpoint].ToArray(), gpu[endpoint].ToArray());
         }
         else
         {
