@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Xml;
 using OoplesFinance.StockIndicators.Indicators;
+using OoplesFinance.StockIndicators.CorrectnessVerifier;
 using OoplesFinance.StockIndicators.Validation;
 
 // Standalone public-API consumer: the same executable can validate a source build or an exact NuGet package.
@@ -130,10 +131,13 @@ static OsFamily CurrentOsFamily()
 #endif
 }
 
-internal enum OsFamily
+namespace OoplesFinance.StockIndicators.CorrectnessVerifier
 {
-    Other,
-    Windows,
-    Linux,
-    MacOS,
+    internal enum OsFamily
+    {
+        Other,
+        Windows,
+        Linux,
+        MacOS,
+    }
 }

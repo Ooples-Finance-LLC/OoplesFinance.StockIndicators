@@ -19,6 +19,9 @@ internal static partial class FastSnapshots
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
     internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow, long maxBricks)
     {
+        // The bricks are held in one list, so the budget can never exceed a list's int capacity. Bounding it
+        // here also keeps maxBricks - total below overflow for every total the loop can reach.
+        if (maxBricks < 0 || maxBricks > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(maxBricks));
         if (bars.Count == 0) return new List<RenkoBrick>();
         var rows = Rows(bars);
         var grid = RenkoSnapshot.Grid(rows[0].Close, brickSize);
@@ -35,9 +38,10 @@ internal static partial class FastSnapshots
                 : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
             counts[i] = count;
             if (count == 0) continue;
-            var quantity = count == long.MinValue ? long.MaxValue : Math.Abs(count);
-            if (quantity > maxBricks - total) throw new OverflowException("Renko brick count is not representable.");
-            total += quantity;
+            // long.MinValue has no positive magnitude; it exceeds every budget, so it fails before Math.Abs.
+            if (count == long.MinValue || Math.Abs(count) > maxBricks - total)
+                throw new OverflowException("Renko brick count is not representable.");
+            total += Math.Abs(count);
             var direction = Math.Sign(count);
             close = (direction > 0 ? Math.Max(open, close) : Math.Min(open, close)) + count;
             open = close - direction;

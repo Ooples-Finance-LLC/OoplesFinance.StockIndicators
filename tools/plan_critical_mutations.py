@@ -38,7 +38,8 @@ FULL_SWEEP_PATHS = frozenset({
 FULL_SWEEP_NAMES = frozenset({"Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props"})
 FULL_SWEEP_SUFFIXES = (".csproj", ".props", ".targets")
 
-CLAUSE = re.compile(r"^\s*(?P<property>\w+)\s*(?P<operator>!?[~=])\s*(?P<value>.*?)\s*$")
+# Matched against a stripped clause, so no lazy group has to backtrack against trailing whitespace.
+CLAUSE = re.compile(r"^(?P<property>\w+)\s*(?P<operator>!?[~=])\s*(?P<value>.*)$")
 NAMESPACE = re.compile(r"^\s*namespace\s+([A-Za-z_][\w.]*)", re.MULTILINE)
 TYPE = re.compile(r"\b(?:class|record|struct)\s+([A-Za-z_]\w*)")
 
@@ -89,7 +90,7 @@ def filter_reaches(test_filter, type_names):
     """
     for alternative in test_filter.split("|"):
         for clause in alternative.replace("(", " ").replace(")", " ").split("&"):
-            match = CLAUSE.match(clause)
+            match = CLAUSE.match(clause.strip())
             if match is None:
                 if clause.strip():
                     return True
