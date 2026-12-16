@@ -112,7 +112,7 @@ public sealed class EhlersCycleModeTests
         for (var i = 0; i < Bars; i++)
         {
             var value = state.Update(Bar(i, 100 + slope * i), true, false).Value;
-            if (i >= WarmUp && value != 0) trendMode++;
+            if (i >= WarmUp && (value == 1 || value == -1)) trendMode++;
         }
 
         (trendMode / (double)(Bars - WarmUp)).Should().BeGreaterThan(0.95);
@@ -129,7 +129,6 @@ public sealed class EhlersCycleModeTests
     [InlineData(15.2, 15)]
     public void Cybernetic_sinewave_spans_the_integer_part_of_the_period(double period, int expected) =>
         CyberSineWindow.DominantCycleBars(period).Should().Be(expected);
-
 
     [Theory]
     [InlineData(15.0, 15)]
