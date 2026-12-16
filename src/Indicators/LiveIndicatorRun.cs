@@ -54,9 +54,12 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
         IReadOnlyList<IIndicator> ordered,
         Dictionary<IIndicator, object> states,
         Dictionary<IIndicator, IReadOnlyList<string>> outputKeys,
-        IReadOnlyList<IIndicator> configured)
+        IReadOnlyList<IIndicator> configured,
+        int componentWarmup = 0)
     {
         _source = source;
+        // Components a substituting built-in drives itself are not nodes here, but their warm-up still bounds it.
+        _warmupRequired = Math.Max(0, componentWarmup);
         _ordered = ordered;
         _states = states;
         _outputKeys = outputKeys;

@@ -67,8 +67,9 @@ internal sealed class CustomIndicatorEngine
 
     // Runs a built-in's own calculation with the one average it asks for answered by a caller's series,
     // and reports how many averages it asked for - one means the substitution was unambiguous.
+    // The third argument is the series the indicator reads through Of(), or null when it reads the bars.
     private readonly Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
-        (double[][]? Values, int Requests)>? _computeWithAverage;
+        double[]?, (double[][]? Values, int Requests)>? _computeWithAverage;
 
     /// <summary>Runs an indicator over a series of values rather than over the bars' own closes.</summary>
     /// <remarks>
@@ -120,7 +121,7 @@ internal sealed class CustomIndicatorEngine
     internal CustomIndicatorEngine(IReadOnlyList<Bar> bars, Func<IIndicator, double[][]?> resolveBuiltIn,
         Func<IIndicator, (object? State, IReadOnlyList<string>? Keys)>? createBuiltInState = null,
         Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
-            (double[][]? Values, int Requests)>? computeWithAverage = null,
+            double[]?, (double[][]? Values, int Requests)>? computeWithAverage = null,
         bool finiteInputValidated = false)
     {
         _bars = bars;
@@ -221,7 +222,12 @@ internal sealed class CustomIndicatorEngine
                     .Select<IIndicator, Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>(
                         component => (series, _) => RunOver(component, series))
                     .ToList();
-                var (substituted, requests) = _computeWithAverage(indicator, factories);
+                // Of() hands the indicator another series in place of the close; the batch calculation has to
+                // be given that series too, or it computes over the bars and ignores the chain.
+                var chainedInput = indicator.Source is null
+                    ? null
+                    : Compute(indicator.Source)[IndicatorContract.PrimaryOutput(indicator.Source).Slot];
+                var (substituted, requests) = _computeWithAverage(indicator, factories, chainedInput);
                 if (substituted is not null)
                 {
                     return Remember(indicator, substituted);

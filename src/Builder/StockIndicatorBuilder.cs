@@ -650,7 +650,7 @@ public sealed class StockIndicatorBuilder
             return values;
         },
         createBuiltInState: CreateBuiltInStreamingState,
-        computeWithAverage: (indicator, averages) => ComputeWithAverages(batch.Value, indicator, averages),
+        computeWithAverage: (indicator, averages, chained) => ComputeWithAverages(batch.Value, indicator, averages, chained),
         finiteInputValidated: true);
 
         var series2 = new Dictionary<Indicators.IIndicatorOutput, double[]>();
@@ -697,8 +697,16 @@ public sealed class StockIndicatorBuilder
     /// </summary>
     private static (double[][]? Values, int Requests) ComputeWithAverages(StockData data,
         Indicators.IIndicator indicator,
-        IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>> averages)
+        IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>> averages,
+        double[]? chained = null)
     {
+        if (chained is not null)
+        {
+            // The series Of() names is what the calculation reads, as a chained batch call reads it.
+            data = data.CloneBarsForScratch();
+            data.SetInputSeries(new List<double>(chained));
+        }
+
         // Compute each declared output with its average requests answered in component order.
         // A successful primary series alone does not prove that every output can be substituted.
         if (indicator is not Indicators.IBuiltInIndicator builtIn)
@@ -790,50 +798,60 @@ public sealed class StockIndicatorBuilder
         var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<string>>(
             Indicators.IndicatorIdentity.Comparer);
 
-        foreach (var indicator in reachable)
+        try
         {
-            Indicators.IndicatorContract.RequireComputable(indicator);
-
-            if (indicator is Indicators.IBuiltInIndicator substituted && Indicators.CustomIndicatorEngine
-                    .NeedsComponentSubstitution(indicator))
+            foreach (var indicator in reachable)
             {
-                // The options name one MovingAvgType, so they cannot carry these components. The same order
-                // the finite path takes: the indicator's own arithmetic over its component nodes, if it has
-                // one, and otherwise its streaming state with each average it asks for answered by the
-                // matching component's state.
-                var own = OwnState(indicator);
-                if (own is not null)
+                Indicators.IndicatorContract.RequireComputable(indicator);
+
+                if (indicator is Indicators.IBuiltInIndicator substituted && Indicators.CustomIndicatorEngine
+                        .NeedsComponentSubstitution(indicator))
                 {
-                    states[indicator] = own;
+                    // The options name one MovingAvgType, so they cannot carry these components. The same order
+                    // the finite path takes: the indicator's own arithmetic over its component nodes, if it has
+                    // one, and otherwise its streaming state with each average it asks for answered by the
+                    // matching component's state.
+                    var own = OwnState(indicator);
+                    if (own is not null)
+                    {
+                        states[indicator] = own;
+                        continue;
+                    }
+
+                    var spec = IndicatorSpecs.Create(substituted.BatchName, substituted.CreateOptions());
+                    states[indicator] = ComponentSubstitutionState.TryCreate(indicator,
+                            component => OwnState(component) ?? CreateBuiltInStreamingState(component).State,
+                            () => StreamingIndicatorFactory.CreateState(spec), out var refusal)
+                        ?? throw new NotSupportedException(indicator.GetType().Name + " cannot take its components "
+                            + "against a live source: " + refusal + " Use a finite source.");
+                    outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(substituted.BatchName);
                     continue;
                 }
 
-                var spec = IndicatorSpecs.Create(substituted.BatchName, substituted.CreateOptions());
-                states[indicator] = ComponentSubstitutionState.TryCreate(indicator,
-                        component => OwnState(component) ?? CreateBuiltInStreamingState(component).State,
-                        () => StreamingIndicatorFactory.CreateState(spec), out var refusal)
-                    ?? throw new NotSupportedException(indicator.GetType().Name + " cannot take its components "
-                        + "against a live source: " + refusal + " Use a finite source.");
-                outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(substituted.BatchName);
-                continue;
-            }
+                if (indicator is Indicators.IBuiltInIndicator builtIn)
+                {
+                    var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
+                    var streaming = StreamingIndicatorFactory.CreateState(spec);
+                    states[indicator] = streaming ?? throw new NotSupportedException(
+                        indicator.GetType().Name + " has no streaming state, so it cannot run against a live "
+                        + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
+                    outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+                    continue;
+                }
 
-            if (indicator is Indicators.IBuiltInIndicator builtIn)
-            {
-                var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
-                var streaming = StreamingIndicatorFactory.CreateState(spec);
-                states[indicator] = streaming ?? throw new NotSupportedException(
-                    indicator.GetType().Name + " has no streaming state, so it cannot run against a live "
-                    + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
-                outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-                continue;
+                states[indicator] = OwnState(indicator) ?? throw new NotSupportedException(
+                    indicator.GetType().Name + " supplies no arithmetic.");
             }
-
-            states[indicator] = OwnState(indicator) ?? throw new NotSupportedException(
-                indicator.GetType().Name + " supplies no arithmetic.");
+        }
+        catch
+        {
+            // A later indicator that cannot run must not strand the states already built for earlier ones.
+            foreach (var built in states.Values) (built as IDisposable)?.Dispose();
+            throw;
         }
 
-        var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators)
+        var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators,
+            reachable.Where(SubstitutesComponents).Select(ComponentWarmup).DefaultIfEmpty(0).Max())
         {
             PublishBeforeWarmup = _publishBeforeWarmup
         };
@@ -860,6 +878,20 @@ public sealed class StockIndicatorBuilder
         var own = OwnState(indicator);
         (own as IDisposable)?.Dispose();
         return own is null;
+    }
+
+    /// <summary>The longest warm-up among an indicator's components and their own sources, all the way down.</summary>
+    private static int ComponentWarmup(Indicators.IIndicator indicator)
+    {
+        var longest = 0;
+        foreach (var component in indicator.Components)
+        {
+            longest = Math.Max(longest, Math.Max(component.WarmupBars, ComponentWarmup(component)));
+            if (component.Source is not null)
+                longest = Math.Max(longest, Math.Max(component.Source.WarmupBars, ComponentWarmup(component.Source)));
+        }
+
+        return longest;
     }
 
     private static object? OwnState(Indicators.IIndicator indicator) => indicator switch
