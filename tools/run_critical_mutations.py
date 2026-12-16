@@ -111,15 +111,37 @@ def build_tests(worktree, log_path, timeout):
                       worktree, log_path, timeout)
 
 
-def build_library(worktree, log_path, timeout):
-    """Recompile only the mutated library. Its references and generator were built with the tests."""
-    return run_logged(["dotnet", "build", LIBRARY_PROJECT, *BUILD_PROPERTIES, *compiler_server(worktree), "--no-dependencies"],
-                      worktree, log_path, timeout)
+GENERATOR_PREFIX = "src/SourceGeneration/"
+GENERATOR_PROJECT = "src/SourceGeneration/OoplesFinance.StockIndicators.SourceGeneration.csproj"
+
+
+def mutates_generator(entry):
+    """A fault in the source generator only reaches the library when the generator itself is rebuilt."""
+    return entry.get("file", "").startswith(GENERATOR_PREFIX)
+
+
+def build_library(worktree, log_path, timeout, generator=False):
+    """Recompile only the mutated library. Its references and generator were built with the tests.
+
+    A generator fault rebuilds the generator too, without the shared compiler server, which would
+    otherwise keep serving the analyzer it already loaded.
+    """
+    if generator:
+        args = ["dotnet", "build", LIBRARY_PROJECT, *BUILD_PROPERTIES, "-p:UseSharedCompilation=false"]
+    else:
+        args = ["dotnet", "build", LIBRARY_PROJECT, *BUILD_PROPERTIES, *compiler_server(worktree), "--no-dependencies"]
+    return run_logged(args, worktree, log_path, timeout)
+
+
+def rebuild_generator(worktree, log_path, timeout):
+    """Put the unmutated generator back after a generator fault, so later builds load the original."""
+    return run_logged(["dotnet", "build", GENERATOR_PROJECT, "-c", "Release", "--no-restore",
+                       "-p:UseSharedCompilation=false"], worktree, log_path, timeout)
 
 
 def library_digest(directory):
-    return hashlib.sha256(b"".join(hashlib.sha256((directory / name).read_bytes()).digest()
-                                   for name in LIBRARY_FILES)).hexdigest()
+    # The assembly alone: a fault must change compiled code, and a changed PDB by itself is not a mutant.
+    return hashlib.sha256((directory / LIBRARY_FILES[0]).read_bytes()).hexdigest()
 
 
 def install_library(worktree, source):
@@ -155,11 +177,19 @@ def run_mutant(worktree, directory, entry, baseline, timeout):
     directory.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     try:
-        built = build_library(worktree, directory / "build.log", timeout)
+        # Remove the last build's output first, so a build that compiles nothing cannot leave a previous
+        # mutant in place to be credited with this fault's kill.
+        for name in LIBRARY_FILES:
+            (worktree / LIBRARY_OUTPUT / name).unlink(missing_ok=True)
+        built = build_library(worktree, directory / "build.log", timeout, mutates_generator(entry))
         build_seconds = time.monotonic() - started
         if built != 0:
             return {"outcome": "inconclusive", "reason": "timeout" if built is None else "build-failed",
                     "buildSeconds": build_seconds, "seconds": build_seconds}
+        # A build that wrote no library compiled nothing new: there is no mutant to credit.
+        if not all((worktree / LIBRARY_OUTPUT / name).exists() for name in LIBRARY_FILES):
+            return {"outcome": "inconclusive", "reason": "library-unchanged", "buildSeconds": build_seconds,
+                    "seconds": time.monotonic() - started}
         digest = install_library(worktree, worktree / LIBRARY_OUTPUT)
         if digest == baseline:
             return {"outcome": "inconclusive", "reason": "library-unchanged", "buildSeconds": build_seconds,
@@ -327,6 +357,9 @@ def main():
                 result = run_mutant(worktree, output / entry["id"], entry, baseline_digest, args.timeout)
             finally:
                 path.write_bytes(original)
+                if mutates_generator(entry) and rebuild_generator(
+                        worktree, output / entry["id"] / "generator-restore.log", args.timeout) != 0:
+                    raise RuntimeError("Could not rebuild the unmutated source generator.")
             disposition = {"failed": "killed", "passed": "survived"}.get(result["outcome"], "inconclusive")
             evidence["mutations"].append({"id": entry["id"], "module": entry["module"], "disposition": disposition, **result})
             print(f"{entry['id']}: {disposition}", flush=True)

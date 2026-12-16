@@ -77,7 +77,7 @@ class MutationEvidenceTests(unittest.TestCase):
             baseline = self.make_outputs(root)
             installed = {}
 
-            def build(worktree, log, timeout):
+            def build(worktree, log, timeout, generator=False):
                 for name in mutations.LIBRARY_FILES:
                     (worktree / mutations.LIBRARY_OUTPUT / name).write_bytes(b"mutant" + name.encode())
                 return 0
@@ -93,6 +93,26 @@ class MutationEvidenceTests(unittest.TestCase):
             self.assertEqual(installed["digest"], result["libraryDigest"])
             self.assertEqual("failed", result["outcome"])
             self.assertEqual(baseline, mutations.library_digest(root / mutations.TEST_OUTPUT))
+
+    def test_a_generator_fault_rebuilds_the_generator_without_the_shared_server(self):
+        commands = []
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(mutations, "run_logged", side_effect=lambda args, *rest: commands.append(args) or 0):
+            path = Path(directory)
+            mutations.build_library(path, path / "build.log", 1, generator=True)
+            mutations.rebuild_generator(path, path / "generator.log", 1)
+        self.assertNotIn("--no-dependencies", commands[0])
+        self.assertIn("-p:UseSharedCompilation=false", commands[0])
+        self.assertEqual(mutations.GENERATOR_PROJECT, commands[1][2])
+        self.assertTrue(mutations.mutates_generator({"file": "src/SourceGeneration/IndicatorTypeGenerator.cs"}))
+        self.assertFalse(mutations.mutates_generator({"file": "src/Helpers/Qqe.cs"}))
+
+    def test_a_changed_pdb_alone_is_not_a_changed_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = self.make_outputs(root)
+            (root / "baseline-library" / mutations.LIBRARY_FILES[1]).write_bytes(b"other pdb")
+            self.assertEqual(baseline, mutations.library_digest(root / "baseline-library"))
 
     def test_mutant_build_failure_or_unchanged_library_is_inconclusive_and_never_tested(self):
         for built, expected in ((1, "build-failed"), (None, "timeout"), (0, "library-unchanged")):
