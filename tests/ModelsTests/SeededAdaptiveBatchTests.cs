@@ -96,7 +96,56 @@ public sealed class SeededAdaptiveBatchTests
         var expected = SeededAdaptiveReference.Values(bars, first);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators(first, second, first).BuildAsync();
-        for (int slot = 0; slot < 4; slot++) AssertBits(Expected(expected, slot), run[first.Outputs[slot]].ToArray());
+        var expectedSecond = SeededAdaptiveReference.Values(bars, second);
+        for (int slot = 0; slot < 4; slot++)
+        {
+            AssertBits(Expected(expected, slot), run[first.Outputs[slot]].ToArray());
+            AssertBits(Expected(expectedSecond, slot), run[second.Outputs[slot]].ToArray());
+        }
+    }
+
+    [Fact]
+    public async Task PeriodOneShortOfTheInputRunsOneAdaptiveUpdate()
+    {
+        var bars = BarsOf(Enumerable.Range(0, 8192).Select(i => 100 + (i % 29 - 14) / 4d));
+        await CheckReference(bars, new(8191));
+        await CheckReference(bars, new(8191, publishStartup: true));
+    }
+
+    [Fact]
+    public async Task ArrayBackedSourceValidatesAndCancelsOnTheBatchPath()
+    {
+        // An array source reaches FillBatch directly; an iterator source does not.
+        var bars = BarsOf(Enumerable.Repeat(1d, 8193));
+        var indicator = new SeededAdaptiveAverage(3);
+        var final = bars[^1];
+        bars[^1] = new(final.Time, final.Open, final.High, final.Low, final.Close, double.NaN);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync());
+        bars[^1] = final;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator)
+                .BuildAsync(new CancellationToken(true)));
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
+            .ConfigureIndicators(indicator).BuildAsync();
+        Assert.Equal(1, run[indicator.Average].ToArray()[^1]);
+    }
+
+    [Fact]
+    public async Task ConcurrentBatchesEachMatchTheReference()
+    {
+        var bars = BarsOf(Enumerable.Range(0, 70_000).Select(i => 100 + (i % 31 - 15) / 8d));
+        var indicator = new SeededAdaptiveAverage(20);
+        var reference = SeededAdaptiveReference.Values(bars, indicator);
+        var runs = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+            new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync())));
+        foreach (var run in runs)
+        {
+            using (run)
+            {
+                for (int slot = 0; slot < 4; slot++) AssertBits(Expected(reference, slot), run[indicator.Outputs[slot]].ToArray());
+            }
+        }
     }
 
     [Fact]
