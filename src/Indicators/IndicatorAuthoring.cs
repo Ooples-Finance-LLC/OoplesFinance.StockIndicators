@@ -177,22 +177,18 @@ public static class Rolling
         public StdDev(int length) => _window = new Window(length);
 
         /// <summary>Adds a value and returns the standard deviation of the window.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when value is not finite.</exception>
         public double Add(double value)
         {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(nameof(value), "A rolling deviation takes finite values.");
             _window.Add(value);
 
-            // Two passes over the window: exact enough that a flat window reads exactly 0.
-            double sum = 0;
-            for (var i = 0; i < _window.Count; i++) sum += _window[i];
-            var mean = sum / _window.Count;
-            double squares = 0;
-            for (var i = 0; i < _window.Count; i++)
-            {
-                var deviation = _window[i] - mean;
-                squares += deviation * deviation;
-            }
-
-            return Math.Sqrt(squares / _window.Count);
+            // From the exact moments of the window, rounded once: a flat window reads exactly 0, and values
+            // whose squares would overflow or cancel still give the representable answer.
+            var exact = new ExactPopulationDeviation();
+            for (var i = 0; i < _window.Count; i++) exact.Add(_window[i]);
+            return exact.Value();
         }
 
         /// <summary>Empties the window.</summary>
@@ -251,6 +247,10 @@ public static class Rolling
 
         internal double Add(double value)
         {
+            // A NaN compares false against everything and would empty the deque of values still in the window.
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(nameof(value), "A rolling extreme takes finite values.");
+
             // Drop what this value dominates from the back, then what has left the window from the front.
             while (_count > 0)
             {
@@ -288,6 +288,13 @@ public static class Rolling
 /// </summary>
 public static class Smooth
 {
+    // The factory treats a length below 1 as 1; here it is refused, as Smooth.Sma refuses it.
+    private static IMovingAverageSmoother Create(MovingAvgType kind, int length)
+    {
+        if (length < 1) throw new ArgumentOutOfRangeException(nameof(length), "A smoothing length is at least 1.");
+        return MovingAverageSmootherFactory.Create(kind, length);
+    }
+
     /// <summary>
     /// The library's simple moving average, one value at a time: 0 until the window is full, then the window
     /// mean rounded once from the exact sum, which is what the built-in <c>Sma</c> publishes.
@@ -316,7 +323,8 @@ public static class Smooth
         private readonly IMovingAverageSmoother _inner;
 
         /// <summary>Creates an exponential moving average over <paramref name="length"/> values.</summary>
-        public Ema(int length) => _inner = MovingAverageSmootherFactory.Create(MovingAvgType.ExponentialMovingAverage, length);
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when length is below 1.</exception>
+        public Ema(int length) => _inner = Create(MovingAvgType.ExponentialMovingAverage, length);
 
         /// <summary>Adds a value and returns the average.</summary>
         public double Add(double value) => _inner.Next(value, isFinal: true);
@@ -328,13 +336,18 @@ public static class Smooth
         public void Dispose() => _inner.Dispose();
     }
 
-    /// <summary>The library's Wilder smoothing, one value at a time.</summary>
+    /// <summary>
+    /// The library's Wilder smoothing, one value at a time: <see cref="MovingAvgType.WildersSmoothingMethod"/>, the
+    /// recurrence RSI and ATR smooth with, which starts from zero. For Wilder's published seed, the mean of the
+    /// first window, use the <c>WilderMovingAverage</c> indicator.
+    /// </summary>
     public sealed class Wilder : IDisposable
     {
         private readonly IMovingAverageSmoother _inner;
 
         /// <summary>Creates a Wilder smoothing over <paramref name="length"/> values.</summary>
-        public Wilder(int length) => _inner = MovingAverageSmootherFactory.Create(MovingAvgType.WildersSmoothingMethod, length);
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when length is below 1.</exception>
+        public Wilder(int length) => _inner = Create(MovingAvgType.WildersSmoothingMethod, length);
 
         /// <summary>Adds a value and returns the average.</summary>
         public double Add(double value) => _inner.Next(value, isFinal: true);
@@ -357,24 +370,29 @@ public static class Smooth
 /// the original, so two runs never write one window. A mutable field that is not tracked is shared between
 /// runs; the reset and determinism checks catch that.
 /// </remarks>
-internal sealed class AuthoringCore
+internal sealed class AuthoringCore : IDisposable
 {
     private static readonly ConcurrentDictionary<Type, FieldInfo[]> FieldsByType = new();
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> WarmupByType = new();
 
+    // Declarations made while the indicator is configured. Shared read-only by every run's core: a run's core
+    // never adds to it, so concurrent runs only read it.
     private readonly List<(object Instance, Func<object> Factory)> _tracked;
+    private readonly bool _isRun;
+    private readonly List<object> _owned = new();
     private readonly Bar[] _history;
     private int _historyCount;
     private int _historyNext;
 
-    internal AuthoringCore() : this(new List<(object, Func<object>)>(), 0)
+    internal AuthoringCore() : this(new List<(object, Func<object>)>(), 0, isRun: false)
     {
     }
 
-    private AuthoringCore(List<(object Instance, Func<object> Factory)> tracked, int lookback)
+    private AuthoringCore(List<(object Instance, Func<object> Factory)> tracked, int lookback, bool isRun)
     {
         _tracked = tracked;
         _history = new Bar[lookback];
+        _isRun = isRun;
     }
 
     /// <summary>The run's components by declaration order; empty outside a run.</summary>
@@ -383,8 +401,20 @@ internal sealed class AuthoringCore
     internal T Track<T>(Func<T> factory) where T : class
     {
         if (factory is null) throw new ArgumentNullException(nameof(factory));
+        if (_isRun)
+        {
+            // Inside Compute this would add to the declarations every run shares, while other runs read them,
+            // and the primitive would be rebuilt from nothing on the next run anyway.
+            throw new InvalidOperationException(
+                "Track declares state while the indicator is configured, in its constructor or a field initialiser, not inside Compute.");
+        }
+
         var instance = factory() ?? throw new InvalidOperationException("A Track factory returned null.");
-        _tracked.Add((instance, () => factory() ?? throw new InvalidOperationException("A Track factory returned null.")));
+        lock (_tracked)
+        {
+            _tracked.Add((instance, () => factory() ?? throw new InvalidOperationException("A Track factory returned null.")));
+        }
+
         return instance;
     }
 
@@ -415,24 +445,70 @@ internal sealed class AuthoringCore
     }
 
     /// <summary>Gives <paramref name="copy"/>, a shallow copy of the indicator, its own per-run state.</summary>
+    /// <remarks>
+    /// A tracked primitive is found in a field, or as an element of an array held in a field, and every place
+    /// that held one original gets the same fresh instance, so fields that shared a primitive still share it.
+    /// A primitive kept anywhere else, such as inside a list, is not found and is shared between runs.
+    /// </remarks>
     /// <returns>The copy's core.</returns>
     internal AuthoringCore ForRun(object copy, int lookback, int componentCount, Type stopAt)
     {
         if (lookback < 1) throw new InvalidOperationException("Lookback must be at least 1.");
-        var core = new AuthoringCore(_tracked, lookback);
-        var components = new Component[componentCount];
-        foreach (var field in FieldsOf(copy.GetType(), stopAt))
+        (object Instance, Func<object> Factory)[] declared;
+        lock (_tracked)
         {
-            var value = field.GetValue(copy);
-            if (value is null) continue;
-            foreach (var (instance, factory) in _tracked)
+            declared = _tracked.ToArray();
+        }
+
+        var core = new AuthoringCore(_tracked, lookback, isRun: true);
+        var fresh = new Dictionary<object, object>(SameInstance.Comparer);
+        var components = new Component[componentCount];
+
+        object? Replace(object value)
+        {
+            if (fresh.TryGetValue(value, out var made)) return made;
+            foreach (var (instance, factory) in declared)
             {
                 if (!ReferenceEquals(value, instance)) continue;
-                var fresh = factory();
-                field.SetValue(copy, fresh);
-                if (fresh is Component component && component.Index < components.Length) components[component.Index] = component;
-                break;
+                made = factory();
+                fresh[value] = made;
+                core._owned.Add(made);
+                if (made is Component component && component.Index < components.Length) components[component.Index] = component;
+                return made;
             }
+
+            return null;
+        }
+
+        try
+        {
+            foreach (var field in FieldsOf(copy.GetType(), stopAt))
+            {
+                var value = field.GetValue(copy);
+                if (value is null) continue;
+                if (Replace(value) is { } replaced)
+                {
+                    field.SetValue(copy, replaced);
+                }
+                else if (value is object?[] array)
+                {
+                    // An array of primitives, such as one window per period: the copy gets its own array.
+                    Array? own = null;
+                    for (var i = 0; i < array.Length; i++)
+                    {
+                        if (array[i] is not { } element || Replace(element) is not { } made) continue;
+                        own ??= (Array)array.Clone();
+                        own.SetValue(made, i);
+                    }
+
+                    if (own is not null) field.SetValue(copy, own);
+                }
+            }
+        }
+        catch
+        {
+            core.Dispose();
+            throw;
         }
 
         // A component the indicator never kept in a field cannot be read by it, but still needs a slot.
@@ -441,12 +517,16 @@ internal sealed class AuthoringCore
         return core;
     }
 
+    /// <summary>Disposes the primitives this run was given.</summary>
+    public void Dispose()
+    {
+        foreach (var owned in _owned) (owned as IDisposable)?.Dispose();
+        _owned.Clear();
+    }
+
     internal static int DeclaredWarmup(object indicator)
     {
-        var properties = WarmupByType.GetOrAdd(indicator.GetType(), type => type
-            .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            .Where(p => p.GetIndexParameters().Length == 0 && p.IsDefined(typeof(WarmupAttribute), inherit: true))
-            .ToArray());
+        var properties = WarmupByType.GetOrAdd(indicator.GetType(), WarmupProperties);
         var warmup = 0;
         foreach (var property in properties)
         {
@@ -462,9 +542,57 @@ internal sealed class AuthoringCore
         return warmup;
     }
 
-    internal static bool Overrides(Type type, Type declaring, Type[] parameters) =>
-        type.GetMethod("Compute", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, parameters, null)
-            is { } method && method.DeclaringType != declaring;
+    // Every level of the hierarchy, since a base's private property is not visible from the derived type, and
+    // Attribute.IsDefined because PropertyInfo.IsDefined ignores inherit, so an override of a marked property
+    // that does not repeat [Warmup] still counts.
+    private static PropertyInfo[] WarmupProperties(Type type)
+    {
+        var found = new List<PropertyInfo>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
+        {
+            foreach (var property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
+                                                           | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (property.GetIndexParameters().Length != 0
+                    || !Attribute.IsDefined(property, typeof(WarmupAttribute), inherit: true)) continue;
+                // An override and the property it overrides read the same value; ask once.
+                var getter = property.GetGetMethod(nonPublic: true);
+                var key = getter is not null && getter.IsVirtual && !getter.IsPrivate
+                    ? getter.GetBaseDefinition().DeclaringType + "." + property.Name
+                    : current + "." + property.Name;
+                if (seen.Add(key)) found.Add(property);
+            }
+        }
+
+        return found.ToArray();
+    }
+
+    // Whether the type overrides the base's virtual Compute. A method that only hides it with new is not
+    // reached by the base's virtual call, so it does not count.
+    internal static bool Overrides(Type type, Type declaring, Type[] parameters)
+    {
+        foreach (var method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            if (method.Name != "Compute" || method.DeclaringType == declaring) continue;
+            var methodParameters = method.GetParameters();
+            if (methodParameters.Length != parameters.Length) continue;
+            var same = true;
+            for (var i = 0; i < parameters.Length && same; i++) same = methodParameters[i].ParameterType == parameters[i];
+            if (same && method.GetBaseDefinition().DeclaringType == declaring) return true;
+        }
+
+        return false;
+    }
+
+    private sealed class SameInstance : IEqualityComparer<object>
+    {
+        internal static readonly SameInstance Comparer = new();
+
+        public new bool Equals(object? x, object? y) => ReferenceEquals(x, y);
+
+        public int GetHashCode(object obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+    }
 
     private static FieldInfo[] FieldsOf(Type type, Type stopAt) => FieldsByType.GetOrAdd(type, t =>
     {
