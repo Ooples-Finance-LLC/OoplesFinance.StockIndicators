@@ -3964,7 +3964,8 @@ public sealed class AroonOscillatorState : IStreamingIndicatorState, IDisposable
     public AroonOscillatorState(int length = 25)
     {
         _length = Math.Max(1, length);
-        _window = new PooledRingBuffer<double>(_length);
+        // The batch keeps at least two closes, so a one-bar Aroon still compares this bar with the last.
+        _window = new PooledRingBuffer<double>(Math.Max(2, _length));
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 
@@ -6448,8 +6449,9 @@ public sealed class ChandeTrendScoreState : IStreamingIndicatorState, IDisposabl
     public ChandeTrendScoreState(int startLength = 11, int endLength = 20)
     {
         _startLength = Math.Max(1, startLength);
-        _endLength = Math.Max(_startLength, endLength);
-        _values = new PooledRingBuffer<double>(_endLength);
+        // An end before the start is an empty range of lookbacks, which the batch scores as 0 on every bar.
+        _endLength = endLength;
+        _values = new PooledRingBuffer<double>(Math.Max(1, Math.Max(_startLength, endLength)));
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 
