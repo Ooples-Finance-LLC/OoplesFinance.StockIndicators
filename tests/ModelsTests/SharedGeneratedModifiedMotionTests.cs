@@ -11,7 +11,7 @@ public sealed class SharedGeneratedModifiedMotionTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind switch { 0 => new ModifiedGannHiloActivator(length), 1 => new MorphedSineWave(length), _ => new MoveTracker() };
+    private static IIndicator Create(int kind, int length) => kind switch { 0 => new ModifiedGannHiloActivator(length: length), 1 => new MorphedSineWave(length), _ => new MoveTracker() };
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1, 2 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -29,7 +29,7 @@ public sealed class SharedGeneratedModifiedMotionTests
     [Fact]
     public async Task ObsoleteGannLookbackKeepsValuesUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new ModifiedGannHiloActivator(3)).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
+        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new ModifiedGannHiloActivator(length: 3)).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray());
     }
     [Fact]
@@ -44,7 +44,7 @@ public sealed class SharedGeneratedModifiedMotionTests
     [Fact]
     public async Task GannStartupAndDirectionKeepOriginalCandleHand()
     {
-        var root = new ModifiedGannHiloActivator(2); Bar[] bars = [new(default, 1, 2, 0, 1, 1), new(default, 3, 4, 2, 3, 1), new(default, 2, 3, 1, 2, 1)]; await Compare([root], bars);
+        var root = new ModifiedGannHiloActivator(length: 2); Bar[] bars = [new(default, 1, 2, 0, 1, 1), new(default, 3, 4, 2, 3, 1), new(default, 2, 3, 1, 2, 1)]; await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync(); Bits([0, 3, 4], run[root.Value].ToArray());
     }
     [Fact]

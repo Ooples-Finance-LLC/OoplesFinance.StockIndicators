@@ -38,7 +38,7 @@ public sealed class SharedGeneratedZigZagTests
         {
             foreach (var prices in new double[][] { [10, 12, 11], [10, 12, 11, 14] })
             {
-                var root = new ZigZag(10);
+                var root = new ZigZag(deviation: 10);
                 var bars = prices.Select(p => new Bar(default, p, p, p, p, 1)).ToArray();
                 using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).ConfigureHistory(history).BuildAsync();
                 Bits(prices.Length == 3 ? [10, 12, 12] : [10, 34d / 3, 38d / 3, 14], run[root].ToArray());
@@ -49,7 +49,7 @@ public sealed class SharedGeneratedZigZagTests
     [Fact]
     public async Task MixedRootsPreserveIndependentRetrospectiveOutputs()
     {
-        await Compare([new ZigZag(0), new Sma(2), new ZigZag(10)], BarsOf([10, 12, 14, 13, 10, 8, 9, 11]));
+        await Compare([new ZigZag(deviation: 0), new Sma(2), new ZigZag(deviation: 10)], BarsOf([10, 12, 14, 13, 10, 8, 9, 11]));
     }
     [Fact]
     public async Task InvalidDeviationKeepsLegacyErrors()

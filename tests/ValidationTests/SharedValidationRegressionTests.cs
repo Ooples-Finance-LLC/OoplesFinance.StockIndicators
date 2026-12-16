@@ -731,7 +731,7 @@ public sealed class SharedValidationRegressionTests
         var bars = prices.Select((v, i) => new Bar(DateTime.UnixEpoch.AddDays(i), v, v, v, v, 1)).ToArray();
         var expected = new[] { 10d, 12, 14, 12, 10, 8, 9.5, 11 };
         Assert.Equal(expected, Stock(bars).CalculateZigZag(10).CustomValuesList);
-        var indicator = new ZigZag(10);
+        var indicator = new ZigZag(deviation: 10);
         Assert.Single(BuiltInFormulaReferences.For(indicator)).Check(new IndicatorValidationContext("zigzag-hand", bars, [expected], 0));
         var increasing = bars.Take(3).ToArray();
         Assert.Equal(new[] { 10d, 12, 14 }, Stock(increasing).CalculateZigZag(10).CustomValuesList);

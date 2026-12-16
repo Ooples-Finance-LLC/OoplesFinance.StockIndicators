@@ -38,10 +38,30 @@ public sealed class SharedGeneratedTurboScalerTests
     }
     [Theory] [InlineData(-double.MaxValue)] [InlineData(-1d)] [InlineData(0d)] [InlineData(2d)] [InlineData(double.MaxValue)]
     public async Task FiniteMultipliersKeepBits(double multiplier)
-    {var root=new TurboScaler(3);Assert.True(ValuesBarExecution.SupportsOwned([root]));await Compare([root],ToBars([1,3,-2,4,0,7,-9,2]));}
+    {
+        // The multiplier never reached the arithmetic, so it was removed; the old constructor is kept, hidden and a
+        // compile error, and a binary still calling it gets the same indicator as without it.
+        var root = Legacy(3, multiplier); Assert.True(ValuesBarExecution.SupportsOwned([root]));
+        await Compare([root, new TurboScaler(3)], ToBars([1, 3, -2, 4, 0, 7, -9, 2]));
+    }
     [Fact]
-    public void NonfiniteMultipliersKeepLegacyRouting()
-    {foreach(var multiplier in new[]{double.NaN,double.PositiveInfinity,double.NegativeInfinity})Assert.False(ValuesBarExecution.SupportsOwned([new TurboScaler(3)]));}
+    public async Task NonfiniteMultipliersNoLongerChangeTheRoute()
+    {
+        // A non-finite multiplier used to send the run down the legacy path, for a value the calculation never read.
+        // With the parameter gone it cannot reach the routing, so the route and every bit match the plain indicator.
+        foreach (var multiplier in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            var root = Legacy(3, multiplier); Assert.True(ValuesBarExecution.SupportsOwned([root]));
+            await Compare([root, new TurboScaler(3)], ToBars([1, 3, -2, 4, 0, 7, -9, 2]));
+        }
+    }
+    private static TurboScaler Legacy(int length, double multiplier)
+    {
+        var constructor = typeof(TurboScaler).GetConstructor([typeof(int), typeof(double), typeof(IMovingAverage)])
+            ?? throw new InvalidOperationException("The (length, pctMultiplier, maType) constructor must still exist.");
+        Assert.True(constructor.GetCustomAttributes(typeof(ObsoleteAttribute), false).Cast<ObsoleteAttribute>().Single().IsError);
+        return (TurboScaler)constructor.Invoke([length, multiplier, null]);
+    }
     [Fact]
     public async Task MaximumPeriodKeepsPartialStartup()
     {await Compare([new TurboScaler(int.MaxValue)],ToBars([1,3,2]));}
