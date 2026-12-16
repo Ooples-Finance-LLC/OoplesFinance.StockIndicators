@@ -77,13 +77,15 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     {
         ["EhlersMotherOfAdaptiveMovingAverages"] = 55,
 
-        // Finite windows, exact: the last tap first reads a real bar at taps - 1.
-        ["EhlersFiniteImpulseResponseFilter"] = 6,
-        ["Spencer15PointMovingAverage"] = 14,
-        ["Spencer21PointMovingAverage"] = 20,
+        // Finite windows, exact: the last tap first reads a real bar at index taps - 1, which is bar number
+        // taps, and WarmupBars counts bars, as an Sma(n) is ready on its n-th.
+        ["EhlersFiniteImpulseResponseFilter"] = 7,
+        ["Spencer15PointMovingAverage"] = 15,
+        ["Spencer21PointMovingAverage"] = 21,
 
-        // The first bar carries alpha 1, so the average is the input from the second bar.
-        ["AlphaDecreasingExponentialMovingAverage"] = 1,
+        // Alpha is 2 / (count + 1): 2 on the first bar, which doubles the input, and 1 on the second, so the
+        // average is the input from the second bar.
+        ["AlphaDecreasingExponentialMovingAverage"] = 2,
 
         // Recursions at their fixed coefficients, measured as WarmupRule's are: the bar each first stays
         // within tolerance of a constant series.
@@ -139,6 +141,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["RepulsionMovingAverage"] = "$ * 3",
         ["HybridConvolutionFilter"] = "$ * 3",
         ["LinearExtrapolation"] = "$ * 2",
+        // A fractal is confirmed only once length bars follow the candidate and two more precede it.
+        ["WilliamsFractals"] = "(int)System.Math.Min(int.MaxValue, (long)$ + 3)",
         ["ParametricCorrectiveLinearMovingAverage"] = "$ * 2",
         ["EhlersAllPassPhaseShifter"] = "$ * 2",
         ["VolatilityWaveMovingAverage"] = "$ * 2",
