@@ -1818,7 +1818,11 @@ public sealed class RelativeStrengthIndexState : IStreamingIndicatorState, IDisp
             _wideSignal = new StrengthAverage(maType, signalLength);
         }
         var resolved = Math.Max(1, length);
-        _preserveFlatRatio = resolved > 1 && (maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
+        // The batch holds the previous index on an unchanged price for these kinds only. With supplied
+        // averages the batch takes its general route, which holds it for the exponential kind alone.
+        _preserveFlatRatio = resolved > 1 && (MovingAverageSmootherFactory.HasOverrides
+            ? maType == MovingAvgType.ExponentialMovingAverage
+            : maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
         _avgGain = MovingAverageSmootherFactory.Create(maType, resolved);
         _avgLoss = MovingAverageSmootherFactory.Create(maType, resolved);
         _signal = MovingAverageSmootherFactory.Create(maType, Math.Max(1, signalLength));
@@ -2970,7 +2974,7 @@ public sealed class AverageTrueRangeState : IStreamingIndicatorState, IDisposabl
     // who asks the batch method for another average gets it here too.
     public AverageTrueRangeState(int length = 14, MovingAvgType maType = MovingAvgType.WildersSmoothingMethod)
     {
-        if (StrengthWindow.Supports(maType)) _exact = new(maType, 1, length, maType);
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides) _exact = new(maType, 1, length, maType);
         _atr = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length));
     }
 
@@ -4587,7 +4591,7 @@ public sealed class DirectionalTrendIndexState : IStreamingIndicatorState, IDisp
 
     public DirectionalTrendIndexState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length1 = 14, int length2 = 10, int length3 = 5)
     {
-        if (StrengthWindow.Supports(maType)) _wide = new DirectionalStrengthWindow(maType, length1, length2, length3);
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides) _wide = new DirectionalStrengthWindow(maType, length1, length2, length3);
         _diffEma1 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _absDiffEma1 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _diffEma2 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length2));
@@ -7721,12 +7725,16 @@ internal sealed class RsiState : IDisposable
 
     public RsiState(MovingAvgType maType, int length)
     {
-        if (StrengthWindow.Supports(maType))
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides)
         {
             _wide = new PriceRsiWindow(maType, length);
         }
         var resolved = Math.Max(1, length);
-        _preserveFlatRatio = resolved > 1 && (maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
+        // The batch holds the previous index on an unchanged price for these kinds only. With supplied
+        // averages the batch takes its general route, which holds it for the exponential kind alone.
+        _preserveFlatRatio = resolved > 1 && (MovingAverageSmootherFactory.HasOverrides
+            ? maType == MovingAvgType.ExponentialMovingAverage
+            : maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
         _avgGain = MovingAverageSmootherFactory.Create(maType, resolved);
         _avgLoss = MovingAverageSmootherFactory.Create(maType, resolved);
     }
