@@ -552,4 +552,88 @@ public sealed class BuilderArmTests : GlobalTestData
 
         return declared;
     }
+    /// <summary>
+    /// A verified arm that computes one line whatever key it is handed must not answer a key its indicator does
+    /// not publish: the batch call refuses it, and the served path must refuse it the same way.
+    /// </summary>
+    [Fact]
+    public void VerifiedArmRefusesAKeyItsIndicatorDoesNotPublish()
+    {
+        var spec = new IndicatorSpec(IndicatorName.HurstBands, new HurstBandsSpecOptions(), "Missing");
+        using var context = new ComputeContext();
+        var act = () => IndicatorCompute.TryComputeFast(new StockData(StockTestData.ToList()), spec, context);
+        act.Should().Throw<OoplesFinance.StockIndicators.Exceptions.CalculationException>().WithMessage("*does not publish an output named 'Missing'*");
+    }
+
+    /// <summary>
+    /// The volume positive negative arm carries only the averages its exact window has; any other is left to the
+    /// batch call. Both published keys must still come back, and agree with batch, through that fallback.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Vpni")]
+    [InlineData("Signal")]
+    public void VolumePositiveNegativeFallsBackToBatchForAnAverageItsWindowLacks(string? key)
+    {
+        var options = new VolumePositiveNegativeIndicatorSpecOptions(maType: MovingAvgType.HullMovingAverage);
+        var spec = key is null
+            ? new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options)
+            : new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options, key);
+        var tickers = StockTestData.ToList();
+        var served = Run(IndicatorCompute.TryComputeFast, tickers, spec);
+        BuilderArmTargets.Targets.TryGetValue(typeof(VolumePositiveNegativeIndicatorSpecOptions), out var target).Should().BeTrue();
+        var expected = BuilderArmBinding.Compute(new StockData(tickers), spec, target);
+        served.Should().NotBeNull();
+        served.Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// An average with no span path runs its indicator on the caller's data. Its signals, named outputs and name
+    /// must not stay behind, or the next calculation on the same data reads them as its own.
+    /// </summary>
+    [Fact]
+    public void AnArmsAverageLeavesTheCallersDataAsItFoundIt()
+    {
+        var data = new StockData(StockTestData.ToList());
+        var outputs = data.OutputValues;
+        var signals = data.SignalsList;
+        var name = data.IndicatorName;
+        var spec = new IndicatorSpec(IndicatorName.RangeBands,
+            new RangeBandsSpecOptions(maType: MovingAvgType.HullMovingAverage), "UpperBand");
+        using var context = new ComputeContext();
+        using (var first = IndicatorCompute.TryComputeFast(data, spec, context))
+        {
+            first.Should().NotBeNull();
+        }
+
+        data.OutputValues.Should().BeSameAs(outputs);
+        data.SignalsList.Should().BeSameAs(signals);
+        data.IndicatorName.Should().Be(name);
+        var sma = new IndicatorSpec(IndicatorName.SimpleMovingAverage, new SmaSpecOptions(14));
+        using var after = IndicatorCompute.TryComputeFast(data, sma, context);
+        after.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// On a bar whose close lies outside its own high and low, the batch Kase serial dependency index still reads
+    /// the bar's high and low when its input is the close. The served arm must do the same.
+    /// </summary>
+    [Theory]
+    [InlineData("KsdiUp")]
+    [InlineData("KsdiDn")]
+    public void KaseSerialDependencyReadsTheBarsRangeForCloseInput(string key)
+    {
+        double[] closes = [10, 20, 20, 25, 18, 22];
+        double[] highs = [11, 21, 23, 26, 19, 24];
+        double[] lows = [9, 19, 22, 24, 17, 21];
+        StockData Data() => new(closes, highs, lows, closes, Enumerable.Repeat(1000d, closes.Length),
+            Enumerable.Range(0, closes.Length).Select(i => new DateTime(2024, 1, 1).AddDays(i)));
+        var spec = new IndicatorSpec(IndicatorName.KaseSerialDependencyIndex, new KaseSerialDependencyIndexSpecOptions(2), key);
+        using var context = new ComputeContext();
+        using var served = IndicatorCompute.TryComputeFast(Data(), spec, context);
+        BuilderArmTargets.Targets.TryGetValue(typeof(KaseSerialDependencyIndexSpecOptions), out var target).Should().BeTrue();
+        var expected = BuilderArmBinding.Compute(Data(), spec, target);
+        served.Should().NotBeNull();
+        served.GetValueOrDefault().Span.ToArray().Should().Equal(expected);
+    }
 }
