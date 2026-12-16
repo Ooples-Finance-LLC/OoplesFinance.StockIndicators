@@ -159,11 +159,22 @@ internal static partial class IndicatorCompute
                 return BuilderArmBinding.TryCompute(data, spec, context);
             }
 
+            // A key the indicator does not publish is the batch call's to refuse. Several arms compute one line
+            // whatever key they are handed, so serving them here would answer an unknown key with numbers.
+            if (spec.OutputKey is { } requested
+                && GeneratedIndicatorOutputs.KeysFor(target.Name) is { Count: > 0 } published
+                && !published.Contains(requested))
+            {
+                return BuilderArmBinding.TryCompute(data, spec, context);
+            }
+
             // A spec bound to one line of its indicator - AlligatorJaw to "Jaws", StochasticD to "FastD" - has an
             // arm that computes that line and nothing else, so it answered every other key the caller named with
-            // its own line. The batch call answers the key asked for, so a different key goes there.
+            // its own line. The batch call answers the key asked for, so a different key goes there. An arm that
+            // dispatches on the key itself serves every key it publishes; BuilderArmTests holds each to batch.
             if (target.OutputKey is not null && spec.OutputKey is not null
-                && !string.Equals(target.OutputKey, spec.OutputKey, StringComparison.Ordinal))
+                && !string.Equals(target.OutputKey, spec.OutputKey, StringComparison.Ordinal)
+                && !KeyedArms.Contains(optionsType))
             {
                 return BuilderArmBinding.TryCompute(data, spec, context);
             }
@@ -174,6 +185,18 @@ internal static partial class IndicatorCompute
         return ComputeArm(data, spec, context)
             ?? (BuilderArmTargets.Targets.ContainsKey(optionsType) ? BuilderArmBinding.TryCompute(data, spec, context) : null);
     }
+
+    /// <summary>
+    /// Specs bound to one line of their indicator whose arm nevertheless switches on the requested key, so every
+    /// published key is computed by the arm rather than re-run through the batch call.
+    /// </summary>
+    private static readonly HashSet<Type> KeyedArms = new()
+    {
+        typeof(BollingerBandsSpecOptions),
+        typeof(ChandelierExitSpecOptions),
+        typeof(ElderRayIndexSpecOptions),
+        typeof(FollowingAdaptiveMovingAverageSpecOptions),
+    };
 
     /// <summary>
     /// The typed spec's own fast arm, unchecked; <see cref="TryComputeFast"/> serves it only when verified.
