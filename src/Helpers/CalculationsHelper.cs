@@ -504,6 +504,13 @@ public static class CalculationsHelper
     {
         var callerPublished = stockData.CustomValuesList;
         var callerChained = stockData.ChainedValues;
+        // An average with no span path runs its whole indicator on stockData, which also replaces the named
+        // outputs, the signals and the indicator name. The caller's own are put back with its series, so a
+        // later calculation on the same data does not read an average's signals as its own.
+        var callerOutputs = stockData.OutputValues;
+        var callerChainedOutputs = stockData.ChainedOutputs;
+        var callerSignals = stockData.SignalsList;
+        var callerName = stockData.IndicatorName;
         stockData.SetInputSeries(customValuesList is not null ? new List<double>(customValuesList) : stockData.CaptureInputSeries());
         try
         {
@@ -512,6 +519,9 @@ public static class CalculationsHelper
         finally
         {
             stockData.RestoreSeries(callerPublished, callerChained);
+            stockData.SetOutputs(callerChainedOutputs, callerOutputs);
+            stockData.SignalsList = callerSignals;
+            stockData.IndicatorName = callerName;
         }
     }
 
