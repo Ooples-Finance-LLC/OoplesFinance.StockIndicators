@@ -166,6 +166,22 @@ class MutationShardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge_shards(self.directories, self.manifest, self.selection([]))
 
+    def test_unknown_selection_mode_and_missing_baseline_identity_are_rejected(self):
+        with self.assertRaises(ValueError):
+            merge_shards([], self.manifest, self.selection([], mode="partial"))
+        self.change_evidence(lambda data: data.pop("baselineLibraryDigest"))
+        with self.assertRaises(ValueError):
+            merge_shards(self.directories, self.manifest)
+
+    def test_a_single_downloaded_shard_at_the_input_root_is_found(self):
+        self.assertEqual(sorted(self.directories), merge_critical_mutations.shard_directories(self.root))
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        single = Path(other.name)
+        self.assertEqual([], merge_critical_mutations.shard_directories(single))
+        (single / "evidence.json").write_text("{}")
+        self.assertEqual([single], merge_critical_mutations.shard_directories(single))
+
     def test_full_selection_still_requires_the_whole_manifest(self):
         full = self.selection(["a", "b"], mode="full")
         directories = [self.make_shard("a", selection=full), self.make_shard("b", selection=full)]

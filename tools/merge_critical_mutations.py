@@ -35,6 +35,8 @@ def expected_faults(manifest, selection):
     """The faults this run must cover: the whole manifest, or exactly the planned selection."""
     if selection is None:
         return manifest
+    if selection.get("mode") not in ("full", "pull-request"):
+        raise ValueError("The selection names no known scope.")
     if selection.get("manifestSha256") != manifest_digest(manifest):
         raise ValueError("The selection was planned against a different manifest.")
     identifiers = selection.get("mutationIds")
@@ -91,7 +93,8 @@ def merge_shards(directories, manifest, selection=None):
             if (mutation.get("outcome") != "failed" or mutation.get("exitCode") != 1
                     or test_outcome(directory / mutation["id"] / "results.trx") != "failed"):
                 raise ValueError("A mutation requires completed failing tests, not a timeout or build error.")
-            if not mutation.get("libraryDigest") or mutation["libraryDigest"] == evidence.get("baselineLibraryDigest"):
+            if (not evidence.get("baselineLibraryDigest") or not mutation.get("libraryDigest")
+                    or mutation["libraryDigest"] == evidence["baselineLibraryDigest"]):
                 raise ValueError("A mutation kill requires tests run against a rebuilt, changed library.")
         results.extend(mutations)
         shards.append({"directory": directory.name, "selectedMutationIds": evidence["selectedMutationIds"]})
@@ -107,6 +110,17 @@ def merge_shards(directories, manifest, selection=None):
             "coverage": coverage_statement(manifest, selection, expected)}
 
 
+def shard_directories(root):
+    """Every shard's evidence directory.
+
+    download-artifact extracts a pattern that matches one artifact straight into the target path,
+    without the per-artifact folder it creates for two or more, so a one-shard run lands at the root.
+    """
+    if (root / "evidence.json").exists():
+        return [root]
+    return sorted(path.parent for path in root.glob("*/evidence.json"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
@@ -118,7 +132,7 @@ def main():
     if output.exists():
         raise ValueError("Use a fresh merged evidence path.")
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8-sig"))
-    directories = sorted(path.parent for path in Path(args.input).glob("*/evidence.json"))
+    directories = shard_directories(Path(args.input))
     selection = json.loads(Path(args.selection).read_text(encoding="utf-8")) if args.selection else None
     result = merge_shards(directories, manifest, selection)
     output.parent.mkdir(parents=True, exist_ok=True)
