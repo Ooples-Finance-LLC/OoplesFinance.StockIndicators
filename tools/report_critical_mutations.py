@@ -16,6 +16,9 @@ SHARD = re.compile(r"critical-mutation-shard-(\d+)$")
 def summarise(root, expected_shards, gate_result):
     problems, faults = [], []
     found = {}
+    # One matching artifact is extracted into the root itself rather than into its own folder.
+    if expected_shards == 1 and (Path(root) / "evidence.json").exists():
+        found[0] = Path(root)
     for directory in sorted(Path(root).glob("critical-mutation-shard-*")):
         match = SHARD.search(directory.name)
         if match:
@@ -45,15 +48,31 @@ def summarise(root, expected_shards, gate_result):
     return problems, faults
 
 
+# GitHub refuses an issue body over 65,536 characters; keep well under it and point at the run.
+MAX_BODY = 60_000
+
+
 def render(problems, faults, run_url):
     lines = ["The nightly full critical-mutation sweep did not kill every fault.", ""]
     if run_url:
         lines += [f"Run: {run_url}", ""]
+    tail = [f"- {problem}" for problem in problems]
     if faults:
         lines += ["| Fault | Result | Detail |", "| --- | --- | --- |"]
-        lines += [f"| `{identifier}` | {result} | {detail} |" for identifier, result, detail in sorted(faults)]
+        rows = [f"| `{identifier}` | {result} | {detail} |" for identifier, result, detail in sorted(faults)]
+        budget = MAX_BODY - len("\n".join(lines + tail)) - 200
+        shown = 0
+        for row in rows:
+            if budget - len(row) - 1 < 0:
+                break
+            lines.append(row)
+            budget -= len(row) + 1
+            shown += 1
+        if shown < len(rows):
+            lines.append("")
+            lines.append(f"{len(rows) - shown} more fault(s) not listed here; the shard evidence in the run has all of them.")
         lines.append("")
-    lines += [f"- {problem}" for problem in problems]
+    lines += tail
     return "\n".join(lines).rstrip() + "\n"
 
 

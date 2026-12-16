@@ -39,6 +39,12 @@ class ReportTests(unittest.TestCase):
         self.assertIn("| `a` | survived |", body)
         self.assertIn("https://example.invalid/run", body)
 
+    def test_an_issue_body_stays_under_the_github_limit(self):
+        faults = [(f"fault-{i:05d}", "inconclusive", "no complete test result " * 3) for i in range(5000)]
+        body = render([], faults, "https://example.invalid/run")
+        self.assertLess(len(body), 65_536)
+        self.assertIn("more fault(s) not listed here", body)
+
     def test_a_failed_gate_is_never_reported_clean(self):
         self.shard(0, [{"id": "a", "disposition": "killed"}])
         problems, faults = summarise(self.root, 1, "cancelled")

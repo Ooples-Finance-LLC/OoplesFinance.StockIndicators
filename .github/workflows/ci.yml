@@ -42,6 +42,11 @@ jobs:
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Scheduled and manual sweeps sit in different run groups; serialise the issue update across both so
+    # two reports cannot each find no issue and open one apiece.
+    concurrency:
+      group: critical-mutation-sweep-issue
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
