@@ -3591,7 +3591,7 @@ public sealed class AtrTrailingStopsSpecOptions : IIndicatorSpecOptions
     public double Multiplier { get; }
     public MovingAvgType MaType { get; }
 
-    /// <summary>The average true range length.</summary>
+    /// <summary>The length of the trend average the stop trails; Length is the average true range length.</summary>
     public int Length1 { get; }
 }
 
@@ -5100,7 +5100,7 @@ public sealed class MobilityOscillatorSpecOptions : IIndicatorSpecOptions
     public int Length { get; }
     public MovingAvgType MaType { get; }
 
-    /// <summary>The first lookback.</summary>
+    /// <summary>The number of price bins the mobility density is measured over.</summary>
     public int Length1 { get; }
 
     /// <summary>The signal line length.</summary>
@@ -5457,16 +5457,15 @@ public sealed class KasePeakOscillatorV2SpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? length1 = null, int? length3 = null, int? smoothLength = null, double devFactor = 2, double sensitivity = 40)
+    // The batch also takes length3 and devFactor, but its calculation reads neither, so they are not offered here.
+    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? length1 = null, int? smoothLength = null, double sensitivity = 40)
     {
         Length = Math.Max(1, length);
         MaType = maType;
         FastLength = Math.Max(1, fastLength ?? 8);
         SlowLength = Math.Max(1, slowLength ?? 65);
         Length1 = Math.Max(1, length1 ?? 9);
-        Length3 = Math.Max(1, length3 ?? 50);
         SmoothLength = Math.Max(1, smoothLength ?? 3);
-        DevFactor = devFactor;
         Sensitivity = sensitivity;
     }
 
@@ -5482,14 +5481,8 @@ public sealed class KasePeakOscillatorV2SpecOptions : IIndicatorSpecOptions
     /// <summary>The first lookback.</summary>
     public int Length1 { get; }
 
-    /// <summary>The third lookback.</summary>
-    public int Length3 { get; }
-
     /// <summary>The smoothing length.</summary>
     public int SmoothLength { get; }
-
-    /// <summary>The deviation factor.</summary>
-    public double DevFactor { get; }
 
     /// <summary>The sensitivity.</summary>
     public double Sensitivity { get; }
@@ -9908,7 +9901,7 @@ public sealed class AverageTrueRangeTrailingStopsSpecOptions : IIndicatorSpecOpt
     public double Multiplier { get; }
     public MovingAvgType MaType { get; }
 
-    /// <summary>The average true range length.</summary>
+    /// <summary>The length of the trend average the stop trails; Length is the average true range length.</summary>
     public int Length1 { get; }
 }
 
@@ -12961,7 +12954,7 @@ public sealed class ElderSafeZoneStopsSpecOptions : IIndicatorSpecOptions
     public double Mult { get; }
     public MovingAvgType MaType { get; }
 
-    /// <summary>The penetration average length.</summary>
+    /// <summary>The length of the trend average that decides the stop side; Length is the penetration average length.</summary>
     public int Length1 { get; }
 
     /// <summary>The stop lookback.</summary>

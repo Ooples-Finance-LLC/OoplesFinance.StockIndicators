@@ -508,7 +508,8 @@ internal static partial class StatefulIndicatorFactory
             PeriodicChannelSpecOptions periodic => new PeriodicChannelState(periodic.Length1, periodic.Length2),
             DirectionalTrendIndexSpecOptions directional => new DirectionalTrendIndexState(directional.MaType, directional.Length),
             CommoditySelectionIndexSpecOptions selection => new CommoditySelectionIndexState(selection.MaType, selection.Length, selection.PointValue, selection.Margin, selection.Commission),
-            DMIStochasticSpecOptions dmiStoch => new DMIStochasticState(dmiStoch.MaType, dmiStoch.Length, dmiStoch.Length2, dmiStoch.Length3, dmiStoch.Length4),
+            // The batch's stochastic range spans at least two bars; one bar is always a zero range.
+            DMIStochasticSpecOptions dmiStoch => new DMIStochasticState(dmiStoch.MaType, dmiStoch.Length, Math.Max(2, dmiStoch.Length2), dmiStoch.Length3, dmiStoch.Length4),
             EhlersHurstCoefficientSpecOptions hurst => new EhlersHurstCoefficientState(hurst.Length1, hurst.Length2),
             EhlersRecursiveMedianOscillatorSpecOptions median => new EhlersRecursiveMedianOscillatorState(median.Length1, median.Length2, median.Length3),
             EhlersEvenBetterSineWaveIndicatorSpecOptions sineWave => new EhlersEvenBetterSineWaveIndicatorState(sineWave.Length1, sineWave.Length2),
@@ -545,7 +546,7 @@ internal static partial class StatefulIndicatorFactory
             PriceCycleOscillatorSpecOptions priceCycle => new PriceCycleOscillatorState(priceCycle.MaType, priceCycle.Length),
             PhaseChangeIndexSpecOptions phase => new PhaseChangeIndexState(phase.MaType, phase.Length, phase.SmoothLength),
             KasePeakOscillatorV1SpecOptions peak1 => new KasePeakOscillatorV1State(peak1.Length, peak1.SmoothLength),
-            KasePeakOscillatorV2SpecOptions peak2 => new KasePeakOscillatorV2State(peak2.MaType, peak2.FastLength, peak2.SlowLength, peak2.Length1, peak2.Length, peak2.Length3, peak2.SmoothLength, peak2.DevFactor, peak2.Sensitivity),
+            KasePeakOscillatorV2SpecOptions peak2 => new KasePeakOscillatorV2State(peak2.MaType, peak2.FastLength, peak2.SlowLength, peak2.Length1, peak2.Length, 50, peak2.SmoothLength, 2, peak2.Sensitivity),
             KaseConvergenceDivergenceSpecOptions convergence => new KaseConvergenceDivergenceState(convergence.MaType,
                 convergence.Length1, convergence.Length2, convergence.Length3),
             KaseDevStopV2SpecOptions kaseStops => new KaseDevStopV2State(kaseStops.MaType, kaseStops.FastLength, kaseStops.SlowLength,

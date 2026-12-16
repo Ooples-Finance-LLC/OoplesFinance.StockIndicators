@@ -928,7 +928,6 @@ internal static partial class IndicatorCompute
             // Batch 6 - Kase oscillators
             KasePeakOscillatorV1SpecOptions kpo1 => ComputeKasePeakOscillatorV1Fast(data, context, kpo1.Length, kpo1.SmoothLength,
                 spec.Output == IndicatorOutput.Pk ? KasePeakSeries.Pk : KasePeakSeries.Kpo),
-            KasePeakOscillatorV2SpecOptions kpo2 when kpo2.Length3 != 50 || kpo2.DevFactor != 2 => BuilderArmBinding.TryCompute(data, spec, context), // NOSONAR: S1244 - Only the exact default literal keeps the fast arm; any other value was set and goes to the batch.
             KasePeakOscillatorV2SpecOptions kpo2 => ComputeKasePeakOscillatorV2Fast(data, context, kpo2.Length, kpo2.MaType,
                 kpo2.FastLength, kpo2.SlowLength, kpo2.Length1, kpo2.SmoothLength, kpo2.Sensitivity),
 
