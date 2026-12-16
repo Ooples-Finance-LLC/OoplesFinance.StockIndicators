@@ -18184,7 +18184,15 @@ internal static partial class IndicatorCompute
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         using var highs = context.Rent(data.Count);
         using var lows = context.Rent(data.Count);
-        CustomRange(data, SpanCompat.AsReadOnlySpan(input), highs.WritableSpan, lows.WritableSpan);
+        // The batch reads the bars' own highs and lows when its input is the close, even on a bar whose close
+        // lies outside them; only another series takes the per-bar custom range.
+        var values = SpanCompat.AsReadOnlySpan(input);
+        if (values.SequenceEqual(data.CloseSpan))
+        {
+            data.HighSpan.CopyTo(highs.WritableSpan);
+            data.LowSpan.CopyTo(lows.WritableSpan);
+        }
+        else CustomRange(data, values, highs.WritableSpan, lows.WritableSpan);
         using var returns = context.Rent(data.Count);
         for (var i = 0; i < data.Count; i++)
         {
