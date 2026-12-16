@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from hosted_timing.pipeline import PLAN, DLL, read, write, digest, phase_tasks, methods_for, phase_sources, original_gpu_source, trix_diagnostic_tasks, cpu_test_classes, trix_preflight_tasks, warmups_for, warmup_context
+from hosted_timing.pipeline import PLAN, DLL, read, write, digest, phase_tasks, methods_for, phase_sources, original_gpu_source, trix_diagnostic_tasks, evidence_path_from_tree, LOCAL_GPU_EVIDENCE, cpu_test_classes, trix_preflight_tasks, warmups_for, warmup_context
 from hosted_timing.checkpoints import case_key, combine_reports
 from hosted_timing.verify import collect, collect_preflight, archived, check_log, sample
 
@@ -77,6 +77,18 @@ def make_evidence(folder, phase, new_mean=50, preflight=False):
 
 
 class HostedTimingTests(unittest.TestCase):
+    def test_local_gpu_evidence_path_reads_flat_and_keyed_layouts(self):
+        blob = '100644 blob ' + '0' * 40 + '\t'
+        tree = '040000 tree ' + '1' * 40 + '\t'
+        flat = blob + 'README.md\n' + blob + 'gpu.trx.gz\n' + blob + 'receipt.json\n'
+        self.assertEqual(LOCAL_GPU_EVIDENCE, evidence_path_from_tree('c', flat))
+        keyed = blob + 'README.md\n' + tree + 'ef026a3d0b2ca222\n'
+        self.assertEqual(LOCAL_GPU_EVIDENCE + 'ef026a3d0b2ca222/', evidence_path_from_tree('c', keyed))
+        with self.assertRaisesRegex(ValueError, 'holds 2 local GPU recordings'):
+            evidence_path_from_tree('c', keyed + tree + '0123456789abcdef\n')
+        with self.assertRaisesRegex(ValueError, 'holds 0 local GPU recordings'):
+            evidence_path_from_tree('c', blob + 'README.md\n')
+
     def test_fixed_batch_warmups_preserve_builder_and_legacy_contracts(self):
         plan = copy.deepcopy(read(PLAN))
         plan['measurement_policy'].pop('fixed_invocation_warmups', None)

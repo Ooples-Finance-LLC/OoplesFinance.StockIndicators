@@ -97,13 +97,21 @@ LOCAL_GPU_EVIDENCE = 'benchmarks/results/shared-rollout/local-gpu-contracts/'
 
 
 def local_gpu_evidence_path(commit):
-    # Older commits hold one flat recording; newer ones key it by source fingerprint, with exactly one directory.
-    names = git('ls-tree', '--name-only', commit + ':' + LOCAL_GPU_EVIDENCE).split()
-    if 'receipt.json' in names:
+    return evidence_path_from_tree(commit, git('ls-tree', commit + ':' + LOCAL_GPU_EVIDENCE))
+
+
+def evidence_path_from_tree(commit, listing):
+    # Older commits hold one flat recording; newer ones key it by source fingerprint in exactly one directory,
+    # next to files such as README.md that are not recordings. `listing` is `git ls-tree` output:
+    # "<mode> <type> <object>\t<name>" per entry.
+    entries = [(meta.split()[1], name) for meta, name in
+               (line.split('\t', 1) for line in listing.splitlines() if line.strip())]
+    if any(kind == 'blob' and name == 'receipt.json' for kind, name in entries):
         return LOCAL_GPU_EVIDENCE
-    if len(names) != 1:
-        raise ValueError(f'{commit} holds {len(names)} local GPU recordings; expected exactly one')
-    return LOCAL_GPU_EVIDENCE + names[0] + '/'
+    recordings = [name for kind, name in entries if kind == 'tree']
+    if len(recordings) != 1:
+        raise ValueError(f'{commit} holds {len(recordings)} local GPU recordings; expected exactly one')
+    return LOCAL_GPU_EVIDENCE + recordings[0] + '/'
 
 
 def original_gpu_source(plan, label):
