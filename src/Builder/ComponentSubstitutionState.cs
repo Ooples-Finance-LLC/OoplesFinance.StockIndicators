@@ -87,6 +87,18 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
                 return null;
             }
 
+            // Asking for the averages is not using them: a state may keep a specialised window for one
+            // MovingAvgType and never drive what it was handed. A throwaway copy over counting averages takes
+            // one bar, so such a state is refused here rather than failing the live run on its first bar.
+            if (!AdvancesEveryAverage(createParent, components.Count, out var ignored))
+            {
+                (parent as IDisposable)?.Dispose();
+                refusal = indicator.GetType().Name + " does not advance " + ignored
+                    + " of its averages each bar, so its components cannot stand in for them a bar at a time.";
+                DisposeAll(components);
+                return null;
+            }
+
             refusal = string.Empty;
             return new ComponentSubstitutionState(parent, components.ToArray(), current);
         }
@@ -95,6 +107,12 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
             DisposeAll(components);
             refusal = ex.Message;
             return null;
+        }
+        catch
+        {
+            // Any other failure still owns the component states built so far.
+            DisposeAll(components);
+            throw;
         }
     }
 
@@ -137,18 +155,59 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
 
     public void ReadCloseAsInput()
     {
-        if (_parent is not ICustomInputConsumer consumer)
-        {
-            throw new NotSupportedException(_parent.Name + " cannot read another indicator's series.");
-        }
-
-        consumer.ReadCloseAsInput();
+        // The same as an unwrapped state: one that reads the close already sees the chained series in it, since
+        // the run replaces the close with that series; only a state that chooses its input is told to switch.
+        if (_parent is ICustomInputConsumer consumer) consumer.ReadCloseAsInput();
     }
 
     public void Dispose()
     {
         (_parent as IDisposable)?.Dispose();
         DisposeAll(_components);
+    }
+
+    /// <summary>Whether a fresh parent drives each of <paramref name="count"/> supplied averages on one bar.</summary>
+    private static bool AdvancesEveryAverage(Func<IStreamingIndicatorState?> createParent, int count, out int ignored)
+    {
+        var probes = Enumerable.Range(0, count).Select(_ => new CountingSmoother()).ToArray();
+        IStreamingIndicatorState? probe;
+        using (MovingAverageSmootherFactory.Override(probes))
+        {
+            probe = createParent();
+        }
+
+        try
+        {
+            var start = new DateTime(2000, 1, 3, 0, 0, 0, DateTimeKind.Utc);
+            probe?.Update(new OhlcvBar("probe", BarTimeframe.Minutes(1), start, start.AddMinutes(1), 1, 1, 1, 1, 1, true),
+                isFinal: true, includeOutputs: false);
+        }
+        finally
+        {
+            (probe as IDisposable)?.Dispose();
+        }
+
+        ignored = probes.Count(smoother => smoother.Count != 1);
+        return ignored == 0;
+    }
+
+    /// <summary>An average that only counts the values it is given.</summary>
+    private sealed class CountingSmoother : IMovingAverageSmoother
+    {
+        internal int Count { get; private set; }
+
+        public double Next(double value, bool isFinal)
+        {
+            if (isFinal) Count++;
+            return value;
+        }
+
+        public void Reset() => Count = 0;
+
+        public void Dispose()
+        {
+            // Nothing is held.
+        }
     }
 
     private static void DisposeAll(IEnumerable<ComponentSmoother> components)
