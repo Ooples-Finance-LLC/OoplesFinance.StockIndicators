@@ -942,6 +942,61 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 .Where(text => text is not null)
                 .Concat(extraAverages.Select(a => "IMovingAverage? " + a + " = null")));
 
+            // The constructor as it was before inert parameters were dropped, kept so that an existing call
+            // fails to compile rather than binding its arguments to the parameters that moved up. It is emitted
+            // once per argument count that reaches the first dropped parameter, with no defaults: an old call
+            // then matches one exactly and wins over the current constructor, which would need defaults, so
+            // it reports the error and the call to write instead of compiling into another indicator. A call
+            // that never reached a dropped parameter matches none of them. Binaries compiled against the full
+            // signature keep running: it forwards, ignoring what never had an effect.
+            var firstInert = options.Parameters.FindIndex(p => p.Inert);
+            if (firstInert >= 0)
+            {
+                var dropped = string.Join(", ", options.Parameters.Where(p => p.Inert).Select(p => p.Name));
+                var replacement = string.Join(", ", options.Parameters.Where(p => !p.Inert).Select(p => p.Name));
+                var currentTypes = options.Parameters.Select((p, i) => p.Inert ? null : asComponent[i] ? "IMovingAverage?" : p.Type)
+                    .Where(t => t is not null).Concat(extraAverages.Select(_ => "IMovingAverage?"));
+                var seen = new HashSet<string>(StringComparer.Ordinal) { string.Join(",", currentTypes) };
+                var lists = new List<List<int>>();
+                for (var count = firstInert + 1; count <= options.Parameters.Count; count++)
+                {
+                    lists.Add(Enumerable.Range(0, count).ToList());
+                }
+
+                foreach (var take in lists.Concat(extraAverages.Count > 0
+                    ? new[] { Enumerable.Range(0, options.Parameters.Count).Concat(new[] { -1 }).ToList() }
+                    : Array.Empty<List<int>>()))
+                {
+                    var withExtras = take.Contains(-1);
+                    var indices = take.Where(i => i >= 0).ToList();
+                    var types = indices.Select(i => asComponent[i] ? "IMovingAverage?" : options.Parameters[i].Type)
+                        .Concat(withExtras ? extraAverages.Select(_ => "IMovingAverage?") : Enumerable.Empty<string>());
+                    if (!seen.Add(string.Join(",", types)))
+                    {
+                        // Same types as the current constructor or another kept one: C# cannot overload on
+                        // names, so this arity stays with the current constructor.
+                        continue;
+                    }
+
+                    var legacy = string.Join(", ", indices.Select(i =>
+                            (asComponent[i] ? "IMovingAverage? " : options.Parameters[i].Type + " ") + options.Parameters[i].Name)
+                        .Concat(withExtras ? extraAverages.Select(x => "IMovingAverage? " + x) : Enumerable.Empty<string>()));
+                    var forwarded = string.Join(", ", options.Parameters.Select((p, i) => (p, i)).Where(x => !x.p.Inert)
+                        .Select(x => "(" + (asComponent[x.i] ? "IMovingAverage?" : x.p.Type) + ")("
+                            + (indices.Contains(x.i) ? x.p.Name : asComponent[x.i] ? "null" : resolved[x.i] ?? "default") + ")")
+                        .Concat(extraAverages.Select(x => "(IMovingAverage?)(" + (withExtras ? x : "null") + ")")));
+                    builder.AppendLine("    /// <summary>The constructor before " + Escape(dropped) + " was removed.</summary>");
+                    builder.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+                    builder.AppendLine("    [System.Obsolete(\"" + typeName + ": " + dropped + " had no effect and was removed. Call new "
+                        + typeName + "(" + replacement + ") instead, naming the arguments.\", true)]");
+                    builder.AppendLine("    public " + typeName + "(" + legacy + ")");
+                    builder.AppendLine("        : this(" + forwarded + ")");
+                    builder.AppendLine("    {");
+                    builder.AppendLine("    }");
+                    builder.AppendLine();
+                }
+            }
+
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
                 + (isMulti ? "\n        : base(" + outputKeys.Count + ")" : string.Empty));
