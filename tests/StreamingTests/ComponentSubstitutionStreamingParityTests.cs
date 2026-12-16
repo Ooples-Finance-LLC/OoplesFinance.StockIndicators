@@ -216,4 +216,79 @@ public sealed class ComponentSubstitutionStreamingParityTests
         var low = Math.Min(open, close) - 1 - .5 * Math.Abs(Math.Cos(i * .29));
         return new Bar(DateTime.UnixEpoch.AddMinutes(i), open, high, low, close, 1000 + 40 * (i % 9));
     }).ToArray();
+    private static Bar Flat(int i, double close) =>
+        new(DateTime.UnixEpoch.AddMinutes(i), close, close + 1, close - 1, close, 1000);
+
+    private static async Task<Dictionary<IIndicatorOutput, List<double>>> LiveAsync(IIndicator indicator, Bar[] bars)
+    {
+        var feed = Bars.Live();
+        using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup()
+            .ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+        return await DrainAsync(live, indicator);
+    }
+
+    [Fact]
+    public async Task WarmUpWaitsForTheLongestSubstitutedComponent()
+    {
+        var indicator = new AwesomeOscillator(5, new Sma(5), new Sma(34));
+        var bars = Walk(60);
+        var feed = Bars.Live();
+        using var live = await new StockIndicatorBuilder().ConfigureSource(feed).ConfigureIndicators(indicator).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+        var published = 0;
+        await foreach (var snapshot in live) published++;
+        published.Should().BeLessThanOrEqualTo(60 - 33);
+    }
+
+    [Fact]
+    public async Task RsiOnAnUnchangedPriceMatchesBatchWithSuppliedAverages()
+    {
+        var indicator = new Rsi(2, new Wwma(2), new Sma(2), new Sma(1));
+        var bars = new[] { 10d, 9, 10, 10, 10, 11, 11 }.Select((c, i) => Flat(i, c)).ToArray();
+        var expected = await BatchAsync(indicator, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        foreach (var output in indicator.Outputs) streamed[output].Should().Equal(expected[output]);
+    }
+
+    [Fact]
+    public async Task AChainedSubstitutedIndicatorReadsItsSourceInBothRuns()
+    {
+        // The finite route used to ignore Of() and compute over the bars. The chained source here is a
+        // two-bar mean of the close, so a run that ignores it gives clearly different numbers. The batch
+        // median of a chained series and the live state's reading of it are separate arithmetic routes, so
+        // they are compared to a few ulps rather than bit for bit; what this guards is that both read the chain.
+        var indicator = new AwesomeOscillator(2, new Sma(2), new Sma(3)).Of(new Sma(2));
+        var unchained = new AwesomeOscillator(2, new Sma(2), new Sma(3));
+        var bars = Walk(40);
+        var expected = await BatchAsync(indicator, bars);
+        var ignoringSource = await BatchAsync(unchained, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        var output = indicator.Outputs[0];
+        expected[output].Skip(5).Should().NotEqual(ignoringSource[unchained.Outputs[0]].Skip(5));
+        for (var i = 0; i < bars.Length; i++)
+            streamed[output][i].Should().BeApproximately(expected[output][i], 1e-12 * Math.Max(1, Math.Abs(expected[output][i])));
+    }
+
+    [Fact]
+    public async Task AChainedSubstitutedStateThatReadsTheCloseRunsLive()
+    {
+        var indicator = new Rsi(14, new Wwma(14), new Ema(14), new Sma(9)).Of(new Sma(2));
+        var bars = Walk(60);
+        var expected = await BatchAsync(indicator, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        foreach (var output in indicator.Outputs) streamed[output].Should().Equal(expected[output]);
+    }
+
+    [Fact]
+    public async Task AtrStreamsItsCallersAverage()
+    {
+        var indicator = new Atr(7, new CallerEma(3));
+        var bars = Walk(60);
+        var expected = await BatchAsync(indicator, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        foreach (var output in indicator.Outputs) streamed[output].Should().Equal(expected[output]);
+    }
 }
