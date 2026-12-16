@@ -1058,19 +1058,24 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             // The longest length, not the first one declared. Macd takes fastLength, slowLength and
             // signalLength in that order, so reading the first said 12 where the indicator needs 26 - an
             // understated warm-up publishes numbers before they mean anything.
+            // A nullable length left unset is derived by the options type, so its warm-up is read from the
+            // resolved options rather than from the null the caller passed.
             var lengthParameters = options.Parameters
-                .Where(p => p.Type == "int" && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
+                .Where(p => (p.Type == "int" || p.Type == "int?") && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
                 .ToList();
             var lengthParameter = lengthParameters.Count == 0 ? null : lengthParameters[0];
             if (lengthParameter is not null)
             {
                 builder.AppendLine();
                 builder.AppendLine("    /// <inheritdoc/>");
+                string Read(ParameterReading p) => p.Type == "int?"
+                    ? "((" + options.Name + ")((IBuiltInIndicator)this).CreateOptions())." + Capitalise(p.Name)
+                    : Capitalise(p.Name);
                 // Math.Max takes two, so several lengths nest.
-                var warmup = Capitalise(lengthParameters[0].Name);
+                var warmup = Read(lengthParameters[0]);
                 for (var i = 1; i < lengthParameters.Count; i++)
                 {
-                    warmup = "System.Math.Max(" + warmup + ", " + Capitalise(lengthParameters[i].Name) + ")";
+                    warmup = "System.Math.Max(" + warmup + ", " + Read(lengthParameters[i]) + ")";
                 }
 
                 // A filter whose output feeds back into itself does not reach its input in `length` bars.
