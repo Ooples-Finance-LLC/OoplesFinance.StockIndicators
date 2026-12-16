@@ -42,6 +42,9 @@ FULL_SWEEP_SUFFIXES = (".csproj", ".props", ".targets")
 CLAUSE = re.compile(r"^(?P<property>\w+)\s*(?P<operator>!?[~=])\s*(?P<value>.*)$")
 NAMESPACE = re.compile(r"^\s*namespace\s+([A-Za-z_][\w.]*)", re.MULTILINE)
 TYPE = re.compile(r"\b(?:class|record|struct)\s+([A-Za-z_]\w*)")
+# A method declaration: a name followed by its parameter list, after a return type.
+METHOD = re.compile(r"\b(?:void|Task|ValueTask|Task<[^>]*>)\s+([A-Za-z_]\w*)\s*\(")
+TEST_ATTRIBUTE = re.compile(r"\[\s*(?:Fact|Theory|SkippableFact|SkippableTheory)\b")
 
 
 def git(repo, *args):
@@ -72,13 +75,25 @@ def declared_test_types(source):
     return sorted({f"{namespace}.{name}" if namespace else name for name in TYPE.findall(source)})
 
 
+def declared_test_names(source):
+    """Type names, and every Type.Method a test in the file could be named, under its first namespace.
+
+    Which type owns which method is not parsed, so each method is paired with every type the file
+    declares: that can only select more faults, never fewer.
+    """
+    types = declared_test_types(source)
+    methods = set(METHOD.findall(source))
+    return sorted(set(types) | {f"{name}.{method}" for name in types for method in methods})
+
+
 def clause_reaches(value, type_name):
     """True when a FullyQualifiedName~value clause can match some test method of the type.
 
     A test's name is type_name + "." + method, so the value matches when it lies inside the
     type name and its separator, or when it starts inside them and runs on into a method name.
     """
-    qualified = type_name + "."
+    # VSTest compares FullyQualifiedName without regard to case.
+    value, qualified = value.casefold(), type_name.casefold() + "."
     return value in qualified or any(value.startswith(qualified[i:]) for i in range(len(qualified)))
 
 
@@ -101,7 +116,8 @@ def filter_reaches(test_filter, type_names):
                 return True
             value = match["value"]
             if match["operator"] == "=":
-                if any(value.startswith(name + ".") for name in type_names):
+                if any(value.casefold() == name.casefold() or value.casefold().startswith(name.casefold() + ".")
+                       for name in type_names):
                     return True
             elif any(clause_reaches(value, name) for name in type_names):
                 return True
@@ -109,7 +125,7 @@ def filter_reaches(test_filter, type_names):
 
 
 def changed_test_types(repo, merge_base, paths):
-    """Types declared by every changed C# file outside the library, before or after the change."""
+    """Types and Type.Method names declared by every changed C# file outside the library, before or after."""
     types = set()
     for path in paths:
         if not path.endswith(".cs") or path.startswith("src/"):
@@ -119,8 +135,34 @@ def changed_test_types(repo, merge_base, paths):
                 source = git(repo, "show", f"{revision}:{path}")
             except subprocess.CalledProcessError:
                 continue  # Added or removed by the change: the other side declares the types.
-            types.update(declared_test_types(source))
+            types.update(declared_test_names(source))
     return sorted(types)
+
+
+def shared_test_inputs(repo, merge_base, paths):
+    """Changed files under tests/ that any fault's tests may read but no filter can name.
+
+    A C# file there that declares no test is a helper or fixture (GlobalTestData, a shared base class), and
+    a non-C# file is test data. Either can change whether a fault is killed without being named by its
+    filter, so either forces the full sweep.
+    """
+    shared = []
+    for path in paths:
+        if not path.startswith("tests/") or path.endswith(".md"):
+            continue
+        if not path.endswith(".cs"):
+            shared.append(path)
+            continue
+        declares_tests = False
+        for revision in (merge_base, "HEAD"):
+            try:
+                source = git(repo, "show", f"{revision}:{path}")
+            except subprocess.CalledProcessError:
+                continue
+            declares_tests = declares_tests or TEST_ATTRIBUTE.search(source) is not None
+        if not declares_tests:
+            shared.append(path)
+    return shared
 
 
 def plan(repo, entries, scope, base=None):
@@ -132,11 +174,12 @@ def plan(repo, entries, scope, base=None):
     if scope != "pull-request" or not base:
         raise ValueError("A pull-request plan needs the base commit it is measured against.")
     merge_base, paths = changed_files(repo, base)
-    triggers = full_sweep_triggers(paths)
+    triggers = full_sweep_triggers(paths) + shared_test_inputs(repo, merge_base, paths)
     selection.update(base=merge_base, changedFiles=paths, fullSweepTriggers=triggers)
     if triggers:
         selection.update(mode="full", reason="The change touches the mutation manifest, its tooling or workflow, "
-                                             "or shared build configuration, so every fault runs.",
+                                             "shared build configuration, or shared test helpers or data, "
+                                             "so every fault runs.",
                          mutationIds=[entry["id"] for entry in entries])
         return selection
     changed = set(paths)

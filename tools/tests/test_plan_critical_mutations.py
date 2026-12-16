@@ -6,7 +6,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from plan_critical_mutations import clause_reaches, declared_test_types, filter_reaches, full_sweep_triggers, plan
+from plan_critical_mutations import (clause_reaches, declared_test_names, declared_test_types, filter_reaches,
+                                     full_sweep_triggers, plan)
 from run_critical_mutations import manifest_digest
 
 TYPE = "Root.Tests.ValidationTests.QqeNumericalTests"
@@ -64,7 +65,7 @@ class PlanTests(unittest.TestCase):
         self.write("tools/critical-mutations.json", json.dumps(self.entries))
         for name in ("Qqe", "Shared", "Rmo"):
             self.write(f"src/{name}.cs", f"class {name} {{}}")
-        self.write("tests/QqeNumericalTests.cs", "namespace Root.Tests;\nclass QqeNumericalTests { }")
+        self.write("tests/QqeNumericalTests.cs", "namespace Root.Tests;\nclass QqeNumericalTests { [Fact] void Base() { } }")
         self.commit("base")
         self.base = self.git("rev-parse", "HEAD").strip()
         self.git("checkout", "-q", "-b", "change")
@@ -91,7 +92,7 @@ class PlanTests(unittest.TestCase):
 
     def test_pull_request_selects_faults_in_changed_sources_and_reached_by_changed_tests(self):
         self.write("src/Qqe.cs", "class Qqe { int x; }")
-        self.write("tests/QqeNumericalTests.cs", "namespace Root.Tests;\nclass QqeNumericalTests { void T() { } }")
+        self.write("tests/QqeNumericalTests.cs", "namespace Root.Tests;\nclass QqeNumericalTests { [Fact] void T() { } }")
         self.commit("change")
         selection = plan(self.repo, self.entries, "pull-request", self.base)
         self.assertEqual("pull-request", selection["mode"])
@@ -126,6 +127,31 @@ class PlanTests(unittest.TestCase):
         self.assertEqual("full", selection["mode"])
         self.assertEqual(["tools/critical-mutations.json"], selection["fullSweepTriggers"])
         self.assertEqual(["qqe-source", "qqe-test", "rmo"], self.ids(selection))
+
+    def test_a_method_only_filter_is_reached_by_the_file_declaring_that_test(self):
+        self.entries.append({"id": "pilot", "file": "src/Rmo.cs",
+                             "filter": "FullyQualifiedName~ArithmeticMatchesExactBinaryInputReference"})
+        self.write("tests/PilotTests.cs", "namespace Root.Tests;\nclass PilotTests {\n"
+                   "  [Fact] public void ArithmeticMatchesExactBinaryInputReference() { } }")
+        self.commit("pilot")
+        self.assertEqual(["pilot"], self.ids(plan(self.repo, self.entries, "pull-request", self.base)))
+
+    def test_filters_match_test_names_without_regard_to_case(self):
+        self.assertTrue(filter_reaches("FullyQualifiedName~qqenumericaltests", [TYPE]))
+        self.assertTrue(filter_reaches(f"FullyQualifiedName={TYPE.upper()}.Sells", [TYPE]))
+
+    def test_shared_test_helpers_and_data_force_the_full_sweep(self):
+        self.write("tests/GlobalTestData.cs", "namespace Root.Tests;\npublic class GlobalTestData { }")
+        self.commit("helper")
+        self.assertEqual("full", plan(self.repo, self.entries, "pull-request", self.base)["mode"])
+        self.git("reset", "-q", "--hard", self.base)
+        self.write("tests/Data/golden.json", "{}")
+        self.commit("data")
+        self.assertEqual("full", plan(self.repo, self.entries, "pull-request", self.base)["mode"])
+
+    def test_declared_test_names_pair_methods_with_types(self):
+        names = declared_test_names("namespace N;\nclass A { [Fact] public async Task Runs() { } }")
+        self.assertEqual(["N.A", "N.A.Runs"], names)
 
     def test_pull_request_scope_requires_a_base(self):
         with self.assertRaises(ValueError):
