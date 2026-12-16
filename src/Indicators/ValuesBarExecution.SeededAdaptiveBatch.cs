@@ -67,38 +67,52 @@ internal static partial class ValuesBarExecution
             }
             int count = source.Length - owner.Period;
             int chunks = Math.Min(WorkerCount(), 1 + (count - 1) / 1024);
-            try
+            void Rates(int first, int end)
             {
-                CpuParallelSettings.LightweightParallel(chunks, chunk =>
+                for (int i = first; i < end; i++)
                 {
-                    int first = owner.Period + (int)((long)count * chunk / chunks);
-                    int end = owner.Period + (int)((long)count * (chunk + 1) / chunks);
-                    for (int i = first; i < end; i++)
-                    {
-                        cancellation.ThrowIfCancellationRequested();
-                        // Prefix subtraction is another exact bounded integer.
-                        int volatility = (int)(prefix[i] - prefix[i - owner.Period]);
-                        long distance = Math.Abs(units[i] - units[i - owner.Period]);
-                        double er = volatility == 0 ? owner.FastFlat ? 1 : 0
-                            : (double)distance / volatility;
-                        var rate = JurikDyadic.SumProduct(_rates.Slow, _rates.Difference, er).Mean(1);
-                        // No coefficient/rate reassociation: retain its original
-                        // exact interpolation and separately rounded square.
-                        average[i] = rate * rate;
-                        efficiency[i] = er;
-                    }
-                });
+                    cancellation.ThrowIfCancellationRequested();
+                    // Prefix subtraction is another exact bounded integer.
+                    int volatility = (int)(prefix[i] - prefix[i - owner.Period]);
+                    long distance = Math.Abs(units[i] - units[i - owner.Period]);
+                    double er = volatility == 0 ? owner.FastFlat ? 1 : 0
+                        : (double)distance / volatility;
+                    var rate = JurikDyadic.SumProduct(_rates.Slow, _rates.Difference, er).Mean(1);
+                    // No coefficient/rate reassociation: retain its original
+                    // exact interpolation and separately rounded square.
+                    average[i] = rate * rate;
+                    efficiency[i] = er;
+                }
             }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            // One chunk, or another batch already holding the shared workers: compute the rates here, as the
+            // other parallel fills do, rather than waking the pool or queueing behind its lock.
+            if (chunks < 2 || !Monitor.TryEnter(ParallelBarGate))
             {
-                cancellation.ThrowIfCancellationRequested();
-                throw;
+                Rates(owner.Period, source.Length);
             }
-            catch (AggregateException error) when (cancellation.IsCancellationRequested
-                && error.Flatten().InnerExceptions.All(e => e is OperationCanceledException))
+            else
             {
-                cancellation.ThrowIfCancellationRequested();
-                throw;
+                try
+                {
+                    CpuParallelSettings.LightweightParallel(chunks, chunk => Rates(
+                        owner.Period + (int)((long)count * chunk / chunks),
+                        owner.Period + (int)((long)count * (chunk + 1) / chunks)));
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    throw;
+                }
+                catch (AggregateException error) when (cancellation.IsCancellationRequested
+                    && error.Flatten().InnerExceptions.All(e => e is OperationCanceledException))
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    throw;
+                }
+                finally
+                {
+                    Monitor.Exit(ParallelBarGate);
+                }
             }
             // Rates are independent; the once-rounded adaptive recurrence is
             // not. Consume rates in order, overwriting only the consumed cell.
