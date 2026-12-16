@@ -41806,6 +41806,15 @@
     "filter": "FullyQualifiedName~CyberSineNumericalTests.WideAndSubnormalPricesRetainFourierPhaseAndSignals"
   },
   {
+    "id": "cyber-sine-filter-fixed-alpha",
+    "module": "numerical",
+    "file": "src/Helpers/CyberSineWindow.cs",
+    "scope": "internal (double Sine, double Lead, Signal Signal) Next(",
+    "before": "_cycle1, _cycle2, _alpha)",
+    "after": "_cycle1, _cycle2, .07)",
+    "filter": "FullyQualifiedName~CyberSineNumericalTests.ExtremePeriodsAndIndependentAlphaRemainFinite"
+  },
+  {
     "id": "cyber-sine-dominant-cycle-floor",
     "module": "numerical",
     "file": "src/Helpers/CyberSineWindow.cs",
