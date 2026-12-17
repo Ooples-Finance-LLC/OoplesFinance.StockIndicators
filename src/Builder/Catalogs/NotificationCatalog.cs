@@ -71,7 +71,7 @@ public sealed class NotificationCatalog
     /// </summary>
     public NotificationCatalog WebSocket(WebSocketOptions options)
     {
-        _channels.Add(new WebSocketNotificationChannel(options));
+        _channels.Add(new WebSocketNotificationChannel(options) { CreatedByBuilder = true });
         return this;
     }
 
