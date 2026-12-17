@@ -18,6 +18,11 @@ public interface INotificationChannel
 /// </summary>
 public sealed class NotificationEvent
 {
+    /// <summary>The v1.1.0 constructor that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public NotificationEvent(OoplesFinance.StockIndicators.Builder.SignalHandle signal, string name, double value, DateTime timestamp) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a new notification event.
     /// </summary>
@@ -30,9 +35,16 @@ public sealed class NotificationEvent
     }
 
     /// <summary>
-    /// Gets the signal handle.
+    /// Gets the signal that fired, or null for a notification no signal raised.
     /// </summary>
     public ISignal? Signal { get; }
+
+    /// <summary>
+    /// The signal's number on the run: its position among the configured signals, from 1, or 0 when no signal
+    /// raised the notification. Sent as <c>signalId</c> in webhook and WebSocket payloads, as v1.1.0 did, so a
+    /// receiver can tell two signals with the same name apart.
+    /// </summary>
+    public int SignalId { get; internal set; }
 
     /// <summary>
     /// Gets the signal name.
@@ -314,6 +326,15 @@ public sealed class SmsNotificationChannel : INotificationChannel
 /// </summary>
 public sealed class WebhookNotificationChannel : INotificationChannel
 {
+    /// <summary>The JSON body sent for <paramref name="notification"/>: the fields v1.1.0 sent.</summary>
+    internal static string Payload(NotificationEvent notification) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        signal = notification.Name,
+        value = notification.Value,
+        timestamp = notification.Timestamp.ToString("o"),
+        signalId = notification.SignalId
+    });
+
     private readonly WebhookOptions _options;
     private static readonly System.Net.Http.HttpClient HttpClient = new();
 
@@ -357,12 +378,7 @@ public sealed class WebhookNotificationChannel : INotificationChannel
             }
 
             // Create JSON payload
-            var payload = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                signal = notification.Name,
-                value = notification.Value,
-                timestamp = notification.Timestamp.ToString("o")
-            });
+            var payload = Payload(notification);
 
             var contentType = _options.ContentType ?? "application/json";
             request.Content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, contentType);
@@ -560,6 +576,16 @@ public sealed class WebSocketOptions
 /// </summary>
 public sealed class WebSocketNotificationChannel : INotificationChannel, IDisposable
 {
+    /// <summary>The JSON message sent for <paramref name="notification"/>: the fields v1.1.0 sent.</summary>
+    internal static string Payload(NotificationEvent notification) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        type = "signal",
+        signal = notification.Name,
+        value = notification.Value,
+        timestamp = notification.Timestamp.ToString("o"),
+        signalId = notification.SignalId
+    });
+
     private readonly WebSocketOptions _options;
     private System.Net.WebSockets.ClientWebSocket? _webSocket;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -593,13 +619,7 @@ public sealed class WebSocketNotificationChannel : INotificationChannel, IDispos
                 return;
             }
 
-            var payload = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                type = "signal",
-                signal = notification.Name,
-                value = notification.Value,
-                timestamp = notification.Timestamp.ToString("o")
-            });
+            var payload = Payload(notification);
 
             var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
             var segment = new ArraySegment<byte>(bytes);
@@ -721,6 +741,15 @@ public sealed class NotificationRoute
     /// Gets or sets the signal name pattern (supports wildcards: * matches any characters).
     /// </summary>
     public string? SignalPattern { get; set; }
+
+    /// <summary>The v1.1.0 signal handles to match, replaced by <see cref="Signals"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public List<OoplesFinance.StockIndicators.Builder.SignalHandle>? SignalHandles
+    {
+        get => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+        set => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+    }
 
     /// <summary>
     /// Gets or sets specific signal handles to match.

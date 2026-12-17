@@ -676,7 +676,7 @@ public sealed class StockIndicatorBuilder
             return new Indicators.IndicatorRun(null, outputs, bars, 0, reachable.Max(indicator => indicator.WarmupBars));
         }
 
-        var runtime = Build();
+        var runtime = BuildRuntime();
         try
         {
         runtime.Start();
@@ -1031,6 +1031,35 @@ public sealed class StockIndicatorBuilder
         return this;
     }
 
+    /// <summary>The v1.1.0 signal catalog overload. One per arity, without defaults, so no new call binds to it.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options, Action<SignalCatalog>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(Action<SignalCatalog> configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest() => throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest(Action<BacktestOptions>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
     /// <summary>
     /// The signals the run evaluates, from any sequence.
     /// </summary>
@@ -1108,6 +1137,21 @@ public sealed class StockIndicatorBuilder
     /// Builds the indicator runtime.
     /// </summary>
     public IndicatorRuntime Build()
+    {
+        // The runtime Build returns has no signal, notification, auto-trading or backtest node; those run only on
+        // the run BuildAsync returns. Building without them would drop them without a word.
+        if (_configuredSignals.Count > 0 || _notifications is not null || _autoTrading is not null || _backtestOptions is not null)
+        {
+            LastExecution = null;
+            throw new InvalidOperationException("Signals, notifications, auto-trading and backtesting run on the run "
+                + "BuildAsync returns; Build() would ignore them. Call BuildAsync, or remove them from this builder.");
+        }
+
+        return BuildRuntime();
+    }
+
+    // The runtime under BuildAsync, which wraps it in the signal nodes Build() itself refuses to drop.
+    private IndicatorRuntime BuildRuntime()
     {
         if (_executionBackend == IndicatorExecutionBackend.Gpu)
         {

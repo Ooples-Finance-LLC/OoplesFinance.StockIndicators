@@ -20,7 +20,7 @@ namespace OoplesFinance.StockIndicators.Builder.Backtest;
 /// <see cref="BacktestOptions.RiskManagement"/>, and are checked before the bar's signals are acted on.
 /// </para>
 /// </remarks>
-internal sealed class BacktestEngine
+internal sealed class SignalBacktestEngine
 {
     private readonly BacktestOptions _options;
     private readonly PositionSizingOptions _positionSizing;
@@ -49,7 +49,7 @@ internal sealed class BacktestEngine
     private Bar _lastBar;
     private int _lastIndex = -1;
 
-    internal BacktestEngine(BacktestOptions options, AutoTradingConfiguration trading)
+    internal SignalBacktestEngine(BacktestOptions options, AutoTradingConfiguration trading)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _positionSizing = options.PositionSizing ?? new PositionSizingOptions();

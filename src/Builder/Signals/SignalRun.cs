@@ -62,7 +62,10 @@ internal sealed class SignalDispatcher : IDisposable
     /// <param name="cancellationToken">Cancels the dispatch.</param>
     internal async Task DispatchAsync(SignalEvent fired, double close, CancellationToken cancellationToken)
     {
-        var notification = new NotificationEvent(fired.Signal, fired.Name, fired.Value, fired.Time);
+        var notification = new NotificationEvent(fired.Signal, fired.Name, fired.Value, fired.Time)
+        {
+            SignalId = Array.FindIndex(_plan.Signals, signal => ReferenceEquals(signal, fired.Signal)) + 1
+        };
 
         foreach (var channel in _plan.Channels)
             await SendAsync(channel, notification, fired, cancellationToken).ConfigureAwait(false);
@@ -169,7 +172,7 @@ internal sealed class SignalRun : IIndicatorRun
     private readonly bool[] _holding;
     private readonly List<SignalEvent> _events = new();
     private readonly Dictionary<int, SignalEvent[]> _byBar = new();
-    private readonly BacktestEngine? _backtest;
+    private readonly SignalBacktestEngine? _backtest;
     private readonly SignalDispatcher _dispatcher;
     private readonly bool _finite;
     private SignalEvent[] _latestFired = None;
@@ -185,7 +188,7 @@ internal sealed class SignalRun : IIndicatorRun
         _holding = new bool[_states.Length];
         _dispatcher = new SignalDispatcher(plan);
         if (plan.Backtest is { } options)
-            _backtest = new BacktestEngine(options, plan.Trading);
+            _backtest = new SignalBacktestEngine(options, plan.Trading);
 
         // A live run computed its warm-up bars without publishing them. The signals still remember them, so
         // a cross on the first published bar is measured against the last warm-up bar, and a level that held
