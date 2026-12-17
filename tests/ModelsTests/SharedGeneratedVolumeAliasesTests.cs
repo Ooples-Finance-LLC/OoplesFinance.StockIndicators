@@ -34,9 +34,11 @@ public sealed class SharedGeneratedVolumeAliasesTests
     public async Task WilliamsObsoletePeriodRemainsIgnored()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        var shortRoot = new WilliamsAD(); var longRoot = new WilliamsAD();
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        Bits(run[shortRoot.Outputs[0]].ToArray(), run[longRoot.Outputs[0]].ToArray());
+        var periods = new[] { int.MinValue, 1, 7, int.MaxValue };
+        await InertOptionCheck.RemovedSignatureMatchesCurrent(new WilliamsAD(), [typeof(int)],
+            periods.Select(period => new object?[] { period }), bars);
+        InertOptionCheck.OptionsAgree(OoplesFinance.StockIndicators.Enums.IndicatorName.WilliamsAccumulationDistribution,
+            periods.Select(period => (OoplesFinance.StockIndicators.Builder.Specs.IIndicatorSpecOptions)new OoplesFinance.StockIndicators.Builder.Specs.WilliamsADSpecOptions(period)).ToArray(), bars);
     }
 
     [Fact]

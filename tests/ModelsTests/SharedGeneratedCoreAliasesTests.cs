@@ -48,9 +48,11 @@ public sealed class SharedGeneratedCoreAliasesTests
     public async Task MomentumObsoleteSmoothLengthRemainsIgnored()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
-        var shortRoot = new MomentumOscillator(5); var longRoot = new MomentumOscillator(5);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        for (var i = 0; i < shortRoot.Outputs.Count; i++) Bits(run[shortRoot.Outputs[i]].ToArray(), run[longRoot.Outputs[i]].ToArray());
+        // The smoothing length can still be given through the removed constructor and through the options type.
+        await InertOptionCheck.RemovedSignatureMatchesCurrent(new MomentumOscillator(5), [typeof(int), typeof(int)],
+            new[] { 1, 3, 64, int.MaxValue }.Select(smooth => new object?[] { 5, smooth }), bars);
+        InertOptionCheck.OptionsAgree(OoplesFinance.StockIndicators.Enums.IndicatorName.MomentumOscillator,
+            new[] { 1, 3, 64, int.MaxValue }.Select(smooth => (OoplesFinance.StockIndicators.Builder.Specs.IIndicatorSpecOptions)new OoplesFinance.StockIndicators.Builder.Specs.MomentumOscillatorSpecOptions(5, smooth)).ToArray(), bars);
     }
 
     [Fact]

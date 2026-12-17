@@ -40,8 +40,12 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Fact]
     public async Task ObsoleteBreadthLengthKeepsEveryOutputUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new McClellanOscillator()).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) for (var i = 0; i < root.Outputs.Count; i++) Bits(run[roots[0].Outputs[i]].ToArray(), run[root.Outputs[i]].ToArray());
+        var periods = new[] { int.MinValue, 1, 7, int.MaxValue };
+        var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare([new McClellanOscillator()], bars);
+        await InertOptionCheck.RemovedSignatureMatchesCurrent(new McClellanOscillator(), [typeof(int)],
+            periods.Select(period => new object?[] { period }), bars);
+        InertOptionCheck.OptionsAgree(OoplesFinance.StockIndicators.Enums.IndicatorName.McClellanOscillator,
+            periods.Select(period => (OoplesFinance.StockIndicators.Builder.Specs.IIndicatorSpecOptions)new OoplesFinance.StockIndicators.Builder.Specs.McClellanOscillatorSpecOptions(period)).ToArray(), bars);
     }
     [Fact]
     public async Task MidpointKeepsOriginalRangeAndSignalStartup()

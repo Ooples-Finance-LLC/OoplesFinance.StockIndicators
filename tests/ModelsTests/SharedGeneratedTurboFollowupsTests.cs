@@ -97,8 +97,13 @@ public sealed class SharedGeneratedTurboFollowupsTests
     [Fact]
     public async Task DeprecatedTriggerMultiplierRetainsLegacyBehavior()
     {
-        foreach (var factor in new[] { -1d, 0, double.MaxValue, double.NaN, double.PositiveInfinity })
-            await Compare([new TurboTrigger(3)], BarsOf([1, 3, 3, 1, 2]));
+        var factors = new[] { -1d, 0, double.MaxValue, double.NaN, double.PositiveInfinity };
+        var bars = BarsOf([1, 3, 3, 1, 2]);
+        await Compare([new TurboTrigger(3)], bars);
+        await InertOptionCheck.RemovedSignatureMatchesCurrent(new TurboTrigger(3), [typeof(int), typeof(double)],
+            factors.Select(factor => new object?[] { 3, factor }), bars);
+        InertOptionCheck.OptionsAgree(OoplesFinance.StockIndicators.Enums.IndicatorName.TurboTrigger,
+            factors.Select(factor => (OoplesFinance.StockIndicators.Builder.Specs.IIndicatorSpecOptions)new OoplesFinance.StockIndicators.Builder.Specs.TurboTriggerSpecOptions(3, factor)).ToArray(), bars);
     }
     private static Bar[] BarsOf(double[] prices) => prices.Select(v => new Bar(default, v / 2, Math.Abs(v) + 1, -Math.Abs(v) - 2, v, 1)).ToArray();
     private static async Task Compare(IIndicator[] roots, Bar[] bars)
