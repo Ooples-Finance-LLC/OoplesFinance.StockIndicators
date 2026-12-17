@@ -774,12 +774,19 @@ public sealed class StockIndicatorBuilder
             CollectReachable(indicator, seen, reachable);
         }
 
-        // The live factory cannot represent independently configured average stages.
+        // The live factory builds a built-in from its options, which name one MovingAvgType. That cannot
+        // represent separately configured stages, and a caller's own average has no member there at all, so
+        // CreateOptions would quietly put the default in its place. The finite path substitutes both.
         var unsupportedStages = reachable.FirstOrDefault(indicator => indicator is Indicators.IBuiltInIndicator
-            && indicator.Components.Count > 1);
+            && (indicator.Components.Count > 1
+                || indicator.Components.Any(component => component is not Indicators.IBuiltInMovingAverage)));
         if (unsupportedStages is not null)
             throw new NotSupportedException(unsupportedStages.GetType().Name
-                + " has separately configured average stages. Use a finite source for component substitution.");
+                + (unsupportedStages.Components.Count > 1
+                    ? " has separately configured average stages."
+                    : " uses " + unsupportedStages.Components[0].GetType().Name
+                        + ", which is not a built-in average, so a live run cannot apply it.")
+                + " Use a finite source for component substitution.");
 
         var states = new Dictionary<Indicators.IIndicator, object>(Indicators.IndicatorIdentity.Comparer);
         var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<string>>(

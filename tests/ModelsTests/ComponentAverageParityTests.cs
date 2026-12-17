@@ -603,6 +603,20 @@ public sealed class ComponentAverageParityTests
     }
 
     [Fact]
+    public async Task LiveSourceRejectsACustomAverageRatherThanRunningTheDefault()
+    {
+        // One component passes the stage-count check, but the options a live state is built from name a
+        // MovingAvgType, and the caller's own average has none: it would run as the default instead.
+        var feed = Bars.Live();
+        var builder = new StockIndicatorBuilder().ConfigureSource(feed)
+            .ConfigureIndicators(new Tma(3, new ScaledAverage(2)));
+        Func<Task> build = async () => { using var run = await builder.BuildAsync(); };
+        await build.Should().ThrowAsync<NotSupportedException>()
+            .WithMessage("*ScaledAverage*not a built-in average*");
+        feed.Complete();
+    }
+
+    [Fact]
     public void SubstitutingAnAverageComputesWhatNamingItComputes()
     {
         var bars = Walk();
