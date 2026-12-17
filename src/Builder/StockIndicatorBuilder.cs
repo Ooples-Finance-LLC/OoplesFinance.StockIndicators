@@ -16,7 +16,8 @@ public sealed class StockIndicatorBuilder
     private Indicators.IBarSource? _barSource;
     // Set only while a build that began on borrowed columns runs on the exact routes.
     private Indicators.IBarSource? _materializedSource;
-    private readonly List<Indicators.IIndicator> _configuredIndicators = new();
+    // Not readonly only so a signal build can give its private copy of this builder its own list.
+    private List<Indicators.IIndicator> _configuredIndicators = new();
     // Typed fused builds do not need the legacy graph or callback catalogs.
     // Keep per-builder instances when a legacy configuration first uses them.
     private Dictionary<SeriesHandle, SeriesNode>? _nodes;
@@ -415,27 +416,35 @@ public sealed class StockIndicatorBuilder
 
         var plan = new SignalPlan(_configuredSignals, Notifications, AutoTrading, _backtestOptions);
 
-        // A signal can read a series nobody configured. It is computed for the signal, and taken out again
-        // afterwards so a second build from this builder starts from what the caller actually configured.
-        var configuredCount = _configuredIndicators.Count;
-        foreach (var signal in _configuredSignals)
+        // A signal can read a series nobody configured. It is computed for the signal by a copy of this builder
+        // with its own indicator list, so this builder's configuration is never touched: adding to it across the
+        // await let two builds from one builder remove each other's inputs, or the caller's later indicators.
+        var indicators = new List<Indicators.IIndicator>(_configuredIndicators);
+        foreach (var signal in plan.Signals)
             foreach (var input in signal.Inputs)
-                if (!_configuredIndicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
-                    _configuredIndicators.Add(input.Indicator);
+                if (!indicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
+                    indicators.Add(input.Indicator);
 
+        var copy = (StockIndicatorBuilder)MemberwiseClone();
+        copy._configuredIndicators = indicators;
+
+        // A history backtest covers every bar from the first, warm-up included. A live run hands the signal node
+        // its warm-up bars too, so the same strategy is dated and annualised the same way live; the node still
+        // shows the caller only what the caller asked to see.
+        if (_backtestOptions is not null) copy._publishBeforeWarmup = true;
         Indicators.IIndicatorRun inner;
         try
         {
-            inner = await BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
+            inner = await copy.BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            _configuredIndicators.RemoveRange(configuredCount, _configuredIndicators.Count - configuredCount);
+            LastExecution = copy.LastExecution;
         }
 
         try
         {
-            return await SignalRun.CreateAsync(inner, plan, cancellationToken).ConfigureAwait(false);
+            return await SignalRun.CreateAsync(inner, plan, _publishBeforeWarmup, cancellationToken).ConfigureAwait(false);
         }
         catch
         {

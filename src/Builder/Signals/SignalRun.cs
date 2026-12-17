@@ -79,6 +79,9 @@ internal sealed class SignalDispatcher : IDisposable
 
         if (!_trades) return;
 
+        // A caller who cancelled while a channel was sending gets no orders placed after it.
+        cancellationToken.ThrowIfCancellationRequested();
+
         var settings = _plan.Trading.Settings;
         foreach (var rule in _plan.Trading.Rules)
         {
@@ -103,7 +106,7 @@ internal sealed class SignalDispatcher : IDisposable
                 rule.Adapter.Execute(new TradeRequest(fired.Signal, rule.Action, fired.Time));
             }
 #pragma warning disable CA1031 // Not swallowed: kept on the event for the caller, so one adapter cannot stop the run.
-            catch (Exception failure) when (failure is not OperationCanceledException)
+            catch (Exception failure) when (!CancelledBy(failure, cancellationToken))
 #pragma warning restore CA1031
             {
                 fired.AddDispatchFailure(failure);
@@ -117,9 +120,12 @@ internal sealed class SignalDispatcher : IDisposable
             var result = await _engine.ProcessNotificationAsync(notification, price, cancellationToken).ConfigureAwait(false);
             if (result.BlockedReason is { } reason)
                 fired.AddDispatchFailure(new InvalidOperationException(reason));
+            else if (!result.Success && !result.IsNoMatch)
+                fired.AddDispatchFailure(new InvalidOperationException(
+                    "The broker did not fill the order for " + fired.Name + "."));
         }
 #pragma warning disable CA1031 // Not swallowed: kept on the event for the caller, so one broker cannot stop the run.
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (!CancelledBy(failure, cancellationToken))
 #pragma warning restore CA1031
         {
             fired.AddDispatchFailure(failure);
@@ -131,17 +137,36 @@ internal sealed class SignalDispatcher : IDisposable
     {
         try
         {
-            await channel.NotifyAsync(notification, cancellationToken).ConfigureAwait(false);
+            // A built-in channel reports a failed delivery here; its public NotifyAsync only prints it.
+            if (channel is IReportingNotificationChannel reporting)
+                await reporting.DeliverAsync(notification, cancellationToken).ConfigureAwait(false);
+            else
+                await channel.NotifyAsync(notification, cancellationToken).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Not swallowed: kept on the event for the caller, so one channel cannot stop the run.
-        catch (Exception failure) when (failure is not OperationCanceledException)
+        catch (Exception failure) when (!CancelledBy(failure, cancellationToken))
 #pragma warning restore CA1031
         {
             fired.AddDispatchFailure(failure);
         }
     }
 
-    public void Dispose() => _engine?.Dispose();
+    /// <summary>
+    /// Whether <paramref name="failure"/> is the caller's own cancellation, which ends the run. A channel's or a
+    /// broker's own timeout is a cancellation too, but the caller asked for nothing: it is that send's failure.
+    /// </summary>
+    private static bool CancelledBy(Exception failure, CancellationToken cancellationToken) =>
+        failure is OperationCanceledException && cancellationToken.IsCancellationRequested;
+
+    public void Dispose()
+    {
+        _engine?.Dispose();
+
+        // Close the connections the builder opened for this run. A channel the caller passed in is theirs.
+        foreach (var channel in _plan.Channels.Concat(_plan.Routes.SelectMany(route => route.Channels)))
+            if (channel is WebSocketNotificationChannel { CreatedByBuilder: true } socket)
+                socket.Close();
+    }
 
     /// <summary>Why an order was not sent when the settings ask for a confirmation nothing here can give.</summary>
     internal static string ConfirmationRequired(string signalName) =>
@@ -175,13 +200,18 @@ internal sealed class SignalRun : IIndicatorRun
     private readonly SignalBacktestEngine? _backtest;
     private readonly SignalDispatcher _dispatcher;
     private readonly bool _finite;
+    private readonly bool _publishBeforeWarmup;
+    private readonly object _gate = new();
     private SignalEvent[] _latestFired = None;
     private int _latestIndex = -1;
+    private IReadOnlyList<SignalEvent>? _eventsView;
+    private int _liveEnumerators;
 
-    private SignalRun(IIndicatorRun inner, SignalPlan plan)
+    private SignalRun(IIndicatorRun inner, SignalPlan plan, bool publishBeforeWarmup)
     {
         _inner = inner;
         _plan = plan;
+        _publishBeforeWarmup = publishBeforeWarmup;
         _finite = inner.IsComplete;
         _states = plan.Signals.Select(signal => signal.CreateState()).ToArray();
         _presence = plan.Signals.Select(SignalInputs.PresenceFlags).ToArray();
@@ -225,10 +255,15 @@ internal sealed class SignalRun : IIndicatorRun
         return _states[i].Evaluate(bar, out value);
     }
 
+    /// <param name="inner">The indicators' run.</param>
+    /// <param name="plan">The signals and what acts on them.</param>
+    /// <param name="publishBeforeWarmup">Whether the caller asked to see a live run's bars before they are
+    /// warmed up. The inner run may publish them anyway, for the backtest; they are not passed on unless so.</param>
+    /// <param name="cancellationToken">Cancels the build.</param>
     internal static async Task<IIndicatorRun> CreateAsync(IIndicatorRun inner, SignalPlan plan,
-        CancellationToken cancellationToken)
+        bool publishBeforeWarmup, CancellationToken cancellationToken)
     {
-        var run = new SignalRun(inner, plan);
+        var run = new SignalRun(inner, plan, publishBeforeWarmup);
         try
         {
             if (run._finite) await run.EvaluateHistoryAsync(cancellationToken).ConfigureAwait(false);
@@ -261,8 +296,14 @@ internal sealed class SignalRun : IIndicatorRun
 
     private SignalEvent[] Advance(IBarSnapshot bar)
     {
+        lock (_gate) return AdvanceLocked(bar);
+    }
+
+    private SignalEvent[] AdvanceLocked(IBarSnapshot bar)
+    {
         // A bar computed over too little history evaluates no signal, but it is still a bar the backtest holds
-        // a position through and dates its results from.
+        // a position through and dates its results from - live as well as in history, which is why a live run
+        // with a backtest hands these bars over.
         if (!bar.IsWarmedUp)
         {
             _backtest?.OnBar(bar.Bar, bar.Index, None);
@@ -284,7 +325,10 @@ internal sealed class SignalRun : IIndicatorRun
         if (events.Length > 0)
         {
             _events.AddRange(events);
-            _byBar[bar.Index] = events;
+            _eventsView = null;
+
+            // Only a history looks events up by bar; a live run answers from the latest bar alone.
+            if (_finite) _byBar[bar.Index] = events;
         }
 
         _backtest?.OnBar(bar.Bar, bar.Index, events);
@@ -316,10 +360,24 @@ internal sealed class SignalRun : IIndicatorRun
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<SignalEvent> Signals => _events;
+    /// <remarks>A snapshot: a live run's later events are not added to a list already handed out.</remarks>
+    public IReadOnlyList<SignalEvent> Signals
+    {
+        get
+        {
+            lock (_gate) return _eventsView ??= _events.ToArray();
+        }
+    }
 
     /// <inheritdoc/>
-    public BacktestResults Backtest => _backtest?.Results() ?? throw NoSignals.NoBacktest();
+    public BacktestResults Backtest
+    {
+        get
+        {
+            if (_backtest is null) throw NoSignals.NoBacktest();
+            lock (_gate) return _backtest.Results();
+        }
+    }
 
     /// <inheritdoc/>
     public async IAsyncEnumerator<IBarSnapshot> GetAsyncEnumerator(CancellationToken cancellationToken = default)
@@ -332,15 +390,29 @@ internal sealed class SignalRun : IIndicatorRun
             yield break;
         }
 
-        await foreach (var bar in _inner.WithCancellation(cancellationToken).ConfigureAwait(false))
+        // Every bar advances the one set of signal states and the one backtest, so two enumerations at once
+        // would each see half the bars and fire on a mixture of both.
+        if (Interlocked.CompareExchange(ref _liveEnumerators, 1, 0) != 0)
+            throw new InvalidOperationException(
+                "This live run is already being enumerated. Enumerate it once and share the bars it yields.");
+        try
         {
-            var fired = Advance(bar);
-            foreach (var signal in fired)
-                await _dispatcher.DispatchAsync(signal, bar.Bar.Close, cancellationToken).ConfigureAwait(false);
-            yield return Wrap(bar, fired);
-        }
+            await foreach (var bar in _inner.WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                var fired = Advance(bar);
+                if (!bar.IsWarmedUp && !_publishBeforeWarmup) continue;
+                foreach (var signal in fired)
+                    await _dispatcher.DispatchAsync(signal, bar.Bar.Close, cancellationToken).ConfigureAwait(false);
+                yield return Wrap(bar, fired);
+            }
 
-        if (_inner.IsComplete) _backtest?.Finish();
+            if (_inner.IsComplete)
+                lock (_gate) _backtest?.Finish();
+        }
+        finally
+        {
+            Volatile.Write(ref _liveEnumerators, 0);
+        }
     }
 
     /// <inheritdoc/>
@@ -352,7 +424,8 @@ internal sealed class SignalRun : IIndicatorRun
 
     private IReadOnlyList<SignalEvent> EventsAt(int index)
     {
-        if (!_finite) return index == _latestIndex ? _latestFired : None;
+        if (!_finite)
+            lock (_gate) return index == _latestIndex ? _latestFired : None;
         return _byBar.TryGetValue(index, out var events) ? events : None;
     }
 
@@ -372,7 +445,9 @@ internal sealed class SignalRun : IIndicatorRun
             get
             {
                 if (signal is null) throw new ArgumentNullException(nameof(signal));
-                if (Array.IndexOf(configured, signal) < 0) throw NoSignals.NotConfigured();
+                // By reference, as firing is matched: an ISignal with value equality is not another's alias.
+                if (!Array.Exists(configured, candidate => ReferenceEquals(candidate, signal)))
+                    throw NoSignals.NotConfigured();
                 for (var i = 0; i < fired.Count; i++)
                     if (ReferenceEquals(fired[i].Signal, signal)) return true;
                 return false;
