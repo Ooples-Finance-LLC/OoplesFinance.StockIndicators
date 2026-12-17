@@ -307,6 +307,17 @@ kept their name but now hold the signal object (`NotificationEvent.Signal`, `Tra
 - Webhook and WebSocket payloads still carry `signalId`: the signal's position among the configured signals,
   from 1 (`NotificationEvent.SignalId`). Default signal names include the indicator's parameters, as in
   `Sma(20) crosses above Sma(50)`, so two differently configured indicators never share one.
+- Backtest results that v1.1.0 computed differently:
+  - `MonthlyReturns` is still dollars per `yyyy-MM`, but it is the change in equity marked to each close, so an
+    open position counts in the month it moved and the months add up to the net profit. v1.1.0 put a trade's
+    whole realised result in the month it closed.
+  - `WarmupBars` and `MinTradingInterval` are applied (the default interval of one bar allows one trade per bar),
+    and reaching `MaxDrawdownPercent` stops trading for the rest of the backtest.
+  - `StopLossType.AtrBased` and `TakeProfitType.AtrBased` stop and target at a multiple of the ATR, and a
+    `FixedDollar` stop is dollars, not a percent, in risk sizing and risk/reward targets.
+  - `MaxDrawdownPercent` and `MaxDrawdownDurationDays` are the deepest and longest declines, each on its own.
+    Sharpe and Sortino are annualised by the bars per year the equity curve spans rather than 252, and Sortino's
+    downside deviation is taken over every return.
 - `IIndicatorRun` and `IBarSnapshot` gained `Signals`, `Backtest` and `this[ISignal]`. Neither interface was in a
   release before, but code implementing them from master has to add these members.
 
