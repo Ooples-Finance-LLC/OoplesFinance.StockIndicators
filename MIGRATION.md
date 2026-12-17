@@ -771,12 +771,17 @@ Yes. `IndicatorBuffer<T>` implements `IReadOnlyList<T>` and works with all LINQ 
 // Create streaming source
 var source = IndicatorDataSource.FromStreaming(streamSource);
 
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(i => i.Sma(20))
-    .ConfigureSignals(Condition.When(sma).CrossesAbove(100));
+var sma = new Sma(20);
+var live = Bars.Live();
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(live)
+    .ConfigureIndicators(sma)
+    .ConfigureSignals(Condition.When(sma).CrossesAbove(100))
+    .BuildAsync();
 
-using var runtime = builder.Build();
-// Runtime will process streaming updates automatically
+// Publish bars to `live`; each enumerated bar carries the signals that fired on it
+await foreach (var bar in run)
+    foreach (var fired in bar.Signals) Console.WriteLine(fired.Name);
 ```
 
 ## IndicatorSnapshot takes memory, not lists

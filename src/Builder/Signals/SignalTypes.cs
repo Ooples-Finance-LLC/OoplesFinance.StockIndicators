@@ -97,9 +97,11 @@ public sealed class SignalEvent
 /// <example>
 /// <code>
 /// var rsi = new Rsi(14);
+/// var macd = new Macd();
 /// var oversold = Condition.When(rsi).CrossesBelow(30).Named("RSI oversold");
 /// var trend = Condition.When(macd.Value).CrossesAbove(macd.Signal);
-/// var both = Condition.All(oversold, trend).ForBars(2);
+/// var both = Condition.All(oversold, trend);
+/// var held = Condition.All(Condition.When(rsi).IsBelow(30), Condition.When(macd.Value).IsAbove(0)).ForBars(2);
 /// </code>
 /// </example>
 public static class Condition
