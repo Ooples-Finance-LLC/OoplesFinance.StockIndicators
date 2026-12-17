@@ -538,6 +538,10 @@ rather than hidden.
   average is the median value, the ATR percent is the normalized average true range, and both average day
   range specs name the one indicator. Each new indicator has a streaming twin held to it bar by bar, with
   one exception below.
+- **`BayesianOscillatorState`'s value is now SigmaProbsDown**, the series every other route answers for a
+  keyless Bayesian Oscillator request (the indicator's `Value`, `run[bayesian]`, the fast path and the batch's
+  first output). It answered ProbPrime, so a live run read a different series from a finite one. ProbPrime is
+  still published under its own key: read the `ProbPrime` output for the old live value.
 - **`ZigZag` has no streaming twin, and cannot have one.** A turning point is only known once the price has
   moved far enough past it, and recognising it rewrites the bars back to the previous turning point. A
   streaming engine has already published those bars. `CalculateZigZag` computes it, and the Builder serves
