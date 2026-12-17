@@ -53,6 +53,25 @@ public sealed class SharedGeneratedWindowStatisticsTests
         }
     }
     [Fact]
+    public void LiveMedianStateGrowsWithTheBarsItSees()
+    {
+        // The live state used to allocate its whole window up front, so MedianValue(int.MaxValue) failed before
+        // reading a bar. It holds what it has seen, and at small lengths the medians are unchanged.
+        static double[] Run(int length, double[] prices)
+        {
+            using var state = new OoplesFinance.StockIndicators.Streaming.MedianValueState(length);
+            return prices.Select((price, i) => state.Update(new OoplesFinance.StockIndicators.Streaming.OhlcvBar("T",
+                OoplesFinance.StockIndicators.Streaming.BarTimeframe.Minutes(1), DateTime.UnixEpoch.AddMinutes(i),
+                DateTime.UnixEpoch.AddMinutes(i), price, price, price, price, 1, true),
+                isFinal: true, includeOutputs: false).Value).ToArray();
+        }
+
+        Bits([1, 3, -2], Run(int.MaxValue, [1, 3, -2]));
+        Bits([1, 3, 1, 1, 1, 2], Run(3, [1, 3, -2, 1, 2, 4]));
+        Bits([1, 2, 0.5, -0.5, 1.5], Run(2, [1, 3, -2, 1, 2]));
+        Bits([5, 5, 7], Run(1, [5, 5, 7]));
+    }
+    [Fact]
     public async Task RankUsesStrictPriorWindowAndWaitsForItsLag()
     {
         var rank = new PercentRank(2);

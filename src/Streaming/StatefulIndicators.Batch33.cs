@@ -270,15 +270,15 @@ public sealed class PercentRankState : IStreamingIndicatorState, IDisposable
 public sealed class MedianValueState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
-    private readonly PooledRingBuffer<double> _window;
-    private readonly double[] _sorted;
+    // The previous length - 1 inputs, oldest first. Both buffers grow with the bars actually seen, so a length
+    // far beyond any series costs nothing until that much history exists.
+    private readonly Queue<double> _window = new();
+    private double[] _sorted = Array.Empty<double>();
     private readonly StreamingInputResolver _input;
 
     public MedianValueState(int length = 14)
     {
         _length = Math.Max(1, length);
-        _window = new PooledRingBuffer<double>(_length);
-        _sorted = new double[_length];
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 
@@ -300,20 +300,24 @@ public sealed class MedianValueState : IStreamingIndicatorState, IDisposable
         }
         else
         {
-            var start = _window.Count - (_length - 1);
-            for (var j = 0; j < _length - 1; j++)
+            if (_sorted.Length != _length)
             {
-                _sorted[j] = _window[start + j];
+                _sorted = new double[_length];
             }
 
+            _window.CopyTo(_sorted, 0);
             _sorted[_length - 1] = value;
             Array.Sort(_sorted);
             median = _length % 2 == 0 ? PriceMean.Of(_sorted[(_length / 2) - 1], _sorted[_length / 2]) : _sorted[_length / 2];
         }
 
-        if (isFinal)
+        if (isFinal && _length > 1)
         {
-            _window.TryAdd(value, out _);
+            _window.Enqueue(value);
+            if (_window.Count > _length - 1)
+            {
+                _window.Dequeue();
+            }
         }
 
         IReadOnlyDictionary<string, double>? outputs = null;
@@ -327,6 +331,6 @@ public sealed class MedianValueState : IStreamingIndicatorState, IDisposable
 
     public void Dispose()
     {
-        _window.Dispose();
+        _window.Clear();
     }
 }
