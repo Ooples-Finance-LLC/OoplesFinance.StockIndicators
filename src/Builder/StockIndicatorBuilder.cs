@@ -863,7 +863,8 @@ public sealed class StockIndicatorBuilder
 
         var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators)
         {
-            PublishBeforeWarmup = _publishBeforeWarmup
+            PublishBeforeWarmup = _publishBeforeWarmup,
+            RetainWarmupSnapshots = _configuredSignals.Count > 0
         };
         try
         {

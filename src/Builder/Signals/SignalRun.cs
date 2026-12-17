@@ -12,7 +12,15 @@ internal sealed class SignalPlan
     internal SignalPlan(IReadOnlyList<ISignal> signals, NotificationCatalog notifications, AutoTradingCatalog trading,
         BacktestOptions? backtest)
     {
-        Signals = signals.ToArray();
+        // The same signal configured twice is one node: two states would fire it twice on every bar, and each
+        // firing sends every order matched to it.
+        var distinct = new List<ISignal>(signals.Count);
+        foreach (var signal in signals)
+            if (!distinct.Exists(seen => ReferenceEquals(seen, signal)))
+                distinct.Add(signal);
+        Signals = distinct.ToArray();
+        foreach (var signal in Signals)
+            SignalInputs.RequireCausal(signal);
         Channels = notifications.Build();
         Routes = notifications.BuildRoutes();
         Trading = trading.Build();
@@ -35,15 +43,24 @@ internal sealed class SignalDispatcher : IDisposable
 {
     private readonly SignalPlan _plan;
     private readonly TradeExecutionEngine? _engine;
+    private readonly bool _trades;
 
     internal SignalDispatcher(SignalPlan plan)
     {
         _plan = plan;
-        if (plan.Trading.Broker is { } broker && plan.Trading.ExtendedRules.Count > 0)
+
+        // A backtest fills the rules against its own bars. Sending what it fires to a broker or an adapter as
+        // well would place real orders for simulated history - the last bar of a backtest included.
+        _trades = plan.Backtest is null;
+        if (_trades && plan.Trading.Broker is { } broker && plan.Trading.ExtendedRules.Count > 0)
             _engine = new TradeExecutionEngine(broker, plan.Trading.Settings, plan.Trading.ExtendedRules);
     }
 
-    internal async Task DispatchAsync(SignalEvent fired, CancellationToken cancellationToken)
+    /// <summary>Notifies every channel and, unless this is a backtest, places every matching order.</summary>
+    /// <param name="fired">What fired.</param>
+    /// <param name="close">The close of the bar it fired on: the price of the run's own instrument.</param>
+    /// <param name="cancellationToken">Cancels the dispatch.</param>
+    internal async Task DispatchAsync(SignalEvent fired, double close, CancellationToken cancellationToken)
     {
         var notification = new NotificationEvent(fired.Signal, fired.Name, fired.Value, fired.Time);
 
@@ -57,9 +74,27 @@ internal sealed class SignalDispatcher : IDisposable
                 await SendAsync(channel, notification, fired, cancellationToken).ConfigureAwait(false);
         }
 
+        if (!_trades) return;
+
+        var settings = _plan.Trading.Settings;
         foreach (var rule in _plan.Trading.Rules)
         {
             if (!ReferenceEquals(rule.Signal, fired.Signal)) continue;
+
+            // The broker engine refuses on these two settings; an adapter is the same order by another route.
+            if (settings.EmergencyStop)
+            {
+                fired.AddDispatchFailure(new InvalidOperationException(
+                    "Emergency stop is set, so the order for " + fired.Name + " was not sent."));
+                continue;
+            }
+
+            if (settings.RequireConfirmation)
+            {
+                fired.AddDispatchFailure(new InvalidOperationException(ConfirmationRequired(fired.Name)));
+                continue;
+            }
+
             try
             {
                 rule.Adapter.Execute(new TradeRequest(fired.Signal, rule.Action, fired.Time));
@@ -75,7 +110,10 @@ internal sealed class SignalDispatcher : IDisposable
         if (_engine is null) return;
         try
         {
-            await _engine.ProcessNotificationAsync(notification, cancellationToken).ConfigureAwait(false);
+            var price = double.IsNaN(close) || double.IsInfinity(close) || close <= 0 ? (decimal?)null : (decimal)close;
+            var result = await _engine.ProcessNotificationAsync(notification, price, cancellationToken).ConfigureAwait(false);
+            if (result.BlockedReason is { } reason)
+                fired.AddDispatchFailure(new InvalidOperationException(reason));
         }
 #pragma warning disable CA1031 // Not swallowed: kept on the event for the caller, so one broker cannot stop the run.
         catch (Exception failure) when (failure is not OperationCanceledException)
@@ -101,6 +139,11 @@ internal sealed class SignalDispatcher : IDisposable
     }
 
     public void Dispose() => _engine?.Dispose();
+
+    /// <summary>Why an order was not sent when the settings ask for a confirmation nothing here can give.</summary>
+    internal static string ConfirmationRequired(string signalName) =>
+        "Trading requires confirmation, which an automatic run cannot give, so the order for " + signalName
+        + " was not sent.";
 }
 
 /// <summary>
@@ -122,6 +165,7 @@ internal sealed class SignalRun : IIndicatorRun
     private readonly IIndicatorRun _inner;
     private readonly SignalPlan _plan;
     private readonly ISignalState[] _states;
+    private readonly IIndicatorOutput[][] _presence;
     private readonly bool[] _holding;
     private readonly List<SignalEvent> _events = new();
     private readonly Dictionary<int, SignalEvent[]> _byBar = new();
@@ -137,10 +181,45 @@ internal sealed class SignalRun : IIndicatorRun
         _plan = plan;
         _finite = inner.IsComplete;
         _states = plan.Signals.Select(signal => signal.CreateState()).ToArray();
+        _presence = plan.Signals.Select(SignalInputs.PresenceFlags).ToArray();
         _holding = new bool[_states.Length];
         _dispatcher = new SignalDispatcher(plan);
         if (plan.Backtest is { } options)
             _backtest = new BacktestEngine(options, plan.Trading);
+
+        // A live run computed its warm-up bars without publishing them. The signals still remember them, so
+        // a cross on the first published bar is measured against the last warm-up bar, and a level that held
+        // through warm-up has not just become true.
+        if (inner is LiveIndicatorRun live)
+            foreach (var bar in live.TakeWarmupSnapshots())
+                Prime(bar);
+    }
+
+    /// <summary>Evaluates every signal on a bar without firing anything.</summary>
+    private void Prime(IBarSnapshot bar)
+    {
+        for (var i = 0; i < _states.Length; i++)
+            _holding[i] = Holds(i, bar, out _);
+    }
+
+    /// <summary>
+    /// Whether signal <paramref name="i"/> holds on this bar. A bar where any series it reads says its value
+    /// is not defined yet - a zero presence flag - is not evaluated at all: that zero is a placeholder, not a
+    /// reading, and an <c>IsBelow(30)</c> would otherwise fire on it.
+    /// </summary>
+    private bool Holds(int i, IBarSnapshot bar, out double value)
+    {
+        var flags = _presence[i];
+        for (var f = 0; f < flags.Length; f++)
+        {
+            if (!(bar[flags[f]] != 0))
+            {
+                value = double.NaN;
+                return false;
+            }
+        }
+
+        return _states[i].Evaluate(bar, out value);
     }
 
     internal static async Task<IIndicatorRun> CreateAsync(IIndicatorRun inner, SignalPlan plan,
@@ -162,9 +241,11 @@ internal sealed class SignalRun : IIndicatorRun
     /// <summary>Evaluates every bar of a finite run, then dispatches what fired on the last one.</summary>
     private async Task EvaluateHistoryAsync(CancellationToken cancellationToken)
     {
+        var lastClose = double.NaN;
         await foreach (var bar in _inner.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             Advance(bar);
+            lastClose = bar.Bar.Close;
         }
 
         _backtest?.Finish();
@@ -172,7 +253,7 @@ internal sealed class SignalRun : IIndicatorRun
         // The last bar is the present of a history; anything earlier is the past, and is not sent anywhere.
         if (_byBar.TryGetValue(_inner.BarCount - 1, out var present))
             foreach (var fired in present)
-                await _dispatcher.DispatchAsync(fired, cancellationToken).ConfigureAwait(false);
+                await _dispatcher.DispatchAsync(fired, lastClose, cancellationToken).ConfigureAwait(false);
     }
 
     private SignalEvent[] Advance(IBarSnapshot bar)
@@ -190,7 +271,7 @@ internal sealed class SignalRun : IIndicatorRun
         List<SignalEvent>? fired = null;
         for (var i = 0; i < _states.Length; i++)
         {
-            var holds = _states[i].Evaluate(bar, out var value);
+            var holds = Holds(i, bar, out var value);
             if (holds && !_holding[i])
                 (fired ??= new List<SignalEvent>()).Add(new SignalEvent(_plan.Signals[i], bar.Index, bar.Bar.Time, value));
             _holding[i] = holds;
@@ -252,7 +333,7 @@ internal sealed class SignalRun : IIndicatorRun
         {
             var fired = Advance(bar);
             foreach (var signal in fired)
-                await _dispatcher.DispatchAsync(signal, cancellationToken).ConfigureAwait(false);
+                await _dispatcher.DispatchAsync(signal, bar.Bar.Close, cancellationToken).ConfigureAwait(false);
             yield return Wrap(bar, fired);
         }
 
@@ -301,6 +382,95 @@ internal sealed class SignalRun : IIndicatorRun
 
         public bool IsWarmedUp => inner.IsWarmedUp;
     }
+}
+
+/// <summary>What a signal may read, and which of what it reads says whether a value is defined.</summary>
+internal static class SignalInputs
+{
+    /// <summary>
+    /// Refuses a signal that reads, directly or through a chain, an indicator whose value on a bar depends on
+    /// later bars.
+    /// </summary>
+    /// <remarks>
+    /// Such an indicator - a retrospective fractal confirmed by the bars after it, a regression refitted to the
+    /// whole input, a zig-zag that redraws its last leg - is only known once those bars exist. A backtest that
+    /// fires on it trades on information nobody had at the time, and a live run cannot compute it at all.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">The signal reads such an indicator.</exception>
+    internal static void RequireCausal(ISignal signal)
+    {
+        if (signal is null) throw new ArgumentNullException(nameof(signal));
+        var seen = new List<IIndicator>();
+        var pending = new Stack<IIndicator>(signal.Inputs.Select(input => input.Indicator));
+        while (pending.Count > 0)
+        {
+            var indicator = pending.Pop();
+            if (seen.Exists(other => ReferenceEquals(other, indicator))) continue;
+            seen.Add(indicator);
+            if (LooksAhead(indicator))
+                throw new NotSupportedException(
+                    signal.Name + " reads " + indicator.GetType().Name + ", whose value on a bar depends on later "
+                    + "bars. A signal on it would act on information that did not exist yet.");
+
+            if (indicator.Source is { } source) pending.Push(source);
+            foreach (var component in indicator.Components) pending.Push(component);
+        }
+    }
+
+    private static bool LooksAhead(IIndicator indicator) =>
+        indicator is IHistoricalIndicator
+        || indicator is IBuiltInIndicator { BatchName: Enums.IndicatorName.ZigZag };
+
+    /// <summary>
+    /// The presence flags that say whether each series the signal reads is defined on a bar: the indicator's
+    /// <c>Is{Output}Defined</c> or <c>{Output}IsDefined</c> output for that series, the one its
+    /// <c>IsDefined(output)</c> method names, or else its <c>IsDefined</c> output.
+    /// </summary>
+    internal static IIndicatorOutput[] PresenceFlags(ISignal signal)
+    {
+        var flags = new List<IIndicatorOutput>();
+        foreach (var input in signal.Inputs)
+        {
+            var indicator = input.Indicator;
+            var properties = indicator.GetType().GetProperties(
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            var named = properties.FirstOrDefault(property =>
+                typeof(IIndicatorOutput).IsAssignableFrom(property.PropertyType)
+                && property.GetIndexParameters().Length == 0
+                && ReferenceEquals(property.GetValue(indicator), input))?.Name;
+            if (named is not null && named.EndsWith("Defined", StringComparison.Ordinal))
+                continue;
+
+            var flag = (named is null ? null : Flag(properties, indicator, "Is" + named + "Defined")
+                    ?? Flag(properties, indicator, named + "IsDefined"))
+                ?? FlagFor(indicator, input)
+                ?? Flag(properties, indicator, "IsDefined");
+            if (flag is not null && !ReferenceEquals(flag, input) && !flags.Exists(f => ReferenceEquals(f, flag)))
+                flags.Add(flag);
+        }
+
+        return flags.ToArray();
+    }
+
+    private static IIndicatorOutput? FlagFor(IIndicator indicator, IIndicatorOutput input)
+    {
+        var method = indicator.GetType().GetMethod("IsDefined", new[] { typeof(IIndicatorOutput) });
+        if (method is null || !typeof(IIndicatorOutput).IsAssignableFrom(method.ReturnType)) return null;
+        try
+        {
+            return method.Invoke(indicator, new object[] { input }) as IIndicatorOutput;
+        }
+        catch (System.Reflection.TargetInvocationException refused) when (refused.InnerException is ArgumentException)
+        {
+            // The method answers only for value outputs; this input is one of the flags, which has no flag.
+            return null;
+        }
+    }
+
+    private static IIndicatorOutput? Flag(System.Reflection.PropertyInfo[] properties, IIndicator indicator, string name) =>
+        properties.FirstOrDefault(property => property.Name == name
+            && typeof(IIndicatorOutput).IsAssignableFrom(property.PropertyType)
+            && property.GetIndexParameters().Length == 0)?.GetValue(indicator) as IIndicatorOutput;
 }
 
 /// <summary>What a run or snapshot with no signal node answers.</summary>
