@@ -173,11 +173,58 @@ public static class Condition
     internal static string Describe(IIndicatorOutput output)
     {
         var indicator = output.Indicator;
-        var name = indicator.GetType().Name;
+        // With its parameters: "Sma(20) crosses above Sma(50)", not "Sma crosses above Sma", so two signals on
+        // differently configured indicators never share a default name.
+        var name = indicator.GetType().Name + Parameters(indicator);
         return indicator.Outputs.Count > 1 && !ReferenceEquals(IndicatorContract.PrimaryOutput(indicator), output)
             ? name + "[" + output.Slot + "]"
             : name;
     }
+
+    // A built-in's options, in declaration order, the obsolete ones that have no effect left out. A custom
+    // indicator has no options type to read, and is named by its type alone.
+    private static string Parameters(IIndicator indicator)
+    {
+        if (indicator is not IBuiltInIndicator builtIn) return string.Empty;
+        var options = builtIn.CreateOptions();
+        var values = options.GetType()
+            .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .Where(property => property.GetIndexParameters().Length == 0
+                && !property.IsDefined(typeof(ObsoleteAttribute), false))
+            .OrderBy(property => property.MetadataToken)
+            .Select(property => property.GetValue(options) switch
+            {
+                double number => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                float number => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                { } other => other.ToString(),
+                null => "null",
+            })
+            .ToList();
+        return values.Count == 0 ? string.Empty : "(" + string.Join(", ", values) + ")";
+    }
+}
+
+/// <summary>Whether a level or a range bound itself satisfies a condition.</summary>
+public enum ThresholdMode
+{
+    /// <summary>The level counts: at or above, at or below, from low to high.</summary>
+    Inclusive = 0,
+
+    /// <summary>The level does not count: strictly above, strictly below, strictly between.</summary>
+    Strict = 1,
+}
+
+/// <summary>Which bar a cross is reported on.</summary>
+public enum CrossMode
+{
+    /// <summary>The bar the series reaches the line from the other side (previous below, now at or above). The
+    /// definition this library has always used.</summary>
+    Reach = 0,
+
+    /// <summary>The bar the series moves past the line from at or on the other side of it (previous at or below,
+    /// now above), as TradingView's <c>ta.crossover</c> defines it.</summary>
+    Leave = 1,
 }
 
 /// <summary>
@@ -192,21 +239,36 @@ public readonly struct SignalSeries
     private IIndicatorOutput Output => _output ?? throw new InvalidOperationException(
         "Start a condition with Condition.When(indicator).");
 
-    /// <summary>Holds while the series is above <paramref name="threshold"/>.</summary>
-    public ISignal IsAbove(double threshold) =>
-        new LevelSignal(Output, value => value > threshold, Condition.Describe(Output) + " above " + Format(threshold));
+    /// <summary>Holds while the series is at or above <paramref name="threshold"/>, or strictly above it.</summary>
+    /// <param name="threshold">The level.</param>
+    /// <param name="mode">Whether the level itself counts: it does by default, as it always has.</param>
+    public ISignal IsAbove(double threshold, ThresholdMode mode = ThresholdMode.Inclusive) =>
+        mode == ThresholdMode.Strict
+            ? new LevelSignal(Output, value => value > threshold, Condition.Describe(Output) + " above " + Format(threshold))
+            : new LevelSignal(Output, value => value >= threshold, Condition.Describe(Output) + " at or above " + Format(threshold));
 
-    /// <summary>Holds while the series is below <paramref name="threshold"/>.</summary>
-    public ISignal IsBelow(double threshold) =>
-        new LevelSignal(Output, value => value < threshold, Condition.Describe(Output) + " below " + Format(threshold));
+    /// <summary>Holds while the series is at or below <paramref name="threshold"/>, or strictly below it.</summary>
+    /// <param name="threshold">The level.</param>
+    /// <param name="mode">Whether the level itself counts: it does by default, as it always has.</param>
+    public ISignal IsBelow(double threshold, ThresholdMode mode = ThresholdMode.Inclusive) =>
+        mode == ThresholdMode.Strict
+            ? new LevelSignal(Output, value => value < threshold, Condition.Describe(Output) + " below " + Format(threshold))
+            : new LevelSignal(Output, value => value <= threshold, Condition.Describe(Output) + " at or below " + Format(threshold));
 
-    /// <summary>Holds while the series is between <paramref name="low"/> and <paramref name="high"/>, inclusive.</summary>
+    /// <summary>Holds while the series is strictly between <paramref name="low"/> and <paramref name="high"/>, or
+    /// between them including the bounds.</summary>
+    /// <param name="low">The low bound.</param>
+    /// <param name="high">The high bound.</param>
+    /// <param name="mode">Whether the bounds count: they do not by default, as they never have.</param>
     /// <exception cref="ArgumentException">Thrown when low is greater than high.</exception>
-    public ISignal IsBetween(double low, double high)
+    public ISignal IsBetween(double low, double high, ThresholdMode mode = ThresholdMode.Strict)
     {
         RequireRange(low, high);
-        return new LevelSignal(Output, value => value >= low && value <= high,
-            Condition.Describe(Output) + " between " + Format(low) + " and " + Format(high));
+        return mode == ThresholdMode.Inclusive
+            ? new LevelSignal(Output, value => value >= low && value <= high,
+                Condition.Describe(Output) + " from " + Format(low) + " to " + Format(high))
+            : new LevelSignal(Output, value => value > low && value < high,
+                Condition.Describe(Output) + " between " + Format(low) + " and " + Format(high));
     }
 
     /// <summary>Holds while the series is below <paramref name="low"/> or above <paramref name="high"/>.</summary>
@@ -218,41 +280,47 @@ public readonly struct SignalSeries
             Condition.Describe(Output) + " outside " + Format(low) + " and " + Format(high));
     }
 
-    /// <summary>Holds on the bar the series moves from at or below <paramref name="threshold"/> to above it.</summary>
-    public ISignal CrossesAbove(double threshold) =>
-        new CrossSignal(Output, null, threshold, above: true,
+    /// <summary>Holds on the bar the series crosses up through <paramref name="threshold"/>.</summary>
+    /// <param name="threshold">The level.</param>
+    /// <param name="mode">By default the cross is the bar the series reaches the level from below, as it always
+    /// has been; <see cref="CrossMode.Leave"/> is the bar it moves above the level from at or below it.</param>
+    public ISignal CrossesAbove(double threshold, CrossMode mode = CrossMode.Reach) =>
+        new CrossSignal(Output, null, threshold, above: true, mode,
             Condition.Describe(Output) + " crosses above " + Format(threshold));
 
-    /// <summary>Holds on the bar the series moves from at or above <paramref name="threshold"/> to below it.</summary>
-    public ISignal CrossesBelow(double threshold) =>
-        new CrossSignal(Output, null, threshold, above: false,
+    /// <summary>Holds on the bar the series crosses down through <paramref name="threshold"/>.</summary>
+    /// <param name="threshold">The level.</param>
+    /// <param name="mode">By default the cross is the bar the series reaches the level from above, as it always
+    /// has been; <see cref="CrossMode.Leave"/> is the bar it moves below the level from at or above it.</param>
+    public ISignal CrossesBelow(double threshold, CrossMode mode = CrossMode.Reach) =>
+        new CrossSignal(Output, null, threshold, above: false, mode,
             Condition.Describe(Output) + " crosses below " + Format(threshold));
 
-    /// <summary>Holds on the bar the series moves from at or below <paramref name="other"/>'s primary series to above it.</summary>
+    /// <summary>Holds on the bar the series crosses up through <paramref name="other"/>'s primary series.</summary>
     /// <exception cref="ArgumentNullException">Thrown when other is null.</exception>
-    public ISignal CrossesAbove(IIndicator other) =>
-        CrossesAbove(IndicatorContract.PrimaryOutput(other ?? throw new ArgumentNullException(nameof(other))));
+    public ISignal CrossesAbove(IIndicator other, CrossMode mode = CrossMode.Reach) =>
+        CrossesAbove(IndicatorContract.PrimaryOutput(other ?? throw new ArgumentNullException(nameof(other))), mode);
 
-    /// <summary>Holds on the bar the series moves from at or above <paramref name="other"/>'s primary series to below it.</summary>
+    /// <summary>Holds on the bar the series crosses down through <paramref name="other"/>'s primary series.</summary>
     /// <exception cref="ArgumentNullException">Thrown when other is null.</exception>
-    public ISignal CrossesBelow(IIndicator other) =>
-        CrossesBelow(IndicatorContract.PrimaryOutput(other ?? throw new ArgumentNullException(nameof(other))));
+    public ISignal CrossesBelow(IIndicator other, CrossMode mode = CrossMode.Reach) =>
+        CrossesBelow(IndicatorContract.PrimaryOutput(other ?? throw new ArgumentNullException(nameof(other))), mode);
 
-    /// <summary>Holds on the bar the series moves from at or below <paramref name="other"/> to above it.</summary>
+    /// <summary>Holds on the bar the series crosses up through <paramref name="other"/>.</summary>
     /// <exception cref="ArgumentNullException">Thrown when other is null.</exception>
-    public ISignal CrossesAbove(IIndicatorOutput other)
+    public ISignal CrossesAbove(IIndicatorOutput other, CrossMode mode = CrossMode.Reach)
     {
         if (other is null) throw new ArgumentNullException(nameof(other));
-        return new CrossSignal(Output, other, 0, above: true,
+        return new CrossSignal(Output, other, 0, above: true, mode,
             Condition.Describe(Output) + " crosses above " + Condition.Describe(other));
     }
 
-    /// <summary>Holds on the bar the series moves from at or above <paramref name="other"/> to below it.</summary>
+    /// <summary>Holds on the bar the series crosses down through <paramref name="other"/>.</summary>
     /// <exception cref="ArgumentNullException">Thrown when other is null.</exception>
-    public ISignal CrossesBelow(IIndicatorOutput other)
+    public ISignal CrossesBelow(IIndicatorOutput other, CrossMode mode = CrossMode.Reach)
     {
         if (other is null) throw new ArgumentNullException(nameof(other));
-        return new CrossSignal(Output, other, 0, above: false,
+        return new CrossSignal(Output, other, 0, above: false, mode,
             Condition.Describe(Output) + " crosses below " + Condition.Describe(other));
     }
 
@@ -307,13 +375,16 @@ internal sealed class CrossSignal : ISignal
     private readonly IIndicatorOutput? _other;
     private readonly double _threshold;
     private readonly bool _above;
+    private readonly CrossMode _mode;
 
-    internal CrossSignal(IIndicatorOutput output, IIndicatorOutput? other, double threshold, bool above, string name)
+    internal CrossSignal(IIndicatorOutput output, IIndicatorOutput? other, double threshold, bool above, CrossMode mode,
+        string name)
     {
         _output = output;
         _other = other;
         _threshold = threshold;
         _above = above;
+        _mode = mode;
         Name = name;
         Inputs = other is null ? new[] { output } : new[] { output, other };
     }
@@ -340,7 +411,9 @@ internal sealed class CrossSignal : ISignal
             var previous = _previous;
             _previous = difference;
             if (double.IsNaN(previous)) return false;
-            return signal._above ? previous <= 0 && difference > 0 : previous >= 0 && difference < 0;
+            return signal._mode == CrossMode.Leave
+                ? signal._above ? previous <= 0 && difference > 0 : previous >= 0 && difference < 0
+                : signal._above ? previous < 0 && difference >= 0 : previous > 0 && difference <= 0;
         }
     }
 }
