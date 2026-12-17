@@ -67,15 +67,66 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // Indicators that declare no length but still need bars before their output means anything, keyed by
     // IndicatorName. Each is derived from the algorithm and then measured the way WarmupRule's recursions are.
     //
-    // MAMA/FAMA: the Hilbert chain is a 4-bar price smoother feeding three 7-tap FIRs in series (detrender,
-    // quadrature, then the jI/jQ advance), so the deepest term first sees a full history at bar 3 + 6 + 6 + 6
-    // = 21. On a constant series MAMA then stays within 1e-6 from bar 26 and FAMA, which adapts at half
-    // MAMA's alpha, from bar 55; the published pair is ready when its slower output is. On sines of period
-    // 10/20/40 the smoothed period is within 10% of its late value by bars 66/49/49, and MAMA repeats its
-    // late cycle within 1e-2 by bars 35/52/54.
+    // The remaining entries lost their only length when it was found to have no effect, so their warm-up
+    // cannot come from it. Each is the first bar from which the output no longer depends on history before
+    // the start: the same indicator run over a series and over that series' last half agree, to 1e-6
+    // relative, from this bar on. For a finite window that is exact and the same on every series; for a
+    // recursion or an adaptive filter it depends on the data, so it is the latest such bar over four varied
+    // series (ModelsTests/WarmupHistoryIndependenceTests), which also checks it.
+    //
+    // MAMA/FAMA used to claim 55, measured only as the bar they settle on a constant series. FAMA adapts at
+    // half MAMA's alpha, at most 0.25, and MAMA's alpha falls to its slow limit when the phase moves, so on
+    // moving prices the pair still depended on earlier history until bar 161, which is the warm-up now.
     private static readonly Dictionary<string, int> FixedWarmup = new(StringComparer.Ordinal)
     {
-        ["EhlersMotherOfAdaptiveMovingAverages"] = 55,
+        ["EhlersMotherOfAdaptiveMovingAverages"] = 161,
+
+        // Read the bar alone.
+        ["TypicalPrice"] = 1,
+        ["MedianPrice"] = 1,
+        ["WeightedClose"] = 1,
+        ["AveragePrice"] = 1,
+        ["FullTypicalPrice"] = 1,
+        ["Range"] = 1,
+        ["MarketFacilitationIndex"] = 1,
+        ["IchimokuChikouSpan"] = 1,
+
+        // Read the previous bar too.
+        ["TrueRange"] = 2,
+        ["NetVolume"] = 2,
+        ["FloorPivotPoints"] = 2,
+        ["DemandIndex"] = 2,
+        ["SupportAndResistanceOscillator"] = 2,
+
+        // Fixed windows inside the calculation.
+        ["MoveTracker"] = 3,
+        ["FractalChaosOscillator"] = 5,
+        ["BelkhayateTiming"] = 5,
+        ["EhlersInverseFisherTransform"] = 14,
+        ["ChandeMomentumOscillatorAbsoluteAverage"] = 21,
+        ["ChandeMomentumOscillatorAverage"] = 21,
+        ["TrendDetectionIndex"] = 60,
+        ["PivotDetectorOscillator"] = 200,
+        ["TFSMboPercentagePriceOscillator"] = 217,
+        ["PringSpecialK"] = 734,
+
+        // Path-dependent or recursive: the latest bar over the four series.
+        ["ZigZag"] = 5,
+        ["EhlersModifiedOptimumEllipticFilter"] = 38,
+        ["ChandeCompositeMomentumIndex"] = 48,
+        ["DynamicMomentumIndex"] = 48,
+        ["ParabolicSAR"] = 77,
+        ["EhlersVariableIndexDynamicAverage"] = 112,
+        ["DiNapoliPercentagePriceOscillator"] = 171,
+        ["AdaptiveRelativeStrengthIndex"] = 185,
+        ["DemandOscillator"] = 187,
+        ["DoubleSmoothedRelativeStrengthIndex"] = 207,
+        ["CCTStochRelativeStrengthIndex"] = 216,
+        ["McClellanOscillator"] = 396,
+        ["KurtosisIndicator"] = 431,
+        ["FastandSlowRelativeStrengthIndexOscillator"] = 517,
+        ["FastandSlowStochasticOscillator"] = 517,
+        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 1428,
 
         // Finite windows, exact: the last tap first reads a real bar at index taps - 1, which is bar number
         // taps, and WarmupBars counts bars, as an Sma(n) is ready on its n-th.
