@@ -30,6 +30,7 @@ internal sealed class BacktestEngine
     private readonly List<TradeRecord> _trades = new();
     private readonly List<EquityPoint> _equityCurve = new();
     private readonly Dictionary<string, double> _monthlyReturns = new();
+    private readonly string _symbol;
 
     private double _equity;
     private double _peakEquity;
@@ -55,6 +56,16 @@ internal sealed class BacktestEngine
         _riskManagement = options.RiskManagement ?? new RiskManagementOptions();
         _rules = trading.Rules;
         _extendedRules = trading.ExtendedRules;
+        _symbol = trading.Settings.DefaultSymbol;
+
+        // Every fill is against this run's bars, which are one instrument. A rule for another symbol would be
+        // filled at this one's prices and share its position, so it is refused rather than simulated wrongly.
+        foreach (var rule in _extendedRules)
+            if (rule.Symbol is { } symbol && !string.Equals(symbol, _symbol, StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException(
+                    "A backtest fills against the run's own bars, which are " + _symbol + ". A rule for " + symbol
+                    + " cannot be simulated on them; backtest it on a run over " + symbol + ".");
+
         _equity = options.InitialCapital ?? 100_000;
         _peakEquity = _equity;
         _dailyStartEquity = _equity;
@@ -123,7 +134,7 @@ internal sealed class BacktestEngine
         {
             if (ReferenceEquals(_rules[i].Signal, fired.Signal))
             {
-                Apply(bar, index, _rules[i].Action, fired.Name);
+                Apply(bar, index, _rules[i].Action, fired.Name, null);
             }
         }
 
@@ -132,13 +143,21 @@ internal sealed class BacktestEngine
             var rule = _extendedRules[i];
             if (rule.Signal is { } signal ? ReferenceEquals(signal, fired.Signal) : rule.Matches(fired.Name))
             {
-                Apply(bar, index, rule.Action, fired.Name);
+                Apply(bar, index, rule.Action, fired.Name, rule);
             }
         }
     }
 
-    private void Apply(Bar bar, int index, TradeAction action, string signalName)
+    private void Apply(Bar bar, int index, TradeAction action, string signalName, ExtendedAutoTradeRule? rule)
     {
+        // Close everything and open nothing, as the broker does with the same rule. Reading only the action
+        // here turned a liquidating sell into a short.
+        if (rule is { CloseAllPositions: true })
+        {
+            ClosePosition(bar, index, TradeExitReason.Signal, signalName);
+            return;
+        }
+
         var direction = action switch
         {
             TradeAction.MarketBuy => 1,
@@ -151,23 +170,23 @@ internal sealed class BacktestEngine
             ClosePosition(bar, index, TradeExitReason.Signal, signalName);
         }
 
-        if (direction != 0 && _currentPosition is null && !IsDailyLimitReached())
+        if (direction != 0 && _currentPosition is null && !IsDailyLimitReached(bar))
         {
-            OpenPosition(bar, index, direction, signalName);
+            OpenPosition(bar, index, direction, signalName, rule);
         }
     }
 
     /// <summary>
     /// Opens a new position (called by signal evaluation).
     /// </summary>
-    private void OpenPosition(Bar bar, int barIndex, int direction, string? signalName = null)
+    private void OpenPosition(Bar bar, int barIndex, int direction, string? signalName, ExtendedAutoTradeRule? rule)
     {
         if (_currentPosition is not null)
         {
             return; // Already in a position
         }
 
-        var quantity = CalculatePositionSize(bar.Close);
+        var quantity = rule?.PositionSize is { } size ? RuleSize(size, rule.StopLoss, bar.Close) : CalculatePositionSize(bar.Close);
         if (quantity <= 0)
         {
             return;
@@ -188,7 +207,9 @@ internal sealed class BacktestEngine
             EntrySlippage = Math.Abs(slippage) * quantity,
             EntrySignal = signalName,
             HighestPrice = entryPrice,
-            LowestPrice = entryPrice
+            LowestPrice = entryPrice,
+            RuleStop = rule?.StopLoss,
+            RuleTarget = rule?.TakeProfit
         };
 
         _equity -= fees;
@@ -209,21 +230,24 @@ internal sealed class BacktestEngine
         var exitPrice = bar.Close + slippage;
         var fees = CalculateFees(exitPrice * pos.Quantity);
 
-        var grossPnL = (exitPrice - pos.EntryPrice) * pos.Quantity * direction;
-        var netPnL = grossPnL - fees - pos.EntryFees;
+        // Between the fills, which already carry the slippage. TradeRecord.NetPnL is GrossPnL - Fees - Slippage, so
+        // GrossPnL is reported before slippage; reporting the fill difference there took the slippage off twice.
+        var fillPnL = (exitPrice - pos.EntryPrice) * pos.Quantity * direction;
+        var tradeSlippage = pos.EntrySlippage + Math.Abs(slippage) * pos.Quantity;
+        var netPnL = fillPnL - fees - pos.EntryFees;
 
         var trade = new TradeRecord
         {
             EntryTime = pos.EntryTime,
             ExitTime = bar.Time,
-            Symbol = "STOCK",
+            Symbol = _symbol,
             Direction = direction,
             EntryPrice = pos.EntryPrice,
             ExitPrice = exitPrice,
             Quantity = pos.Quantity,
-            GrossPnL = grossPnL,
+            GrossPnL = fillPnL + tradeSlippage,
             Fees = fees + pos.EntryFees,
-            Slippage = pos.EntrySlippage + Math.Abs(slippage) * pos.Quantity,
+            Slippage = tradeSlippage,
             ReturnPercent = pos.EntryPrice > 0 ? (exitPrice - pos.EntryPrice) / pos.EntryPrice * 100 * direction : 0,
             DurationBars = barIndex - pos.EntryBar,
             ExitReason = reason,
@@ -238,7 +262,7 @@ internal sealed class BacktestEngine
         };
 
         _trades.Add(trade);
-        _equity += grossPnL - fees; // the entry fee left equity when the position opened
+        _equity += fillPnL - fees; // the entry fee left equity when the position opened
         _totalFees += fees;
         _totalSlippage += Math.Abs(slippage) * pos.Quantity;
 
@@ -280,8 +304,32 @@ internal sealed class BacktestEngine
 
         var pos = _currentPosition;
 
+        // A rule's own stop and target, as the broker would attach them to the order, before the defaults.
+        if (pos.RuleStop is { } ruleStop)
+        {
+            var stopPrice = RuleStopPrice(pos, ruleStop);
+            if ((pos.Direction > 0 && bar.Low <= stopPrice) || (pos.Direction < 0 && bar.High >= stopPrice))
+            {
+                ClosePosition(bar, barIndex, ruleStop.IsTrailing ? TradeExitReason.TrailingStop : TradeExitReason.StopLoss);
+                return true;
+            }
+        }
+
+        if (pos.RuleTarget is { } ruleTarget)
+        {
+            var value = (double)ruleTarget.Value;
+            var targetPrice = ruleTarget.IsPercent
+                ? pos.EntryPrice * (1 + (pos.Direction * value / 100))
+                : pos.EntryPrice + (pos.Direction * value);
+            if ((pos.Direction > 0 && bar.High >= targetPrice) || (pos.Direction < 0 && bar.Low <= targetPrice))
+            {
+                ClosePosition(bar, barIndex, TradeExitReason.TakeProfit);
+                return true;
+            }
+        }
+
         // Check stop loss
-        if (_riskManagement.StopLossType != StopLossType.None)
+        if (pos.RuleStop is null && _riskManagement.StopLossType != StopLossType.None)
         {
             var stopPrice = CalculateStopPrice(pos);
             if ((pos.Direction > 0 && bar.Low <= stopPrice) ||
@@ -297,7 +345,7 @@ internal sealed class BacktestEngine
         }
 
         // Check take profit
-        if (_riskManagement.TakeProfitType != TakeProfitType.None)
+        if (pos.RuleTarget is null && _riskManagement.TakeProfitType != TakeProfitType.None)
         {
             var targetPrice = CalculateTakeProfitPrice(pos);
             if ((pos.Direction > 0 && bar.High >= targetPrice) ||
@@ -319,10 +367,13 @@ internal sealed class BacktestEngine
             }
         }
 
-        // Check max drawdown
+        // Check max drawdown, on equity marked to this bar: an open loss is a drawdown, and realised equity alone
+        // let an unrealised 20% loss through a 10% limit.
         if (_riskManagement.MaxDrawdownPercent.HasValue)
         {
-            var currentDrawdown = (_peakEquity - _equity) / _peakEquity * 100;
+            var marked = MarkedEquity(bar);
+            var peak = Math.Max(_peakEquity, marked);
+            var currentDrawdown = peak > 0 ? (peak - marked) / peak * 100 : 0;
             if (currentDrawdown >= _riskManagement.MaxDrawdownPercent.Value)
             {
                 ClosePosition(bar, barIndex, TradeExitReason.RiskLimit);
@@ -390,11 +441,48 @@ internal sealed class BacktestEngine
             : pos.EntryPrice - rewardAmount;
     }
 
-    private bool IsDailyLimitReached()
+    /// <summary>Realised equity plus the open position valued at this bar's close.</summary>
+    private double MarkedEquity(Bar bar) => _currentPosition is { } pos
+        ? _equity + ((bar.Close - pos.EntryPrice) * pos.Quantity * pos.Direction)
+        : _equity;
+
+    private static double RuleStopPrice(Position pos, StopLoss stop)
     {
+        var value = (double)stop.Value;
+        var anchor = stop.IsTrailing ? (pos.Direction > 0 ? pos.HighestPrice : pos.LowestPrice) : pos.EntryPrice;
+        return stop.IsPercent
+            ? anchor * (1 - (pos.Direction * value / 100))
+            : anchor - (pos.Direction * value);
+    }
+
+    /// <summary>The quantity a rule's own sizing asks for, read the way the broker engine reads it.</summary>
+    private double RuleSize(PositionSize size, StopLoss? stop, double price)
+    {
+        if (price <= 0) return 0;
+        var value = (double)size.Value;
+        switch (size.Method)
+        {
+            case TradingPositionSizing.Fixed:
+                return value;
+            case TradingPositionSizing.PercentOfEquity:
+                return Math.Floor(_equity * value / 100 / price);
+            case TradingPositionSizing.RiskBased:
+                if (stop is null) return value;
+                var perShare = stop.IsPercent ? price * (double)stop.Value / 100 : (double)stop.Value;
+                return perShare > 0 ? Math.Floor(value / perShare) : value;
+            case TradingPositionSizing.AllIn:
+                return Math.Floor(_equity / price);
+            default:
+                return value;
+        }
+    }
+
+    private bool IsDailyLimitReached(Bar bar)
+    {
+        var equity = MarkedEquity(bar);
         if (_riskManagement.DailyLossLimitPercent.HasValue)
         {
-            var dailyLoss = (_dailyStartEquity - _equity) / _dailyStartEquity * 100;
+            var dailyLoss = (_dailyStartEquity - equity) / _dailyStartEquity * 100;
             if (dailyLoss >= _riskManagement.DailyLossLimitPercent.Value)
             {
                 return true;
@@ -403,7 +491,7 @@ internal sealed class BacktestEngine
 
         if (_riskManagement.DailyProfitTargetPercent.HasValue)
         {
-            var dailyProfit = (_equity - _dailyStartEquity) / _dailyStartEquity * 100;
+            var dailyProfit = (equity - _dailyStartEquity) / _dailyStartEquity * 100;
             if (dailyProfit >= _riskManagement.DailyProfitTargetPercent.Value)
             {
                 return true;
@@ -754,5 +842,7 @@ internal sealed class BacktestEngine
         public string? EntrySignal { get; set; }
         public double HighestPrice { get; set; }
         public double LowestPrice { get; set; }
+        public StopLoss? RuleStop { get; set; }
+        public TakeProfit? RuleTarget { get; set; }
     }
 }
