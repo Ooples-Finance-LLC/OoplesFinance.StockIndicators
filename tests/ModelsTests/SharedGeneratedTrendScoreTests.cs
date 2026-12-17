@@ -128,25 +128,46 @@ public sealed class SharedGeneratedTrendScoreTests
         {
             StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
                 .ConfigureIndicators(source, indicator).ConfigureHistory(history);
-            double[]? expectedValues = null, actualValues = null;
+            double[]? expectedValues = null, actualValues = null, sourceValues = null;
+            double expectedLatest = double.NaN, actualLatest = double.NaN;
             var expected = await Record.ExceptionAsync(async () =>
             {
                 using var run = await Builder().ConfigureBehavior(_ => { }).BuildAsync();
-                if (history == IndicatorHistoryMode.Full) expectedValues = run[indicator].ToArray();
+                expectedValues = run[indicator].ToArray();
+                sourceValues = run[source].ToArray();
+                expectedLatest = run.Latest[indicator];
             });
             var actual = await Record.ExceptionAsync(async () =>
             {
                 using var run = await Builder().BuildAsync();
-                if (history == IndicatorHistoryMode.Full) actualValues = run[indicator].ToArray();
+                actualValues = run[indicator].ToArray();
+                actualLatest = run.Latest[indicator];
             });
 
             // Composition over a derived source was refused only because ChandeTrendScore had no stateful
-            // twin. It has one now, so both engines compose it, and to the same bits.
+            // twin. It has one now, so both engines compose it, and to the same bits - in either history mode,
+            // which only decides how many snapshots are kept, so the latest one is checked as well.
             Assert.Null(expected);
             Assert.Null(actual);
-            if (expectedValues is not null && actualValues is not null) Bits(expectedValues, actualValues);
-            Assert.Equal(history == IndicatorHistoryMode.Full, expectedValues is not null && actualValues is not null);
+            Assert.NotNull(expectedValues);
+            Assert.NotNull(actualValues);
+            Assert.NotNull(sourceValues);
+            if (expectedValues is null || actualValues is null || sourceValues is null) return;
+            Bits(Score(sourceValues, ((IBuiltInIndicator)indicator).CreateOptions()), expectedValues);
+            Bits(expectedValues, actualValues);
+            Bits([expectedValues[^1]], [expectedLatest]);
+            Bits([expectedValues[^1]], [actualLatest]);
         }
+    }
+
+    // The published score, written out: +1 for each lookback 11 through length whose earlier value the current
+    // one meets or exceeds and -1 otherwise, a missing earlier value reading as 0. Below 11 the range is empty.
+    private static double[] Score(double[] values, object options)
+    {
+        var length = (int)(options.GetType().GetProperty("Length")?.GetValue(options)
+            ?? throw new InvalidOperationException("the options have no Length"));
+        return values.Select((value, i) => (double)Enumerable.Range(11, Math.Max(0, length - 11 + 1))
+            .Sum(lag => value >= (i < lag ? 0 : values[i - lag]) ? 1 : -1)).ToArray();
     }
 
     private static void Bits(double[] expected, double[] actual) => Assert.Equal(
