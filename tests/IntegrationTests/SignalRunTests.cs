@@ -133,8 +133,10 @@ public sealed class SignalRunTests
         Assert.Equal("RSI oversold", named.Name);
         Assert.Throws<ArgumentException>(() => plain.Named(" "));
 
-        using var run = await RunAsync(BarsOf(1, 2, 3), b => b.ConfigureIndicators(new Sma(1)).ConfigureSignals(named));
-        Assert.All(run.Signals, fired => Assert.Equal("RSI oversold", fired.Name));
+        // Rsi(14) has nothing to say over three bars; a signal that does fire there carries its given name.
+        var firing = Condition.When(new Sma(1)).CrossesBelow(2).Named("Closes under 2");
+        using var run = await RunAsync(BarsOf(3, 2, 1), b => b.ConfigureSignals(firing));
+        Assert.Equal("Closes under 2", Assert.Single(run.Signals).Name);
     }
 
     [Fact]
