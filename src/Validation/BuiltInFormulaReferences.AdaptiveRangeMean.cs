@@ -2,7 +2,7 @@ using OoplesFinance.StockIndicators.Indicators;
 namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
-    internal static IReadOnlyDictionary<string,double[]> AdaptiveRangeMeanOutputs(IReadOnlyList<Bar> bars,IBuiltInIndicator indicator)=>AdaptiveRangeMeanOutputs(bars,Integer(indicator.CreateOptions(),"Length",14));
+    internal static IReadOnlyDictionary<string,double[]> AdaptiveRangeMeanOutputs(IReadOnlyList<Bar> bars,IBuiltInIndicator indicator)=>AdaptiveRangeMeanOutputs(bars,Integer(indicator.CreateOptions(),"Length"),Integer(indicator.CreateOptions(),"FastLength"),Integer(indicator.CreateOptions(),"SlowLength"));
     internal static IReadOnlyDictionary<string,double[]> AdaptiveRangeMeanOutputs(IReadOnlyList<Bar> bars,int length,int fast=2,int slow=14)
     {
         var period=Math.Max(1,length)+1L;var fastAlpha=2d/(Math.Max(1,fast)+1L);var slowAlpha=2d/(Math.Max(1,slow)+1L);

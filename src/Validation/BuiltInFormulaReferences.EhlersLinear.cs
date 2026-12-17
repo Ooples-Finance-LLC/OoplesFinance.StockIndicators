@@ -139,7 +139,8 @@ internal static partial class BuiltInFormulaReferences
                 if (deviationKind == 0 && !deviationHann) return null;
                 return new("Edsss", new[] { "Edsss" }, bars =>
                 {
-                    var period = Integer(options, "Length", 12);
+                    var period = Integer(options, "Length");
+                    var rmsWindow = Integer(options, "Length2");
                     var smoothing = (int)Math.Ceiling(period / 1.4m);
                     var prices = Closes(bars);
                     var momentum = prices.Select((v, i) => v - (i < period ? 0 : prices[i - period])).ToArray();
@@ -157,7 +158,7 @@ internal static partial class BuiltInFormulaReferences
                     var older = new double[prices.Length];
                     for (var i = 0; i < prices.Length; i++)
                     {
-                        var rms = Math.Sqrt(Window(filtered, i, 50).Average(v => v * v));
+                        var rms = Math.Sqrt(Window(filtered, i, rmsWindow).Average(v => v * v));
                         var magnitude = rms == 0 || filtered[i] == 0 ? 1 : Math.Abs(filtered[i] / rms);
                         var pole = Complex.FromPolarCoordinates(Math.Exp(-Math.Sqrt(2) * Math.PI * magnitude / period),
                             Math.Sqrt(2) * Math.PI * magnitude / period);
