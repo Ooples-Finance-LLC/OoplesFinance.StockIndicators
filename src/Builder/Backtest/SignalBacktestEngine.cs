@@ -29,7 +29,6 @@ internal sealed class SignalBacktestEngine
     private readonly IReadOnlyList<ExtendedAutoTradeRule> _extendedRules;
     private readonly List<TradeRecord> _trades = new();
     private readonly List<EquityPoint> _equityCurve = new();
-    private readonly Dictionary<string, double> _monthlyReturns = new();
     private readonly string _symbol;
 
     private double _equity;
@@ -48,6 +47,11 @@ internal sealed class SignalBacktestEngine
     private DateTime _firstTime;
     private Bar _lastBar;
     private int _lastIndex = -1;
+    private int? _lastTradeIndex;
+    private bool _halted;
+    private double _previousClose = double.NaN;
+    private double _atr = double.NaN;
+    private int _trueRanges;
 
     internal SignalBacktestEngine(BacktestOptions options, AutoTradingConfiguration trading)
     {
@@ -76,7 +80,15 @@ internal sealed class SignalBacktestEngine
     {
         if (_finished) return;
         if (_options.StartDate is { } from && bar.Time < from) return;
-        if (_options.EndDate is { } until && bar.Time > until) return;
+        if (_options.WarmupBars is { } warmup && index < warmup) return;
+
+        // The period is over: what is open closes at the last bar inside it, as it does when a history ends.
+        // Only skipping these bars left a live run's position open for as long as the source kept running.
+        if (_options.EndDate is { } until && bar.Time > until)
+        {
+            Finish();
+            return;
+        }
 
         if (!_started)
         {
@@ -101,6 +113,9 @@ internal sealed class SignalBacktestEngine
             CheckRiskManagementExit(bar, index);
         }
 
+        // The ATR a stop or a size taken at this close uses includes this bar, which is complete by then.
+        UpdateAtr(bar);
+
         for (var i = 0; i < fired.Count; i++)
         {
             Act(bar, index, fired[i]);
@@ -117,6 +132,11 @@ internal sealed class SignalBacktestEngine
         if (_currentPosition is not null && _lastIndex >= 0)
         {
             ClosePosition(_lastBar, _lastIndex, TradeExitReason.EndOfBacktest);
+
+            // The last point was marked before the closing fill's fee and slippage; the curve ends on the
+            // capital the results report.
+            _equityCurve.RemoveAt(_equityCurve.Count - 1);
+            UpdateEquityCurve(_lastBar);
         }
     }
 
@@ -126,6 +146,21 @@ internal sealed class SignalBacktestEngine
         var startDate = _options.StartDate ?? (_started ? _firstTime : DateTime.MinValue);
         var endDate = _options.EndDate ?? (_started ? _lastBar.Time : DateTime.MinValue);
         return _started ? CalculateResults(startDate, endDate) : CreateEmptyResults(startDate, endDate);
+    }
+
+    /// <summary>Wilder's average true range over <see cref="RiskManagementOptions.AtrPeriod"/> bars, seeded by
+    /// the mean of the true ranges seen while fewer than that many exist.</summary>
+    private void UpdateAtr(Bar bar)
+    {
+        var trueRange = double.IsNaN(_previousClose)
+            ? bar.High - bar.Low
+            : Math.Max(bar.High, _previousClose) - Math.Min(bar.Low, _previousClose);
+        _previousClose = bar.Close;
+        var period = Math.Max(1, _riskManagement.AtrPeriod ?? 14);
+        _trueRanges++;
+        _atr = _trueRanges == 1
+            ? trueRange
+            : _atr + ((trueRange - _atr) / Math.Min(_trueRanges, period));
     }
 
     private void Act(Bar bar, int index, SignalEvent fired)
@@ -150,6 +185,11 @@ internal sealed class SignalBacktestEngine
 
     private void Apply(Bar bar, int index, TradeAction action, string signalName, ExtendedAutoTradeRule? rule)
     {
+        // At most one trade every MinTradingInterval bars, counted from the last fill of any kind: two opposing
+        // signals on one bar used to open and close within it.
+        var interval = Math.Max(1, _options.MinTradingInterval ?? 1);
+        if (_lastTradeIndex is { } last && index - last < interval) return;
+
         // Close everything and open nothing, as the broker does with the same rule. Reading only the action
         // here turned a liquidating sell into a short.
         if (rule is { CloseAllPositions: true })
@@ -170,7 +210,8 @@ internal sealed class SignalBacktestEngine
             ClosePosition(bar, index, TradeExitReason.Signal, signalName);
         }
 
-        if (direction != 0 && _currentPosition is null && !IsDailyLimitReached(bar))
+        // The drawdown limit stops trading for the rest of the backtest, as RiskManagementOptions describes.
+        if (direction != 0 && _currentPosition is null && !_halted && !IsDailyLimitReached(bar))
         {
             OpenPosition(bar, index, direction, signalName, rule);
         }
@@ -209,8 +250,10 @@ internal sealed class SignalBacktestEngine
             HighestPrice = entryPrice,
             LowestPrice = entryPrice,
             RuleStop = rule?.StopLoss,
-            RuleTarget = rule?.TakeProfit
+            RuleTarget = rule?.TakeProfit,
+            EntryAtr = _atr
         };
+        _lastTradeIndex = barIndex;
 
         _equity -= fees;
         _totalFees += fees;
@@ -234,7 +277,6 @@ internal sealed class SignalBacktestEngine
         // GrossPnL is reported before slippage; reporting the fill difference there took the slippage off twice.
         var fillPnL = (exitPrice - pos.EntryPrice) * pos.Quantity * direction;
         var tradeSlippage = pos.EntrySlippage + Math.Abs(slippage) * pos.Quantity;
-        var netPnL = fillPnL - fees - pos.EntryFees;
 
         var trade = new TradeRecord
         {
@@ -265,14 +307,8 @@ internal sealed class SignalBacktestEngine
         _equity += fillPnL - fees; // the entry fee left equity when the position opened
         _totalFees += fees;
         _totalSlippage += Math.Abs(slippage) * pos.Quantity;
-
-        // Track monthly returns
-        var monthKey = bar.Time.ToString("yyyy-MM");
-        if (!_monthlyReturns.ContainsKey(monthKey))
-        {
-            _monthlyReturns[monthKey] = 0;
-        }
-        _monthlyReturns[monthKey] += netPnL;
+        _lastTradeIndex = barIndex;
+        if (reason == TradeExitReason.RiskLimit) _halted = true;
 
         _currentPosition = null;
     }
@@ -406,7 +442,27 @@ internal sealed class SignalBacktestEngine
                 ? pos.HighestPrice - stopValue
                 : pos.LowestPrice + stopValue,
 
+            StopLossType.AtrBased => pos.EntryPrice - (pos.Direction * AtrStopDistance(pos.EntryAtr)),
+
             _ => pos.Direction > 0 ? 0 : double.MaxValue
+        };
+    }
+
+    private double AtrStopDistance(double atr) => atr * (_riskManagement.AtrStopMultiplier ?? 2.0);
+
+    /// <summary>
+    /// The price distance from entry to the configured stop, in the stop's own unit: a percent of the price, a
+    /// dollar amount per share, or a multiple of the ATR. Reading every stop as a percent made a $5 stop on a
+    /// $200 price a $10 risk.
+    /// </summary>
+    private double StopDistance(double price, double atr)
+    {
+        var stopValue = _riskManagement.StopLossValue ?? 2.0;
+        return _riskManagement.StopLossType switch
+        {
+            StopLossType.FixedDollar or StopLossType.TrailingDollar => stopValue,
+            StopLossType.AtrBased => AtrStopDistance(atr),
+            _ => price * (stopValue / 100)
         };
     }
 
@@ -426,14 +482,16 @@ internal sealed class SignalBacktestEngine
 
             TakeProfitType.RiskRewardRatio => CalculateRiskRewardTarget(pos, profitValue),
 
+            TakeProfitType.AtrBased => pos.EntryPrice
+                + (pos.Direction * pos.EntryAtr * (_riskManagement.AtrProfitMultiplier ?? 3.0)),
+
             _ => pos.Direction > 0 ? double.MaxValue : 0
         };
     }
 
     private double CalculateRiskRewardTarget(Position pos, double ratio)
     {
-        var stopValue = _riskManagement.StopLossValue ?? 2.0;
-        var riskAmount = pos.EntryPrice * (stopValue / 100);
+        var riskAmount = StopDistance(pos.EntryPrice, pos.EntryAtr);
         var rewardAmount = riskAmount * ratio;
 
         return pos.Direction > 0
@@ -528,10 +586,9 @@ internal sealed class SignalBacktestEngine
     {
         var riskPercent = _positionSizing.EquityPercent ?? 2;
         var riskAmount = _equity * (riskPercent / 100);
-        var stopPercent = _riskManagement.StopLossValue ?? 2;
-        var stopAmount = price * (stopPercent / 100);
+        var stopAmount = StopDistance(price, _atr);
 
-        if (stopAmount <= 0)
+        if (!(stopAmount > 0))
         {
             return 0;
         }
@@ -611,12 +668,12 @@ internal sealed class SignalBacktestEngine
         var drawdown = _peakEquity - totalEquity;
         var drawdownPercent = _peakEquity > 0 ? drawdown / _peakEquity * 100 : 0;
 
-        if (drawdown > _maxDrawdown)
-        {
-            _maxDrawdown = drawdown;
-            _maxDrawdownPercent = drawdownPercent;
-            _maxDrawdownDays = (bar.Time - _drawdownStart).Days;
-        }
+        // Each measured on its own: the deepest fall in percent need not be the largest in dollars, nor the
+        // longest. Tracking all three from the largest dollar fall reported 10% after an earlier 20% decline.
+        _maxDrawdown = Math.Max(_maxDrawdown, drawdown);
+        _maxDrawdownPercent = Math.Max(_maxDrawdownPercent, drawdownPercent);
+        if (drawdown > 0)
+            _maxDrawdownDays = Math.Max(_maxDrawdownDays, (bar.Time - _drawdownStart).Days);
 
         _equityCurve.Add(new EquityPoint(bar.Time, totalEquity, drawdown, drawdownPercent));
     }
@@ -626,6 +683,9 @@ internal sealed class SignalBacktestEngine
         var initialCapital = _options.InitialCapital ?? 100_000;
         var totalDays = Math.Max(1, (endDate - startDate).TotalDays);
         var years = totalDays / 365.25;
+
+        // What the account is worth now: an open position counts at the last close, as it does on the curve.
+        var finalEquity = _equityCurve.Count > 0 ? _equityCurve[_equityCurve.Count - 1].Equity : _equity;
 
         var winningTrades = _trades.Where(t => t.NetPnL > 0).ToList();
         var losingTrades = _trades.Where(t => t.NetPnL < 0).ToList();
@@ -648,10 +708,10 @@ internal sealed class SignalBacktestEngine
         var (longestWinStreak, longestLoseStreak) = CalculateStreaks();
 
         // Calculate CAGR
-        var cagr = years > 0 ? (Math.Pow(_equity / initialCapital, 1 / years) - 1) * 100 : 0;
+        var cagr = years > 0 ? (Math.Pow(finalEquity / initialCapital, 1 / years) - 1) * 100 : 0;
 
         // Annualized return
-        var annualizedReturn = years > 0 ? ((_equity / initialCapital - 1) / years) * 100 : 0;
+        var annualizedReturn = years > 0 ? ((finalEquity / initialCapital - 1) / years) * 100 : 0;
 
         // Calmar ratio
         var calmarRatio = _maxDrawdownPercent > 0 ? annualizedReturn / _maxDrawdownPercent : 0;
@@ -661,7 +721,7 @@ internal sealed class SignalBacktestEngine
             StartDate = startDate,
             EndDate = endDate,
             InitialCapital = initialCapital,
-            FinalCapital = _equity,
+            FinalCapital = finalEquity,
             AnnualizedReturnPercent = annualizedReturn,
             TotalTrades = _trades.Count,
             WinningTrades = winningTrades.Count,
@@ -683,11 +743,45 @@ internal sealed class SignalBacktestEngine
             LargestWin = winningTrades.Count > 0 ? winningTrades.Max(t => t.NetPnL) : 0,
             LargestLoss = losingTrades.Count > 0 ? Math.Abs(losingTrades.Min(t => t.NetPnL)) : 0,
             AverageTradeDurationBars = _trades.Count > 0 ? _trades.Average(t => t.DurationBars) : 0,
-            EquityCurve = _equityCurve.ToArray(),
-            Trades = _trades.ToArray(),
-            MonthlyReturns = new Dictionary<string, double>(_monthlyReturns),
+            EquityCurve = _options.IncludeEquityCurve ? _equityCurve.ToArray() : Array.Empty<EquityPoint>(),
+            Trades = _options.IncludeTradeDetails ? _trades.ToArray() : Array.Empty<TradeRecord>(),
+            MonthlyReturns = CalculateMonthlyReturns(initialCapital),
             Cagr = cagr
         };
+    }
+
+    /// <summary>
+    /// The change in marked equity over each calendar month, in dollars: an open position's gain counts in the
+    /// month it happened, not all in the month it closed. The months sum to the net profit.
+    /// </summary>
+    private Dictionary<string, double> CalculateMonthlyReturns(double initialCapital)
+    {
+        var months = new Dictionary<string, double>();
+        var monthStart = initialCapital;
+        for (var i = 0; i < _equityCurve.Count; i++)
+        {
+            var point = _equityCurve[i];
+            var isMonthEnd = i == _equityCurve.Count - 1
+                || _equityCurve[i + 1].Date.Year != point.Date.Year
+                || _equityCurve[i + 1].Date.Month != point.Date.Month;
+            if (!isMonthEnd) continue;
+            months[point.Date.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)] =
+                point.Equity - monthStart;
+            monthStart = point.Equity;
+        }
+
+        return months;
+    }
+
+    /// <summary>
+    /// How many of the curve's bars make a year: the bars per year the curve actually spans, so a ratio over
+    /// hourly bars is not annualised as if each bar were a trading day. 252 when the curve spans no time.
+    /// </summary>
+    private double PeriodsPerYear(int returns)
+    {
+        if (_equityCurve.Count < 2) return 252;
+        var years = (_equityCurve[_equityCurve.Count - 1].Date - _equityCurve[0].Date).TotalDays / 365.25;
+        return years > 0 ? returns / years : 252;
     }
 
     private List<double> CalculateDailyReturns()
@@ -725,8 +819,7 @@ internal sealed class SignalBacktestEngine
             return 0;
         }
 
-        // Annualize (assuming daily returns, 252 trading days)
-        return avgReturn / stdDev * Math.Sqrt(252);
+        return avgReturn / stdDev * Math.Sqrt(PeriodsPerYear(returns.Count));
     }
 
     private double CalculateSortinoRatio(List<double> returns)
@@ -737,20 +830,16 @@ internal sealed class SignalBacktestEngine
         }
 
         var avgReturn = returns.Average();
-        var negativeReturns = returns.Where(r => r < 0).ToList();
-        if (negativeReturns.Count == 0)
+        if (!returns.Exists(r => r < 0))
         {
             return avgReturn > 0 ? double.PositiveInfinity : 0;
         }
 
-        var downsideDev = CalculateStdDev(negativeReturns, 0);
-        if (downsideDev <= 0)
-        {
-            return 0;
-        }
-
-        // Annualize
-        return avgReturn / downsideDev * Math.Sqrt(252);
+        // Downside deviation against a zero target over every observation, as Sortino defines it: the root mean
+        // square of the shortfalls, the gains counting as zero. Dividing by the losing count less one made a
+        // single loss a zero deviation and the ratio zero.
+        var downsideDev = Math.Sqrt(returns.Sum(r => r < 0 ? r * r : 0) / returns.Count);
+        return avgReturn / downsideDev * Math.Sqrt(PeriodsPerYear(returns.Count));
     }
 
     private static double CalculateStdDev(List<double> values, double mean)
@@ -844,5 +933,6 @@ internal sealed class SignalBacktestEngine
         public double LowestPrice { get; set; }
         public StopLoss? RuleStop { get; set; }
         public TakeProfit? RuleTarget { get; set; }
+        public double EntryAtr { get; set; }
     }
 }
