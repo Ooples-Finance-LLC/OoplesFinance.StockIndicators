@@ -50,7 +50,10 @@ public sealed class IndicatorRouteParityTests
         var disagreed = new List<string>();
         var failed = new List<string>();
         var noTwin = new List<string>();
-        var compared = 0;
+        var noFastPath = new List<string>();
+        var compared = new HashSet<string>(StringComparer.Ordinal);
+        var comparedVaried = new HashSet<string>(StringComparer.Ordinal);
+        var comparedLive = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var type in typeof(IIndicator).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false, IsPublic: true })
@@ -70,6 +73,7 @@ public sealed class IndicatorRouteParityTests
             }
 
             var varied = type.GetConstructors()
+                .Where(c => !c.IsDefined(typeof(ObsoleteAttribute), false))
                 .Where(c => c.GetParameters().Length > 0 && c.GetParameters().All(p => !ReferenceEquals(Vary(p), Unsupplied)))
                 .OrderByDescending(c => c.GetParameters().Length)
                 .FirstOrDefault();
@@ -77,11 +81,11 @@ public sealed class IndicatorRouteParityTests
             {
                 var arguments = varied.GetParameters().Select(Vary).ToArray();
                 Check(type.Name + " (" + string.Join(", ", arguments) + ")", () => varied.Invoke(arguments),
-                    keyed: true, rejectsArguments: true);
+                    keyed: true, rejectsArguments: true, varied: true);
             }
         }
 
-        void Check(string name, Func<object> create, bool keyed, bool rejectsArguments = false)
+        void Check(string name, Func<object> create, bool keyed, bool rejectsArguments = false, bool varied = false)
         {
             IBuiltInIndicator builtIn;
             IndicatorSpec spec;
@@ -128,6 +132,7 @@ public sealed class IndicatorRouteParityTests
                 var buffer = IndicatorCompute.TryComputeFast(Walk(), spec, context);
                 if (buffer is null)
                 {
+                    noFastPath.Add(name.Split(' ')[0]);
                     return;
                 }
 
@@ -146,10 +151,6 @@ public sealed class IndicatorRouteParityTests
             try
             {
                 var state = StatefulIndicatorFactory.Create(spec);
-                if (state is null)
-                {
-                    return;
-                }
 
                 // The slot the spec asks for. Without the key, ComputeAll answers with the primary series
                 // whatever was requested, so a named output reads as its sibling - VortexNegative reported
@@ -163,27 +164,67 @@ public sealed class IndicatorRouteParityTests
                 return;
             }
 
-            if (viaState is null || viaFastPath.Length != viaState.Length)
+            // The live builder's dispatch, which picks a state per spec and is the route a live source runs.
+            double[]? viaLive = null;
+            try
+            {
+                var live = StreamingIndicatorFactory.CreateState(spec);
+                if (live is not null)
+                {
+                    using var lifetime = live as IDisposable;
+                    viaLive = BatchCompute.ComputeAll(Walk(), live, spec.OutputKey);
+                }
+            }
+            catch (Exception ex)
+            {
+                failed.Add(name + ": the live state threw " + ex.GetType().Name + " - " + ex.Message);
+                return;
+            }
+
+            var indicatorName = name.Split(' ')[0];
+            if (!Agree(viaState, "its state"))
             {
                 return;
             }
 
-            compared++;
-            for (var i = 0; i < viaFastPath.Length; i++)
+            compared.Add(indicatorName);
+            if (varied)
             {
-                if (!double.IsFinite(viaFastPath[i]) || !double.IsFinite(viaState[i]))
+                comparedVaried.Add(indicatorName);
+            }
+
+            if (viaLive is not null && Agree(viaLive, "its live state"))
+            {
+                comparedLive.Add(indicatorName);
+            }
+
+            bool Agree(double[] other, string route)
+            {
+                if (viaFastPath.Length != other.Length)
                 {
-                    disagreed.Add(name + ": bar " + i + " is " + viaFastPath[i] + " by the fast path and "
-                        + viaState[i] + " by its state");
-                    break;
+                    failed.Add(name + ": the fast path answered " + viaFastPath.Length + " bars and " + route + " "
+                        + other.Length);
+                    return false;
                 }
 
-                if (Math.Abs(viaFastPath[i] - viaState[i]) > Tolerance_)
+                for (var i = 0; i < viaFastPath.Length; i++)
                 {
-                    disagreed.Add(name + ": bar " + i + " is " + viaFastPath[i].ToString("G8")
-                        + " by the fast path and " + viaState[i].ToString("G8") + " by its state");
-                    break;
+                    if (!double.IsFinite(viaFastPath[i]) || !double.IsFinite(other[i]))
+                    {
+                        disagreed.Add(name + ": bar " + i + " is " + viaFastPath[i] + " by the fast path and "
+                            + other[i] + " by " + route);
+                        return false;
+                    }
+
+                    if (Math.Abs(viaFastPath[i] - other[i]) > Tolerance_)
+                    {
+                        disagreed.Add(name + ": bar " + i + " is " + viaFastPath[i].ToString("G8")
+                            + " by the fast path and " + other[i].ToString("G8") + " by " + route);
+                        return false;
+                    }
                 }
+
+                return true;
             }
         }
 
@@ -200,8 +241,13 @@ public sealed class IndicatorRouteParityTests
         noTwin.Select(n => n.Split(' ')[0]).Distinct().Should().BeEquivalentTo(new[] { "ZigZag" }, "an indicator with no stateful twin is never "
             + "compared here, and only ZigZag cannot have one: " + string.Join(", ", noTwin));
 
-        compared.Should().BeGreaterThan(100, "the indicators with both routes are what this exists to check");
-        disagreed.Should().BeEmpty("which route runs is not something a caller chooses; " + compared
+        // Counted by indicator, not by configuration: three option sets of one indicator are one indicator.
+        compared.Count.Should().BeGreaterThan(100, "the indicators with both routes are what this exists to check");
+        comparedVaried.Count.Should().BeGreaterThan(100, "non-default options are where an ignored one shows");
+        comparedLive.Count.Should().BeGreaterThan(100, "the live dispatch is a route of its own");
+        noFastPath.Distinct().Should().BeEmpty("every built-in has a fast path, so one without is a route that went "
+            + "missing rather than an indicator out of scope");
+        disagreed.Should().BeEmpty("which route runs is not something a caller chooses; " + compared.Count
             + " indicators compared, " + disagreed.Count + " disagree: " + string.Join(" | ", disagreed.Take(40)));
     }
 

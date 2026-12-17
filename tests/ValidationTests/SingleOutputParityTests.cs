@@ -4,6 +4,7 @@ using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Compute;
 using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
+using OoplesFinance.StockIndicators.Enums;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 
@@ -28,6 +29,18 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 public sealed class SingleOutputParityTests
 {
     // Series that do not match their batch. Delete an entry when the indicator is fixed; the test says so.
+    private static readonly string[] NoBatch = Array.Empty<string>();
+
+    // The batch method's name. An enum member cannot start with a digit, so _3HMA is Calculate3HMA, and two
+    // batches kept the name they had before their IndicatorName was settled. Looking them up as
+    // "Calculate" + name found nothing, and those indicators were left out of the comparison without a word.
+    private static string BatchMethod(IndicatorName name) => name switch
+    {
+        IndicatorName.BollingerBandsAverageTrueRange => "CalculateBollingerBandsAvgTrueRange",
+        IndicatorName.ZDistanceFromVwap => "CalculateZDistanceFromVwapIndicator",
+        _ => "Calculate" + name.ToString().TrimStart('_'),
+    };
+
     private static readonly HashSet<string> KnownDivergences = new(StringComparer.Ordinal)
     {
     };
@@ -51,6 +64,8 @@ public sealed class SingleOutputParityTests
 
         var diverged = new HashSet<string>(StringComparer.Ordinal);
         var skipped = new List<string>();
+        var failed = new List<string>();
+        var noBatch = new List<string>();
         var compared = 0;
 
         foreach (var type in typeof(IIndicator).Assembly.GetTypes()
@@ -74,6 +89,13 @@ public sealed class SingleOutputParityTests
                 .Where(p => !p.IsOptional)
                 .ToDictionary(p => p.Name ?? string.Empty, p => Supply(p.ParameterType), StringComparer.Ordinal);
 
+            // The indicator's own defaults reach the batch too wherever it takes that option: an indicator whose
+            // default differs from its batch's (BollingerBandsAtr's length 20 against the batch's 55) was
+            // otherwise compared with a different configuration and reported as diverging.
+            var defaults = constructor.GetParameters()
+                .Where(p => p.IsOptional && p.DefaultValue is not null && p.DefaultValue is not DBNull)
+                .ToDictionary(p => p.Name ?? string.Empty, p => p.DefaultValue, StringComparer.Ordinal);
+
             IIndicator indicator;
             IBuiltInIndicator builtIn;
             try
@@ -82,12 +104,17 @@ public sealed class SingleOutputParityTests
                 if (indicator is not IBuiltInIndicator built) { continue; }
                 builtIn = built;
             }
-            catch (TargetInvocationException)
+            catch (TargetInvocationException ex)
             {
+                failed.Add(type.Name + ": its constructor threw " + (ex.InnerException ?? ex).GetType().Name);
                 continue;
             }
 
-            if (!calculations.TryGetValue("Calculate" + builtIn.BatchName, out var method)) { continue; }
+            if (!calculations.TryGetValue(BatchMethod(builtIn.BatchName), out var method))
+            {
+                noBatch.Add(type.Name);
+                continue;
+            }
 
             // An option the batch takes under another name, or in another form (a length the batch reads as
             // alpha), reaches it the way the builder passes it: through the arm's declared argument mapping.
@@ -96,13 +123,26 @@ public sealed class SingleOutputParityTests
             {
                 foreach (var argument in target.Arguments)
                 {
-                    var name = supplied.Keys.FirstOrDefault(key =>
-                        string.Equals(key, argument.Property, StringComparison.OrdinalIgnoreCase));
-                    if (name is null) { continue; }
+                    foreach (var values in new[] { supplied, defaults })
+                    {
+                        var name = values.Keys.FirstOrDefault(key =>
+                            string.Equals(key, argument.Property, StringComparison.OrdinalIgnoreCase));
+                        if (name is null) { continue; }
 
-                    var value = supplied[name];
-                    supplied.Remove(name);
-                    supplied[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value);
+                        var value = values[name];
+                        values.Remove(name);
+                        values[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value);
+                    }
+                }
+            }
+
+            foreach (var option in defaults)
+            {
+                var parameter = method.GetParameters().FirstOrDefault(p => p.Name == option.Key);
+                if (parameter is not null && !supplied.ContainsKey(option.Key)
+                    && option.Value is not null && parameter.ParameterType.IsInstanceOfType(option.Value))
+                {
+                    supplied[option.Key] = option.Value;
                 }
             }
 
@@ -120,19 +160,28 @@ public sealed class SingleOutputParityTests
                     .Select((p, i) => i == 0 ? (object?)Batch()
                         : supplied.TryGetValue(p.Name ?? string.Empty, out var same) ? same : Type.Missing)
                     .ToArray();
-                if (method.Invoke(null, arguments) is not StockData result) { continue; }
+                if (method.Invoke(null, arguments) is not StockData result)
+                {
+                    failed.Add(type.Name + ": Calculate" + builtIn.BatchName + " returned no StockData");
+                    continue;
+                }
 
                 var key = builtIn.BatchOutputKey;
                 theirs = key is not null && result.OutputValues.TryGetValue(key, out var named)
                     ? named
                     : result.CustomValuesList;
             }
-            catch (TargetInvocationException)
+            catch (TargetInvocationException ex)
             {
+                failed.Add(type.Name + ": Calculate" + builtIn.BatchName + " threw " + (ex.InnerException ?? ex).GetType().Name);
                 continue;
             }
 
-            if (theirs.Count == 0) { continue; }
+            if (theirs.Count == 0)
+            {
+                failed.Add(type.Name + ": Calculate" + builtIn.BatchName + " produced no values");
+                continue;
+            }
 
             double[] mine;
             try
@@ -143,8 +192,9 @@ public sealed class SingleOutputParityTests
                     .BuildAsync().GetAwaiter().GetResult();
                 mine = run[indicator].ToArray();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                failed.Add(type.Name + ": the builder threw " + ex.GetType().Name + " - " + ex.Message);
                 continue;
             }
 
@@ -169,6 +219,11 @@ public sealed class SingleOutputParityTests
         // so a newcomer here is an indicator whose constructor asks for something its batch cannot take.
         skipped.Should().BeEmpty(
             "an unpaired indicator is verified by nothing: " + string.Join(", ", skipped));
+
+        // Leaving the comparison because a side threw or answered nothing used to look like success.
+        failed.Should().BeEmpty("an indicator that cannot be run is not one that matches its batch");
+        noBatch.Should().BeEquivalentTo(NoBatch, "a built-in with no v1 Calculate method is compared by nothing here, "
+            + "so the set of them is held, and one that gains a batch has to join the comparison");
 
         appeared.Should().BeEmpty("these indicators stopped matching the series their batch stands for");
         fixedSince.Should().BeEmpty("these now match their batch, so delete them from KnownDivergences");
