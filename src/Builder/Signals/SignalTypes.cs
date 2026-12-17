@@ -244,18 +244,24 @@ public readonly struct SignalSeries
     /// <summary>Holds while the series is at or above <paramref name="threshold"/>, or strictly above it.</summary>
     /// <param name="threshold">The level.</param>
     /// <param name="mode">Whether the level itself counts: it does by default, as it always has.</param>
-    public ISignal IsAbove(double threshold, ThresholdMode mode = ThresholdMode.Inclusive) =>
-        mode == ThresholdMode.Strict
+    public ISignal IsAbove(double threshold, ThresholdMode mode = ThresholdMode.Inclusive)
+    {
+        RequireLevel(threshold, nameof(threshold));
+        return mode == ThresholdMode.Strict
             ? new LevelSignal(Output, value => value > threshold, Condition.Describe(Output) + " above " + Format(threshold))
             : new LevelSignal(Output, value => value >= threshold, Condition.Describe(Output) + " at or above " + Format(threshold));
+    }
 
     /// <summary>Holds while the series is at or below <paramref name="threshold"/>, or strictly below it.</summary>
     /// <param name="threshold">The level.</param>
     /// <param name="mode">Whether the level itself counts: it does by default, as it always has.</param>
-    public ISignal IsBelow(double threshold, ThresholdMode mode = ThresholdMode.Inclusive) =>
-        mode == ThresholdMode.Strict
+    public ISignal IsBelow(double threshold, ThresholdMode mode = ThresholdMode.Inclusive)
+    {
+        RequireLevel(threshold, nameof(threshold));
+        return mode == ThresholdMode.Strict
             ? new LevelSignal(Output, value => value < threshold, Condition.Describe(Output) + " below " + Format(threshold))
             : new LevelSignal(Output, value => value <= threshold, Condition.Describe(Output) + " at or below " + Format(threshold));
+    }
 
     /// <summary>Holds while the series is strictly between <paramref name="low"/> and <paramref name="high"/>, or
     /// between them including the bounds.</summary>
@@ -286,17 +292,23 @@ public readonly struct SignalSeries
     /// <param name="threshold">The level.</param>
     /// <param name="mode">By default the cross is the bar the series reaches the level from below, as it always
     /// has been; <see cref="CrossMode.Leave"/> is the bar it moves above the level from at or below it.</param>
-    public ISignal CrossesAbove(double threshold, CrossMode mode = CrossMode.Reach) =>
-        new CrossSignal(Output, null, threshold, above: true, mode,
+    public ISignal CrossesAbove(double threshold, CrossMode mode = CrossMode.Reach)
+    {
+        RequireLevel(threshold, nameof(threshold));
+        return new CrossSignal(Output, null, threshold, above: true, mode,
             Condition.Describe(Output) + " crosses above " + Format(threshold));
+    }
 
     /// <summary>Holds on the bar the series crosses down through <paramref name="threshold"/>.</summary>
     /// <param name="threshold">The level.</param>
     /// <param name="mode">By default the cross is the bar the series reaches the level from above, as it always
     /// has been; <see cref="CrossMode.Leave"/> is the bar it moves below the level from at or above it.</param>
-    public ISignal CrossesBelow(double threshold, CrossMode mode = CrossMode.Reach) =>
-        new CrossSignal(Output, null, threshold, above: false, mode,
+    public ISignal CrossesBelow(double threshold, CrossMode mode = CrossMode.Reach)
+    {
+        RequireLevel(threshold, nameof(threshold));
+        return new CrossSignal(Output, null, threshold, above: false, mode,
             Condition.Describe(Output) + " crosses below " + Format(threshold));
+    }
 
     /// <summary>Holds on the bar the series crosses up through <paramref name="other"/>'s primary series.</summary>
     /// <exception cref="ArgumentNullException">Thrown when other is null.</exception>
@@ -332,8 +344,16 @@ public readonly struct SignalSeries
     /// <summary>Holds while the series is lower than on the bar before.</summary>
     public ISignal IsFalling() => new SlopeSignal(Output, rising: false, Condition.Describe(Output) + " falling");
 
+    /// <summary>Refuses a NaN level, which no value is above, below or across, so the signal could never fire.</summary>
+    private static void RequireLevel(double level, string name)
+    {
+        if (double.IsNaN(level)) throw new ArgumentException("A level cannot be NaN: no value compares with it.", name);
+    }
+
     private static void RequireRange(double low, double high)
     {
+        RequireLevel(low, nameof(low));
+        RequireLevel(high, nameof(high));
         if (low > high) throw new ArgumentException("The low bound cannot exceed the high bound.", nameof(low));
     }
 

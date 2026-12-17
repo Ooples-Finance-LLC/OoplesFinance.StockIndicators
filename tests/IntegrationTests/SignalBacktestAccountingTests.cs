@@ -430,6 +430,18 @@ public sealed class SignalBacktestAccountingTests
             new NotificationEvent(up, up.Name, 3, Day0));
     }
 
+    [Fact]
+    public void ANaNLevelIsRefusedRatherThanNeverFiring()
+    {
+        var series = Condition.When(new Sma(1));
+        Assert.Throws<ArgumentException>(() => series.IsAbove(double.NaN));
+        Assert.Throws<ArgumentException>(() => series.IsBelow(double.NaN, ThresholdMode.Strict));
+        Assert.Throws<ArgumentException>(() => series.IsBetween(double.NaN, 1));
+        Assert.Throws<ArgumentException>(() => series.IsOutside(0, double.NaN));
+        Assert.Throws<ArgumentException>(() => series.CrossesAbove(double.NaN));
+        Assert.Throws<ArgumentException>(() => series.CrossesBelow(double.NaN, CrossMode.Leave));
+    }
+
     private sealed record EqualSignal(IReadOnlyList<IIndicatorOutput> Inputs) : ISignal
     {
         public string Name => "equal";
