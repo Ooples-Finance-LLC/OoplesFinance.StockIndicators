@@ -7,6 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <!-- The release check restores a freshly packed candidate whose version is only known at run time, so
+       that variant cannot have a committed lock file. Its restore uses a generated config whose sources
+       are the candidate folder and nuget.org only (Build-CorrectnessPackageConsumer.ps1). -->
+  <PropertyGroup Condition="'$(IndicatorPackageVersion)' != ''">
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <RestoreLockedMode>false</RestoreLockedMode>
+  </PropertyGroup>
   <ItemGroup Condition="'$(IndicatorPackageVersion)' == ''">
     <ProjectReference Include="../../src/OoplesFinance.StockIndicators.csproj" />
   </ItemGroup>
