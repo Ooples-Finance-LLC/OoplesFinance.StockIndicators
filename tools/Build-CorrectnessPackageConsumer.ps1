@@ -38,6 +38,17 @@ try {
             $config.WriteEndElement()
         }
         $config.WriteEndElement()
+        # Source mapping: the package under test can only come from the candidate folder, every other ID only from nuget.org.
+        $config.WriteStartElement('packageSourceMapping')
+        foreach ($map in @(@('candidate', 'OoplesFinance.StockIndicators'), @('nuget.org', '*'))) {
+            $config.WriteStartElement('packageSource')
+            $config.WriteAttributeString('key', $map[0])
+            $config.WriteStartElement('package')
+            $config.WriteAttributeString('pattern', $map[1])
+            $config.WriteEndElement()
+            $config.WriteEndElement()
+        }
+        $config.WriteEndElement()
         $config.WriteEndElement()
     } finally { $config.Dispose() }
     & dotnet restore $project "-p:IndicatorPackageVersion=$version" "-p:TargetFramework=$TargetFramework" --configfile $configPath
