@@ -43,7 +43,9 @@ public sealed class PriceRsiNumericalTests
     public async Task FlatPriceRunsRetainTheirRatioAfterSmoothingUnderflows(MovingAvgType kind)
     {
         var prices = new[] { -1d, 1, 0 }.Concat(Enumerable.Repeat(0d, 1200)).Append(1d).ToArray();
-        var plateau = kind == MovingAvgType.ExponentialMovingAverage ? 100d / 3 : 50;
+        // Wilder's RSI(2) (1978; TA-Lib ta_RSI.c) seeds with the mean of the first two changes, +2 and -1: average gain
+        // 1, loss 1/2, so 100 * 1 / 1.5 = 200/3. The EMA route still smooths from its expanding mean: 100/3.
+        var plateau = kind == MovingAvgType.ExponentialMovingAverage ? 100d / 3 : 200d / 3;
         var expected = new[] { 100d, 100 }.Concat(Enumerable.Repeat(plateau, 1201)).Append(100d).ToArray();
         var indicator = new Rsi(2, kind == MovingAvgType.ExponentialMovingAverage ? new Ema(2) : new Wwma(2));
         using var result = await new StockIndicatorBuilder().ConfigureSource(Bars.From(BarsOf(prices))).ConfigureIndicators(indicator).BuildAsync();

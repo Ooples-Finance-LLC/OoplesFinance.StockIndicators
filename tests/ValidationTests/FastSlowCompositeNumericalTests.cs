@@ -67,9 +67,12 @@ public sealed class FastSlowCompositeNumericalTests
     public void FlatRsiCarryAndStochasticExtremaExpiryKeepTheirOwnInputs()
     {
         using var carry = new FastSlowCompositeWindow(true, MovingAvgType.WildersSmoothingMethod, 1, 1, 3, 1);
+        // Wilder's RSI(3) (1978; TA-Lib ta_RSI.c) over 0, 0, 2, 0, 1: changes 0, +2, -2 average to gain 2/3 and loss
+        // 2/3; then +1 gives gain (2/3 * 2 + 1) / 3 = 7/9 and loss 4/9, so RSI = 100 * 7 / 11. The unchanged close
+        // that follows carries it, and with zero velocity the line is that level.
         foreach (var price in new[] { 0d, 0, 2, 0, 1 }) carry.Next(price, price, price, true, externalVelocity: 0);
-        Assert.Equal(58.62068965517241, carry.Next(1, 1, 1, false, externalVelocity: 0).Line);
-        Assert.Equal(58.62068965517241, carry.Next(1, 1, 1, true, externalVelocity: 0).Line);
+        Assert.Equal(700d / 11, carry.Next(1, 1, 1, false, externalVelocity: 0).Line);
+        Assert.Equal(700d / 11, carry.Next(1, 1, 1, true, externalVelocity: 0).Line);
         foreach (var kind in new[] { MovingAvgType.ExponentialMovingAverage, MovingAvgType.WildersSmoothingMethod }) Check(Bars(new[] { 0d, 3, 1, 4, 2 }.Concat(Enumerable.Repeat(2d, 160))), true, 2, 4, 3, 5, kind);
         Check(Bars(new[] { 0d, 100, 1, 2, 3, 0, -1, 4 }), false, 2, 4, 2, 3);
         foreach (var rsi in new[] { false, true }) Check(Bars(new[] { 0d, 3, 1, 4, 2, 0, 3, -1 }), rsi, 1, 1, 1, 1);
