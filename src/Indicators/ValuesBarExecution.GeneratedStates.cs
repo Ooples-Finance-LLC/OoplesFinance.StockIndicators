@@ -5445,7 +5445,7 @@ internal static partial class ValuesBarExecution
         public double Update(in Bar bar)
         {
             var point = _directional.Next(bar.High, bar.Low, bar.Close, true);
-            var oscillator = point.Minus - point.Plus; _range.Add(oscillator);
+            var oscillator = point.Plus - point.Minus; _range.Add(oscillator);
             var range = _range.Max - _range.Min;
 #pragma warning disable S1244 // Preserve the batch formula's exact zero-range rule and operation order.
             var fast = range != 0 ? MathHelper.MinOrMax((oscillator - _range.Min) / range * 100, 100, 0) : 0;

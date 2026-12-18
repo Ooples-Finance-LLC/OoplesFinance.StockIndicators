@@ -7402,7 +7402,7 @@ internal static partial class IndicatorCompute
         int length1 = 10, MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length2 = 10,
         int length3 = 3, int length4 = 3)
     {
-        // CalculateDMIStochastic rescales the gap between the two directional indicators against its own
+        // CalculateDMIStochastic rescales Star's DMI oscillator, +DI less -DI, against its own
         // length2 range and then smooths that twice, with whichever average it was given.
         var (plusBuffer, minusBuffer) = DirectionalIndicators(data, context, length1, maType);
         using var diPlusBuffer = plusBuffer;
@@ -7417,7 +7417,7 @@ internal static partial class IndicatorCompute
 
         for (var i = 0; i < count; i++)
         {
-            var oscillator = diMinus[i] - diPlus[i];
+            var oscillator = diPlus[i] - diMinus[i];
             window.Add(oscillator);
 
             var range = window.Max - window.Min;
