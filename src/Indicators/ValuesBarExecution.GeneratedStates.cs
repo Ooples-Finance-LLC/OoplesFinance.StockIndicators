@@ -371,7 +371,7 @@ internal static partial class ValuesBarExecution
             or KurtosisIndicator
             or MarketDirectionIndicator or MassThrust or MassThrustIndicator { MaType: null } or MassThrustOscillator { MaType: null }
             or MobilityOscillator { MaType: null }
-            or McClellanOscillator { MaType: null } or MidpointOscillator { MaType: null }
+            or McClellanBreadthProxy { MaType: null } or MidpointOscillator { MaType: null }
             or ModifiedGannHiloActivator { MaType: null } or MorphedSineWave or MoveTracker
             or MomentaRelativeStrengthIndex { MaType: null, SecondAverage: null, ThirdAverage: null }
             or MultiVoteOnBalanceVolume { MaType: null }
@@ -1141,7 +1141,7 @@ internal static partial class ValuesBarExecution
         MassThrustIndicator mass => new GeneratedMassThrustState(false, mass.Length),
         MassThrustOscillator mass => new GeneratedMassThrustState(true, mass.Length),
         MobilityOscillator mobility => new GeneratedMobilityState(mobility.Length),
-        McClellanOscillator => new GeneratedMcClellanState(),
+        McClellanBreadthProxy proxy => new GeneratedMcClellanState(proxy.FastLength, proxy.SlowLength, proxy.SignalLength, proxy.Mult),
         MidpointOscillator midpoint => new GeneratedMidpointOscillatorState(midpoint.Length, count),
         ModifiedGannHiloActivator gann => new GeneratedModifiedGannState(gann.Length),
         MorphedSineWave sine => new GeneratedMorphedSineState(sine.Length),
@@ -6642,19 +6642,21 @@ internal static partial class ValuesBarExecution
         public void Dispose() { _window.Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedMcClellanState : IMultiOutputState, IDisposable
+    // McClellanBreadthProxy: the first bar has no earlier close, so it is neither an advance nor a decline.
+    private sealed class GeneratedMcClellanState(int fastLength, int slowLength, int signalLength, double mult) : IMultiOutputState, IDisposable
     {
-        private readonly Streaming.RollingWindowSum _advances = new(19), _declines = new(19);
-        private readonly Streaming.MacdEngine _macd = new(MovingAvgType.ExponentialMovingAverage, 19, 39, 9);
+        private readonly Streaming.RollingWindowSum _advances = new(Math.Max(1, fastLength)), _declines = new(Math.Max(1, fastLength));
+        private readonly Streaming.MacdEngine _macd = new(MovingAvgType.ExponentialMovingAverage, Math.Max(1, fastLength), Math.Max(1, slowLength), Math.Max(1, signalLength));
         private double _previous;
-        public void Reset() { _advances.Reset(); _declines.Reset(); _macd.Reset(); _previous = 0; }
+        private bool _started;
+        public void Reset() { _advances.Reset(); _declines.Reset(); _macd.Reset(); _previous = 0; _started = false; }
         public void Update(in Bar bar, Span<double> outputs)
         {
-            var advances = _advances.Add(bar.Close > _previous ? 1d : 0d, out _);
-            var declines = _declines.Add(bar.Close < _previous ? 1d : 0d, out _);
-            var rana = advances + declines != 0 ? 1000 * (advances - declines) / (advances + declines) : 0;
+            var advances = _advances.Add(_started && bar.Close > _previous ? 1d : 0d, out _);
+            var declines = _declines.Add(_started && bar.Close < _previous ? 1d : 0d, out _);
+            var rana = advances + declines != 0 ? mult * (advances - declines) / (advances + declines) : 0;
             var line = _macd.Next(rana, true, out var signal, out var histogram);
-            _previous = bar.Close;
+            _previous = bar.Close; _started = true;
             outputs[0] = advances; outputs[1] = declines; outputs[2] = line; outputs[3] = signal; outputs[4] = histogram;
         }
         public void Dispose() { _advances.Dispose(); _declines.Dispose(); _macd.Dispose(); }

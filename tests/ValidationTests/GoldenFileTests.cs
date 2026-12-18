@@ -11650,14 +11650,15 @@ public sealed class GoldenFileTests
     }
 
     /// <summary>
-    /// Validates McClellan Oscillator
+    /// Validates the McClellan breadth proxy, the single-instrument reading McClellanOscillator used to give.
     ///
-    /// Reference: McClellan Financial Publications
     /// Key properties:
-    /// - Breadth oscillator for market internals
+    /// - Counts one instrument's up and down closes, since its prices carry no market breadth
+    /// - The McClellan Oscillator itself reads net advances and refuses an instrument's prices
+    ///   (McClellanOscillatorPublishedTests)
     /// </summary>
     [Fact]
-    public void McClellanOscillator_GoldenFile_McClellanFormula()
+    public void McClellanBreadthProxy_GoldenFile_McClellanFormula()
     {
         var testData = CreateGoldenTestData();
         var stockData = new StockData(testData);
@@ -11667,7 +11668,7 @@ public sealed class GoldenFileTests
         SeriesHandle? handle = null;
         builder.ConfigureIndicators(catalog =>
         {
-            handle = catalog.Calculate(IndicatorName.McClellanOscillator, new object[] { 19, 39 });
+            handle = catalog.Calculate(IndicatorName.McClellanBreadthProxy, new object[] { 19, 39 });
         });
 
         using var runtime = builder.Build();

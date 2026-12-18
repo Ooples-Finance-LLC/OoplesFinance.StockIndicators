@@ -1003,6 +1003,8 @@ internal static partial class IndicatorCompute
             },
             StochasticMacdOscillatorSpecOptions smo => ComputeStochasticMacdOscillatorFast(data, context, smo.Length, outputKey: spec.OutputKey),
             McClellanOscillatorSpecOptions mcco => ComputeMcClellanOscillatorFast(data, context, maType: mcco.MaType, outputKey: spec.OutputKey),
+            McClellanBreadthProxySpecOptions proxy => ComputeMcClellanBreadthProxyFast(data, context, proxy.FastLength, proxy.SlowLength,
+                proxy.SignalLength, proxy.Mult, proxy.MaType, spec.OutputKey),
 
             // Batch 6 - Decision Point/Swenlin oscillators
             DecisionPointBreadthSwenlinTradingOscillatorSpecOptions dpbsto => ComputeDecisionPointBreadthSwenlinTradingOscillatorFast(data, context, dpbsto.Length, outputKey: spec.OutputKey),
@@ -9394,18 +9396,51 @@ internal static partial class IndicatorCompute
     }
 
     /// <summary>
-    /// Computes McClellan Oscillator using zero-allocation fast path.
+    /// Computes the McClellan Oscillator - the fast exponential average of daily net advances less the slow one -
+    /// using zero-allocation fast path.
     /// </summary>
+    /// <exception cref="CalculationException">Thrown when no net advances series was selected.</exception>
     internal static ComputeBuffer ComputeMcClellanOscillatorFast(StockData data, ComputeContext context, int fastLength = 19,
-        int slowLength = 39, double mult = 1000, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
+        int slowLength = 39, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, string? outputKey = null)
     {
-        // CalculateMcClellanOscillator counts advances and declines over the fast window, scales their net by
+        // The instrument's own prices are not net advances; only a selected series can be.
+        if (data.ChainedValues.Count == 0) throw new CalculationException(McClellanBreadth.NeedsNetAdvances);
+        var input = SpanCompat.AsReadOnlySpan(data.ChainedValues);
+        var count = data.Count;
+
+        var buffer = context.Rent(count);
+        var output = buffer.WritableSpan;
+        using var fast = context.Rent(count);
+        using var slow = context.Rent(count);
+        MovingAverage(data, maType, fastLength, input, fast.WritableSpan);
+        MovingAverage(data, maType, slowLength, input, slow.WritableSpan);
+        for (var i = 0; i < count; i++) output[i] = fast.Span[i] - slow.Span[i];
+
+        if (outputKey is "Signal" or "Histogram")
+        {
+            using var smoothed = context.Rent(count);
+            MovingAverage(data, maType, 9, buffer.Span, smoothed.WritableSpan);
+            for (var i = 0; i < count; i++) output[i] = outputKey == "Signal" ? smoothed.Span[i] : output[i] - smoothed.Span[i];
+        }
+
+        return buffer;
+    }
+
+    /// <summary>
+    /// Computes the McClellan breadth proxy using zero-allocation fast path.
+    /// </summary>
+    internal static ComputeBuffer ComputeMcClellanBreadthProxyFast(StockData data, ComputeContext context, int fastLength = 19,
+        int slowLength = 39, int signalLength = 9, double mult = 1000, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
+        string? outputKey = null)
+    {
+        // CalculateMcClellanBreadthProxy counts advances and declines over the fast window, scales their net by
         // mult to build the ratio adjusted net advances, and publishes the convergence divergence of that
-        // series - the fast moving average of it less the slow one - as "Mo". Its spec option Length is
-        // marked obsolete because no parameter of the batch call corresponds to it.
+        // series - the fast moving average of it less the slow one - as "Mo". The first bar has no earlier
+        // close, so it is neither an advance nor a decline.
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var input = SpanCompat.AsReadOnlySpan(inputList);
         var count = data.Count;
+        fastLength = Math.Max(1, fastLength);
 
         var buffer = context.Rent(count);
         var output = buffer.WritableSpan;
@@ -9415,9 +9450,8 @@ internal static partial class IndicatorCompute
         var declinesSumWindow = new RollingSum();
         for (var i = 0; i < count; i++)
         {
-            var prevValue = i >= 1 ? input[i - 1] : 0;
-            advancesSumWindow.Add(input[i] > prevValue ? 1d : 0d);
-            declinesSumWindow.Add(input[i] < prevValue ? 1d : 0d);
+            advancesSumWindow.Add(i >= 1 && input[i] > input[i - 1] ? 1d : 0d);
+            declinesSumWindow.Add(i >= 1 && input[i] < input[i - 1] ? 1d : 0d);
 
             var advanceSum = advancesSumWindow.Sum(fastLength);
             var declineSum = declinesSumWindow.Sum(fastLength);
@@ -9430,18 +9464,13 @@ internal static partial class IndicatorCompute
         using var fast = context.Rent(count);
         using var slow = context.Rent(count);
         MovingAverage(data, maType, fastLength, netAdvances.Span, fast.WritableSpan);
-        MovingAverage(data, maType, slowLength, netAdvances.Span, slow.WritableSpan);
-
-
-        for (var i = 0; i < count; i++)
-        {
-            output[i] = fast.Span[i] - slow.Span[i];
-        }
+        MovingAverage(data, maType, Math.Max(1, slowLength), netAdvances.Span, slow.WritableSpan);
+        for (var i = 0; i < count; i++) output[i] = fast.Span[i] - slow.Span[i];
 
         if (outputKey is "Signal" or "Histogram")
         {
             using var smoothed = context.Rent(count);
-            MovingAverage(data, maType, 9, buffer.Span, smoothed.WritableSpan);
+            MovingAverage(data, maType, Math.Max(1, signalLength), buffer.Span, smoothed.WritableSpan);
             for (var i = 0; i < count; i++) output[i] = outputKey == "Signal" ? smoothed.Span[i] : output[i] - smoothed.Span[i];
         }
 

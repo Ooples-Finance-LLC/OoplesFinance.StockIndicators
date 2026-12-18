@@ -97,18 +97,21 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.DemandOscillator:
                 if (kind == 0) return null;
                 return new("Do", new[] { "Do", "Signal" }, bars => DemandOscillatorOutputs(bars, indicator));
-            case IndicatorName.McClellanOscillator:
+            case IndicatorName.McClellanBreadthProxy:
                 if (kind == 0) return null;
                 return new("Mo", new[] { "AdvSum", "DecSum", "Mo", "Signal", "Histogram" }, bars =>
                 {
-                    var directions = bars.Select((b, i) => Math.Sign(b.Close - (i == 0 ? 0 : bars[i - 1].Close))).ToArray();
-                    var advances = directions.Select((_, i) => (double)Window(directions, i, 19).Count(d => d > 0)).ToArray();
-                    var declines = directions.Select((_, i) => (double)Window(directions, i, 19).Count(d => d < 0)).ToArray();
-                    var net = advances.Select((v, i) => v + declines[i] == 0 ? 0 : 1000 * (v - declines[i]) / (v + declines[i])).ToArray();
-                    var fast = Average(net, 19, kind);
-                    var slow = Average(net, 39, kind);
+                    var fastLength = Integer(options, "FastLength");
+                    var mult = Number(options, 1000, "Mult");
+                    // The first bar has nothing to have risen or fallen from.
+                    var directions = bars.Select((b, i) => i == 0 ? 0 : Math.Sign(b.Close - bars[i - 1].Close)).ToArray();
+                    var advances = directions.Select((_, i) => (double)Window(directions, i, fastLength).Count(d => d > 0)).ToArray();
+                    var declines = directions.Select((_, i) => (double)Window(directions, i, fastLength).Count(d => d < 0)).ToArray();
+                    var net = advances.Select((v, i) => v + declines[i] == 0 ? 0 : mult * (v - declines[i]) / (v + declines[i])).ToArray();
+                    var fast = Average(net, fastLength, kind);
+                    var slow = Average(net, Integer(options, "SlowLength"), kind);
                     var line = fast.Select((v, i) => v - slow[i]).ToArray();
-                    var signal = Average(line, 9, kind);
+                    var signal = Average(line, Integer(options, "SignalLength"), kind);
                     return Outputs(("AdvSum", advances), ("DecSum", declines), ("Mo", line), ("Signal", signal),
                         ("Histogram", line.Select((v, i) => v - signal[i]).ToArray()));
                 });
