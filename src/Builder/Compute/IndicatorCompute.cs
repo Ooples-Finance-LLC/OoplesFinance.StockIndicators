@@ -3223,7 +3223,9 @@ internal static partial class IndicatorCompute
         var buffer = context.Rent(count);
         var output = buffer.WritableSpan;
 
-        var window = new RollingMinMax(Math.Max(length, 2));
+        // The current bar and the length bars before it, as in CalculateAroonOscillator.
+        length = Math.Max(1, length);
+        var window = new RollingMinMax(length < int.MaxValue ? length + 1 : length);
         for (var i = 0; i < count; i++)
         {
             window.Add(input[i]);

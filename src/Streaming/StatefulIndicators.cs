@@ -3964,7 +3964,8 @@ public sealed class AroonOscillatorState : IStreamingIndicatorState, IDisposable
     public AroonOscillatorState(int length = 25)
     {
         _length = Math.Max(1, length);
-        _window = new PooledRingBuffer<double>(_length);
+        // The current bar and the length bars before it, as in CalculateAroonOscillator.
+        _window = new PooledRingBuffer<double>(_length < int.MaxValue ? _length + 1 : _length);
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 

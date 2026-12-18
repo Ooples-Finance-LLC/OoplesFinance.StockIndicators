@@ -1565,8 +1565,9 @@ internal static partial class ValuesBarExecution
 
     private sealed class GeneratedAroonState(int period) : IMultiOutputState
     {
-        private readonly WindowExtremeDeque _high = new(Math.Max(2, period), true);
-        private readonly WindowExtremeDeque _low = new(Math.Max(2, period), false);
+        // The current bar and the period bars before it, as in CalculateAroonOscillator.
+        private readonly WindowExtremeDeque _high = new((long)period + 1, true);
+        private readonly WindowExtremeDeque _low = new((long)period + 1, false);
         private long _index;
         public void Reset() { _high.Reset(); _low.Reset(); _index = 0; }
         public void Update(in Bar bar, Span<double> outputs)
