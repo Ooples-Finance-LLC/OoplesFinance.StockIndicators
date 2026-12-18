@@ -9,7 +9,8 @@ public sealed class MacZInputNormalizationTests
     private static MacZWindow.Number Legacy(double value) =>
         (MacZWindow.Number)Activator.CreateInstance(typeof(MacZWindow.Number),
             BindingFlags.Instance | BindingFlags.NonPublic, null,
-            new object[] { ExactVarianceWindow.Units(value), -1074, BigInteger.One, false }, null)!;
+            // The constructor takes the library's ExactInteger since #288, not System.Numerics.BigInteger.
+            new object[] { ExactVarianceWindow.Units(value), -1074, ExactInteger.One, false }, null)!;
 
     private static void EqualValue(MacZWindow.Number expected, MacZWindow.Number actual)
     {
