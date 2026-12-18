@@ -3,14 +3,14 @@ using OoplesFinance.StockIndicators.Builder.Compute;
 namespace OoplesFinance.StockIndicators.Helpers;
 internal sealed class FastSlowCompositeWindow : IDisposable
 {
-    private readonly bool _rsi, _preserveFlat; private readonly int _levelLength;
+    private readonly bool _rsi, _preserveFlat, _wilderRsi; private readonly int _levelLength;
     private readonly FastSlowKurtosisWindow? _momentum; private readonly Average? _velocity, _level, _signal, _gains, _losses; private readonly RsiState? _legacyRsi;
     private readonly LinkedList<(long Index, double Value)> _highs = new(), _lows = new(); private long _count;
     private double _previousPrice, _previousRsi; private ExactMeanAccumulator _spread;
     internal FastSlowCompositeWindow(bool rsi, MovingAvgType kind, int length1, int length2, int length3, int length4, bool external = false)
     {
-        _rsi = rsi; _levelLength = Math.Max(1, length3); _preserveFlat = _levelLength > 1 && kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod;
-        if (!external) { _momentum = new(Math.Max(1, length1), .03, kind); _velocity = new(kind, Math.Max(1, length2)); _signal = new(kind, Math.Max(1, length4)); if (!rsi) _level = new(kind, _levelLength); else if (StrengthWindow.Supports(kind)) { _gains = new(kind, _levelLength); _losses = new(kind, _levelLength); } else _legacyRsi = new(kind, _levelLength); }
+        _rsi = rsi; _wilderRsi = rsi && kind == MovingAvgType.WildersSmoothingMethod; _levelLength = Math.Max(1, length3); _preserveFlat = _levelLength > 1 && kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod;
+        if (!external) { _momentum = new(Math.Max(1, length1), .03, kind); _velocity = new(kind, Math.Max(1, length2)); _signal = new(kind, Math.Max(1, length4)); if (!rsi) _level = new(kind, _levelLength); else if (StrengthWindow.Supports(kind)) { _gains = new(kind, _levelLength, true); _losses = new(kind, _levelLength, true); } else _legacyRsi = new(kind, _levelLength); }
     }
     private double Extreme(LinkedList<(long Index, double Value)> deque, double value, bool maximum, bool final)
     {
@@ -30,7 +30,10 @@ internal sealed class FastSlowCompositeWindow : IDisposable
         else
         {
             var difference = new ExactMeanAccumulator(); if (_count > 0) { difference.Add(price); difference.Add(_previousPrice, -1); } var change = RocBankValue.Round(difference);
-            var gain = _gains!.Next(change.Mantissa > 0 ? change : default, final); var loss = _losses!.Next(change.Mantissa < 0 ? new(-change.Mantissa, change.UpperShift) : default, final);
+            // Wilder's RSI (1978) averages the first length changes; the first price has none to count.
+            var counted = _count > 0 || !_wilderRsi; var gains = _gains; var losses = _losses;
+            var gain = counted && gains is not null ? gains.Next(change.Mantissa > 0 ? change : default, final) : default;
+            var loss = counted && losses is not null ? losses.Next(change.Mantissa < 0 ? new(-change.Mantissa, change.UpperShift) : default, final) : default;
 #pragma warning disable S1244 // The flat-price carry rule applies only to exactly unchanged prices.
             var strength = _preserveFlat && _count > 0 && price == _previousPrice ? _previousRsi : Strength(gain, loss); level = new(strength); if (final) _previousRsi = strength;
 #pragma warning restore S1244
@@ -70,8 +73,8 @@ internal sealed class FastSlowCompositeWindow : IDisposable
         private readonly int _length; private readonly MovingAvgType _kind;
         private readonly Queue<RocBankValue> _history = new(); private ExactMeanAccumulator _sum, _weighted;
         private readonly RocBankAverage? _recursive; private readonly IMovingAverageSmoother? _fallback;
-        internal Average(MovingAvgType kind, int length)
-        { _kind = kind; _length = length; if (kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod) _recursive = new(kind, length, 1); else if (!StrengthWindow.Supports(kind)) _fallback = MovingAverageSmootherFactory.Create(kind, length); }
+        internal Average(MovingAvgType kind, int length, bool wilderMeanSeed = false)
+        { _kind = kind; _length = length; if (kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod) _recursive = new(kind, length, 1, wilderMeanSeed: wilderMeanSeed); else if (!StrengthWindow.Supports(kind)) _fallback = MovingAverageSmootherFactory.Create(kind, length); }
         internal RocBankValue Next(RocBankValue value, bool commit)
         {
             if (_recursive is not null) return _recursive.Next(value, commit);
