@@ -37,9 +37,39 @@ public sealed class SharedGeneratedBreadthMidpointTests
         var root = new McClellanBreadthProxy(); var bars = ToBars(Enumerable.Range(1, 42).Select(i => (double)i).ToArray()); await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits(Enumerable.Range(0, 42).Select(i => (double)Math.Min(i, 19)).ToArray(), run[root.AdvSum].ToArray());
-        // Nothing ever falls, so no bar is a decline. Mo is no longer identically zero: bar 0's net ratio is 0, not
-        // the +1000 its invented advance gave it, and the averages carry that in; Compare holds every route to it.
+        // Nothing ever falls, so no bar is a decline.
         Bits(new double[bars.Length], run[root.DecSum].ToArray());
+
+        // The net ratio is 0 at bar 0 (no advance or decline) and +1000 from bar 1. Each average is the mean of
+        // what it has seen until it holds its length, then the exponential recurrence (2 x + (n - 1) prev) / (n + 1),
+        // each step correctly rounded; Mo is the 19 less the 39, Signal its 9, Histogram their difference.
+        // Both means are 1000 i / (i + 1) until bar 19, so Mo is exactly 0 there; after it the 19 turns
+        // exponential and pulls towards 1000 faster than the 39's mean, so Mo is positive and decays.
+        static double[] Ema(double[] values, int n)
+        {
+            var result = new double[values.Length];
+            var sum = new ReferenceFraction(0);
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (i < n) { sum += ReferenceFraction.FromDouble(values[i]); result[i] = (sum / new ReferenceFraction(i + 1)).ToDouble(); continue; }
+                var previous = result[i - 1];
+                result[i] = values[i] == previous ? previous
+                    : ((new ReferenceFraction(2) * ReferenceFraction.FromDouble(values[i]) + new ReferenceFraction(n - 1) * ReferenceFraction.FromDouble(previous))
+                        / new ReferenceFraction(n + 1)).ToDouble();
+            }
+
+            return result;
+        }
+
+        var net = Enumerable.Range(0, bars.Length).Select(i => i == 0 ? 0d : 1000d).ToArray();
+        var fast = Ema(net, 19); var slow = Ema(net, 39);
+        var mo = fast.Select((v, i) => v - slow[i]).ToArray();
+        var signal = Ema(mo, 9);
+        Bits(mo, run[root.Mo].ToArray());
+        Bits(signal, run[root.Signal].ToArray());
+        Bits(mo.Select((v, i) => v - signal[i]).ToArray(), run[root.Histogram].ToArray());
+        Assert.All(mo.Take(19), v => Assert.Equal(0, v));
+        Assert.True(mo[19] > 0);
     }
     [Fact]
     public async Task ObsoleteBreadthLengthKeepsEveryOutputUnchanged()
