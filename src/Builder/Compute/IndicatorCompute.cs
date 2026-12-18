@@ -2552,6 +2552,7 @@ internal static partial class IndicatorCompute
     {
         // CalculateTriangularMovingAverage runs the chosen average twice over the chained series - the second
         // pass over the output of the first - which is what gives the combined weights their triangular shape.
+        // The two lengths split the period so the triangle spans length bars (MovingAverageCore.TriangularLengths).
         // The arm this replaced honoured only one pass and only one average type.
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var count = inputList.Count;
@@ -2563,11 +2564,12 @@ internal static partial class IndicatorCompute
             return exactBuffer;
         }
 
+        var (firstLength, secondLength) = MovingAverageCore.TriangularLengths(length);
         using var firstPass = context.Rent(count);
-        MovingAverage(data, maType, length, SpanCompat.AsReadOnlySpan(inputList), firstPass.WritableSpan);
+        MovingAverage(data, maType, firstLength, SpanCompat.AsReadOnlySpan(inputList), firstPass.WritableSpan);
 
         var buffer = context.Rent(count);
-        MovingAverage(data, maType, length, firstPass.Span, buffer.WritableSpan);
+        MovingAverage(data, maType, secondLength, firstPass.Span, buffer.WritableSpan);
 
         return buffer;
     }

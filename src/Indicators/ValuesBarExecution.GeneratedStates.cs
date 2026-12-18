@@ -9637,8 +9637,9 @@ internal static partial class ValuesBarExecution
         private readonly Streaming.RoundedSimpleMovingAverageSmoother _second;
         internal GeneratedTriangularState(int period)
         {
-            _first = new(period);
-            try { _second = new(period); }
+            var (firstLength, secondLength) = Core.MovingAverageCore.TriangularLengths(period);
+            _first = new(firstLength);
+            try { _second = new(secondLength); }
             catch { _first.Dispose(); throw; }
         }
         public void Reset() { _first.Reset(); _second.Reset(); }

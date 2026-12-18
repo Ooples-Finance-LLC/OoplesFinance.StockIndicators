@@ -195,11 +195,12 @@ public sealed class TriangularMovingAverageState : IStreamingIndicatorState, IDi
 
     public TriangularMovingAverageState(MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length = 20)
     {
-        var resolved = Math.Max(1, length);
+        // Two averages whose weights convolve to a triangle spanning length bars.
+        var (firstLength, secondLength) = Core.MovingAverageCore.TriangularLengths(length);
         _primary = maType == MovingAvgType.SimpleMovingAverage
-            ? new RoundedSimpleMovingAverageSmoother(resolved) : MovingAverageSmootherFactory.Create(maType, resolved);
+            ? new RoundedSimpleMovingAverageSmoother(firstLength) : MovingAverageSmootherFactory.Create(maType, firstLength);
         _secondary = maType == MovingAvgType.SimpleMovingAverage
-            ? new RoundedSimpleMovingAverageSmoother(resolved) : MovingAverageSmootherFactory.Create(maType, resolved);
+            ? new RoundedSimpleMovingAverageSmoother(secondLength) : MovingAverageSmootherFactory.Create(maType, secondLength);
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 

@@ -51,8 +51,9 @@ public static partial class Calculations
         }
         else
         {
-            var sma1List = GetMovingAverageList(stockData, maType, length, inputList);
-            tmaList = GetMovingAverageList(stockData, maType, length, sma1List);
+            var (firstLength, secondLength) = Core.MovingAverageCore.TriangularLengths(length);
+            var sma1List = GetMovingAverageList(stockData, maType, firstLength, inputList);
+            tmaList = GetMovingAverageList(stockData, maType, secondLength, sma1List);
         }
 
         List<Signal>? signalsList = CreateSignalsList(stockData, count);

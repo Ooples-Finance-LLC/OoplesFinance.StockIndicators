@@ -55,7 +55,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // Keys are IndicatorName members, not type names: a key naming no indicator is a silent no-op, and
     // WarmupBarsCoversTheWarmup is what catches the gap it leaves.
     //
-    // Finite-window rules are arithmetic bounds: triangular averages compose two windows,
+    // Finite-window rules are arithmetic bounds:
     // Farey taps are bounded by the count of all positive fractions with denominator <= length,
     // and Hull averages compose a length window with a sqrt(length) window.
     //

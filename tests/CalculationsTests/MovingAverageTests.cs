@@ -125,8 +125,10 @@ public sealed class MovingAverageTests : GlobalTestData
 
         // Act
         var results = stockData.CalculateTriangularMovingAverage(MovingAvgType.SimpleMovingAverage, length).CustomValuesList;
-        var sma1 = CalculateSimpleMovingAverageNaive(input, length);
-        var expected = CalculateSimpleMovingAverageNaive(sma1, length);
+        // TA-Lib TRIMA and QuantConnect Lean: an odd length n cascades two SMAs of (n + 1) / 2 bars, so the
+        // weights form a triangle spanning n bars (1, 2, 3, 2, 1 over 9 at n = 5). Two SMAs of n bars span 2n - 1.
+        var sma1 = CalculateSimpleMovingAverageNaive(input, (length + 1) / 2);
+        var expected = CalculateSimpleMovingAverageNaive(sma1, (length + 1) / 2);
 
         // Assert
         RoundList(results).Should().BeEquivalentTo(RoundList(expected));
