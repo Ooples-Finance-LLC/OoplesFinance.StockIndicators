@@ -378,7 +378,7 @@ internal static partial class ValuesBarExecution
             or KurtosisIndicator
             or MarketDirectionIndicator or MassThrust or MassThrustIndicator { MaType: null } or MassThrustOscillator { MaType: null }
             or MobilityOscillator { MaType: null }
-            or McClellanOscillator { MaType: null } or MidpointOscillator { MaType: null }
+            or McClellanBreadthProxy { MaType: null } or MidpointOscillator { MaType: null }
             or ModifiedGannHiloActivator { MaType: null } or MorphedSineWave or MoveTracker
             or MomentaRelativeStrengthIndex { MaType: null, SecondAverage: null, ThirdAverage: null }
             or MultiVoteOnBalanceVolume { MaType: null }
@@ -680,7 +680,7 @@ internal static partial class ValuesBarExecution
         FloorPivotPointR1 => new GeneratedFloorAliasScalarState(4),
         PivotPoint => new GeneratedFloorAliasState(),
         GatorOscillator gator when OptionsOf<GatorOscillatorSpecOptions>(gator) is var opts => new GeneratedGatorMeannessState(gator.Length, false, gator.JawOffset, opts.TeethLength,
-            gator.TeethOffset, OptionsOf<GatorOscillatorSpecOptions>(gator).LipsLength, gator.LipsOffset),
+            gator.TeethOffset, opts.LipsLength, gator.LipsOffset),
         MarketMeannessIndex meanness => new GeneratedGatorMeannessState(meanness.Length, true),
         GOscillator oscillator => new GeneratedGOscillatorState(oscillator.Length, count),
         GannSwingOscillator swing => new GeneratedGannTrendState(Math.Max(1, Math.Min(swing.Length, count))),
@@ -1028,7 +1028,7 @@ internal static partial class ValuesBarExecution
         CCTStochRelativeStrengthIndex => new GeneratedCctRsiState(5, 8, 13, 14, 21, 3, 8, MovingAvgType.ExponentialMovingAverage, count),
         CCTStochRSI rsi => new GeneratedCctRsiState(rsi.Length1, rsi.Length2, rsi.Length3, rsi.Length4, rsi.Length5, rsi.SmoothLength1, rsi.SmoothLength2, rsi.MaType, count),
         ChandeCompositeMomentumIndex composite when OptionsOf<ChandeCompositeMomentumIndexSpecOptions>(composite) is var opts => new GeneratedChandeCompositeState(opts.Length1, opts.Length2, opts.Length3,
-            OptionsOf<ChandeCompositeMomentumIndexSpecOptions>(composite).SmoothLength),
+            opts.SmoothLength),
         ChandeForecastOscillator forecast => new GeneratedChandeForecastState(forecast.Length, count),
         ChandeKrollRSquaredIndex kroll => new GeneratedChandeKrollState(kroll.Length),
         ChandeMomentumOscillatorAbsolute oscillator => new GeneratedChandeAbsoluteState(Math.Max(1, oscillator.Length), count),
@@ -1152,7 +1152,7 @@ internal static partial class ValuesBarExecution
         MassThrustIndicator mass => new GeneratedMassThrustState(false, mass.Length),
         MassThrustOscillator mass => new GeneratedMassThrustState(true, mass.Length),
         MobilityOscillator mobility when OptionsOf<MobilityOscillatorSpecOptions>(mobility) is var opts => new GeneratedMobilityState(opts.Length1, mobility.Length, opts.SignalLength),
-        McClellanOscillator => new GeneratedMcClellanState(),
+        McClellanBreadthProxy proxy => new GeneratedMcClellanState(proxy.FastLength, proxy.SlowLength, proxy.SignalLength, proxy.Mult),
         MidpointOscillator midpoint => new GeneratedMidpointOscillatorState(midpoint.Length, count),
         ModifiedGannHiloActivator gann => new GeneratedModifiedGannState(gann.Length),
         MorphedSineWave sine => new GeneratedMorphedSineState(sine.Length),
@@ -1576,8 +1576,9 @@ internal static partial class ValuesBarExecution
 
     private sealed class GeneratedAroonState(int period) : IMultiOutputState
     {
-        private readonly WindowExtremeDeque _high = new(Math.Max(2, period), true);
-        private readonly WindowExtremeDeque _low = new(Math.Max(2, period), false);
+        // The current bar and the period bars before it, as in CalculateAroonOscillator.
+        private readonly WindowExtremeDeque _high = new((long)period + 1, true);
+        private readonly WindowExtremeDeque _low = new((long)period + 1, false);
         private long _index;
         public void Reset() { _high.Reset(); _low.Reset(); _index = 0; }
         public void Update(in Bar bar, Span<double> outputs)
@@ -5468,7 +5469,7 @@ internal static partial class ValuesBarExecution
         public double Update(in Bar bar)
         {
             var point = _directional.Next(bar.High, bar.Low, bar.Close, true);
-            var oscillator = point.Minus - point.Plus; _range.Add(oscillator);
+            var oscillator = point.Plus - point.Minus; _range.Add(oscillator);
             var range = _range.Max - _range.Min;
 #pragma warning disable S1244 // Preserve the batch formula's exact zero-range rule and operation order.
             var fast = range != 0 ? MathHelper.MinOrMax((oscillator - _range.Min) / range * 100, 100, 0) : 0;
@@ -6668,19 +6669,21 @@ internal static partial class ValuesBarExecution
         public void Dispose() { _window.Reset(); _window.Dispose(); }
     }
 
-    private sealed class GeneratedMcClellanState : IMultiOutputState, IDisposable
+    // McClellanBreadthProxy: the first bar has no earlier close, so it is neither an advance nor a decline.
+    private sealed class GeneratedMcClellanState(int fastLength, int slowLength, int signalLength, double mult) : IMultiOutputState, IDisposable
     {
-        private readonly Streaming.RollingWindowSum _advances = new(19), _declines = new(19);
-        private readonly Streaming.MacdEngine _macd = new(MovingAvgType.ExponentialMovingAverage, 19, 39, 9);
+        private readonly Streaming.RollingWindowSum _advances = new(Math.Max(1, fastLength)), _declines = new(Math.Max(1, fastLength));
+        private readonly Streaming.MacdEngine _macd = new(MovingAvgType.ExponentialMovingAverage, Math.Max(1, fastLength), Math.Max(1, slowLength), Math.Max(1, signalLength));
         private double _previous;
-        public void Reset() { _advances.Reset(); _declines.Reset(); _macd.Reset(); _previous = 0; }
+        private bool _started;
+        public void Reset() { _advances.Reset(); _declines.Reset(); _macd.Reset(); _previous = 0; _started = false; }
         public void Update(in Bar bar, Span<double> outputs)
         {
-            var advances = _advances.Add(bar.Close > _previous ? 1d : 0d, out _);
-            var declines = _declines.Add(bar.Close < _previous ? 1d : 0d, out _);
-            var rana = advances + declines != 0 ? 1000 * (advances - declines) / (advances + declines) : 0;
+            var advances = _advances.Add(_started && bar.Close > _previous ? 1d : 0d, out _);
+            var declines = _declines.Add(_started && bar.Close < _previous ? 1d : 0d, out _);
+            var rana = advances + declines != 0 ? mult * (advances - declines) / (advances + declines) : 0;
             var line = _macd.Next(rana, true, out var signal, out var histogram);
-            _previous = bar.Close;
+            _previous = bar.Close; _started = true;
             outputs[0] = advances; outputs[1] = declines; outputs[2] = line; outputs[3] = signal; outputs[4] = histogram;
         }
         public void Dispose() { _advances.Dispose(); _declines.Dispose(); _macd.Dispose(); }
@@ -9660,8 +9663,9 @@ internal static partial class ValuesBarExecution
         private readonly Streaming.RoundedSimpleMovingAverageSmoother _second;
         internal GeneratedTriangularState(int period)
         {
-            _first = new(period);
-            try { _second = new(period); }
+            var (firstLength, secondLength) = Core.MovingAverageCore.TriangularLengths(period);
+            _first = new(firstLength);
+            try { _second = new(secondLength); }
             catch { _first.Dispose(); throw; }
         }
         public void Reset() { _first.Reset(); _second.Reset(); }

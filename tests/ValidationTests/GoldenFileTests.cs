@@ -4753,7 +4753,7 @@ public sealed class GoldenFileTests
     public async Task ParabolicSAR_GoldenFile_WilderFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new ParabolicSar(start: 0.02, increment: 0.2);
+        var indicator = new ParabolicSar(start: 0.02, increment: 0.02, maximum: 0.2);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -6373,11 +6373,12 @@ public sealed class GoldenFileTests
     public async Task EaseOfMovement_GoldenFile_ArmsFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EaseOfMovement(divisor: 14);
+        var indicator = new EaseOfMovement(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var emv in postWarmupValues)
         {
@@ -7555,11 +7556,12 @@ public sealed class GoldenFileTests
     public async Task HerrickPayoffIndex_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new HerrickPayoffIndex(pointValue: 14);
+        var indicator = new HerrickPayoffIndex();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var val in postWarmupValues)
         {
@@ -8459,17 +8461,18 @@ public sealed class GoldenFileTests
     }
 
     /// <summary>
-    /// Validates McClellan Oscillator
+    /// Validates the McClellan breadth proxy, the single-instrument reading McClellanOscillator used to give.
     ///
-    /// Reference: McClellan Financial Publications
     /// Key properties:
-    /// - Breadth oscillator for market internals
+    /// - Counts one instrument's up and down closes, since its prices carry no market breadth
+    /// - The McClellan Oscillator itself reads net advances and refuses an instrument's prices
+    ///   (McClellanOscillatorPublishedTests)
     /// </summary>
     [Fact]
-    public async Task McClellanOscillator_GoldenFile_McClellanFormula()
+    public async Task McClellanBreadthProxy_GoldenFile_McClellanFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new McClellanOscillator(fastLength: 19, slowLength: 39, length: 14);
+        var indicator = new McClellanBreadthProxy(fastLength: 19, slowLength: 39);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = run[indicator.Mo].ToArray();
 
@@ -8514,11 +8517,12 @@ public sealed class GoldenFileTests
     public async Task MeanAbsoluteErrorBands_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new MeanAbsoluteErrorBands(stdDevFactor: 14);
+        var indicator = new MeanAbsoluteErrorBands(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var val in postWarmupValues)
         {
@@ -8651,11 +8655,12 @@ public sealed class GoldenFileTests
     public async Task MirroredMovingAverageConvergenceDivergence_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new MirroredMovingAverageConvergenceDivergence(length: 12, signalLength: 26);
+        var indicator = new MirroredMovingAverageConvergenceDivergence(length: 12, signalLength: 9);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(27).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var val in postWarmupValues)
         {
@@ -8673,11 +8678,12 @@ public sealed class GoldenFileTests
     public async Task MirroredPercentagePriceOscillator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new MirroredPercentagePriceOscillator(length: 12, signalLength: 26);
+        var indicator = new MirroredPercentagePriceOscillator(length: 12, signalLength: 9);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(27).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var val in postWarmupValues)
         {
@@ -10620,11 +10626,12 @@ public sealed class GoldenFileTests
     public async Task RangeBands_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new RangeBands(stdDevFactor: 14);
+        var indicator = new RangeBands(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var val in postWarmupValues)
         {
@@ -11268,11 +11275,12 @@ public sealed class GoldenFileTests
     public async Task RootMovingAverageSquaredErrorBands_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new RootMovingAverageSquaredErrorBands(stdDevFactor: 14);
+        var indicator = new RootMovingAverageSquaredErrorBands(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
 
         foreach (var val in postWarmupValues)
         {
@@ -17021,10 +17029,11 @@ public sealed class GoldenFileTests
     public async Task EhlersFiniteImpulseResponseFilter_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersFiniteImpulseResponseFilter(coef1: 14);
+        var indicator = new EhlersFiniteImpulseResponseFilter();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers FIR should be finite"); }
     }
 
@@ -17366,10 +17375,11 @@ public sealed class GoldenFileTests
     public async Task EhlersReverseExponentialMovingAverageIndicatorV1_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersReverseEmaIndicatorV1(alpha: 14);
+        var indicator = new EhlersReverseEmaIndicatorV1();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Reverse EMA V1 should be finite"); }
     }
 
@@ -17377,10 +17387,11 @@ public sealed class GoldenFileTests
     public async Task EhlersReverseExponentialMovingAverageIndicatorV2_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersReverseEmaIndicatorV2(trendAlpha: 14);
+        var indicator = new EhlersReverseEmaIndicatorV2();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Reverse EMA V2 should be finite"); }
     }
 
@@ -17998,10 +18009,11 @@ public sealed class GoldenFileTests
     public async Task EhlersInstantaneousTrendlineV2_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersInstantaneousTrendlineV2(alpha: 14);
+        var indicator = new EhlersInstantaneousTrendlineV2();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Instantaneous Trendline V2 should be finite"); }
     }
 
@@ -18068,10 +18080,11 @@ public sealed class GoldenFileTests
     public async Task EhlersMotherOfAdaptiveMovingAverages_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersMesaAdaptiveMovingAverage(fastLimit: 14, length: 14);
+        var indicator = new EhlersMesaAdaptiveMovingAverage(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers MAMA should be finite"); }
     }
 
@@ -18134,10 +18147,11 @@ public sealed class GoldenFileTests
     public async Task EhlersSimpleCycleIndicator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersSimpleCycleIndicator(alpha: 14);
+        var indicator = new EhlersSimpleCycleIndicator();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
+        postWarmupValues.Should().NotBeEmpty("published parameters must leave values to check");
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Ehlers Simple Cycle should be finite"); }
     }
 

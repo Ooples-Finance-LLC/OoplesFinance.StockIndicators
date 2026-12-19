@@ -9,7 +9,8 @@ internal static partial class BuiltInFormulaReferences
         // Independently calculated directional stages must match the published ADX components.
         // Tiny changes in a nearly flat directional spread are amplified by stochastic normalization.
         var directional = DirectionalIndexOutputs(bars, length, kind);
-        var spread = directional["DiMinus"].Select((value, i) => value - directional["DiPlus"][i]).ToArray();
+        // Barbara Star, "The DMI Stochastic", S&C January 2013: a 10, 3, 3 stochastic of +DI less -DI.
+        var spread = directional["DiPlus"].Select((value, i) => value - directional["DiMinus"][i]).ToArray();
         var rank = spread.Select((value, i) =>
         {
             var sample = Window(spread, i, 10).ToArray();

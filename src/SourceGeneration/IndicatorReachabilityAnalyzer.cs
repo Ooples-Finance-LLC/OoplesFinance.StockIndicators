@@ -83,6 +83,14 @@ public sealed class IndicatorReachabilityAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        // A retired signature kept only so old callers get a compile error: it throws before computing
+        // anything, so it publishes no outputs for the map to name.
+        if (body is ArrowExpressionClauseSyntax { Expression: ThrowExpressionSyntax }
+            || body is BlockSyntax { Statements.Count: 1 } block && block.Statements[0] is ThrowStatementSyntax)
+        {
+            return;
+        }
+
         if (AssignsAnIndicatorName(body) || HandsOnAnIndicatorName(body))
         {
             return;

@@ -86,6 +86,12 @@ public static partial class IndicatorValidationDiscovery
             yield return new(type, "minimum-periods", () => new NormalizedConvolution(new[] { 1d }));
             yield return new(type, "signed-kernel", () => new NormalizedConvolution(new[] { -1d, 2, 1 }));
         }
+        if (type == typeof(McClellanOscillator))
+        {
+            // The published oscillator reads a net-advances series, never the bars; the close stands in for one here.
+            yield return new(type, "default", () => new McClellanOscillator(19).Of(new Sma(1)));
+            yield return new(type, "simple-average", () => new McClellanOscillator(19, new Sma(19)).Of(new Sma(1)));
+        }
         if (type == typeof(VariablePeriodClassicAverage))
         {
             yield return new(type, "default", () => new VariablePeriodClassicAverage(bar => bar.Volume));

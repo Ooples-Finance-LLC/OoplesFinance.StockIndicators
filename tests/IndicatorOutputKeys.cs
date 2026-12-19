@@ -25,5 +25,5 @@ internal static class IndicatorOutputKeys
 
     /// <summary>The keys <paramref name="name"/> publishes its outputs under, in publication order.</summary>
     internal static string[] PublishedKeys(IndicatorName name) =>
-        GeneratedIndicatorOutputs.KeysFor(name).Select(output => output.ToKey()).ToArray();
+        GeneratedIndicatorOutputs.OutputsFor(name).Select(output => output.ToKey()).ToArray();
 }

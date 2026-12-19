@@ -204,7 +204,8 @@ public static partial class Calculations
             var pdi = diPlusList[i];
             var ndi = diMinusList[i];
 
-            var dmiOscillator = ndi - pdi;
+            // Star's DMI oscillator is +DI less -DI, so the stochastic of it is high in an uptrend.
+            var dmiOscillator = pdi - ndi;
             dmiOscillatorList.Add(dmiOscillator);
         }
 

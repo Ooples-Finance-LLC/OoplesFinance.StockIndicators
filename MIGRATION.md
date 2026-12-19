@@ -251,7 +251,7 @@ a direct path.
 Version 2.0 introduces a new fluent builder API that provides:
 - **Zero-allocation hot paths** using `ArrayPool<T>` for indicator buffers
 - **SIMD-optimized calculations** for math operations
-- **Unified batch/streaming support** through `IndicatorDataSource`
+- **Unified batch/streaming support**: the same build over `Bars.From(...)` or `Bars.Live()`
 - **Signal system** for trading alerts with group conditions
 - **Notification adapters** (Email, SMS, Webhook, Telegram, Discord)
 - **Auto-trading integration** (Console, Alpaca)
@@ -343,6 +343,40 @@ gone. `signals.When(x).CrossesAbove(70).Emit("name")` becomes `Condition.When(x)
 `signals.Group(...).All()` / `.Any()` become `Condition.All(...)` / `Condition.Any(...)`; `.ForBars(n)` is unchanged.
 Notification routes and trade rules take the signal object (`OnSignal(overbought)`) or a name pattern. The backtest
 is `ConfigureBacktesting(options)` and `run.Backtest`, and it simulates the auto-trading rules.
+
+#### Signals, notifications and auto-trading on the run
+
+Code written for v1.1.0 still finds every name it used: `SignalCatalog`, `SignalHandle`, `SignalOptions`,
+`SignalWindow`, the rule and builder types, `BacktestEngine`, `StockIndicatorBuilder.Backtest()`,
+`ConfigureSignals(SignalOptions, Action<SignalCatalog>)`, and the `OnSignal(SignalHandle)` and `SignalHandle`
+overloads on notification and trade types. Each is hidden and a compile error whose message names its replacement,
+and an already compiled binary that reaches one gets a `NotSupportedException` saying the same. Properties that
+kept their name but now hold the signal object (`NotificationEvent.Signal`, `TradeRequest.Signal`,
+`AutoTradeRule.Signal`) cannot keep both types and changed from `SignalHandle` to `ISignal`.
+
+- `Build()` refuses a builder with signals, notifications, auto-trading or a backtest configured, which it would
+  have ignored. Call `BuildAsync`.
+- The boundaries keep their v1.1.0 meaning: `IsAbove`/`IsBelow` count the level itself, `IsBetween` leaves the
+  bounds out, and a cross is reported on the bar the series reaches the line. Pass `ThresholdMode.Strict` to leave
+  the level out of `IsAbove`/`IsBelow`, `ThresholdMode.Inclusive` to include the bounds in `IsBetween`, and
+  `CrossMode.Leave` to report a cross on the bar the series moves past the line, as TradingView's `ta.crossover`
+  does.
+- Webhook and WebSocket payloads still carry `signalId`: the signal's position among the configured signals,
+  from 1 (`NotificationEvent.SignalId`). Default signal names include the indicator's parameters, as in
+  `Sma(20) crosses above Sma(50)`, so two differently configured indicators never share one.
+- Backtest results that v1.1.0 computed differently:
+  - `MonthlyReturns` is still dollars per `yyyy-MM`, but it is the change in equity marked to each close, so an
+    open position counts in the month it moved and the months add up to the net profit. v1.1.0 put a trade's
+    whole realised result in the month it closed.
+  - `WarmupBars` and `MinTradingInterval` are applied (the default interval of one bar allows one trade per bar),
+    and reaching `MaxDrawdownPercent` stops trading for the rest of the backtest.
+  - `StopLossType.AtrBased` and `TakeProfitType.AtrBased` stop and target at a multiple of the ATR, and a
+    `FixedDollar` stop is dollars, not a percent, in risk sizing and risk/reward targets.
+  - `MaxDrawdownPercent` and `MaxDrawdownDurationDays` are the deepest and longest declines, each on its own.
+    Sharpe and Sortino are annualised by the bars per year the equity curve spans rather than 252, and Sortino's
+    downside deviation is taken over every return.
+- `IIndicatorRun` and `IBarSnapshot` gained `Signals`, `Backtest` and `this[ISignal]`. Neither interface was in a
+  release before, but code implementing them from master has to add these members.
 
 ## API Mapping
 
@@ -476,7 +510,8 @@ value, and for `VolumeFlowIndicatorSpecOptions`, whose input name no calculation
   They are the only two types that used the Alpaca SDK. `AutoTradingCatalog.Alpaca(...)` and
   `AlpacaTradeAdapter` stay in the core package - they are named for Alpaca but use no part of the
   SDK, so they need no new package reference.
-- `TrixResult` is gone. `IndicatorCatalog.Trix()` now returns a plain `SeriesHandle`.
+- `TrixResult` is gone. `IndicatorCatalog.Trix()` returned a plain `SeriesHandle` until the catalog itself was
+  removed; use `new Trix(...)`.
 - `AroonOscillatorResult.Up`, `.Down` and `.Oscillator` are gone, as are
   `AlligatorIndexResult.Jaw` and `GatorOscillatorResult.Upper` / `.Lower`. The result types
   survive; the members are renamed to the outputs the indicators actually publish.
@@ -587,7 +622,7 @@ rather than hidden.
 ### Changed
 
 - `IndicatorBuffer<T>` is now the primary container for indicator values (replaces raw lists)
-- Results are accessed via `runtime.GetSeries(handle)` instead of `OutputValues*` properties
+- Results are read from the run, `run[indicator]`, instead of `OutputValues*` properties
 - **Output keys are `IndicatorOutput` members, not strings.** `IndicatorOutput` is generated from the keys the
   calculations publish, so `IndicatorKey`, `IndicatorSpec`, `IndicatorSpecs.Create`/`Macd`/`BollingerBands`/
   `Stochastic`/`Aroon`, `IndicatorCatalog.Calculate`, `SectorRotationModel` and `PrimaryOutputAttribute` take
@@ -595,6 +630,12 @@ rather than hidden.
   indicator publishes does not compile, and one the named indicator does not publish throws
   `ArgumentException` when the key or spec is constructed. Keys that are not identifiers spell out their signs:
   `Ch+1` is `IndicatorOutput.ChPlus1`, `Williams%R` is `IndicatorOutput.WilliamsPercentR`.
+  `GeneratedIndicatorOutputs.KeysFor(name)` is now `OutputsFor(name)`, which lists `IndicatorOutput` members
+  (`ToKey()` gives each key). The old string signatures are kept, hidden, so compiled binaries still run, and
+  marked obsolete as errors, so recompiling an old call fails with a message naming the new one. Note
+  `new IndicatorKey(name, null)` is now ambiguous between the two overloads: write `new IndicatorKey(name)`.
+  `IndicatorKey` and `IndicatorCatalog`, and their hidden string overloads, were later removed with the legacy
+  runtime ("The legacy builder runtime is removed").
 - **A typed Builder spec computes its batch indicator.** Each spec ran a fast arm written apart from the
   indicator it names and never compared with it; over half of the comparable arms disagreed. The Builder now
   serves an arm only where `BuilderArmTests` shows it matches, and computes every other spec with its batch
@@ -762,6 +803,68 @@ directly, so its values reached callers even while the spec named no indicator o
 
 Their batch and streaming twins are new here and never published the wrong values; these are the arms only.
 
+### Published definitions
+
+Each indicator below now computes the definition its author published. The old values were something else under
+the same name, so these change on purpose; where the old computation has a use, it stays available by a new name.
+
+#### McClellan Oscillator
+
+Sherman and Marian McClellan define the oscillator as the 10% trend less the 5% trend of the daily **net
+advances** - advancing issues less declining issues across a market. With exponential averages, 10% and 5% are
+the smoothing constants of the 19- and 39-period averages. Net advances are a count across a market, so one
+instrument's prices cannot give them.
+
+The old `McClellanOscillator` read the instrument's own closes. Over each 19-bar window it counted the bars that
+closed up and down, scaled their net by 1000, and published the 19-period average of that less the 39-period one.
+It was a McClellan-style momentum reading of a single instrument, not the McClellan Oscillator.
+
+- **`McClellanOscillator` reads net advances.** Pass them as its input: `new McClellanOscillator(19).Of(netAdvances)` (its length has no effect)
+  in the builder, or as `StockData.CustomValuesList` before `CalculateMcClellanOscillator`. Its outputs are `Value` (`Mo` in the batch),
+  `Signal` and `Histogram`, and that is now its primary output; `AdvSum` and `DecSum` were counts of one
+  instrument's bars and are gone from it.
+- **It refuses prices rather than guess.** On the instrument's own bars, `ConfigureIndicators` throws an
+  `ArgumentException` and `CalculateMcClellanOscillator` throws a `CalculationException`. Both messages name the
+  net advances input and `McClellanBreadthProxy`. Its streaming state reads each bar's close as that day's net
+  advances, so feed it bars from a breadth series.
+- **`McClellanBreadthProxy` is the old computation**, documented as a proxy: `new McClellanBreadthProxy()`,
+  `CalculateMcClellanBreadthProxy` and `McClellanBreadthProxyState`. It publishes the same five outputs as
+  before. Switch to it to keep the single-instrument reading.
+- **The proxy no longer counts an advance at the first bar.** That bar has no earlier close, but the old count
+  compared it with zero, so every series of positive prices started with one advance. It stayed in the 19-bar
+  window for the first 19 bars, and through the averages it moved every later value a little. The first bar is
+  now neither an advance nor a decline. Values differ from the old `McClellanOscillator` by that much.
+- **`mult` belonged to the proxy.** The v1.x `CalculateMcClellanOscillator(..., mult)` overload and the
+  `McClellanOscillatorState(..., mult)` constructor now fail to compile, and their messages point to the proxy.
+- The Ultimate Momentum Indicator was published from the old count and keeps it, so its values are unchanged.
+
+#### DMI Stochastic
+
+Barbara Star's DMI Stochastic (Stocks & Commodities, January 2013) is a 10, 3, 3 stochastic of Wilder's DMI
+oscillator, **+DI less -DI**. The library took -DI less +DI, and the stochastic of a negated series is 100 less
+the stochastic of the series, so every reading was mirrored: an uptrend read near 0 rather than near 100, and the
+90 and 10 extremes Star trades from were swapped. `DMIStochastic` now reads +DI less -DI on every route. A value
+`v` from earlier releases is `100 - v` now, apart from bars whose window had no range, which still read 0.
+
+#### Aroon Oscillator
+
+Chande's Aroon, as TA-Lib computes `AROON` and `AROONOSC`, looks at the current bar and the `length` bars before
+it, so a high set `length` bars ago reads 0. `AroonUp` and `AroonDown` already did; the oscillator looked at
+`length` bars only, so its legs never fell below `100 / length` and it was not their difference at the same
+length. With a length of 3 and closes 4, 3, 2, 1, Aroon Up is now 0 and the oscillator -100, where they were
+33.3 and -66.7. A length of 1 also differed between routes - the exact route kept two bars and streaming one -
+and now keeps two everywhere. The oscillator still reads closes, so it can be taken of a chained series. The
+warm-up of all three is now `length + 1` bars, the bars their window needs.
+
+#### Triangular Moving Average
+
+A triangular average of `n` bars weighs them in a triangle spanning `n` bars. TA-Lib's `TRIMA` and QuantConnect
+Lean cascade two averages of `(n + 1) / 2` bars for an odd `n`, and of `n / 2` then `n / 2 + 1` for an even one:
+a length of 3 weighs its bars 1, 2, 1 over 4. The library cascaded two averages of `n` bars, spanning `2n - 1`
+bars with weights 1, 2, 3, 2, 1 over 9 at a length of 3 - a slower, smoother average than the one named. Every
+route, and `MovingAvgType.TriangularMovingAverage` wherever an indicator takes an average type, now uses the split
+lengths; with another `MovingAvgType` the same two lengths are used. Its warm-up is `n` bars, down from `2n - 2`.
+
 ### New Dependencies (net461 only)
 
 - `System.Net.Http` 4.3.4
@@ -781,8 +884,8 @@ No. All v1.x methods remain functional. You'll see deprecation warnings starting
 
 ### Q: How do I get the best performance?
 
-1. Use `IndicatorBuffer<double>.AsSpan()` for zero-allocation access
-2. Dispose `IndicatorRuntime` when done to return buffers to the pool
+1. Read `run[indicator]` as a `ReadOnlySpan<double>` for zero-allocation access
+2. Dispose the run when done to return its buffers to the pool
 
 ### Q: Can I still use LINQ on results?
 
@@ -802,6 +905,9 @@ using var run = await new StockIndicatorBuilder()
 ```
 
 ## IndicatorSnapshot takes memory, not lists
+
+`IndicatorSnapshot` and `SeriesHandle` were later removed with the legacy runtime; see "The legacy builder
+runtime is removed". This section applies only to code between those releases.
 
 `IndicatorSnapshot` is constructed from `Dictionary<SeriesHandle, ReadOnlyMemory<double>>` and an optional
 `Func<SeriesHandle, ReadOnlyMemory<double>?>?` resolver. It used to take `double[]` dictionaries and an

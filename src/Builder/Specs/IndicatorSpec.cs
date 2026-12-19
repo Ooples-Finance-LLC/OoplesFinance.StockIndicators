@@ -49,6 +49,27 @@ public sealed class IndicatorSpec
         Output = output;
     }
 
+    /// <summary>The constructor that took the output as a string.</summary>
+    /// <remarks>
+    /// Kept, hidden and refused at compile time, so a call written for it reports what to write instead, and
+    /// a binary compiled against it still runs.
+    /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: new IndicatorSpec(name, options, IndicatorOutput.X).", true)]
+    public IndicatorSpec(IndicatorName name, IIndicatorSpecOptions options, string outputKey)
+        : this(name, options, ParseLegacyKey(
+            // Missing options are reported as they always were, before the key is looked at.
+            options is null ? throw new ArgumentNullException(nameof(options)) : outputKey, nameof(outputKey)))
+    {
+    }
+
+    /// <summary>The member published under a key written as a string by a caller of a removed overload.</summary>
+    /// <exception cref="ArgumentException">No indicator publishes the key.</exception>
+    internal static IndicatorOutput ParseLegacyKey(string outputKey, string parameterName) =>
+        outputKey is not null && IndicatorOutputExtensions.TryParseKey(outputKey, out var output)
+            ? output
+            : throw new ArgumentException($"No indicator publishes an output named '{outputKey}'.", parameterName);
+
     /// <summary>
     /// Refuses an output the indicator does not publish, naming the ones it does.
     /// </summary>
@@ -64,7 +85,7 @@ public sealed class IndicatorSpec
             return;
         }
 
-        var published = GeneratedIndicatorOutputs.KeysFor(name);
+        var published = GeneratedIndicatorOutputs.OutputsFor(name);
         throw new ArgumentException(
             $"{name} does not publish an output named '{output}'. Available outputs: "
             + (published.Count == 0 ? "none" : string.Join(", ", published)) + ".",
@@ -88,6 +109,11 @@ public sealed class IndicatorSpec
     /// Always one the indicator publishes: the constructor refuses any other.
     /// </remarks>
     public IndicatorOutput? Output { get; }
+
+    /// <summary>The published key this spec continues from, as the string it used to be.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Read Output, an IndicatorOutput; Output?.ToKey() gives the published key.", true)]
+    public string? OutputKey => Output?.ToKey();
 }
 
 /// <summary>
@@ -122,6 +148,14 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates a MACD specification.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Macd(fast, slow, signal, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Macd(int fastLength, int slowLength, int signalLength, string outputKey) =>
+        Macd(fastLength, slowLength, signalLength, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates a MACD specification that continues from a named published output.
+    /// </summary>
     public static IndicatorSpec Macd(int fastLength, int slowLength, int signalLength, IndicatorOutput output)
     {
         return new IndicatorSpec(IndicatorName.MovingAverageConvergenceDivergence,
@@ -130,6 +164,14 @@ public static class IndicatorSpecs
 
     /// <summary>
     /// Creates a Bollinger Bands specification.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.BollingerBands(length, mult, IndicatorOutput.X).", true)]
+    public static IndicatorSpec BollingerBands(int length, double stdDevMult, string outputKey) =>
+        BollingerBands(length, stdDevMult, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates a Bollinger Bands specification that continues from a named published output.
     /// </summary>
     public static IndicatorSpec BollingerBands(int length, double stdDevMult, IndicatorOutput output)
     {
@@ -146,6 +188,14 @@ public static class IndicatorSpecs
 
     /// <summary>
     /// Creates a Stochastic specification.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Stochastic(kLength, dLength, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Stochastic(int kLength, int dLength, string outputKey) =>
+        Stochastic(kLength, dLength, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates a Stochastic specification that continues from a named published output.
     /// </summary>
     public static IndicatorSpec Stochastic(int kLength, int dLength, IndicatorOutput output)
     {
@@ -315,6 +365,14 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates an Aroon specification.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Aroon(length, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Aroon(int length, string outputKey) =>
+        Aroon(length, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates an Aroon specification that continues from a named published output.
+    /// </summary>
     public static IndicatorSpec Aroon(int length, IndicatorOutput output)
     {
         return new IndicatorSpec(IndicatorName.AroonOscillator, new AroonSpecOptions(length), output);
@@ -383,6 +441,14 @@ public static class IndicatorSpecs
     {
         return new IndicatorSpec(name, options);
     }
+
+    /// <summary>
+    /// Creates a generic indicator specification that continues from a named published output.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Create(name, options, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Create(IndicatorName name, IIndicatorSpecOptions options, string outputKey) =>
+        Create(name, options, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
 
     /// <summary>
     /// Creates a generic indicator specification that continues from a named published output.
@@ -6093,14 +6159,15 @@ public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions, IBat
     {
     }
 
-    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? signalLength = null, double mult = 1000)
+    // No mult: it scaled the single-instrument computation, which is McClellanBreadthProxy now (#320). The
+    // published oscillator reads net advances as they are.
+    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? signalLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
         FastLength = Math.Max(1, fastLength ?? 19);
         SlowLength = Math.Max(1, slowLength ?? 39);
         SignalLength = Math.Max(1, signalLength ?? 9);
-        Mult = mult;
     }
 
     [Obsolete("Has no effect: McClellanOscillator has no parameter this option could set. It will be removed in the next major version.")]
@@ -6116,17 +6183,35 @@ public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions, IBat
     /// <summary>Signal length.</summary>
     public int SignalLength { get; }
 
-    /// <summary>Breadth multiplier.</summary>
-    public double Mult { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9 && Mult == 1000; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9;
 
     /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public McClellanOscillatorSpecOptions(int length, MovingAvgType maType)
-        : this(length, maType, null, null, null, 1000)
+        : this(length, maType, null, null, null)
     {
     }
+}
+
+/// <summary>
+/// McClellan breadth proxy options: the single-instrument computation McClellanOscillator used to do.
+/// </summary>
+public sealed class McClellanBreadthProxySpecOptions : IIndicatorSpecOptions
+{
+    public McClellanBreadthProxySpecOptions(int fastLength, int slowLength, int signalLength, double mult, MovingAvgType maType)
+    {
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
+        SignalLength = Math.Max(1, signalLength);
+        Mult = mult;
+        MaType = maType;
+    }
+
+    public int FastLength { get; }
+    public int SlowLength { get; }
+    public int SignalLength { get; }
+    public double Mult { get; }
+    public MovingAvgType MaType { get; }
 }
 
 /// <summary>

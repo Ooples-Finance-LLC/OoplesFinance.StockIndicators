@@ -14,7 +14,8 @@ namespace OoplesFinance.StockIndicators.Indicators;
 /// The arithmetic of an indicator that reads two series at once.
 /// </summary>
 /// <remarks>
-/// Created once per run by <see cref="PairIndicatorBase.CreatePairState"/> and never shared between runs.
+/// Created by <see cref="PairIndicatorBase.CreatePairState"/> for each run, and never shared between runs. The
+/// builder may also create one to check the indicator can run, and dispose it unused.
 /// </remarks>
 public interface IPairIndicatorState
 {
@@ -51,12 +52,26 @@ public abstract class PairIndicatorBase : IndicatorBase
     /// <inheritdoc/>
     /// <remarks>
     /// The indicator's own warm-up counted from the later of its two inputs becoming meaningful, so a live
-    /// source pulls enough history for the whole chain.
+    /// source pulls enough history for the whole chain. An input that needs w bars is meaningful from the
+    /// w-th bar, which is also the first of the bars this indicator needs, so the two overlap by one.
     /// </remarks>
-    public sealed override int WarmupBars =>
-        OwnWarmupBars + Math.Max(First?.WarmupBars ?? 0, Second?.WarmupBars ?? 0);
+    public sealed override int WarmupBars
+    {
+        get
+        {
+            var first = First;
+            var second = Second;
+            var inputs = first is null ? 0 : first.WarmupBars;
+            // One input read twice is walked once, so a pair built from itself does not double the walk.
+            if (second is not null && !ReferenceEquals(first, second)) inputs = Math.Max(inputs, second.WarmupBars);
+            var own = Math.Max(0, OwnWarmupBars);
+            if (own == 0) return Math.Max(0, inputs);
+            // Saturates rather than overflowing, as other composites do.
+            return (int)Math.Min(int.MaxValue, (long)Math.Max(1, inputs) + own - 1);
+        }
+    }
 
-    /// <summary>Bars this indicator needs once both inputs are meaningful.</summary>
+    /// <summary>Bars of meaningful input this indicator needs before its own value is meaningful.</summary>
     protected virtual int OwnWarmupBars => 0;
 
     /// <summary>
@@ -69,7 +84,7 @@ public abstract class PairIndicatorBase : IndicatorBase
         if (first is null) throw new ArgumentNullException(nameof(first));
         if (second is null) throw new ArgumentNullException(nameof(second));
 
-        if (Reads(first, this) || Reads(second, this))
+        if (IndicatorGraph.Reads(first, this) || IndicatorGraph.Reads(second, this))
         {
             throw new InvalidOperationException(
                 "An indicator cannot read a series that is computed from itself.");
@@ -79,7 +94,7 @@ public abstract class PairIndicatorBase : IndicatorBase
         return this;
     }
 
-    /// <summary>Creates the arithmetic. Called once per run, never shared between runs.</summary>
+    /// <summary>Creates the arithmetic for one run, never shared between runs. May also be called for a check.</summary>
     protected abstract IPairIndicatorState CreatePairState();
 
     /// <inheritdoc/>
@@ -92,27 +107,17 @@ public abstract class PairIndicatorBase : IndicatorBase
                 GetType().Name + " reads two series: call Of(first, second) before configuring it.");
         }
 
+        if (Source is not null)
+        {
+            // The single-input Of() is inherited but the arithmetic reads only the two inputs, so a source
+            // would be pulled through the run and then ignored.
+            throw new InvalidOperationException(
+                GetType().Name + " reads its two series from Of(first, second); it cannot also take Of(source).");
+        }
+
         var state = CreatePairState() ?? throw new InvalidOperationException(
             GetType().Name + ".CreatePairState returned null.");
         return new PairState(state);
-    }
-
-    // Walks both the Source chain and the components, since either can close a loop back to this indicator.
-    private static bool Reads(IIndicator candidate, IIndicator target)
-    {
-        var pending = new Stack<IIndicator>();
-        var seen = new HashSet<IIndicator>(IndicatorIdentity.Comparer);
-        pending.Push(candidate);
-        while (pending.Count > 0)
-        {
-            var next = pending.Pop();
-            if (ReferenceEquals(next, target)) return true;
-            if (!seen.Add(next)) continue;
-            if (next.Source is { } source) pending.Push(source);
-            foreach (var component in next.Components) pending.Push(component);
-        }
-
-        return false;
     }
 
     private sealed class PairState(IPairIndicatorState inner) : IComposedIndicatorState, IDisposable
@@ -153,7 +158,15 @@ public sealed class Correlation : PairIndicatorBase, IMomentumIndicator
     public int Length { get; }
 
     /// <inheritdoc/>
-    protected override int OwnWarmupBars => Length - 1;
+    protected override int OwnWarmupBars => Length;
+
+    /// <inheritdoc cref="PairIndicatorBase.Of(IIndicator, IIndicator)"/>
+    /// <remarks>Returns the correlation itself, so a fluent chain keeps <see cref="Length"/>.</remarks>
+    public new Correlation Of(IIndicator first, IIndicator second)
+    {
+        base.Of(first, second);
+        return this;
+    }
 
     /// <inheritdoc/>
     protected override IPairIndicatorState CreatePairState() => new State(Length);
@@ -166,6 +179,15 @@ public sealed class Correlation : PairIndicatorBase, IMomentumIndicator
 
         public double Update(double first, double second)
         {
+            // An input may publish NaN while it starts up, and an input's own arithmetic can overflow to an
+            // infinity. Neither bar has a pair to measure, so the window starts again from the next bar that
+            // has both values, as it would on the input's first bar.
+            if (double.IsNaN(first) || double.IsNaN(second) || double.IsInfinity(first) || double.IsInfinity(second))
+            {
+                _window.Reset();
+                return 0;
+            }
+
             _window.Add(first, second);
             return _window.Read(0, flatZero: true) ?? 0;
         }

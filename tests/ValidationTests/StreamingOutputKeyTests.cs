@@ -1,6 +1,9 @@
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Specs;
+using FluentAssertions;
+using OoplesFinance.StockIndicators.Enums;
 using OoplesFinance.StockIndicators.Exceptions;
+using OoplesFinance.StockIndicators.Models;
 using OoplesFinance.StockIndicators.Streaming;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
@@ -53,7 +56,7 @@ public sealed class StreamingOutputKeyTests
     [Fact]
     public void StartingWithAKeyTheIndicatorDoesNotPublishRaises()
     {
-        GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBands).Should().NotContain(Unpublished,
+        GeneratedIndicatorOutputs.OutputsFor(IndicatorName.BollingerBands).Should().NotContain(Unpublished,
             "the key this asks for has to be one the indicator really does not publish");
 
         var act = () => Start(Unpublished);
@@ -67,13 +70,48 @@ public sealed class StreamingOutputKeyTests
     [Fact]
     public void StartingWithAPublishedKeyDoesNotRaise()
     {
-        var published = GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBands);
+        var published = GeneratedIndicatorOutputs.OutputsFor(IndicatorName.BollingerBands);
         published.Should().Contain(IndicatorOutput.UpperBand, "the positive arm has to name a key the indicator really publishes");
 
         var act = () => Start(IndicatorOutput.UpperBand);
 
         act.Should().NotThrow(
             "a published key must register, or the test above would pass for any reason Start happened to throw");
+    }
+
+    [Theory]
+    [InlineData(IndicatorName.BollingerBands)]
+    [InlineData(IndicatorName.MovingAverageConvergenceDivergence)]
+    [InlineData(IndicatorName.RelativeStrengthIndex)]
+    [InlineData(IndicatorName.SimpleMovingAverage)]
+    public void ARequestByNameStreamsEveryOutputItsBatchPublishes(IndicatorName name)
+    {
+        // A request by name carries positional parameters (GenericIndicatorOptions), not a typed options
+        // class. The streaming factory matched none of them: Bollinger Bands and MACD registered no state and the
+        // series stayed empty, while RSI and SMA threw InvalidCastException on Start.
+        var closes = Enumerable.Range(0, 120).Select(i => 100 + (5 * Math.Sin(i * .37)) + (.25 * i)).ToArray();
+        var start = new DateTime(2021, 1, 4, 14, 30, 0, DateTimeKind.Utc);
+        StockData Data() => new(closes, closes.Select(c => c + 1), closes.Select(c => c - 1), closes,
+            closes.Select(_ => 1000d), closes.Select((_, i) => start.AddMinutes(i)));
+
+        var method = typeof(StockData).Assembly.GetTypes()
+            .SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            .Single(m => m.Name == "Calculate" + name && m.GetParameters().Length > 0
+                && m.GetParameters()[0].ParameterType == typeof(StockData));
+        var arguments = method.GetParameters().Select((p, i) => i == 0 ? Data() : Type.Missing).ToArray();
+        var batch = (StockData)(method.Invoke(null, arguments) ?? throw new InvalidOperationException("no result"));
+
+        foreach (var output in GeneratedIndicatorOutputs.OutputsFor(name))
+        {
+            var spec = IndicatorSpecs.Create(name, new GenericIndicatorOptions(Array.Empty<object>()), output);
+            var state = StreamingIndicatorFactory.CreateState(spec);
+            state.Should().NotBeNull("{0} {1} asked for by name has to stream", name, output);
+            if (state is null) return;
+            using var lifetime = state as IDisposable;
+            BatchCompute.ComputeAll(Data(), state, output)
+                .Should().Equal(batch.OutputValues[output.ToKey()], (a, b) => Math.Abs(a - b) <= 1e-9 * Math.Max(1, Math.Abs(b)),
+                    "{0} {1} streams the series its batch publishes", name, output);
+        }
     }
 
     /// <summary>Makes the spec and the streaming state it stands for, which is where a key is checked.</summary>

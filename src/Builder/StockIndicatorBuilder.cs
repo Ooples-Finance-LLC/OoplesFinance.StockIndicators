@@ -15,7 +15,8 @@ public sealed class StockIndicatorBuilder
     private Indicators.IBarSource? _barSource;
     // Set only while a build that began on borrowed columns runs on the exact routes.
     private Indicators.IBarSource? _materializedSource;
-    private readonly List<Indicators.IIndicator> _configuredIndicators = new();
+    // Not readonly only so a signal build can give its private copy of this builder its own list.
+    private List<Indicators.IIndicator> _configuredIndicators = new();
     // Typed fused builds do not need the legacy graph or callback catalogs.
     // Keep per-builder instances when a legacy configuration first uses them.
     private Dictionary<string, Indicators.IBarSource>? _secondSources;
@@ -362,6 +363,7 @@ public sealed class StockIndicatorBuilder
                 throw new ArgumentNullException(nameof(indicators), "An indicator cannot be null.");
             }
 
+            McClellanBreadth.RequireNetAdvances(indicator, nameof(indicators));
             _configuredIndicators.Add(indicator);
         }
 
@@ -424,27 +426,35 @@ public sealed class StockIndicatorBuilder
 
         var plan = new SignalPlan(_configuredSignals, Notifications, AutoTrading, _backtestOptions);
 
-        // A signal can read a series nobody configured. It is computed for the signal, and taken out again
-        // afterwards so a second build from this builder starts from what the caller actually configured.
-        var configuredCount = _configuredIndicators.Count;
-        foreach (var signal in _configuredSignals)
+        // A signal can read a series nobody configured. It is computed for the signal by a copy of this builder
+        // with its own indicator list, so this builder's configuration is never touched: adding to it across the
+        // await let two builds from one builder remove each other's inputs, or the caller's later indicators.
+        var indicators = new List<Indicators.IIndicator>(_configuredIndicators);
+        foreach (var signal in plan.Signals)
             foreach (var input in signal.Inputs)
-                if (!_configuredIndicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
-                    _configuredIndicators.Add(input.Indicator);
+                if (!indicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
+                    indicators.Add(input.Indicator);
 
+        var copy = (StockIndicatorBuilder)MemberwiseClone();
+        copy._configuredIndicators = indicators;
+
+        // A history backtest covers every bar from the first, warm-up included. A live run hands the signal node
+        // its warm-up bars too, so the same strategy is dated and annualised the same way live; the node still
+        // shows the caller only what the caller asked to see.
+        if (_backtestOptions is not null) copy._publishBeforeWarmup = true;
         Indicators.IIndicatorRun inner;
         try
         {
-            inner = await BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
+            inner = await copy.BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            _configuredIndicators.RemoveRange(configuredCount, _configuredIndicators.Count - configuredCount);
+            LastExecution = copy.LastExecution;
         }
 
         try
         {
-            return await SignalRun.CreateAsync(inner, plan, cancellationToken).ConfigureAwait(false);
+            return await SignalRun.CreateAsync(inner, plan, _publishBeforeWarmup, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -724,7 +734,7 @@ public sealed class StockIndicatorBuilder
 
             var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
             return (StreamingIndicatorFactory.CreateState(spec),
-                GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName));
+                GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName));
         },
         computeWithAverage: (indicator, averages) =>
         {
@@ -862,7 +872,7 @@ public sealed class StockIndicatorBuilder
                         + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
 
                 states[indicator] = streaming;
-                outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+                outputKeys[indicator] = GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName);
                 continue;
             }
 
@@ -879,7 +889,8 @@ public sealed class StockIndicatorBuilder
 
         var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators)
         {
-            PublishBeforeWarmup = _publishBeforeWarmup
+            PublishBeforeWarmup = _publishBeforeWarmup,
+            RetainWarmupSnapshots = _configuredSignals.Count > 0
         };
         try
         {
@@ -958,7 +969,7 @@ public sealed class StockIndicatorBuilder
     }
     /// <summary>The published output a multi-output indicator''s slot stands for.</summary>
     private static IndicatorOutput? OutputKeyFor(Indicators.IIndicator indicator, int slot) =>
-        GeneratedIndicatorOutputs.KeysFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
+        GeneratedIndicatorOutputs.OutputsFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
         && slot < keys.Count
             ? keys[slot]
             : null;
@@ -983,6 +994,35 @@ public sealed class StockIndicatorBuilder
 
         return this;
     }
+
+    /// <summary>The v1.1.0 signal catalog overload. One per arity, without defaults, so no new call binds to it.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options, Action<SignalCatalog>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(Action<SignalCatalog> configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest() => throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest(Action<BacktestOptions>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
 
     /// <summary>
     /// The signals the run evaluates, from any sequence.

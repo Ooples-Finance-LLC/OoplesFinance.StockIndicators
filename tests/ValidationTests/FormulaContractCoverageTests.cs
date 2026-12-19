@@ -2406,7 +2406,8 @@ public sealed class FormulaContractCoverageTests
     {
         var prices = new[] { 1d, 2, 4 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
         Check(new Wwma(2), prices, new[] { .5, 1.25, 2.625 });
-        Check(new Tma(2), prices, new[] { 0d, .75, 2.25 });
+        // TA-Lib TRIMA(2) (ta_TRIMA.c): SMA(SMA(x, 1), 2), a two-bar triangle of weights 1, 1 - so (1 + 2) / 2, (2 + 4) / 2.
+        Check(new Tma(2), prices, new[] { 0d, 1.5, 3 });
         // WMA stages publish binary64 before Hull combines them.
         Check(new Hma(2), prices, new[] { 2 - 2d / 3, 4 - 5d / 3, 8 - 10d / 3 });
         Check(new BollingerBands(2), prices, new[] { 0d, 2.5, 5 }, new[] { 0d, 1.5, 3 }, new[] { 0d, .5, 1 });
@@ -3279,7 +3280,7 @@ public sealed class FormulaContractCoverageTests
     public void CctReferencesDistinguishRawAndSmoothedOutputs()
     {
         var bars = new[] { 1d, 2, 1, 2 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 1)).ToArray();
-        var keys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.KeysFor(IndicatorName.CCTStochRelativeStrengthIndex);
+        var keys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.OutputsFor(IndicatorName.CCTStochRelativeStrengthIndex);
         // RSI rounds 200/3 before stochastic normalization over the [50,100] range.
         var reversal = 2 * (200d / 3 - 50);
         var expected = keys.Select(key => new[] { 0d, 0, 0, key switch

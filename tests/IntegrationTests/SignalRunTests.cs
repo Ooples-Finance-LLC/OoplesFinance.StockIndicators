@@ -43,11 +43,12 @@ public sealed class SignalRunTests
     public async Task CrossesFireOnlyOnTheCrossingBar()
     {
         var close = new Sma(1);
-        var up = Condition.When(close).CrossesAbove(2);
-        var down = Condition.When(close).CrossesBelow(2);
+        var up = Condition.When(close).CrossesAbove(2, CrossMode.Leave);
+        var down = Condition.When(close).CrossesBelow(2, CrossMode.Leave);
         using var run = await RunAsync(BarsOf(1, 3, 4, 1, 2, 3), b => b.ConfigureIndicators(close).ConfigureSignals(up, down));
 
-        // Touching the line is not a cross; leaving it upward from the line is.
+        // In Leave mode touching the line is not a cross; leaving it upward from the line is.
+        // SignalCompatibilityTests covers the default Reach mode.
         Assert.Equal(new[] { 1, 5 }, FiredAt(run, up));
         Assert.Equal(new[] { 3 }, FiredAt(run, down));
     }
@@ -82,7 +83,7 @@ public sealed class SignalRunTests
     public async Task RangesIncludeTheirBounds()
     {
         var close = new Sma(1);
-        var inside = Condition.When(close).IsBetween(2, 3);
+        var inside = Condition.When(close).IsBetween(2, 3, ThresholdMode.Inclusive);
         var outside = Condition.When(close).IsOutside(2, 3);
         using var run = await RunAsync(BarsOf(1, 2, 3, 4, 3), b => b.ConfigureSignals(inside, outside));
 
@@ -128,19 +129,21 @@ public sealed class SignalRunTests
         var plain = Condition.When(rsi).CrossesBelow(30);
         var named = plain.Named("RSI oversold");
 
-        Assert.Equal("Rsi crosses below 30", plain.Name);
+        Assert.Equal("Rsi(14, WildersSmoothingMethod) crosses below 30", plain.Name);
         Assert.Equal("RSI oversold", named.Name);
         Assert.Throws<ArgumentException>(() => plain.Named(" "));
 
-        using var run = await RunAsync(BarsOf(1, 2, 3), b => b.ConfigureIndicators(new Sma(1)).ConfigureSignals(named));
-        Assert.All(run.Signals, fired => Assert.Equal("RSI oversold", fired.Name));
+        // Rsi(14) has nothing to say over three bars; a signal that does fire there carries its given name.
+        var firing = Condition.When(new Sma(1)).CrossesBelow(2).Named("Closes under 2");
+        using var run = await RunAsync(BarsOf(3, 2, 1), b => b.ConfigureSignals(firing));
+        Assert.Equal("Closes under 2", Assert.Single(run.Signals).Name);
     }
 
     [Fact]
     public async Task ASignalComputesTheSeriesItReadsWithoutThemBeingConfigured()
     {
         var unconfigured = new Sma(2);
-        var signal = Condition.When(unconfigured).IsAbove(1.5);
+        var signal = Condition.When(unconfigured).IsAbove(1.5, ThresholdMode.Strict);
         using var run = await RunAsync(BarsOf(1, 2, 3), b => b.ConfigureSignals(signal));
 
         Assert.Equal(new[] { 2 }, FiredAt(run, signal));

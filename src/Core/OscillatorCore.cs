@@ -5088,8 +5088,9 @@ internal static class OscillatorCore
     }
 
     /// <summary>
-    /// Computes McClellan Oscillator (market breadth).
+    /// Computes McClellan Oscillator: the fast exponential average of daily net advances less the slow one.
     /// </summary>
+    /// <param name="close">Daily net advances - advancing less declining issues - not an instrument's prices.</param>
     internal static void McClellanOscillator(ReadOnlySpan<double> close, Span<double> output, int fastLength = 19, int slowLength = 39)
     {
         if (output.Length < close.Length)
@@ -5106,7 +5107,6 @@ internal static class OscillatorCore
             var fastEma = fastEmaArray.AsSpan(0, close.Length);
             var slowEma = slowEmaArray.AsSpan(0, close.Length);
 
-            // For individual stocks, use price as proxy for breadth
             MovingAverageCore.ExponentialMovingAverage(close, fastEma, fastLength);
             MovingAverageCore.ExponentialMovingAverage(close, slowEma, slowLength);
 

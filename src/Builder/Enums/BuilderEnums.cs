@@ -107,6 +107,30 @@ public enum FeeModel
 }
 
 /// <summary>
+/// Which of a stop and a target a backtest fills when one bar reaches both, since a bar's high and low do not
+/// say which came first.
+/// </summary>
+public enum IntrabarFillOrder
+{
+    /// <summary>
+    /// The stop fills first. Conservative: a backtest never books a target the market may not have given it.
+    /// </summary>
+    WorstCase,
+
+    /// <summary>
+    /// The target fills first. Optimistic; useful only as the other bound of what the bar allows.
+    /// </summary>
+    BestCase,
+
+    /// <summary>
+    /// The bar is assumed to travel open, nearer extreme, farther extreme, close - the assumption TradingView's
+    /// broker emulator makes without finer bars: when the high is no farther from the open than the low, the high
+    /// came first. Still an assumption about one bar, not a reading of finer data.
+    /// </summary>
+    OhlcPath
+}
+
+/// <summary>
 /// Slippage model types for backtesting.
 /// </summary>
 public enum SlippageModel

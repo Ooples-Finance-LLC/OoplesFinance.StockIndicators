@@ -19,6 +19,11 @@ public interface IAutoTradeAdapter
 /// </summary>
 public sealed class TradeRequest
 {
+    /// <summary>The v1.1.0 constructor that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public TradeRequest(OoplesFinance.StockIndicators.Builder.SignalHandle signal, TradeAction action, DateTime timestamp) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a new trade request.
     /// </summary>
@@ -51,6 +56,11 @@ public sealed class TradeRequest
 /// </summary>
 public sealed class AutoTradeRule
 {
+    /// <summary>The v1.1.0 constructor that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public AutoTradeRule(IAutoTradeAdapter adapter, OoplesFinance.StockIndicators.Builder.SignalHandle signal, TradeAction action) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a new auto-trade rule.
     /// </summary>
@@ -193,6 +203,11 @@ public readonly struct AutoTradeAdapterBuilder
         _catalog = catalog;
         _adapter = adapter;
     }
+
+    /// <summary>The v1.1.0 overload that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public AutoTradeRuleBuilder OnSignal(OoplesFinance.StockIndicators.Builder.SignalHandle signal) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
 
     /// <summary>
     /// Creates a rule for a signal.
@@ -936,6 +951,15 @@ public sealed class TakeProfit
 /// </summary>
 public sealed class ExtendedAutoTradeRule
 {
+    /// <summary>The v1.1.0 signal handle to match, replaced by <see cref="Signal"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public OoplesFinance.StockIndicators.Builder.SignalHandle? SignalHandle
+    {
+        get => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+        set => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+    }
+
     /// <summary>
     /// Gets or sets the signal name pattern to match.
     /// </summary>

@@ -34,8 +34,27 @@ public class SignalNotificationTests
 
     private static StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(CreateTestData()));
 
+    // The default cross, as v1.1.0 defined it: the bar the series reaches the line from below.
     private static bool CrossedAbove(ReadOnlySpan<double> series, ReadOnlySpan<double> line, int i) =>
-        i > 0 && series[i - 1] - line[i - 1] <= 0 && series[i] - line[i] > 0;
+        i > 0 && series[i - 1] - line[i - 1] < 0 && series[i] - line[i] >= 0;
+
+    private static bool CrossedAbove(ReadOnlySpan<double> series, double level, int i) =>
+        i > 0 && series[i - 1] < level && series[i] >= level;
+
+    private static bool CrossedBelow(ReadOnlySpan<double> series, double level, int i) =>
+        i > 0 && series[i - 1] > level && series[i] <= level;
+
+    /// <summary>The bars a signal can be evaluated on: warmed up, and for a cross, after a warmed-up bar.</summary>
+    private static async Task<HashSet<int>> WarmedAsync(IIndicatorRun run)
+    {
+        var warmed = new HashSet<int>();
+        await foreach (var bar in run)
+            if (bar.IsWarmedUp) warmed.Add(bar.Index);
+        return warmed;
+    }
+
+    private static int[] FiredIndices(IIndicatorRun run, ISignal signal) =>
+        run.Signals.Where(fired => ReferenceEquals(fired.Signal, signal)).Select(fired => fired.Index).ToArray();
 
     [Fact]
     public async Task SignalWhen_FiresOnlyWhereItsSeriesCrosses()
@@ -46,15 +65,18 @@ public class SignalNotificationTests
 
         using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(overbought, oversold).BuildAsync();
 
-        var values = run[rsi];
+        var values = run[rsi].ToArray();
         foreach (var fired in run.Signals)
-        {
             Assert.Equal(values[fired.Index], fired.Value);
-            if (ReferenceEquals(fired.Signal, overbought))
-                Assert.True(values[fired.Index - 1] <= 70 && values[fired.Index] > 70);
-            else
-                Assert.True(values[fired.Index - 1] >= 30 && values[fired.Index] < 30);
-        }
+
+        // Exactly the crossing bars - every one of them, not only that those reported cross.
+        var warmed = await WarmedAsync(run);
+        var candidates = warmed.Where(i => warmed.Contains(i - 1)).OrderBy(i => i).ToArray();
+        var up = candidates.Where(i => CrossedAbove(values, 70, i)).ToArray();
+        var down = candidates.Where(i => CrossedBelow(values, 30, i)).ToArray();
+        Assert.NotEmpty(up.Concat(down));
+        Assert.Equal(up, FiredIndices(run, overbought));
+        Assert.Equal(down, FiredIndices(run, oversold));
     }
 
     [Fact]
@@ -67,12 +89,14 @@ public class SignalNotificationTests
 
         using var run = await Builder().ConfigureIndicators(rsi, macd).ConfigureSignals(strongBuy).BuildAsync();
 
-        foreach (var fired in run.Signals)
-        {
-            Assert.Equal("Strong Buy Signal", fired.Name);
-            Assert.True(run[rsi][fired.Index] < 30);
-            Assert.True(CrossedAbove(run[macd.Value], run[macd.Signal], fired.Index));
-        }
+        Assert.All(run.Signals, fired => Assert.Equal("Strong Buy Signal", fired.Name));
+        var values = run[rsi].ToArray();
+        var macdValue = run[macd.Value].ToArray();
+        var macdSignal = run[macd.Signal].ToArray();
+        var warmed = await WarmedAsync(run);
+        var expected = warmed.Where(i => warmed.Contains(i - 1)).OrderBy(i => i)
+            .Where(i => values[i] <= 30 && CrossedAbove(macdValue, macdSignal, i)).ToArray();
+        Assert.Equal(expected, FiredIndices(run, strongBuy));
     }
 
     [Fact]
@@ -204,8 +228,20 @@ public class SignalNotificationTests
 
         using var run = await Builder().ConfigureIndicators(rsi, sma).ConfigureSignals(entry).BuildAsync();
 
-        foreach (var fired in run.Signals)
-            Assert.True(run[rsi][fired.Index] > 70 || run[sma][fired.Index] > 100);
+        // Fires on the first bar of each run of bars where either holds.
+        var rsiValues = run[rsi].ToArray();
+        var smaValues = run[sma].ToArray();
+        var warmed = await WarmedAsync(run);
+        var expected = new List<int>();
+        var held = false;
+        foreach (var i in warmed.OrderBy(i => i))
+        {
+            var holds = rsiValues[i] >= 70 || (warmed.Contains(i - 1) && CrossedAbove(smaValues, 100, i));
+            if (holds && !held) expected.Add(i);
+            held = holds;
+        }
+
+        Assert.Equal(expected, FiredIndices(run, entry));
     }
 
     [Fact]

@@ -45,6 +45,18 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // statistic in [-1, 1] whatever the input is worth. It belongs on an oscillator or another bounded
     // series. IMovingAverage is what a caller hands to anything asking for a price average, so it stays
     // out of that surface and keeps its MovingAvgType member, which is how the batch still reaches it.
+    /// <summary>
+    /// Whether an expression names the IndicatorOutput enum, bare or qualified (Enums.IndicatorOutput,
+    /// global::...IndicatorOutput); a qualified name must not drop the output and leave the arm on the primary.
+    /// </summary>
+    private static bool IsIndicatorOutputType(ExpressionSyntax expression) => expression switch
+    {
+        IdentifierNameSyntax identifier => identifier.Identifier.Text == "IndicatorOutput",
+        MemberAccessExpressionSyntax member => member.Name.Identifier.Text == "IndicatorOutput",
+        AliasQualifiedNameSyntax alias => alias.Name.Identifier.Text == "IndicatorOutput",
+        _ => false,
+    };
+
     private static readonly HashSet<string> NotAnAverage = new(StringComparer.Ordinal)
     {
         "EhlersNoiseEliminationTechnology",
@@ -55,7 +67,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // Keys are IndicatorName members, not type names: a key naming no indicator is a silent no-op, and
     // WarmupBarsCoversTheWarmup is what catches the gap it leaves.
     //
-    // Finite-window rules are arithmetic bounds: triangular averages compose two windows,
+    // Finite-window rules are arithmetic bounds:
     // Farey taps are bounded by the count of all positive fractions with denominator <= length,
     // and Hull averages compose a length window with a sqrt(length) window.
     //
@@ -66,8 +78,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // the data, which is why their multiples are the large ones.
     private static readonly Dictionary<string, string> WarmupRule = new(StringComparer.Ordinal)
     {
-        // Exact.
-        ["TriangularMovingAverage"] = "(2 * $) - 2",
+        // Exact. A triangular average spans exactly its length, which the default already says.
+        // Aroon looks at the current bar and the length bars before it.
+        ["AroonOscillator"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
+        ["AroonUp"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
+        ["AroonDown"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
         ["FareySequenceWeightedMovingAverage"] = "(int)System.Math.Min(int.MaxValue, System.Math.Max(1L, $) * (System.Math.Max(1L, $) + 1) / 2 - 1)",
         ["HullMovingAverage"] = "$ + (int)System.Math.Ceiling(System.Math.Sqrt($))",
 
@@ -552,8 +567,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 // the member stands for, since that is what the published-output readings are keyed by.
                 if (creation.ArgumentList.Arguments.Count > 1
                     && creation.ArgumentList.Arguments[1].Expression is MemberAccessExpressionSyntax outputMember
-                    && outputMember.Expression is IdentifierNameSyntax outputEnum
-                    && outputEnum.Identifier.Text == "IndicatorOutput")
+                    && IsIndicatorOutputType(outputMember.Expression))
                 {
                     outputKey = outputMember.Name.Identifier.Text;
                 }
