@@ -71,5 +71,64 @@ class LocalGpuEvidenceTests(unittest.TestCase):
             self.assertNotEqual(before, gpu.source_fingerprint(root))
 
 
+    def test_evidence_directory_is_keyed_by_the_source_fingerprint(self):
+        # Two sources record into different paths, so two branches' recordings never edit the same file.
+        first, second = "a" * 64, "b" * 64
+        self.assertNotEqual(gpu.evidence_dir(first), gpu.evidence_dir(second))
+        self.assertEqual(gpu.EVIDENCE / first[:gpu.KEY_LENGTH], gpu.evidence_dir(first))
+
+    def evidence_in(self, folder):
+        original = gpu.EVIDENCE
+        gpu.EVIDENCE = Path(folder)
+        self.addCleanup(setattr, gpu, "EVIDENCE", original)
+        return Path(folder)
+
+    def test_verify_refuses_a_source_with_no_recording(self):
+        # A merged source has a fingerprint of its own: with only its parents' recordings present it must be stale.
+        with tempfile.TemporaryDirectory() as folder:
+            evidence = self.evidence_in(folder)
+            gpu.write_recording("c" * 64, {"device": "GPU \u00e9"}, b"<TestRun/>")
+            with self.assertRaisesRegex(ValueError, "stale"):
+                gpu.load_recording("d" * 64)
+            self.assertEqual(({"device": "GPU \u00e9"}, b"<TestRun/>"), gpu.load_recording("c" * 64))
+            self.assertTrue((evidence / ("c" * gpu.KEY_LENGTH) / "receipt.json").is_file())
+
+    def test_a_recording_with_only_one_of_its_files_is_refused(self):
+        for present in ("receipt.json", "gpu.trx.gz"):
+            with tempfile.TemporaryDirectory() as folder:
+                evidence = self.evidence_in(folder)
+                gpu.write_recording("c" * 64, {}, b"x")
+                missing = {"receipt.json", "gpu.trx.gz"} - {present}
+                (evidence / ("c" * gpu.KEY_LENGTH) / missing.pop()).unlink()
+                with self.assertRaisesRegex(ValueError, "stale"):
+                    gpu.load_recording("c" * 64)
+
+    def test_recording_replaces_every_other_recording_and_keeps_other_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            evidence = self.evidence_in(folder)
+            (evidence / "README.md").write_text("kept")
+            (evidence / "receipt.json").write_text("{}")
+            (evidence / "gpu.trx.gz").write_bytes(b"")
+            (evidence / ("a" * gpu.KEY_LENGTH)).mkdir()
+            (evidence / ("a" * gpu.KEY_LENGTH) / "receipt.json").write_text("{}")
+            (evidence / "notes").mkdir()
+            gpu.write_recording("b" * 64, {"k": 1}, b"trx")
+            self.assertEqual(["README.md", "b" * gpu.KEY_LENGTH, "notes"],
+                             sorted(path.name for path in evidence.iterdir()))
+            self.assertEqual(({"k": 1}, b"trx"), gpu.load_recording("b" * 64))
+
+    def test_verify_refuses_a_recording_left_beside_another_source(self):
+        # The hosted pipeline reads the one recording of a commit, so a leftover must not pass verification.
+        for leftover in ("dir", "flat"):
+            with tempfile.TemporaryDirectory() as folder:
+                evidence = self.evidence_in(folder)
+                gpu.write_recording("b" * 64, {}, b"trx")
+                if leftover == "dir":
+                    (evidence / ("a" * gpu.KEY_LENGTH)).mkdir()
+                else:
+                    (evidence / "receipt.json").write_text("{}")
+                with self.assertRaisesRegex(ValueError, "other sources"):
+                    gpu.load_recording("b" * 64)
+
 if __name__ == "__main__":
     unittest.main()
