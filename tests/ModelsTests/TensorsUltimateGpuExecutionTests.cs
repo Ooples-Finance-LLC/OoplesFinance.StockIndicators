@@ -91,7 +91,7 @@ public sealed class TensorsUltimateGpuExecutionTests
         var ultimate = new WindowUltimateOscillator();
         using var expected = await Build(bars, ultimate).ConfigureExecution(IndicatorExecutionBackend.Cpu).BuildAsync();
         using var retained = await Build(bars, ultimate).BuildAsync();
-        foreach (IIndicator indicator in new IIndicator[] { new WindowVortex(14), ultimate, new TrueRange(14),
+        foreach (IIndicator indicator in new IIndicator[] { new WindowVortex(14), ultimate, new TrueRange(),
             ultimate, new Sma(14), new StrictHaramiCandle(), new WindowUltimateOscillator(1, 2, int.MaxValue), ultimate })
         {
             var builder = Build(bars, indicator, IndicatorHistoryMode.LatestOnly);

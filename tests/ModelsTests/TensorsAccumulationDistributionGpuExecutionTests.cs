@@ -48,7 +48,7 @@ public sealed class TensorsAccumulationDistributionGpuExecutionTests
         {
             new SeededOnBalanceVolume(averagePeriod: 14), adl, new WindowVortex(14), adl,
             new WindowUltimateOscillator(), adl, new WindowMoneyFlowIndex(14, minimumTotalOne: true), adl,
-            new Sma(14), adl, new TrueRange(1), adl, new BullishCandle(), adl
+            new Sma(14), adl, new TrueRange(), adl, new BullishCandle(), adl
         }) await Check(bars, indicator);
         retained.Dispose();
         Equal(adl, expected, retained);

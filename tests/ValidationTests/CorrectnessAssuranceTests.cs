@@ -36,7 +36,7 @@ public sealed class CorrectnessAssuranceTests
         Assert.Throws<InvalidOperationException>(() => adapter.Check(
             new IndicatorValidationContext("wrong-adapter-startup", bars, new[] { new[] { 2d } }, 100)));
         foreach (var (indicator, initial) in new (IIndicator, double)[]
-            { (new Sma(2), 0), (new Ema(2), 1), (new OoplesFinance.StockIndicators.Indicators.Range(100), 0) })
+            { (new Sma(2), 0), (new Ema(2), 1), (new OoplesFinance.StockIndicators.Indicators.Range(), 0) })
         {
             var rule = Assert.Single(BuiltInFormulaReferences.For(indicator));
             rule.Check(new IndicatorValidationContext("startup", bars, new[] { new[] { initial } }, 100));

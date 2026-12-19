@@ -14,7 +14,7 @@ public sealed class SharedGeneratedVolumeAliasesTests
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
         0 => new ElderForceIndex(length), 1 => new MfiCore(length),
-        _ => new WilliamsAD(length) };
+        _ => new WilliamsAD() };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 3)
         from length in new[] { int.MinValue, 1, 2, 20, 65, int.MaxValue } select new object[] { kind, length };
 
@@ -34,9 +34,11 @@ public sealed class SharedGeneratedVolumeAliasesTests
     public async Task WilliamsObsoletePeriodRemainsIgnored()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        var shortRoot = new WilliamsAD(1); var longRoot = new WilliamsAD(int.MaxValue);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        Bits(run[shortRoot.Outputs[0]].ToArray(), run[longRoot.Outputs[0]].ToArray());
+        var periods = new[] { int.MinValue, 1, 7, int.MaxValue };
+        await InertOptionCheck.RemovedSignatureMatchesCurrent(new WilliamsAD(), [typeof(int)],
+            periods.Select(period => new object?[] { period }), bars);
+        InertOptionCheck.OptionsAgree(OoplesFinance.StockIndicators.Enums.IndicatorName.WilliamsAccumulationDistribution,
+            periods.Select(period => (OoplesFinance.StockIndicators.Builder.Specs.IIndicatorSpecOptions)new OoplesFinance.StockIndicators.Builder.Specs.WilliamsADSpecOptions(period)).ToArray(), bars);
     }
 
     [Fact]
@@ -44,7 +46,7 @@ public sealed class SharedGeneratedVolumeAliasesTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
         foreach (var root in new IIndicator[] { new ElderForceIndex(10).Of(new Sma(2)),
-            new MfiCore(20).Of(new Sma(2)), new WilliamsAD(20).Of(new Sma(2)) })
+            new MfiCore(20).Of(new Sma(2)), new WilliamsAD().Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
     }
 

@@ -10,7 +10,7 @@ public sealed class SharedGeneratedAhrensAlphaTests
         from period in new[] { int.MinValue, -3, 1, 2, 3, 20, 4096 }
         select new object[] { family, period };
 
-    private static IIndicator Create(int family, int period) => family == 0 ? new AhrensMovingAverage(period) : new AlphaDecreasingEma(period);
+    private static IIndicator Create(int family, int period) => family == 0 ? new AhrensMovingAverage(period) : new AlphaDecreasingEma();
 
     [Theory, MemberData(nameof(Cases))]
     public async Task StagedRoundingOwnershipAndExceptionalValuesMatchLegacy(int family, int period)
@@ -60,7 +60,7 @@ public sealed class SharedGeneratedAhrensAlphaTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new AhrensMovingAverage(2), new AlphaDecreasingEma(3), new AhrensMovingAverage(5), new Wwma(3)];
+        IIndicator[] roots = [new AhrensMovingAverage(2), new AlphaDecreasingEma(), new AhrensMovingAverage(5), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);

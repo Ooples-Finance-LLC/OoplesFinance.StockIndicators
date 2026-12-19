@@ -68,8 +68,8 @@ public static partial class IndicatorValidationDiscovery
         if (type == typeof(McClellanOscillator))
         {
             // The published oscillator reads a net-advances series, never the bars; the close stands in for one here.
-            yield return new(type, "default", () => new McClellanOscillator(19).Of(new Sma(1)));
-            yield return new(type, "simple-average", () => new McClellanOscillator(19, new Sma(19)).Of(new Sma(1)));
+            yield return new(type, "default", () => new McClellanOscillator().Of(new Sma(1)));
+            yield return new(type, "simple-average", () => new McClellanOscillator(new Sma(19)).Of(new Sma(1)));
         }
         if (type == typeof(VariablePeriodClassicAverage))
         {

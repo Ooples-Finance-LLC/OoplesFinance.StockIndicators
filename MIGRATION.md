@@ -538,6 +538,20 @@ rather than hidden.
   average is the median value, the ATR percent is the normalized average true range, and both average day
   range specs name the one indicator. Each new indicator has a streaming twin held to it bar by bar, with
   one exception below.
+- **`BayesianOscillatorState`'s value is now SigmaProbsDown**, the series every other route answers for a
+  keyless Bayesian Oscillator request (the indicator's `Value`, `run[bayesian]`, the fast path and the batch's
+  first output). It answered ProbPrime, so a live run read a different series from a finite one. ProbPrime is
+  still published under its own key: read the `ProbPrime` output for the old live value.
+- **Typed indicator constructors no longer take options that have no effect.** 69 generated types dropped a
+  parameter their calculation never read, among them the length of `TrueRange`, `TypicalPrice`, `Vwap`,
+  `ParabolicSar`, `ZigZag` and `KurtosisIndicator`; both lengths of `AdaptiveRsi` and
+  `ChandeCompositeMomentumIndex`; `EhlersDeviationScaledSuperSmoother`'s poles;
+  `EhlersRecursiveMedianFilter`'s alpha; `StandardDeviationVolatility`'s annualization factor; and the average
+  type of `KeltnerChannelWidth` and `EhlersSignalToNoiseRatioV2`. The old signatures are kept, hidden and marked
+  `[Obsolete(error: true)]`, so a call written against them fails to compile (CS0619) with a message naming the
+  new call, instead of binding its later arguments to the parameters that moved up. Remove the argument the
+  message names. Code compiled against the previous version still runs: the hidden constructors forward and
+  ignore the value, as before. The spec options keep the property, marked obsolete, so specs are unchanged.
 - **`ZigZag` has no streaming twin, and cannot have one.** A turning point is only known once the price has
   moved far enough past it, and recognising it rewrites the bars back to the previous turning point. A
   streaming engine has already published those bars. `CalculateZigZag` computes it, and the Builder serves

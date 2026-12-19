@@ -10,11 +10,11 @@ public sealed class SharedPriceProjectionTests
 
     private static IndicatorBase Create(int operation, int length) => operation switch
     {
-        0 => new MedianPrice(length),
-        1 => new TypicalPrice(length),
-        2 => new WeightedClose(length),
-        3 => new FullTypicalPrice(length),
-        4 => new AveragePrice(length),
+        0 => new MedianPrice(),
+        1 => new TypicalPrice(),
+        2 => new WeightedClose(),
+        3 => new FullTypicalPrice(),
+        4 => new AveragePrice(),
         5 => new MidRange(),
         6 => new HlcAverage(),
         _ => new OhlcAverage()
@@ -94,7 +94,9 @@ public sealed class SharedPriceProjectionTests
             using var run = await composed.BuildAsync();
             actualValues = run[indicator].ToArray();
         });
-        if (operation < 4) Assert.IsType<InvalidOperationException>(expectedCompositionError);
+        // The candle composites compose over a derived source now that each has a stateful twin; they
+        // were refused only for the lack of one.
+        Assert.Null(expectedCompositionError);
         Assert.Equal(expectedCompositionError?.GetType(), actualCompositionError?.GetType());
         Assert.Equal(expectedCompositionError?.Message, actualCompositionError?.Message);
         if (expectedCompositionError is null) Bits(expectedValues!, actualValues!);
@@ -105,14 +107,14 @@ public sealed class SharedPriceProjectionTests
     public async Task MixedRequestsAndLaterLegacyBuildPreserveOwnedData()
     {
         var bars = Enumerable.Range(0, 40).Select(i => new Bar(default, i, i + 2, i - 1, i + 1, 1)).ToArray();
-        var indicators = new IIndicator[] { new MedianPrice(3), new TypicalPrice(3), new CandleArithmetic(CandleArithmeticOperation.Add),
-            new AveragePrice(3), new MidRange(), new HlcAverage(), new OhlcAverage() };
+        var indicators = new IIndicator[] { new MedianPrice(), new TypicalPrice(), new CandleArithmetic(CandleArithmeticOperation.Add),
+            new AveragePrice(), new MidRange(), new HlcAverage(), new OhlcAverage() };
         using var expected = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicators)
             .ConfigureBehavior(_ => { }).BuildAsync();
         using var actual = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicators).BuildAsync();
         Assert.False(((IndicatorRun)actual).HasLegacyRuntime);
         foreach (var indicator in indicators) Bits(expected[indicator].ToArray(), actual[indicator].ToArray());
-        var builder = Builder(bars, new WeightedClose(3), IndicatorHistoryMode.Full);
+        var builder = Builder(bars, new WeightedClose(), IndicatorHistoryMode.Full);
         using var saved = await builder.BuildAsync();
         var snapshot = saved.Latest;
         Array.Clear(bars);

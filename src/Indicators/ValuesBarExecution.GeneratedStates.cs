@@ -462,7 +462,7 @@ internal static partial class ValuesBarExecution
             or TreynorRatio { Beta: > double.NegativeInfinity and < double.PositiveInfinity, Bmk: > double.NegativeInfinity and < double.PositiveInfinity }
             or UpsidePotentialRatio { Bmk: > double.NegativeInfinity and < double.PositiveInfinity }
             or TTMScalperIndicator
-            or TurboScaler { MaType: null, PctMultiplier: > double.NegativeInfinity and < double.PositiveInfinity }
+            or TurboScaler { MaType: null }
             or UberTrendIndicator
             or VaradiOscillator { MaType: null }
             or UhlMaCrossoverSystem { MaType: null }
@@ -664,7 +664,7 @@ internal static partial class ValuesBarExecution
         IchimokuKijunSen line => new GeneratedIchimokuState(line.Length, count, 1),
         IchimokuSenkouSpanA line => new GeneratedIchimokuState(line.Length, count, 2),
         IchimokuSenkouSpanB line => new GeneratedIchimokuState(line.Length, count, 3),
-        IchimokuChikouSpan line => new GeneratedIchimokuState(line.Length, count, 4),
+        IchimokuChikouSpan => new GeneratedIchimokuState(1, count, 4),
         KaseSerialDependencyIndex index => new GeneratedKaseSerialState(index.Length, count),
         LiquidRelativeStrengthIndex oscillator => new GeneratedNaturalLiquidState(oscillator.Length),
         Kama average => new GeneratedKamaState(average.Length, count),

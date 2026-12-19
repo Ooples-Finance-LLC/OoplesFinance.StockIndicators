@@ -15,7 +15,7 @@ public class RemainingValueChartBenchmarks : RemainingIndicatorBenchmarkBase
 
     protected override IIndicator Create() => Operation switch
     {
-        "ValueChartIndicator" => new ValueChartIndicator(5, 5),
+        "ValueChartIndicator" => new ValueChartIndicator(5),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

@@ -58,7 +58,7 @@ public sealed class SharedGeneratedResidualPairTests
     {
         var bars = ToBars([1, 3, 2, 5, -2, 0, 4, 7, 3]);
         var repeated = new ErgodicMeanDeviationIndicator(3, 2, 5, 7);
-        IIndicator[] roots = [repeated, new StandardErrorCore(3), new StandardError(3), new EhlersDeviationScaledMovingAverage(3), new EhlersFisherizedDeviationScaledOscillator(3), new EhlersDeviationScaledSuperSmoother(3, 2), repeated];
+        IIndicator[] roots = [repeated, new StandardErrorCore(3), new StandardError(3), new EhlersDeviationScaledMovingAverage(3), new EhlersFisherizedDeviationScaledOscillator(3), new EhlersDeviationScaledSuperSmoother(3), repeated];
         await Compare(roots, bars);
         foreach (var root in new IIndicator[] { new StandardErrorCore(3).Of(new Sma(2)), new ErgodicMeanDeviationIndicator(3, 2, 5, 7).Of(new Sma(2)) })
         {

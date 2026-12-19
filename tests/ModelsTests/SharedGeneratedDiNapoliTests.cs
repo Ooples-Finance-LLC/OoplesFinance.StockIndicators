@@ -13,7 +13,7 @@ public sealed class SharedGeneratedDiNapoliTests
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind switch {
         0 => new DiNapoliMovingAverageConvergenceDivergence(Math.Max(1, length)),
-        1 => new DiNapoliPercentagePriceOscillator(length), _ => new DiNapoliPreferredStochasticOscillator(length) };
+        1 => new DiNapoliPercentagePriceOscillator(), _ => new DiNapoliPreferredStochasticOscillator(length) };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 3)
         from length in new[] { int.MinValue, 1, 2, 8, 65, 1024 } select new object[] { kind, length };
 
@@ -66,7 +66,7 @@ public sealed class SharedGeneratedDiNapoliTests
     public async Task PercentageAliasIgnoresObsoleteLength()
     {
         var bars = ToBars(Enumerable.Range(0, 25).Select(i => Math.Sin(i * .7)).ToArray());
-        var first = new DiNapoliPercentagePriceOscillator(int.MinValue); var second = new DiNapoliPercentagePriceOscillator(int.MaxValue);
+        var first = new DiNapoliPercentagePriceOscillator(); var second = new DiNapoliPercentagePriceOscillator();
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first, second).BuildAsync();
         for (var i = 0; i < 3; i++) Bits(run[first.Outputs[i]].ToArray(), run[second.Outputs[i]].ToArray());
     }
@@ -119,7 +119,7 @@ public sealed class SharedGeneratedDiNapoliTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
         foreach (var root in new IIndicator[] { new DiNapoliMovingAverageConvergenceDivergence().Of(new Sma(2)),
-            new DiNapoliPercentagePriceOscillator(14).Of(new Sma(2)), new DiNapoliPreferredStochasticOscillator(8).Of(new Sma(2)) })
+            new DiNapoliPercentagePriceOscillator().Of(new Sma(2)), new DiNapoliPreferredStochasticOscillator(8).Of(new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], bars); }
         var repeated = Create(0, 3); IIndicator[] roots = [repeated, Create(1, 3), Create(2, 3), new EhlersAdaptiveRelativeStrengthIndexV1(), repeated];
         await Compare(roots, bars); bars[^1] = new(default, 1, 2, 0, 1, double.NaN); await Compare(roots, bars);

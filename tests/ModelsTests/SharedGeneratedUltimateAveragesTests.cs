@@ -11,7 +11,7 @@ public sealed class SharedGeneratedUltimateAveragesTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new UltimateMovingAverage(length) : new UltimateMovingAverageBands(length, 5);
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new UltimateMovingAverage() : new UltimateMovingAverageBands(length, 5);
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65 } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -29,7 +29,7 @@ public sealed class SharedGeneratedUltimateAveragesTests
     [Fact]
     public async Task ScalarObsoleteLengthKeepsFixedDefaults()
     {
-        var bars = ToBars([1, 3, 2, 0]); var shortRoot = new UltimateMovingAverage(1); var longRoot = new UltimateMovingAverage(int.MaxValue);
+        var bars = ToBars([1, 3, 2, 0]); var shortRoot = new UltimateMovingAverage(); var longRoot = new UltimateMovingAverage();
         await Compare([shortRoot, longRoot], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
         Bits(run[shortRoot.Value].ToArray(), run[longRoot.Value].ToArray());
@@ -47,7 +47,7 @@ public sealed class SharedGeneratedUltimateAveragesTests
     [Fact]
     public async Task ScalarStartupUsesFullDefaultPowerDenominator()
     {
-        var root = new UltimateMovingAverage(1); Bar[] bars = [new(default, 1, 1, 1, 1, 1)]; await Compare([root], bars);
+        var root = new UltimateMovingAverage(); Bar[] bars = [new(default, 1, 1, 1, 1, 1)]; await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits([312500000d / 2763020625], run[root.Value].ToArray());
     }
@@ -60,13 +60,13 @@ public sealed class SharedGeneratedUltimateAveragesTests
     [Fact]
     public async Task CustomAveragesKeepFallback()
     {
-        foreach (var root in new IIndicator[] { new UltimateMovingAverage(3, new Sma(2)), new UltimateMovingAverageBands(2, 3, maType: new Sma(2)) })
+        foreach (var root in new IIndicator[] { new UltimateMovingAverage(new Sma(2)), new UltimateMovingAverageBands(2, 3, maType: new Sma(2)) })
         { Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4])); }
     }
     [Fact]
     public void OutputOrderKeepsMiddlePrimary()
     {
-        Assert.Single(new UltimateMovingAverage(14).Outputs); var root = new UltimateMovingAverageBands(); Assert.Equal(3, root.Outputs.Count);
+        Assert.Single(new UltimateMovingAverage().Outputs); var root = new UltimateMovingAverageBands(); Assert.Equal(3, root.Outputs.Count);
         Assert.Same(root.UpperBand, root.Outputs[0]); Assert.Same(root.Value, root.Outputs[1]); Assert.Same(root.LowerBand, root.Outputs[2]); Assert.Same(root.Value, root.PrimaryOutput);
     }
     [Theory] [InlineData(0)] [InlineData(1)]

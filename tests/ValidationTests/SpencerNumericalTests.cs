@@ -24,7 +24,7 @@ public sealed class SpencerNumericalTests
         foreach (var longer in new[] { false, true })
         {
             var bars = BarsOf(prices);
-            IBuiltInIndicator indicator = longer ? new Spencer21PointMovingAverage(length) : new Spencer15PointMovingAverage(length);
+            IBuiltInIndicator indicator = longer ? new Spencer21PointMovingAverage() : new Spencer15PointMovingAverage();
             var key = longer ? "S21ma" : "S15ma";
             var expected = BuiltInFormulaReferences.SpencerOutputs(bars, indicator)[key];
             var batch = Data(bars);

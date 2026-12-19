@@ -12,7 +12,7 @@ public sealed class AccumulationAliasNumericalTests
     {
         var prices = new[] { 2d, 5, 3, 7, -2, 4, 4, 0 };
         var bars = prices.Select((p, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), 1, 10, -5, p, i + 1)).ToArray();
-        foreach (IBuiltInIndicator indicator in new IBuiltInIndicator[] { new WilliamsAD(3), new Adl(3) })
+        foreach (IBuiltInIndicator indicator in new IBuiltInIndicator[] { new WilliamsAD(), new Adl(3) })
         {
             var expected = indicator is WilliamsAD
                 ? BuiltInFormulaReferences.WilliamsAccumulationOutputs(bars, indicator)

@@ -74,7 +74,9 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Fact]
     public async Task ObsoleteBreadthLengthKeepsEveryOutputUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => (IIndicator)new McClellanOscillator(p).Of(new Sma(1))).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
+        // The length had no effect and left the constructor; the hidden legacy one must still forward to the same oscillator.
+        var legacy = typeof(McClellanOscillator).GetConstructor(new[] { typeof(int) }) ?? throw new InvalidOperationException("The legacy McClellanOscillator(int) constructor is gone.");
+        var roots = new[] { (IIndicator)new McClellanOscillator().Of(new Sma(1)) }.Concat(new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => (IIndicator)((McClellanOscillator)legacy.Invoke(new object[] { p })).Of(new Sma(1)))).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) for (var i = 0; i < root.Outputs.Count; i++) Bits(run[roots[0].Outputs[i]].ToArray(), run[root.Outputs[i]].ToArray());
     }
     [Fact]
@@ -93,7 +95,7 @@ public sealed class SharedGeneratedBreadthMidpointTests
     public void OutputOrderAndPrimaryRemainStable()
     {
         var breadth = new McClellanBreadthProxy(); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.AdvSum, breadth.PrimaryOutput);
-        var oscillator = new McClellanOscillator(14); Assert.Equal(new[] { oscillator.Value, oscillator.Signal, oscillator.Histogram }, oscillator.Outputs); Assert.Same(oscillator.Value, oscillator.PrimaryOutput);
+        var oscillator = new McClellanOscillator(); Assert.Equal(new[] { oscillator.Value, oscillator.Signal, oscillator.Histogram }, oscillator.Outputs); Assert.Same(oscillator.Value, oscillator.PrimaryOutput);
         var midpoint = new MidpointOscillator(); Assert.Equal(new[] { midpoint.Value, midpoint.Signal }, midpoint.Outputs); Assert.Same(midpoint.Value, midpoint.PrimaryOutput);
     }
     [Theory] [InlineData(0)] [InlineData(1)]

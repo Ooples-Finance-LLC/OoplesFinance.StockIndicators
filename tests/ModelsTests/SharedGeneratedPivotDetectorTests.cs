@@ -4,7 +4,7 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 
 public sealed class SharedGeneratedPivotDetectorTests
 {
-    private static IndicatorBase Create(int length) => new PivotDetectorOscillator(length);
+    private static IndicatorBase Create(int length) => new PivotDetectorOscillator();
     public static IEnumerable<object[]> Cases => from length in new[] { int.MinValue, 0, 1, 2, 14, 32, int.MaxValue } select new object[] { length };
     [Theory, MemberData(nameof(Cases))]
     public async Task PeriodsKeepBitsErrorsAndOwnership(int length)
@@ -47,7 +47,7 @@ public sealed class SharedGeneratedPivotDetectorTests
     [Fact]
     public async Task CustomAverageRetainsFallback()
     {
-        var root = new PivotDetectorOscillator(3, new Ema());
+        var root = new PivotDetectorOscillator(new Ema());
         Assert.False(ValuesBarExecution.SupportsOwned([root]));
         await Compare([root], BarsOf([1, 3, 3, 1, 2]));
     }
@@ -55,7 +55,7 @@ public sealed class SharedGeneratedPivotDetectorTests
     public async Task LegacyLengthRemainsIgnored()
     {
         var bars = BarsOf(Enumerable.Range(0, 65).Select(i => 5 + Math.Sin(i * .7)).ToArray());
-        var first = new PivotDetectorOscillator(1); var second = new PivotDetectorOscillator(int.MaxValue);
+        var first = new PivotDetectorOscillator(); var second = new PivotDetectorOscillator();
         await Compare([first, second], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first, second).BuildAsync();
         Bits(run[first.Value].ToArray(), run[second.Value].ToArray());

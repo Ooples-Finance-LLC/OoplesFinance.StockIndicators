@@ -103,7 +103,7 @@ public class SharedGeneratedStateBenchmarks
         "Max" => [new HighestHigh(Period)],
         "Min" => [new LowestLow(Period)],
         "MinMax" => [new LowestLow(Period), new HighestHigh(Period)],
-        "TRange" => [new TrueRange(1)],
+        "TRange" => [new TrueRange()],
         "Wma" => [new Wma(Period)],
         "WillR" => [new WilliamsR(Period)],
         _ => throw new InvalidOperationException("Unknown generated-state operation.")

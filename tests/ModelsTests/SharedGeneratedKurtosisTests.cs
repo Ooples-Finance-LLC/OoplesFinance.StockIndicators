@@ -11,7 +11,7 @@ public sealed class SharedGeneratedKurtosisTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => new KurtosisIndicator(length);
+    private static IIndicator Create(int kind, int length) => new KurtosisIndicator();
     public static IEnumerable<object[]> Cases => new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue }.Select(length => new object[] { 0, length });
 
     [Theory, MemberData(nameof(Cases))]
@@ -29,36 +29,36 @@ public sealed class SharedGeneratedKurtosisTests
     [Fact]
     public async Task FixedDifferencesAndSmoothersKeepHandValues()
     {
-        var root = new KurtosisIndicator(14); var bars = ToBars([1, 2, 3, 4]); await Compare([root], bars);
+        var root = new KurtosisIndicator(); var bars = ToBars([1, 2, 3, 4]); await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits([0, 0, 0, .75], run[root.Value].ToArray()); Bits([0, 0, 0, .375], run[root.Signal].ToArray());
     }
     [Fact]
     public async Task ObsoleteLengthDoesNotChangeEitherOutput()
     {
-        var roots = new[] { int.MinValue, 1, 7, 65, int.MaxValue }.Select(p => new KurtosisIndicator(p)).ToArray();
+        var roots = new[] { int.MinValue, 1, 7, 65, int.MaxValue }.Select(p => new KurtosisIndicator()).ToArray();
         var bars = ToBars(Enumerable.Range(0, 70).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync();
         foreach (var root in roots) { Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray()); Bits(run[roots[0].Signal].ToArray(), run[root.Signal].ToArray()); }
     }
     [Theory] [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
     public async Task CountBoundedSignalStorageKeepsShortRuns(int count)
-    { await Compare([new KurtosisIndicator(14)], ToBars(Enumerable.Range(1, count).Select(i => (double)i).ToArray())); }
+    { await Compare([new KurtosisIndicator()], ToBars(Enumerable.Range(1, count).Select(i => (double)i).ToArray())); }
     [Fact]
     public void TwoOutputsKeepOrderAndPrimary()
-    { var root = new KurtosisIndicator(14); Assert.Equal(new[] { root.Value, root.Signal }, root.Outputs); Assert.Same(root.Value, root.PrimaryOutput); }
+    { var root = new KurtosisIndicator(); Assert.Equal(new[] { root.Value, root.Signal }, root.Outputs); Assert.Same(root.Value, root.PrimaryOutput); }
     [Fact]
     public async Task LongHistoryCrossesSeveralExpirationsWithoutChangingRounding()
     {
-        await Compare([new KurtosisIndicator(11), new KurtosisIndicator(65)], ToBars(Enumerable.Range(0, 257).Select(i => Math.Sin(i * .7)).ToArray()));
+        await Compare([new KurtosisIndicator(), new KurtosisIndicator()], ToBars(Enumerable.Range(0, 257).Select(i => Math.Sin(i * .7)).ToArray()));
     }
 
     [Fact]
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts()
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2, 5, -1, 7, 2, 3, -1, 0]);
-        var selected = new KurtosisIndicator(3).Of(new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([selected])); await Compare([selected], bars);
-        var repeated = new KurtosisIndicator(3); IIndicator[] roots = [repeated, new EhlersAdaptiveRelativeStrengthIndexV1(), repeated];
+        var selected = new KurtosisIndicator().Of(new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([selected])); await Compare([selected], bars);
+        var repeated = new KurtosisIndicator(); IIndicator[] roots = [repeated, new EhlersAdaptiveRelativeStrengthIndexV1(), repeated];
         await Compare(roots, bars); bars[^1] = new(default, 1, 2, 0, 1, double.NaN); await Compare(roots, bars);
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => builder.BuildAsync(new CancellationToken(true))); Assert.Null(builder.LastExecution);

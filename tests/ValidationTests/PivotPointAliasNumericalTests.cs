@@ -23,7 +23,7 @@ public sealed class PivotPointAliasNumericalTests
         var expected=BuiltInFormulaReferences.FloorPivotOutputs(bars);
         foreach(var length in new[]{0,1,14,int.MaxValue})
         {
-            IBuiltInIndicator indicator=new PivotPoint(length);var spec=new IndicatorSpec(indicator.BatchName,indicator.CreateOptions());
+            IBuiltInIndicator indicator=new PivotPoint();var spec=new IndicatorSpec(indicator.BatchName,indicator.CreateOptions());
             foreach(var state in new[]{StatefulIndicatorFactory.Create(spec),StreamingIndicatorFactory.CreateState(spec)})
             {
                 Assert.NotNull(state);
