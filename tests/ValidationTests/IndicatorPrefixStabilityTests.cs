@@ -98,6 +98,12 @@ public sealed class IndicatorPrefixStabilityTests
                     continue;
                 }
 
+                if (series.Value.Count != ShortRun || longer.Count != LongRun)
+                {
+                    failures.Add($"{label}: '{series.Key}' has {series.Value.Count} values for {ShortRun} bars and {longer.Count} for {LongRun}");
+                    continue;
+                }
+
                 for (var i = 0; i < ShortRun; i++)
                 {
                     var early = series.Value[i];
@@ -142,6 +148,8 @@ public sealed class IndicatorPrefixStabilityTests
             series[output.Key] = output.Value;
         }
 
+        // A signal decided from later bars is look-ahead too, so the signals are held to the same rule.
+        series["<signals>"] = result.SignalsList.Select(signal => (double)(int)signal).ToList();
         return series;
     }
 
