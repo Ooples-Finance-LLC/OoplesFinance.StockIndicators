@@ -43,11 +43,17 @@ public static class RenkoSnapshot
 
     /// <summary>
     /// The most bricks a materialized chart can hold: the smallest array length limit of the supported
-    /// runtimes (.NET Framework's 0x7FEFFFFF; later runtimes allow 0x7FFFFFC7). The fast route builds its
-    /// bricks into one list, so a chart with more bricks fails that call with an
-    /// <see cref="OverflowException"/>. The exact route stays lazy and has no such limit.
+    /// runtimes (.NET Framework's 0x7FEFFFFF; later runtimes allow 0x7FFFFFC7). .NET Framework also refuses
+    /// any object of 2 GiB or more unless the application sets gcAllowVeryLargeObjects, so there the list of
+    /// brick references stops short of 2 GiB, header included. The fast route builds its bricks into one
+    /// list, so a chart with more bricks fails that call with an <see cref="OverflowException"/>. The exact
+    /// route stays lazy and has no such limit.
     /// </summary>
+#if NETFRAMEWORK
+    internal static readonly long MaxMaterializedBricks = Math.Min(0x7FEFFFFF, (int.MaxValue - 64L) / IntPtr.Size);
+#else
     internal const long MaxMaterializedBricks = 0x7FEFFFFF;
+#endif
 
     /// <summary>The exact route's total brick count, found without creating any brick.</summary>
     internal static BigInteger ExactBrickCount(IReadOnlyList<Bar> bars, double brickSize, bool highLow)
@@ -176,14 +182,16 @@ public static class RenkoSnapshot
                 counter.Value += quantity;
                 continue;
             }
-            skip -= counted;
-            if (counted == quantity)
-                continue;
+            // A bar's volume share is checked even when all its bricks are skipped, as the materialized
+            // chart that the skip stands for would have failed on it.
             var divisor = new ExactMeanAccumulator();
             divisor.Add(1, quantity);
             var share = volume.Ratio(divisor);
             if (!FrameworkCompatibility.IsFinite(share))
                 throw new OverflowException("Renko volume is not representable.");
+            skip -= counted;
+            if (counted == quantity)
+                continue;
             for (var j = counted; j < quantity; j++)
             {
                 open =

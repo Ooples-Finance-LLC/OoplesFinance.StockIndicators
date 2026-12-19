@@ -195,10 +195,34 @@ public sealed class FastSnapshotParityTests
         Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, int.MaxValue));
     }
 
+    /// <summary>
+    /// The fast route checks every bar's volume share while counting, so a chart of 200 million bricks whose
+    /// first brick has no representable share fails before its list is allocated.
+    /// </summary>
+    [Fact]
+    public void AnUnrepresentableVolumeShareFailsBeforeTheBrickListIsAllocated()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 0, double.MaxValue), Candle(2, 1, double.MaxValue), Candle(3, 200_000_000, 0)];
+        var error = Assert.Throws<OverflowException>(() => FastSnapshots.Renko(bars, 1, false));
+        Assert.Equal("Renko volume is not representable.", error.Message);
+    }
+
+    /// <summary>
+    /// The exact route skipping a bar's every brick still checks that bar's volume share, as the chart it skips
+    /// would have failed on it: the brick after it is never served.
+    /// </summary>
+    [Fact]
+    public void SkippingABarWithAnUnrepresentableVolumeShareStillFails()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 0, double.MaxValue), Candle(2, 1, double.MaxValue), Candle(3, 2, 1)];
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(bars, 1).Skip(1).First());
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.ExactFrom(bars, 1, false, 1).First());
+    }
+
     [Fact]
     public void AChartOneBrickPastTheListLimitFailsFastAndStaysLazilyExact()
     {
-        const long limit = RenkoSnapshot.MaxMaterializedBricks;
+        var limit = RenkoSnapshot.MaxMaterializedBricks;
         Bar[] atLimit = [Candle(0, 0, 0), Candle(1, limit, 1)];
         Bar[] pastLimit = [Candle(0, 0, 0), Candle(1, limit + 1, 1)];
         Assert.True(RenkoSnapshot.ExactBrickCount(atLimit, 1, false).Big() == limit);

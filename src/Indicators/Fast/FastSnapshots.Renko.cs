@@ -29,18 +29,26 @@ internal static partial class FastSnapshots
         // The counts depend only on the lattice position, so they are all found first.
         var counts = new long[rows.Length];
         long total = 0, open = 0, close = 0;
+        // The volume shares are checked here too, so a chart with an unrepresentable one fails before the
+        // list is allocated rather than after.
+        double pending = 0;
+        var fresh = true;
         for (var i = 1; i < rows.Length; i++)
         {
             ref readonly var bar = ref rows[i];
+            pending = fresh ? bar.Volume : pending + bar.Volume;
             long upper = Math.Max(open, close), lower = Math.Min(open, close);
             var count = highLow
                 ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
                 : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
             counts[i] = count;
+            fresh = count != 0;
             if (count == 0) continue;
             // long.MinValue has no positive magnitude; it exceeds every budget, so it fails before Math.Abs.
             if (count == long.MinValue || Math.Abs(count) > maxBricks - total)
                 throw new OverflowException("Renko brick count is not representable.");
+            var pendingShare = pending / Math.Abs(count);
+            if (double.IsNaN(pendingShare) || double.IsInfinity(pendingShare)) throw new OverflowException("Renko volume is not representable.");
             total += Math.Abs(count);
             var direction = Math.Sign(count);
             close = (direction > 0 ? Math.Max(open, close) : Math.Min(open, close)) + count;
@@ -61,8 +69,8 @@ internal static partial class FastSnapshots
             reset = count != 0;
             if (count == 0) continue;
             var quantity = Math.Abs(count);
+            // Checked finite in the counting pass, from the same sums.
             var share = volume / quantity;
-            if (double.IsNaN(share) || double.IsInfinity(share)) throw new OverflowException("Renko volume is not representable.");
             var direction = Math.Sign(count);
             var up = direction > 0;
             open = up ? Math.Max(open, close) : Math.Min(open, close);
