@@ -53,6 +53,7 @@ public interface ISignalState
 /// </summary>
 public sealed class SignalEvent
 {
+    private readonly object _failuresGate = new();
     private List<Exception>? _dispatchFailures;
 
     internal SignalEvent(ISignal signal, int index, DateTime time, double value)
@@ -85,10 +86,26 @@ public sealed class SignalEvent
     /// A failing channel does not stop the run or the other channels, so its exception is kept here for the
     /// caller to log rather than lost. Empty when every dispatch succeeded or nothing was dispatched.
     /// </remarks>
-    public IReadOnlyList<Exception> DispatchFailures =>
-        _dispatchFailures is null ? Array.Empty<Exception>() : _dispatchFailures;
+    /// <remarks>Dispatch runs after the event is published, so this is a snapshot taken under a lock.</remarks>
+    public IReadOnlyList<Exception> DispatchFailures
+    {
+        get
+        {
+            lock (_failuresGate)
+            {
+                return _dispatchFailures is null ? Array.Empty<Exception>() : _dispatchFailures.ToArray();
+            }
+        }
+    }
 
-    internal void AddDispatchFailure(Exception failure) => (_dispatchFailures ??= new List<Exception>()).Add(failure);
+    // A reader can enumerate the event while its dispatch is still adding failures on another thread.
+    internal void AddDispatchFailure(Exception failure)
+    {
+        lock (_failuresGate)
+        {
+            (_dispatchFailures ??= new List<Exception>()).Add(failure);
+        }
+    }
 }
 
 /// <summary>

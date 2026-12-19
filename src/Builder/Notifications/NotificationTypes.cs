@@ -648,6 +648,21 @@ public sealed class WebSocketNotificationChannel : INotificationChannel, IReport
     /// Drops the connection without retiring the channel: a builder-made channel is shared by every run built
     /// from that builder, so the run that ends closes its connection and the next send opens another.
     /// </summary>
+    private int _users;
+
+    /// <summary>A run starts using this builder-made channel.</summary>
+    internal void Acquire() => Interlocked.Increment(ref _users);
+
+    /// <summary>A run stops using it; the last one out closes the connection.</summary>
+    internal void Release()
+    {
+        if (Interlocked.Decrement(ref _users) <= 0)
+        {
+            Interlocked.Exchange(ref _users, 0);
+            Close();
+        }
+    }
+
     internal void Close()
     {
         var socket = Interlocked.Exchange(ref _webSocket, null);
