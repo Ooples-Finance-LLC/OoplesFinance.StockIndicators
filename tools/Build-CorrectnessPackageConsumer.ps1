@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet('net10.0', 'net8.0', 'net461')][string]$TargetFramework
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'CorrectnessPackageNuGetConfig.ps1')
 $packageFile = (Resolve-Path -LiteralPath $PackagePath).Path
 $packageHash = (Get-FileHash -LiteralPath $packageFile -Algorithm SHA256).Hash
 $archive = [IO.Compression.ZipFile]::OpenRead($packageFile)
@@ -22,35 +23,9 @@ try {
 } finally { $archive.Dispose() }
 $project = Join-Path $PSScriptRoot 'CorrectnessVerifier/CorrectnessVerifier.csproj'
 $feed = Split-Path -Parent $packageFile
-# A NuGet config preserves URL sources on Windows; repeated --source arguments can
-# normalize the HTTPS source as a filesystem path in the restore invocation.
 $configPath = [IO.Path]::GetTempFileName()
 try {
-    $config = [System.Xml.XmlWriter]::Create($configPath)
-    try {
-        $config.WriteStartElement('configuration')
-        $config.WriteStartElement('packageSources')
-        $config.WriteElementString('clear', '')
-        foreach ($source in @(@('candidate', $feed), @('nuget.org', 'https://api.nuget.org/v3/index.json'))) {
-            $config.WriteStartElement('add')
-            $config.WriteAttributeString('key', $source[0])
-            $config.WriteAttributeString('value', $source[1])
-            $config.WriteEndElement()
-        }
-        $config.WriteEndElement()
-        # Source mapping: the package under test can only come from the candidate folder, every other ID only from nuget.org.
-        $config.WriteStartElement('packageSourceMapping')
-        foreach ($map in @(@('candidate', 'OoplesFinance.StockIndicators'), @('nuget.org', '*'))) {
-            $config.WriteStartElement('packageSource')
-            $config.WriteAttributeString('key', $map[0])
-            $config.WriteStartElement('package')
-            $config.WriteAttributeString('pattern', $map[1])
-            $config.WriteEndElement()
-            $config.WriteEndElement()
-        }
-        $config.WriteEndElement()
-        $config.WriteEndElement()
-    } finally { $config.Dispose() }
+    Write-CandidateNuGetConfig -Path $configPath -Feed $feed
     & dotnet restore $project "-p:IndicatorPackageVersion=$version" "-p:TargetFramework=$TargetFramework" --configfile $configPath
     if ($LASTEXITCODE -ne 0) { throw 'Package consumer restore failed.' }
 } finally { Remove-Item -LiteralPath $configPath -ErrorAction SilentlyContinue }
