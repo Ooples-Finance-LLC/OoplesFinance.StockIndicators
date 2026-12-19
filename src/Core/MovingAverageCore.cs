@@ -237,7 +237,21 @@ internal static class MovingAverageCore
     }
 
     /// <summary>
-    /// Computes Triangular Moving Average (TMA = SMA of SMA).
+    /// The lengths of the two averages a triangular average of <paramref name="length"/> bars cascades.
+    /// </summary>
+    /// <remarks>
+    /// Their weights convolve to a triangle spanning exactly <paramref name="length"/> bars, as TA-Lib's TRIMA and
+    /// QuantConnect Lean define it: (n + 1) / 2 twice for an odd n, n / 2 then n / 2 + 1 for an even one. A
+    /// length of 3 weighs its bars 1, 2, 1 over 4. Two averages of the full length would span 2n - 1 bars.
+    /// </remarks>
+    internal static (int First, int Second) TriangularLengths(int length)
+    {
+        var n = Math.Max(1, length);
+        return n % 2 == 1 ? ((int)((n + 1L) / 2), (int)((n + 1L) / 2)) : (n / 2, n / 2 + 1);
+    }
+
+    /// <summary>
+    /// Computes Triangular Moving Average: an SMA of an SMA whose lengths span <paramref name="length"/> bars.
     /// </summary>
     internal static void TriangularMovingAverage(ReadOnlySpan<double> input, Span<double> output, int length)
     {
@@ -246,8 +260,9 @@ internal static class MovingAverageCore
             throw new ArgumentException("Output span must be at least input length.", nameof(output));
         }
 
-        using var first = new Streaming.RoundedSimpleMovingAverageSmoother(length);
-        using var second = new Streaming.RoundedSimpleMovingAverageSmoother(length);
+        var (firstLength, secondLength) = TriangularLengths(length);
+        using var first = new Streaming.RoundedSimpleMovingAverageSmoother(firstLength);
+        using var second = new Streaming.RoundedSimpleMovingAverageSmoother(secondLength);
         for (var i = 0; i < input.Length; i++)
             output[i] = second.Next(first.Next(input[i], true), true);
     }

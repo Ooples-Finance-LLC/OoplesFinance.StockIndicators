@@ -399,6 +399,7 @@ internal static class BuilderVerifiedArms
         typeof(MassThrustOscillatorSpecOptions),
         typeof(MassThrustSpecOptions),
         typeof(McClellanOscillatorSpecOptions),
+        typeof(McClellanBreadthProxySpecOptions),
         typeof(McNichollMovingAverageSpecOptions),
         typeof(MedianPriceSpecOptions),
         typeof(MfiCoreSpecOptions),
