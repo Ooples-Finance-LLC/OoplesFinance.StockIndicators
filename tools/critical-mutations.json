@@ -41819,9 +41819,18 @@
     "module": "numerical",
     "file": "src/Helpers/CyberSineWindow.cs",
     "scope": "internal static int DominantCycleBars(",
-    "before": ": (int)Math.Floor(period)",
+    "before": ": (int)Math.Truncate(period)",
     "after": ": (int)Math.Ceiling(period)",
     "filter": "FullyQualifiedName~EhlersCycleModeTests.Cybernetic_sinewave_spans_the_integer_part_of_the_period"
+  },
+  {
+    "id": "mama-sinewave-cycle-round-up",
+    "module": "numerical",
+    "file": "src/Helpers/MamaDerivedWindow.cs",
+    "scope": "internal static int SinewaveCycleBars(",
+    "before": "(int)Math.Floor(smoothPeriod + .5)",
+    "after": "(int)Math.Ceiling(smoothPeriod + .5)",
+    "filter": "FullyQualifiedName~EhlersCycleModeTests.Rocket_science_sinewave_spans_the_rounded_smooth_period"
   },
   {
     "id": "cyber-sine-real-projection",

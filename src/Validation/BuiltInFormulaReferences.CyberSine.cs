@@ -22,7 +22,7 @@ internal static partial class BuiltInFormulaReferences
         {
             smooth[i] = Round((Price(i) + R(2) * Price(i - 1) + R(2) * Price(i - 2) + Price(i - 3)) / R(6));
             cycles[i] = i < 7 ? Round((Price(i) - R(2) * Price(i - 1) + Price(i - 2)) / R(4)) : Round(gain * (smooth[i] - R(2) * At(smooth, i - 1) + At(smooth, i - 2)) + R(2) * retention * At(cycles, i - 1) - retention * retention * At(cycles, i - 2));
-            var nearest = Math.Round(periods[i]); var count = Math.Max(1, (int)(Math.Abs(periods[i] - nearest) <= 1e-9 * Math.Max(1, Math.Abs(periods[i])) ? nearest : Math.Floor(periods[i])));
+            var nearest = Math.Round(periods[i]); var count = Math.Max(1, (int)(Math.Abs(periods[i] - nearest) <= 1e-9 * Math.Max(1, Math.Abs(periods[i])) ? nearest : Math.Truncate(periods[i])));
             var real = R(0); var imaginary = R(0); var scale = R(0);
             for (var lag = 0; lag < Math.Min(count, i + 1); lag++) { var angle = 2 * Math.PI * ((double)lag / count); real += R(Math.Sin(angle)) * cycles[i - lag]; imaginary += R(Math.Cos(angle)) * cycles[i - lag]; scale += cycles[i - lag].Abs(); }
             if (scale.Sign != 0) { if (Math.Abs((real / scale).ToDouble()) <= 64 * Math.Pow(2, -52)) real = R(0); if (Math.Abs((imaginary / scale).ToDouble()) <= 64 * Math.Pow(2, -52)) imaginary = R(0); }

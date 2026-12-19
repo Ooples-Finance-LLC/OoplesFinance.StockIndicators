@@ -40,32 +40,53 @@ public sealed class EhlersCycleModeTests
     /// buy signal at a trough. The lead runs 45 degrees ahead of the sine, so a crossing within 45 degrees
     /// (P/8 bars) of a turning point is the indicator's designed resolution; the Cybernetic Analysis version
     /// also has no lag compensation. There must be two crossings per period.
+    /// Sine - Lead = sin(phi) - sin(phi + 45) = -2 sin(22.5) cos(phi + 22.5), which turns positive at
+    /// phi = 67.5 degrees, just before the peak: a rising crossing must be at a peak and a falling one at a trough.
+    /// A bar where Sine equals Lead exactly is not a crossing by itself; the sign is compared with the last
+    /// nonzero one, so it is counted once.
     /// </summary>
     [Theory]
-    [InlineData(1, 20, 0.0)]
-    [InlineData(1, 20, 0.05)]
-    [InlineData(1, 30, 0.0)]
-    [InlineData(2, 20, 0.0)]
-    [InlineData(2, 30, 0.0)]
-    public void Sinewave_crosses_at_the_turning_points_of_a_planted_cycle(int version, int period, double drift)
+    [InlineData(1, 20, 0.0, .07)]
+    [InlineData(1, 20, 0.05, .07)]
+    [InlineData(1, 30, 0.0, .07)]
+    [InlineData(2, 20, 0.0, .07)]
+    [InlineData(2, 20, 0.05, .07)]
+    [InlineData(2, 30, 0.0, .07)]
+    public void Sinewave_crosses_at_the_turning_points_of_a_planted_cycle(int version, int period, double drift, double alpha)
     {
-        IStreamingIndicatorState state = version == 1 ? new EhlersSineWaveIndicatorV1State() : new EhlersSineWaveIndicatorV2State();
+        IStreamingIndicatorState state = version == 1 ? new EhlersSineWaveIndicatorV1State() : new EhlersSineWaveIndicatorV2State(alpha: alpha);
         var (sine, lead) = Sinewave(state, period, drift);
 
-        var crossings = 0;
+        var crossings = 0; var last = Math.Sign(sine[WarmUp] - lead[WarmUp]);
         for (var i = WarmUp + 1; i < Bars; i++)
         {
-            var before = sine[i - 1] - lead[i - 1]; var after = sine[i] - lead[i];
-            if (Math.Sign(before) == Math.Sign(after)) continue;
-            crossings++;
+            var sign = Math.Sign(sine[i] - lead[i]);
+            if (sign == 0) continue;
+            if (last == 0 || sign == last) { last = sign; continue; }
+            last = sign; crossings++;
             // Turning points of sin(2 pi i / P) are at i = P/4 (peak) and 3P/4 (trough) modulo P.
-            var phase = ((i % period) + period) % period; var quarter = period / 4.0;
-            var distance = Math.Min(Math.Abs(phase - quarter), Math.Abs(phase - 3 * quarter));
-            distance.Should().BeLessThanOrEqualTo(period / 8.0, $"crossing at bar {i} must be at a turning point");
+            var phase = ((i % period) + period) % period; var turn = sign > 0 ? period / 4.0 : 3 * period / 4.0;
+            var distance = Math.Abs(phase - turn); distance = Math.Min(distance, period - distance);
+            distance.Should().BeLessThanOrEqualTo(period / 8.0,
+                $"a {(sign > 0 ? "rising" : "falling")} crossing at bar {i} must be at a {(sign > 0 ? "peak" : "trough")}");
         }
 
         var perPeriod = crossings * (double)period / (Bars - WarmUp);
         perPeriod.Should().BeInRange(1.8, 2.2);
+    }
+
+    /// <summary>
+    /// Cybernetic Analysis filters with the caller's alpha, so a different alpha must change the cycle and with it
+    /// the sinewave; before the fix the filter was pinned at .07 whatever was passed.
+    /// </summary>
+    [Fact]
+    public void Cybernetic_sinewave_uses_the_callers_alpha()
+    {
+        var (standard, _) = Sinewave(new EhlersSineWaveIndicatorV2State(alpha: .07), 20, 0);
+        var (custom, _) = Sinewave(new EhlersSineWaveIndicatorV2State(alpha: .2), 20, 0);
+        var (explicitDefault, _) = Sinewave(new EhlersSineWaveIndicatorV2State(), 20, 0);
+        explicitDefault.Should().Equal(standard);
+        custom.Skip(WarmUp).Should().NotEqual(standard.Skip(WarmUp));
     }
 
     [Fact]
@@ -127,6 +148,11 @@ public sealed class EhlersCycleModeTests
     [InlineData(15.0 - 1e-12, 15)]
     [InlineData(15.7, 15)]
     [InlineData(15.2, 15)]
+    [InlineData(15.0 - 1e-7, 14)]
+    [InlineData(1.0, 1)]
+    [InlineData(0.5, 0)]
+    [InlineData(-0.5, 0)]
+    [InlineData(-1.5, -1)]
     public void Cybernetic_sinewave_spans_the_integer_part_of_the_period(double period, int expected) =>
         CyberSineWindow.DominantCycleBars(period).Should().Be(expected);
 
@@ -135,6 +161,9 @@ public sealed class EhlersCycleModeTests
     [InlineData(15.4, 15)]
     [InlineData(15.5, 16)]
     [InlineData(15.7, 16)]
+    [InlineData(0.4, 1)]
+    [InlineData(0.0, 1)]
+    [InlineData(-3.0, 1)]
     public void Rocket_science_sinewave_spans_the_rounded_smooth_period(double smoothPeriod, int expected) =>
         MamaDerivedWindow.SinewaveCycleBars(smoothPeriod).Should().Be(expected);
 }

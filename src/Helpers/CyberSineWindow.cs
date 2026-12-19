@@ -42,7 +42,7 @@ internal sealed class CyberSineWindow
     internal static int DominantCycleBars(double period)
     {
         var nearest = Math.Round(period);
-        return Math.Abs(period - nearest) <= 1e-9 * Math.Max(1, Math.Abs(period)) ? (int)nearest : (int)Math.Floor(period);
+        return Math.Abs(period - nearest) <= 1e-9 * Math.Max(1, Math.Abs(period)) ? (int)nearest : (int)Math.Truncate(period);
     }
     internal (double Sine, double Lead, Signal Signal) Next(double price, bool commit)
     {
