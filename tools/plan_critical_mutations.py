@@ -40,10 +40,12 @@ FULL_SWEEP_SUFFIXES = (".csproj", ".props", ".targets")
 
 # Matched against a stripped clause, so no lazy group has to backtrack against trailing whitespace.
 CLAUSE = re.compile(r"^(?P<property>\w+)\s*(?P<operator>!?[~=])\s*(?P<value>.*)$")
-NAMESPACE = re.compile(r"^\s*namespace\s+([A-Za-z_][\w.]*)", re.MULTILINE)
-TYPE = re.compile(r"\b(?:class|record|struct)\s+([A-Za-z_]\w*)")
-# A method declaration: a name followed by its parameter list, after a return type.
-METHOD = re.compile(r"\b(?:void|Task|ValueTask|Task<[^>]*>)\s+([A-Za-z_]\w*)\s*\(")
+# Comments and string literals are blanked first, so braces and keywords inside them do not count.
+NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|@"(?:[^"]|"")*"|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'', re.DOTALL)
+# A namespace or type declaration, or a brace or semicolon that opens or ends one.
+SCOPE = re.compile(r"\bnamespace\s+(?P<namespace>[A-Za-z_][\w.]*)|\b(?:class|record|struct)\s+(?P<type>[A-Za-z_]\w*)|(?P<token>[{};])")
+# A method declaration: a name, optional type parameters, then its parameter list, after a return type.
+METHOD = re.compile(r"\b(?:void|Task|ValueTask|(?:Value)?Task<[^>]*>)\s+([A-Za-z_]\w*)\s*(?:<[^<>()]*>)?\s*\(")
 TEST_ATTRIBUTE = re.compile(r"\[\s*(?:Fact|Theory|SkippableFact|SkippableTheory)\b")
 
 
@@ -69,14 +71,40 @@ def full_sweep_triggers(paths):
 
 
 def declared_test_types(source):
-    """Fully qualified names of the types a test file declares, under its first namespace."""
-    match = NAMESPACE.search(source)
-    namespace = match.group(1) if match else ""
-    return sorted({f"{namespace}.{name}" if namespace else name for name in TYPE.findall(source)})
+    """Fully qualified names of the types a test file declares, each under its own namespaces.
+
+    A nested type is named both as the test adapter reports it (Outer+Inner) and with a dot,
+    so a filter written either way reaches it: extra names can only select more faults.
+    """
+    code = NOISE.sub(lambda match: " " * len(match.group(0)), source)
+    names, scopes, pending, file_namespace = set(), [], None, ""
+    for match in SCOPE.finditer(code):
+        if match.group("namespace"):
+            pending = ("namespace", match.group("namespace"))
+        elif match.group("type"):
+            namespaces = [file_namespace] + [name for kind, name in scopes if kind == "namespace"]
+            namespace = ".".join(part for part in namespaces if part)
+            outer = [name for kind, name in scopes if kind == "type"]
+            prefix = f"{namespace}." if namespace else ""
+            names.add(prefix + "+".join(outer + [match.group("type")]))
+            names.add(prefix + ".".join(outer + [match.group("type")]))
+            pending = ("type", match.group("type"))
+        elif match.group("token") == "{":
+            scopes.append(pending or ("block", ""))
+            pending = None
+        elif match.group("token") == "}":
+            if scopes:
+                scopes.pop()
+        elif pending is not None:
+            # "namespace X;" scopes the rest of the file; "record R(...);" declares a type with no body.
+            if pending[0] == "namespace" and not scopes:
+                file_namespace = pending[1]
+            pending = None
+    return sorted(names)
 
 
 def declared_test_names(source):
-    """Type names, and every Type.Method a test in the file could be named, under its first namespace.
+    """Type names, and every Type.Method a test in the file could be named, under its namespaces.
 
     Which type owns which method is not parsed, so each method is paired with every type the file
     declares: that can only select more faults, never fewer.

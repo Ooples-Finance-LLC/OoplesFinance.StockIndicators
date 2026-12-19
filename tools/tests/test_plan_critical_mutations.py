@@ -38,6 +38,16 @@ class FilterTests(unittest.TestCase):
         source = "namespace Root.Tests;\npublic sealed class Alpha { }\ninternal static class Beta { }\nrecord Gamma();"
         self.assertEqual(["Root.Tests.Alpha", "Root.Tests.Beta", "Root.Tests.Gamma"], declared_test_types(source))
 
+    def test_nested_types_and_block_namespaces_are_named_as_the_adapter_reports_them(self):
+        source = ("namespace One { class Outer { // class Fake {\n public sealed class Inner { } } }\n"
+                  "namespace Two.Three { record Solo(int A); struct Pair { } }")
+        self.assertEqual(["One.Outer", "One.Outer+Inner", "One.Outer.Inner",
+                          "Two.Three.Pair", "Two.Three.Solo"], declared_test_types(source))
+
+    def test_generic_and_value_task_test_methods_are_named(self):
+        names = declared_test_names("namespace N;\nclass A { void Each<T>(T x) { } ValueTask<int> Later() => default; }")
+        self.assertEqual(["N.A", "N.A.Each", "N.A.Later"], names)
+
     def test_tooling_manifest_workflow_and_library_build_changes_force_a_full_sweep(self):
         forcing = ["tools/critical-mutations.json", "tools/run_critical_mutations.py", "tools/plan_critical_mutations.py",
                    ".github/workflows/critical-correctness.yml", "tests/critical-mutations.runsettings",
