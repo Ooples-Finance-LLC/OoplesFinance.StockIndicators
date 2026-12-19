@@ -42,8 +42,11 @@ internal static class PercentileCandleComparison
     // Three directional wrappers ignore their arguments and always use Trady's 20-bar default.
     private const int TradyDefaultPeriod = 20;
 
-    internal static ComparisonSeries Competitor(string name, CompetitorData data, int period, decimal? percentile = null) =>
-        data.Count <= UnpartitionedLimit ? Unpartitioned(name, data, period, percentile) : Blocked(name, data, period, percentile);
+    internal static ComparisonSeries Competitor(string name, CompetitorData data, int period, decimal? percentile = null)
+    {
+        if (period < 1) throw new ArgumentOutOfRangeException(nameof(period), period, "A percentile window needs at least one bar.");
+        return data.Count <= UnpartitionedLimit ? Unpartitioned(name, data, period, percentile) : Blocked(name, data, period, percentile);
+    }
 
     private static ComparisonSeries Unpartitioned(string name, CompetitorData data, int period, decimal? percentile) =>
         new(0, Native(name, data.Candles, period, percentile, null));
@@ -64,21 +67,38 @@ internal static class PercentileCandleComparison
         return new(0, values);
     }
 
-    private static double[] Ticks<TTick>(IReadOnlyList<Trady.Analysis.AnalyzableTick<TTick>> ticks) =>
-        ticks.Select(tick => Equals(tick.Tick, true) ? 1d : 0d).ToArray();
+    // Trady's candles tick bool or bool?; a missing tick is not a match.
+    private static double[] Ticks(IReadOnlyList<Trady.Analysis.AnalyzableTick<bool?>> ticks)
+    {
+        var values = new double[ticks.Count];
+        for (var i = 0; i < values.Length; i++) values[i] = ticks[i].Tick == true ? 1d : 0d;
+        return values;
+    }
+
+    private static double[] Ticks(IReadOnlyList<Trady.Analysis.AnalyzableTick<bool>> ticks)
+    {
+        var values = new double[ticks.Count];
+        for (var i = 0; i < values.Length; i++) values[i] = ticks[i].Tick ? 1d : 0d;
+        return values;
+    }
 
     /// <summary>
     /// The blocked route must reproduce one unpartitioned public call exactly, startup bars included.
     /// </summary>
-    internal static int RequireBlocksMatch(string name, CompetitorData data, int period)
+    internal static void RequireBlocksMatch(string name, CompetitorData data, int period, decimal? percentile = null)
     {
-        var whole = Unpartitioned(name, data, period, null).Outputs["Value"].Values;
-        var blocked = Blocked(name, data, period, null).Outputs["Value"].Values;
+        var whole = Unpartitioned(name, data, period, percentile).Outputs["Value"].Values;
+        var blocked = Blocked(name, data, period, percentile).Outputs["Value"].Values;
+        if (whole.Length != data.Count || blocked.Length != whole.Length)
+            throw new InvalidOperationException($"Trady.Candlestick.{name}: {whole.Length} unpartitioned and {blocked.Length} blocked values for {data.Count} bars (period {period}).");
         for (var i = 0; i < whole.Length; i++)
             if (whole[i].CompareTo(blocked[i]) != 0)
-                throw new InvalidOperationException($"Trady.Candlestick.{name}: blocked call differs from one unpartitioned call at bar {i} of {whole.Length} (period {period}).");
-        return whole.Length;
+                throw new InvalidOperationException($"Trady.Candlestick.{name}: blocked call differs from one unpartitioned call at bar {i} of {whole.Length} (period {period}, percentile {percentile?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default"}).");
     }
+
+    /// <summary>The percentile candle a comparison pair stands for.</summary>
+    internal static string NameOf(ComparisonPair pair) =>
+        Names.Single(name => pair.Id == "Trady.Candlestick." + name);
 
     private static double[] Native(string name, IReadOnlyList<Trady.Core.Candle> candles, int period, decimal? percentile, int? start)
     {
