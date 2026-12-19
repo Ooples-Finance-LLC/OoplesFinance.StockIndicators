@@ -123,11 +123,21 @@ public class BrokerAndExecutionTests
 
     #region Trade Execution Engine Tests
 
+    /// <summary>
+    /// A broker holding a priced position in <paramref name="symbol"/>. The engine refuses to size an order it has
+    /// no price for, and the broker's positions are where it reads one; these tests used to be sized against a
+    /// $100 placeholder the engine made up.
+    /// </summary>
+    private static MockBroker PricedBroker(string symbol) => new()
+    {
+        MockPositions = new List<BrokerPosition> { new BrokerPosition { Symbol = symbol, Quantity = 1, CurrentPrice = 100m } }
+    };
+
     [Fact]
     public async Task ExecutionEngine_MatchesSignalPattern_ExecutesTrade()
     {
         // Arrange
-        var broker = new MockBroker();
+        var broker = PricedBroker("SPY");
         var settings = new TradingSettings
         {
             DefaultSymbol = "SPY",
@@ -163,7 +173,7 @@ public class BrokerAndExecutionTests
     public async Task ExecutionEngine_ExactPatternMatch_ExecutesTrade()
     {
         // Arrange
-        var broker = new MockBroker();
+        var broker = PricedBroker("AAPL");
         var settings = new TradingSettings { DefaultSymbol = "AAPL" };
         var rules = new List<ExtendedAutoTradeRule>
         {
@@ -542,7 +552,7 @@ public class BrokerAndExecutionTests
     public async Task ExecutionEngine_MultipleMatchingRules_ExecutesAll()
     {
         // Arrange
-        var broker = new MockBroker();
+        var broker = PricedBroker("SPY");
         var settings = new TradingSettings { DefaultSymbol = "SPY" };
         var rules = new List<ExtendedAutoTradeRule>
         {
@@ -574,7 +584,7 @@ public class BrokerAndExecutionTests
     public async Task ExecutionEngine_TradeExecutedEvent_IsFired()
     {
         // Arrange
-        var broker = new MockBroker();
+        var broker = PricedBroker("SPY");
         var settings = new TradingSettings { DefaultSymbol = "SPY" };
         var rules = new List<ExtendedAutoTradeRule>
         {
@@ -604,7 +614,7 @@ public class BrokerAndExecutionTests
     public async Task ExecutionEngine_SellOrder_HasCorrectSide()
     {
         // Arrange
-        var broker = new MockBroker();
+        var broker = PricedBroker("SPY");
         var settings = new TradingSettings { DefaultSymbol = "SPY" };
         var rules = new List<ExtendedAutoTradeRule>
         {

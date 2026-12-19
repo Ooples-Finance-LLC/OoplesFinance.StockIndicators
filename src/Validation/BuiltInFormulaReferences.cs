@@ -995,7 +995,7 @@ internal static partial class BuiltInFormulaReferences
             var superDeviationOptions = (EhlersDeviationScaledSuperSmootherSpecOptions)builtIn.CreateOptions();
             if (superDeviationOptions.MaType is MovingAvgType.EhlersHannMovingAverage or MovingAvgType.WeightedMovingAverage)
             {
-                yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DeviationSuperValues(bars, superDeviationOptions.Length, 50, superDeviationOptions.MaType), IndicatorErrorBudget.Exact);
+                yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DeviationSuperValues(bars, superDeviationOptions.Length, superDeviationOptions.Length2, superDeviationOptions.MaType), IndicatorErrorBudget.Exact);
                 yield break;
             }
         }
@@ -1003,7 +1003,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var fisherDeviation = builtIn.BatchName == IndicatorName.EhlersFisherizedDeviationScaledOscillator;
             var deviationOptions = builtIn.CreateOptions(); var scaledFastPeriod = Math.Max(1, fisherDeviation ? ((EhlersFisherizedDeviationScaledOscillatorSpecOptions)deviationOptions).Length : ((EhlersDeviationScaledMovingAverageSpecOptions)deviationOptions).Length);
-            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DeviationScaledValues(bars, scaledFastPeriod, fisherDeviation ? 40 : checked(2 * scaledFastPeriod), fisherDeviation), fisherDeviation ? FisherBudget : IndicatorErrorBudget.Exact);
+            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DeviationScaledValues(bars, scaledFastPeriod, fisherDeviation ? 40 : Math.Max(1, Integer(deviationOptions, "SlowLength", 40)), fisherDeviation), fisherDeviation ? FisherBudget : IndicatorErrorBudget.Exact);
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersFractalAdaptiveMovingAverage)
@@ -1027,7 +1027,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersLaguerreRelativeStrengthIndex)
         {
             var laguerre = (EhlersLaguerreRsiSpecOptions)builtIn.CreateOptions();
-            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => LaguerreRsiValues(bars, 1 - 2d / (Math.Max(1, laguerre.Length) + 1d)), IndicatorErrorBudget.Exact);
+            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => LaguerreRsiValues(bars, laguerre.Gamma), IndicatorErrorBudget.Exact);
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersEvenBetterSineWaveIndicator)
@@ -1470,7 +1470,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var kurtosisKeys = builtIn.BatchOutput?.ToKey() is { } selected ? new[] { selected } : PublishedKeys(builtIn.BatchName);
             for (var slot = 0; slot < kurtosisKeys.Length; slot++)
-            { var key = kurtosisKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KurtosisOutputs(bars)[key], IndicatorErrorBudget.Exact); }
+            { var key = kurtosisKeys[slot]; yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot, bars => KurtosisOutputs(bars, Integer(builtIn.CreateOptions(), "Length1", 3), Integer(builtIn.CreateOptions(), "Length2", 1), Integer(builtIn.CreateOptions(), "FastLength", 3), Integer(builtIn.CreateOptions(), "SlowLength", 65))[key], IndicatorErrorBudget.Exact); }
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.RecursiveStochastic)
@@ -2535,7 +2535,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.DoubleExponentialSmoothing)
         {
-            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DoubleSmoothingOutputs(bars)["Des"], IndicatorErrorBudget.Exact);
+            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DoubleSmoothingOutputs(bars, (Builder.Specs.DoubleExponentialSmoothingSpecOptions)builtIn.CreateOptions())["Des"], IndicatorErrorBudget.Exact);
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.McNichollMovingAverage && AverageKind(builtIn.CreateOptions(), 3) is 1 or 2 or 3 or 6)
@@ -3022,7 +3022,9 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName is IndicatorName.ChandeMomentumOscillatorAverage or IndicatorName.ChandeMomentumOscillatorAbsoluteAverage)
         {
-            yield return IndicatorValidationRule.Reference(0, bars => RoundedChandeAverage(bars,
+            var chandeOptions = builtIn.CreateOptions();
+            yield return IndicatorValidationRule.Reference(0, bars => RoundedChandeAverage(bars, Integer(chandeOptions, "Length1", 5),
+                Integer(chandeOptions, "Length2", 10), Integer(chandeOptions, "Length3", 20),
                 absolute: builtIn.BatchName == IndicatorName.ChandeMomentumOscillatorAbsoluteAverage), IndicatorErrorBudget.Exact);
             yield break;
         }

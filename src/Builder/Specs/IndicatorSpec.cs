@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Enums;
+using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Builder.Specs;
 
@@ -982,16 +983,31 @@ public sealed class MassIndexSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public MassIndexSpecOptions(int emaLength, int sumLength, MovingAvgType maType)
+    public MassIndexSpecOptions(int emaLength, int sumLength, MovingAvgType maType, int? secondEmaLength = null, int? signalLength = null)
     {
         EmaLength = Math.Max(1, emaLength);
         SumLength = Math.Max(1, sumLength);
         MaType = maType;
+        SecondEmaLength = Math.Max(1, secondEmaLength ?? EmaLength);
+        SignalLength = Math.Max(1, signalLength ?? 9);
     }
 
     public int EmaLength { get; }
     public int SumLength { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The length of the second, double-smoothing average.</summary>
+    public int SecondEmaLength { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public MassIndexSpecOptions(int emaLength, int sumLength, MovingAvgType maType)
+        : this(emaLength, sumLength, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -1385,7 +1401,7 @@ public sealed class VhfSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TrueRangeSpecOptions : IIndicatorSpecOptions
 {
-    public TrueRangeSpecOptions(int length)
+    public TrueRangeSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -1686,12 +1702,27 @@ public sealed class FramaSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AmaSpecOptions : IIndicatorSpecOptions
 {
-    public AmaSpecOptions(int length)
+    public AmaSpecOptions(int length, int? fastLength = null, int? slowLength = null)
     {
         Length = Math.Max(1, length);
+        FastLength = Math.Max(1, fastLength ?? 2);
+        SlowLength = Math.Max(1, slowLength ?? 14);
     }
 
     public int Length { get; }
+
+    /// <summary>The fast end of the smoothing range, as a length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow end of the smoothing range, as a length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public AmaSpecOptions(int length)
+        : this(length, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -1699,12 +1730,27 @@ public sealed class AmaSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class JmaSpecOptions : IIndicatorSpecOptions
 {
-    public JmaSpecOptions(int length)
+    public JmaSpecOptions(int length, double phase = 50, double power = 2)
     {
         Length = Math.Max(1, length);
+        Phase = phase;
+        Power = power;
     }
 
     public int Length { get; }
+
+    /// <summary>Jurik's phase, from -100 (lagging) to 100 (overshooting).</summary>
+    public double Phase { get; }
+
+    /// <summary>The exponent applied to the volatility ratio.</summary>
+    public double Power { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public JmaSpecOptions(int length)
+        : this(length, 50, 2)
+    {
+    }
 }
 
 /// <summary>
@@ -2041,7 +2087,7 @@ public sealed class QstickSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class SpecialKSpecOptions : IIndicatorSpecOptions
 {
-    public SpecialKSpecOptions(int length)
+    public SpecialKSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2162,7 +2208,7 @@ public sealed class VwmaSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class VwapSpecOptions : IIndicatorSpecOptions
 {
-    public VwapSpecOptions(int length)
+    public VwapSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2198,12 +2244,39 @@ public sealed class ElliottWaveOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class GatorOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public GatorOscillatorSpecOptions(int length)
+    public GatorOscillatorSpecOptions(int length, int jawOffset = 8, int? teethLength = null, int teethOffset = 5, int? lipsLength = null, int lipsOffset = 3)
     {
         Length = Math.Max(1, length);
+        JawOffset = jawOffset;
+        TeethLength = Math.Max(1, teethLength ?? 8);
+        TeethOffset = teethOffset;
+        LipsLength = Math.Max(1, lipsLength ?? 5);
+        LipsOffset = lipsOffset;
     }
 
     public int Length { get; }
+
+    /// <summary>The jaw displacement.</summary>
+    public int JawOffset { get; }
+
+    /// <summary>The teeth length.</summary>
+    public int TeethLength { get; }
+
+    /// <summary>The teeth displacement.</summary>
+    public int TeethOffset { get; }
+
+    /// <summary>The lips length.</summary>
+    public int LipsLength { get; }
+
+    /// <summary>The lips displacement.</summary>
+    public int LipsOffset { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public GatorOscillatorSpecOptions(int length)
+        : this(length, 8, null, 5, null, 3)
+    {
+    }
 }
 
 /// <summary>
@@ -2279,7 +2352,7 @@ public sealed class IchimokuKijunSenSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TypicalPriceSpecOptions : IIndicatorSpecOptions
 {
-    public TypicalPriceSpecOptions(int length)
+    public TypicalPriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2293,7 +2366,7 @@ public sealed class TypicalPriceSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class MedianPriceSpecOptions : IIndicatorSpecOptions
 {
-    public MedianPriceSpecOptions(int length)
+    public MedianPriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2307,7 +2380,7 @@ public sealed class MedianPriceSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class WeightedCloseSpecOptions : IIndicatorSpecOptions
 {
-    public WeightedCloseSpecOptions(int length)
+    public WeightedCloseSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2321,7 +2394,7 @@ public sealed class WeightedCloseSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AveragePriceSpecOptions : IIndicatorSpecOptions
 {
-    public AveragePriceSpecOptions(int length)
+    public AveragePriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2471,14 +2544,33 @@ public sealed class DerivativeOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DerivativeOscillatorSpecOptions(int length, MovingAvgType maType)
+    public DerivativeOscillatorSpecOptions(int length, MovingAvgType maType, int? length2 = null, int? length3 = null, int? length4 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2 ?? 9);
+        Length3 = Math.Max(1, length3 ?? 5);
+        Length4 = Math.Max(1, length4 ?? 3);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The second smoothing length.</summary>
+    public int Length4 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DerivativeOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -2486,7 +2578,7 @@ public sealed class DerivativeOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class FractalChaosOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public FractalChaosOscillatorSpecOptions(int length)
+    public FractalChaosOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2518,22 +2610,51 @@ public sealed class DisparityIndexSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Dynamic Momentum Index indicator options.
 /// </summary>
-public sealed class DynamicMomentumIndexSpecOptions : IIndicatorSpecOptions
+public sealed class DynamicMomentumIndexSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public DynamicMomentumIndexSpecOptions(int length)
         : this(length, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    public DynamicMomentumIndexSpecOptions(int length, MovingAvgType maType)
+    public DynamicMomentumIndexSpecOptions(int length, MovingAvgType maType, int? length1 = null, int? length2 = null, int? length3 = null, int upLimit = 30, int dnLimit = 5)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 5);
+        Length2 = Math.Max(1, length2 ?? 10);
+        Length3 = Math.Max(1, length3 ?? 14);
+        UpLimit = Math.Max(1, upLimit);
+        DnLimit = Math.Max(1, dnLimit);
     }
 
     [Obsolete("Has no effect: DynamicMomentumIndex has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Short volatility length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Long volatility length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Base RSI length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>Upper bound on the dynamic length.</summary>
+    public int UpLimit { get; }
+
+    /// <summary>Lower bound on the dynamic length.</summary>
+    public int DnLimit { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == 5 && Length2 == 10 && Length3 == 14 && UpLimit == 30 && DnLimit == 5;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DynamicMomentumIndexSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null, 30, 5)
+    {
+    }
 }
 
 /// <summary>
@@ -2691,7 +2812,7 @@ public sealed class VolumeZoneOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class NetVolumeSpecOptions : IIndicatorSpecOptions
 {
-    public NetVolumeSpecOptions(int length)
+    public NetVolumeSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2749,14 +2870,33 @@ public sealed class DoubleSmoothedStochasticSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DoubleSmoothedStochasticSpecOptions(int length, MovingAvgType maType)
+    public DoubleSmoothedStochasticSpecOptions(int length, MovingAvgType maType, int? length2 = null, int? length3 = null, int? length4 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2 ?? 3);
+        Length3 = Math.Max(1, length3 ?? 15);
+        Length4 = Math.Max(1, length4 ?? 3);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The second smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length4 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DoubleSmoothedStochasticSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -2851,12 +2991,27 @@ public sealed class BollingerBandsMiddleSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class VpciSpecOptions : IIndicatorSpecOptions
 {
-    public VpciSpecOptions(int length)
+    public VpciSpecOptions(int length, int? fastLength = null, int? slowLength = null)
     {
         Length = Math.Max(1, length);
+        FastLength = Math.Max(1, fastLength ?? 5);
+        SlowLength = Math.Max(1, slowLength ?? 20);
     }
 
     public int Length { get; }
+
+    /// <summary>The fast average length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow average length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public VpciSpecOptions(int length)
+        : this(length, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -2884,7 +3039,7 @@ public sealed class KeltnerChannelMiddleSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TrendDetectionSpecOptions : IIndicatorSpecOptions
 {
-    public TrendDetectionSpecOptions(int length)
+    public TrendDetectionSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2963,7 +3118,7 @@ public sealed class ZigZagSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class PivotPointSpecOptions : IIndicatorSpecOptions
 {
-    public PivotPointSpecOptions(int length)
+    public PivotPointSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -2977,7 +3132,7 @@ public sealed class PivotPointSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class RangeSpecOptions : IIndicatorSpecOptions
 {
-    public RangeSpecOptions(int length)
+    public RangeSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3037,7 +3192,7 @@ public sealed class TwiggsMoneyFlowSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class DemandIndexSpecOptions : IIndicatorSpecOptions
 {
-    public DemandIndexSpecOptions(int length)
+    public DemandIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3076,14 +3231,25 @@ public sealed class ErgodicCandlestickOscillatorSpecOptions : IIndicatorSpecOpti
     {
     }
 
-    public ErgodicCandlestickOscillatorSpecOptions(int length, MovingAvgType maType)
+    public ErgodicCandlestickOscillatorSpecOptions(int length, MovingAvgType maType, int? length1 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 32);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ErgodicCandlestickOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null)
+    {
+    }
 }
 
 /// <summary>
@@ -3130,7 +3296,7 @@ public sealed class MassThrustSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class WilliamsADSpecOptions : IIndicatorSpecOptions
 {
-    public WilliamsADSpecOptions(int length)
+    public WilliamsADSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3144,7 +3310,7 @@ public sealed class WilliamsADSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class CumulativeVolumeIndexSpecOptions : IIndicatorSpecOptions
 {
-    public CumulativeVolumeIndexSpecOptions(int length)
+    public CumulativeVolumeIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -3221,16 +3387,39 @@ public sealed class VolumeWeightedRsiSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class ChandeCompositeMomentumIndexSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeCompositeMomentumIndexSpecOptions(int shortLength = 3, int longLength = 10)
+    public ChandeCompositeMomentumIndexSpecOptions(int shortLength = 3, int longLength = 10, int? length1 = null, int? length2 = null, int? length3 = null, int? smoothLength = null)
     {
         ShortLength = Math.Max(1, shortLength);
         LongLength = Math.Max(1, longLength);
+        Length1 = Math.Max(1, length1 ?? 5);
+        Length2 = Math.Max(1, length2 ?? 10);
+        Length3 = Math.Max(1, length3 ?? 20);
+        SmoothLength = Math.Max(1, smoothLength ?? 3);
     }
 
     [Obsolete("Has no effect: ChandeCompositeMomentumIndex has no parameter this option could set. It will be removed in the next major version.")]
     public int ShortLength { get; }
     [Obsolete("Has no effect: ChandeCompositeMomentumIndex has no parameter this option could set. It will be removed in the next major version.")]
     public int LongLength { get; }
+
+    /// <summary>The shortest momentum lookback.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The middle momentum lookback.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The longest momentum lookback.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The smoothing length.</summary>
+    public int SmoothLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ChandeCompositeMomentumIndexSpecOptions(int shortLength, int longLength)
+        : this(shortLength, longLength, null, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -3263,14 +3452,29 @@ public sealed class BayesianOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public BayesianOscillatorSpecOptions(int length, MovingAvgType maType)
+    public BayesianOscillatorSpecOptions(int length, MovingAvgType maType, double stdDevMult = 2.5, double lowerThreshold = 15)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        StdDevMult = stdDevMult;
+        LowerThreshold = lowerThreshold;
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The band width in standard deviations.</summary>
+    public double StdDevMult { get; }
+
+    /// <summary>The probability threshold for a signal.</summary>
+    public double LowerThreshold { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public BayesianOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, 2.5, 15)
+    {
+    }
 }
 
 /// <summary>
@@ -3283,14 +3487,29 @@ public sealed class AnchoredMomentumSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public AnchoredMomentumSpecOptions(int length, MovingAvgType maType)
+    public AnchoredMomentumSpecOptions(int length, MovingAvgType maType, int? smoothLength = null, int? signalLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        SmoothLength = Math.Max(1, smoothLength ?? 7);
+        SignalLength = Math.Max(1, signalLength ?? 8);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The smoothing length applied to price.</summary>
+    public int SmoothLength { get; }
+
+    /// <summary>The anchor average length.</summary>
+    public int SignalLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public AnchoredMomentumSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -3360,14 +3579,25 @@ public sealed class AsymmetricalRsiSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AdaptiveStochasticSpecOptions : IIndicatorSpecOptions
 {
-    public AdaptiveStochasticSpecOptions(int minLength = 5, int maxLength = 20)
+    public AdaptiveStochasticSpecOptions(int minLength = 5, int maxLength = 20, int? length = null)
     {
         MinLength = Math.Max(1, minLength);
         MaxLength = Math.Max(1, maxLength);
+        Length = Math.Max(1, length ?? 50);
     }
 
     public int MinLength { get; }
     public int MaxLength { get; }
+
+    /// <summary>The stochastic lookback.</summary>
+    public int Length { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public AdaptiveStochasticSpecOptions(int minLength, int maxLength)
+        : this(minLength, maxLength, null)
+    {
+    }
 }
 
 /// <summary>
@@ -3392,12 +3622,23 @@ public sealed class AdaptiveRsiSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class ChandeTrendScoreSpecOptions : IIndicatorSpecOptions
 {
-    public ChandeTrendScoreSpecOptions(int length)
+    public ChandeTrendScoreSpecOptions(int length, int? startLength = null)
     {
         Length = Math.Max(1, length);
+        StartLength = Math.Max(1, startLength ?? 11);
     }
 
     public int Length { get; }
+
+    /// <summary>The shortest comparison distance.</summary>
+    public int StartLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ChandeTrendScoreSpecOptions(int length)
+        : this(length, null)
+    {
+    }
 }
 
 /// <summary>
@@ -3502,16 +3743,27 @@ public sealed class AtrTrailingStopsSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public AtrTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType)
+    public AtrTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType, int? length1 = null)
     {
         Length = Math.Max(1, length);
         Multiplier = multiplier;
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 63);
     }
 
     public int Length { get; }
     public double Multiplier { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The length of the trend average the stop trails; Length is the average true range length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public AtrTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType)
+        : this(length, multiplier, maType, null)
+    {
+    }
 }
 
 /// <summary>
@@ -3644,14 +3896,33 @@ public sealed class CommoditySelectionIndexSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public CommoditySelectionIndexSpecOptions(int length, MovingAvgType maType)
+    public CommoditySelectionIndexSpecOptions(int length, MovingAvgType maType, double pointValue = 50, double margin = 3000, double commission = 10)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        PointValue = pointValue;
+        Margin = margin;
+        Commission = commission;
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The dollar value of a one point move.</summary>
+    public double PointValue { get; }
+
+    /// <summary>The margin per contract.</summary>
+    public double Margin { get; }
+
+    /// <summary>The commission per trade.</summary>
+    public double Commission { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public CommoditySelectionIndexSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, 50, 3000, 10)
+    {
+    }
 }
 
 /// <summary>
@@ -3659,7 +3930,7 @@ public sealed class CommoditySelectionIndexSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class AlphaDecreasingEmaSpecOptions : IIndicatorSpecOptions
 {
-    public AlphaDecreasingEmaSpecOptions(int length)
+    public AlphaDecreasingEmaSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4136,7 +4407,7 @@ public sealed class HighLowIndexSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class MarketFacilitationIndexSpecOptions : IIndicatorSpecOptions
 {
-    public MarketFacilitationIndexSpecOptions(int length)
+    public MarketFacilitationIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4150,12 +4421,23 @@ public sealed class MarketFacilitationIndexSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class TrendScoreSpecOptions : IIndicatorSpecOptions
 {
-    public TrendScoreSpecOptions(int length)
+    public TrendScoreSpecOptions(int length, int? startLength = null)
     {
         Length = Math.Max(1, length);
+        StartLength = Math.Max(1, startLength ?? 11);
     }
 
     public int Length { get; }
+
+    /// <summary>The shortest comparison distance.</summary>
+    public int StartLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public TrendScoreSpecOptions(int length)
+        : this(length, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4361,29 +4643,53 @@ public sealed class HalfTrendSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Chande Momentum Oscillator Absolute Average indicator options.
 /// </summary>
-public sealed class ChandeMomentumOscillatorAbsoluteAverageSpecOptions : IIndicatorSpecOptions
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: Fast CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: Middle CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Slow CMO length.</para>
+/// </remarks>
+public sealed class ChandeMomentumOscillatorAbsoluteAverageSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
-    public ChandeMomentumOscillatorAbsoluteAverageSpecOptions(int length)
+    public ChandeMomentumOscillatorAbsoluteAverageSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 5, 10, 20)
     {
-        Length = Math.Max(1, length);
     }
 
     [Obsolete("Has no effect: ChandeMomentumOscillatorAbsoluteAverage has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
+    public int Length => UnusedLength;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ChandeMomentumOscillatorAbsoluteAverageSpecOptions(int length)
+        : this(length, null, null, null)
+    {
+    }
 }
 
 /// <summary>
 /// Chande Momentum Oscillator Average indicator options.
 /// </summary>
-public sealed class ChandeMomentumOscillatorAverageSpecOptions : IIndicatorSpecOptions
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: Fast CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: Middle CMO length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Slow CMO length.</para>
+/// </remarks>
+public sealed class ChandeMomentumOscillatorAverageSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
-    public ChandeMomentumOscillatorAverageSpecOptions(int length)
+    public ChandeMomentumOscillatorAverageSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 5, 10, 20)
     {
-        Length = Math.Max(1, length);
     }
 
     [Obsolete("Has no effect: ChandeMomentumOscillatorAverage has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
+    public int Length => UnusedLength;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ChandeMomentumOscillatorAverageSpecOptions(int length)
+        : this(length, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4416,14 +4722,33 @@ public sealed class DTOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DTOscillatorSpecOptions(int length, MovingAvgType maType)
+    public DTOscillatorSpecOptions(int length, MovingAvgType maType, int? length2 = null, int? length3 = null, int? length4 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2 ?? 8);
+        Length3 = Math.Max(1, length3 ?? 5);
+        Length4 = Math.Max(1, length4 ?? 3);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The stochastic lookback.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length4 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DTOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4465,36 +4790,69 @@ public sealed class DailyAveragePriceDeltaSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Demand Oscillator indicator options.
 /// </summary>
-public sealed class DemandOscillatorSpecOptions : IIndicatorSpecOptions
+public sealed class DemandOscillatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public DemandOscillatorSpecOptions(int length)
         : this(length, MovingAvgType.ExponentialMovingAverage)
     {
     }
 
-    public DemandOscillatorSpecOptions(int length, MovingAvgType maType)
+    public DemandOscillatorSpecOptions(int length, MovingAvgType maType, int? length1 = null, int? length2 = null, int? length3 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 10);
+        Length2 = Math.Max(1, length2 ?? 2);
+        Length3 = Math.Max(1, length3 ?? 20);
     }
 
     [Obsolete("Has no effect: DemandOscillator has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Range length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Price change length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Smoothing length.</summary>
+    public int Length3 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == 10 && Length2 == 2 && Length3 == 20;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DemandOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null)
+    {
+    }
 }
 
 /// <summary>
 /// Double Smoothed Relative Strength Index indicator options.
 /// </summary>
-public sealed class DoubleSmoothedRelativeStrengthIndexSpecOptions : IIndicatorSpecOptions
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: RSI length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: First smoothing length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Second smoothing length.</para>
+/// </remarks>
+public sealed class DoubleSmoothedRelativeStrengthIndexSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
-    public DoubleSmoothedRelativeStrengthIndexSpecOptions(int length)
+    public DoubleSmoothedRelativeStrengthIndexSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 2, 5, 25)
     {
-        Length = Math.Max(1, length);
     }
 
     [Obsolete("Has no effect: DoubleSmoothedRelativeStrengthIndex has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
+    public int Length => UnusedLength;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DoubleSmoothedRelativeStrengthIndexSpecOptions(int length)
+        : this(length, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4547,14 +4905,33 @@ public sealed class DMIStochasticSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public DMIStochasticSpecOptions(int length, MovingAvgType maType)
+    public DMIStochasticSpecOptions(int length, MovingAvgType maType, int? length2 = null, int? length3 = null, int? length4 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length2 = Math.Max(1, length2 ?? 10);
+        Length3 = Math.Max(1, length3 ?? 3);
+        Length4 = Math.Max(1, length4 ?? 3);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The stochastic lookback.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The first smoothing length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The second smoothing length.</summary>
+    public int Length4 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DMIStochasticSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4562,7 +4939,7 @@ public sealed class DMIStochasticSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class CCTStochRelativeStrengthIndexSpecOptions : IIndicatorSpecOptions
 {
-    public CCTStochRelativeStrengthIndexSpecOptions(int length)
+    public CCTStochRelativeStrengthIndexSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -4581,28 +4958,51 @@ public sealed class BilateralStochasticOscillatorSpecOptions : IIndicatorSpecOpt
     {
     }
 
-    public BilateralStochasticOscillatorSpecOptions(int length, MovingAvgType maType)
+    public BilateralStochasticOscillatorSpecOptions(int length, MovingAvgType maType, int? signalLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        SignalLength = Math.Max(1, signalLength ?? 20);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public BilateralStochasticOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null)
+    {
+    }
 }
 
 /// <summary>
 /// Chande Momentum Oscillator Average Disparity Index indicator options.
 /// </summary>
-public sealed class ChandeMomentumOscillatorAverageDisparityIndexSpecOptions : IIndicatorSpecOptions
+/// <remarks>
+/// <para><see cref="ThreeLengthOptionsBase.Length1"/>: Long average length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length2"/>: Middle average length.</para>
+/// <para><see cref="ThreeLengthOptionsBase.Length3"/>: Short average length.</para>
+/// </remarks>
+public sealed class ChandeMomentumOscillatorAverageDisparityIndexSpecOptions : ThreeLengthOptionsBase, IIndicatorSpecOptions
 {
-    public ChandeMomentumOscillatorAverageDisparityIndexSpecOptions(int length)
+    public ChandeMomentumOscillatorAverageDisparityIndexSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null)
+        : base(length, length1, length2, length3, 200, 50, 20)
     {
-        Length = Math.Max(1, length);
     }
 
     [Obsolete("Has no effect: ChandeMomentumOscillatorAverageDisparityIndex has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
+    public int Length => UnusedLength;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ChandeMomentumOscillatorAverageDisparityIndexSpecOptions(int length)
+        : this(length, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4628,15 +5028,36 @@ public sealed class ChandeMomentumOscillatorFilterSpecOptions : IIndicatorSpecOp
 /// <summary>
 /// DiNapoli Percentage Price Oscillator indicator options.
 /// </summary>
-public sealed class DiNapoliPercentagePriceOscillatorSpecOptions : IIndicatorSpecOptions
+public sealed class DiNapoliPercentagePriceOscillatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public DiNapoliPercentagePriceOscillatorSpecOptions(int length)
+    public DiNapoliPercentagePriceOscillatorSpecOptions(int length = 14, double lc = 17.5185, double sc = 8.3896, double sp = 9.0503)
     {
         Length = Math.Max(1, length);
+        Lc = lc;
+        Sc = sc;
+        Sp = sp;
     }
 
     [Obsolete("Has no effect: DiNapoliPercentagePriceOscillator has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>Long smoothing constant.</summary>
+    public double Lc { get; }
+
+    /// <summary>Short smoothing constant.</summary>
+    public double Sc { get; }
+
+    /// <summary>Signal smoothing constant.</summary>
+    public double Sp { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Lc == 17.5185 && Sc == 8.3896 && Sp == 9.0503; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DiNapoliPercentagePriceOscillatorSpecOptions(int length)
+        : this(length, 17.5185, 8.3896, 9.0503)
+    {
+    }
 }
 
 /// <summary>
@@ -4662,14 +5083,29 @@ public sealed class ErgodicPercentagePriceOscillatorSpecOptions : IIndicatorSpec
     {
     }
 
-    public ErgodicPercentagePriceOscillatorSpecOptions(int length, MovingAvgType maType)
+    public ErgodicPercentagePriceOscillatorSpecOptions(int length, MovingAvgType maType, int? length1 = null, int? length3 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 32);
+        Length3 = Math.Max(1, length3 ?? 5);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The slow average length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ErgodicPercentagePriceOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4688,29 +5124,55 @@ public sealed class FastSlowKurtosisOscillatorSpecOptions : IIndicatorSpecOption
 /// <summary>
 /// Fast Slow RSI Oscillator indicator options.
 /// </summary>
-public sealed class FastSlowRsiOscillatorSpecOptions : IIndicatorSpecOptions
+/// <remarks>
+/// <para><see cref="FourLengthOptionsBase.Length1"/>: Fast length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length2"/>: Slow length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length3"/>: RSI length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length4"/>: Signal length.</para>
+/// </remarks>
+public sealed class FastSlowRsiOscillatorSpecOptions : FourLengthOptionsBase, IIndicatorSpecOptions
 {
-    public FastSlowRsiOscillatorSpecOptions(int length)
+    public FastSlowRsiOscillatorSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null, int? length4 = null)
+        : base(length, length1, length2, length3, length4, 3, 6, 9, 6)
     {
-        Length = Math.Max(1, length);
     }
 
     [Obsolete("Has no effect: FastandSlowRelativeStrengthIndexOscillator has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
+    public int Length => UnusedLength;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public FastSlowRsiOscillatorSpecOptions(int length)
+        : this(length, null, null, null, null)
+    {
+    }
 }
 
 /// <summary>
 /// Fast Slow Stochastic Oscillator indicator options.
 /// </summary>
-public sealed class FastSlowStochasticOscillatorSpecOptions : IIndicatorSpecOptions
+/// <remarks>
+/// <para><see cref="FourLengthOptionsBase.Length1"/>: Fast length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length2"/>: Slow length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length3"/>: Stochastic length.</para>
+/// <para><see cref="FourLengthOptionsBase.Length4"/>: Signal length.</para>
+/// </remarks>
+public sealed class FastSlowStochasticOscillatorSpecOptions : FourLengthOptionsBase, IIndicatorSpecOptions
 {
-    public FastSlowStochasticOscillatorSpecOptions(int length)
+    public FastSlowStochasticOscillatorSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? length3 = null, int? length4 = null)
+        : base(length, length1, length2, length3, length4, 3, 6, 9, 9)
     {
-        Length = Math.Max(1, length);
     }
 
     [Obsolete("Has no effect: FastandSlowStochasticOscillator has no parameter this option could set. It will be removed in the next major version.")]
-    public int Length { get; }
+    public int Length => UnusedLength;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public FastSlowStochasticOscillatorSpecOptions(int length)
+        : this(length, null, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4896,14 +5358,29 @@ public sealed class MobilityOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public MobilityOscillatorSpecOptions(int length, MovingAvgType maType)
+    public MobilityOscillatorSpecOptions(int length, MovingAvgType maType, int? length1 = null, int? signalLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 10);
+        SignalLength = Math.Max(1, signalLength ?? 7);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The number of price bins the mobility density is measured over.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public MobilityOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -4951,13 +5428,24 @@ public sealed class PriceCycleOscillatorSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class PriceVolumeOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public PriceVolumeOscillatorSpecOptions(int length)
+    public PriceVolumeOscillatorSpecOptions(int length, int? length2 = null)
     {
         Length = Math.Max(1, length);
+        Length2 = Math.Max(1, length2 ?? 14);
     }
 
     /// <summary>The number of bars the price change is measured over, which is the only length the "Po" series reads.</summary>
     public int Length { get; }
+
+    /// <summary>The volume average length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public PriceVolumeOscillatorSpecOptions(int length)
+        : this(length, null)
+    {
+    }
 }
 
 /// <summary>
@@ -5252,14 +5740,42 @@ public sealed class KasePeakOscillatorV2SpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType)
+    // The batch also takes length3 and devFactor, but its calculation reads neither, so they are not offered here.
+    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? length1 = null, int? smoothLength = null, double sensitivity = 40)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        FastLength = Math.Max(1, fastLength ?? 8);
+        SlowLength = Math.Max(1, slowLength ?? 65);
+        Length1 = Math.Max(1, length1 ?? 9);
+        SmoothLength = Math.Max(1, smoothLength ?? 3);
+        Sensitivity = sensitivity;
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The fast length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>The first lookback.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The smoothing length.</summary>
+    public int SmoothLength { get; }
+
+    /// <summary>The sensitivity.</summary>
+    public double Sensitivity { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public KasePeakOscillatorV2SpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null, null, 40)
+    {
+    }
 }
 
 /// <summary>
@@ -5328,7 +5844,7 @@ public sealed class TickLineMomentumOscillatorSpecOptions : IIndicatorSpecOption
 /// </summary>
 public sealed class SupportAndResistanceOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public SupportAndResistanceOscillatorSpecOptions(int length)
+    public SupportAndResistanceOscillatorSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -5373,14 +5889,27 @@ public sealed class OscOscillatorSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public OscOscillatorSpecOptions(int length, MovingAvgType maType)
+    public OscOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        // Unset, the fast average is half the slow one, as it has always been for the typed indicator; the
+        // batch's own default of 7 is that same half of its default 14.
+        FastLength = Math.Max(1, fastLength ?? Length / 2);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The fast average length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public OscOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null)
+    {
+    }
 }
 
 /// <summary>
@@ -5600,33 +6129,75 @@ public sealed class KaufmanAdaptiveCorrelationOscillatorSpecOptions : IIndicator
 /// </summary>
 public sealed class StochasticMacdOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public StochasticMacdOscillatorSpecOptions(int length)
+    public StochasticMacdOscillatorSpecOptions(int length, int? fastLength = null, int? slowLength = null, int? signalLength = null)
     {
         Length = Math.Max(1, length);
+        FastLength = Math.Max(1, fastLength ?? 12);
+        SlowLength = Math.Max(1, slowLength ?? 26);
+        SignalLength = Math.Max(1, signalLength ?? 9);
     }
 
     public int Length { get; }
+
+    /// <summary>The fast average length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>The slow average length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>The signal line length.</summary>
+    public int SignalLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public StochasticMacdOscillatorSpecOptions(int length)
+        : this(length, null, null, null)
+    {
+    }
 }
 
 /// <summary>
 /// McClellan Oscillator indicator options.
 /// </summary>
-public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions
+public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public McClellanOscillatorSpecOptions(int length)
         : this(length, MovingAvgType.ExponentialMovingAverage)
     {
     }
 
-    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType)
+    // No mult: it scaled the single-instrument computation, which is McClellanBreadthProxy now (#320). The
+    // published oscillator reads net advances as they are.
+    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? signalLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        FastLength = Math.Max(1, fastLength ?? 19);
+        SlowLength = Math.Max(1, slowLength ?? 39);
+        SignalLength = Math.Max(1, signalLength ?? 9);
     }
 
     [Obsolete("Has no effect: McClellanOscillator has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Fast average length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>Slow average length.</summary>
+    public int SlowLength { get; }
+
+    /// <summary>Signal length.</summary>
+    public int SignalLength { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -5694,12 +6265,33 @@ public sealed class DecisionPointBreadthSwenlinTradingOscillatorSpecOptions : II
 /// </summary>
 public sealed class DecisionPointPriceMomentumOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public DecisionPointPriceMomentumOscillatorSpecOptions(int length)
+    public DecisionPointPriceMomentumOscillatorSpecOptions(int length, int? length1 = null, int? length2 = null)
     {
         Length = Math.Max(1, length);
+        _length1 = length1.HasValue ? Math.Max(1, length1.Value) : null;
+        _length2 = length2.HasValue ? Math.Max(1, length2.Value) : null;
     }
 
+    private readonly int? _length1, _length2;
+
+    [DerivesDefaultOf(nameof(Length1), nameof(Length2))]
     public int Length { get; }
+
+    // Unset, each smoothing length derives from length as it always has, and a derivation that overflows still
+    // throws where the indicator is computed rather than when the options are made. Set, each is the batch's own.
+
+    /// <summary>The first smoothing length; 2 * length + 7 unless set.</summary>
+    public int Length1 => _length1 ?? checked((2 * Length) + 7);
+
+    /// <summary>The second smoothing length; length + 6 unless set.</summary>
+    public int Length2 => _length2 ?? checked(Length + 6);
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DecisionPointPriceMomentumOscillatorSpecOptions(int length)
+        : this(length, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -5810,7 +6402,7 @@ public sealed class SquareRootWeightedMovingAverageSpecOptions : IIndicatorSpecO
 /// </summary>
 public sealed class Spencer15PointMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public Spencer15PointMovingAverageSpecOptions(int length)
+    public Spencer15PointMovingAverageSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -5824,7 +6416,7 @@ public sealed class Spencer15PointMovingAverageSpecOptions : IIndicatorSpecOptio
 /// </summary>
 public sealed class Spencer21PointMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public Spencer21PointMovingAverageSpecOptions(int length)
+    public Spencer21PointMovingAverageSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -5904,12 +6496,25 @@ public sealed class EhlersBetterExponentialMovingAverageSpecOptions : IIndicator
 /// </summary>
 public sealed class EhlersDeviationScaledMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersDeviationScaledMovingAverageSpecOptions(int length)
+    private readonly int? _slowLength;
+
+    public EhlersDeviationScaledMovingAverageSpecOptions(int length, int? slowLength = null)
     {
         Length = Math.Max(1, length);
+        _slowLength = slowLength.HasValue ? Math.Max(1, slowLength.Value) : null;
     }
 
     public int Length { get; }
+
+    /// <summary>The length of the deviation (RMS) window; twice the length when not set.</summary>
+    public int SlowLength => _slowLength ?? DeviationScaledWindow.ResolveSlow(Length);
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersDeviationScaledMovingAverageSpecOptions(int length)
+        : this(length, null)
+    {
+    }
 }
 
 /// <summary>
@@ -5963,12 +6568,23 @@ public sealed class ElasticVolumeWeightedMovingAverageV1SpecOptions : IIndicator
 /// </summary>
 public sealed class HoltExponentialMovingAverageSpecOptions : IIndicatorSpecOptions
 {
-    public HoltExponentialMovingAverageSpecOptions(int length)
+    public HoltExponentialMovingAverageSpecOptions(int length, int? gammaLength = null)
     {
         Length = Math.Max(1, length);
+        GammaLength = Math.Max(1, gammaLength ?? Length);
     }
 
     public int Length { get; }
+
+    /// <summary>The trend smoothing length.</summary>
+    public int GammaLength { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public HoltExponentialMovingAverageSpecOptions(int length)
+        : this(length, null)
+    {
+    }
 }
 
 /// <summary>
@@ -6028,7 +6644,7 @@ public sealed class IchimokuSenkouSpanBSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class IchimokuChikouSpanSpecOptions : IIndicatorSpecOptions
 {
-    public IchimokuChikouSpanSpecOptions(int length)
+    public IchimokuChikouSpanSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6118,14 +6734,33 @@ public sealed class EhlersLaguerreFilterSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Ehlers Laguerre RSI indicator options.
 /// </summary>
-public sealed class EhlersLaguerreRsiSpecOptions : IIndicatorSpecOptions
+public sealed class EhlersLaguerreRsiSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public EhlersLaguerreRsiSpecOptions(int length)
+    public EhlersLaguerreRsiSpecOptions(int length, double? gamma = null)
     {
         Length = Math.Max(1, length);
+        // Unset, the damping factor derives from length as it always has; set, it is the batch's gamma as given.
+        Gamma = gamma ?? 1 - (2.0 / (Length + 1d));
+        _gammaSet = gamma.HasValue;
     }
 
+    private readonly bool _gammaSet;
+
+    [DerivesDefaultOf(nameof(Gamma))]
     public int Length { get; }
+
+    /// <summary>The Laguerre damping factor; 1 - 2 / (length + 1) unless set.</summary>
+    public double Gamma { get; }
+
+    // The length-derived states compute gamma from length; one given directly takes the batch's route.
+    bool IBatchKnobs.KnobsAtDefaults => !_gammaSet;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersLaguerreRsiSpecOptions(int length)
+        : this(length, null)
+    {
+    }
 }
 
 /// <summary>
@@ -6197,14 +6832,29 @@ public sealed class EhlersStochasticSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public EhlersStochasticSpecOptions(int length, MovingAvgType maType)
+    public EhlersStochasticSpecOptions(int length, MovingAvgType maType, int? length1 = null, int? length3 = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 48);
+        Length3 = Math.Max(1, length3 ?? 10);
     }
 
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The roofing filter high-pass length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The roofing filter low-pass length.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersStochasticSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -6418,15 +7068,32 @@ public sealed class EhlersHammingMovingAverageSpecOptions : IIndicatorSpecOption
 /// <summary>
 /// Ehlers Leading Indicator options.
 /// </summary>
-public sealed class EhlersLeadingIndicatorSpecOptions : IIndicatorSpecOptions
+public sealed class EhlersLeadingIndicatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public EhlersLeadingIndicatorSpecOptions(int length)
+    public EhlersLeadingIndicatorSpecOptions(int length = 14, double alpha1 = 0.25, double alpha2 = 0.33)
     {
         Length = Math.Max(1, length);
+        Alpha1 = alpha1;
+        Alpha2 = alpha2;
     }
 
     [Obsolete("Has no effect: EhlersLeadingIndicator has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>Lead smoothing factor.</summary>
+    public double Alpha1 { get; }
+
+    /// <summary>Net-lead smoothing factor.</summary>
+    public double Alpha2 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Alpha1 == 0.25 && Alpha2 == 0.33; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersLeadingIndicatorSpecOptions(int length)
+        : this(length, 0.25, 0.33)
+    {
+    }
 }
 
 /// <summary>
@@ -6473,13 +7140,48 @@ public sealed class EhlersFilterSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class EhlersFirFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersFirFilterSpecOptions(int length)
+    public EhlersFirFilterSpecOptions(int length, double coef1 = 1, double coef2 = 3.5, double coef3 = 4.5, double coef4 = 3, double coef5 = 0.5, double coef6 = -0.5, double coef7 = -1.5)
     {
         Length = Math.Max(1, length);
+        Coef1 = coef1;
+        Coef2 = coef2;
+        Coef3 = coef3;
+        Coef4 = coef4;
+        Coef5 = coef5;
+        Coef6 = coef6;
+        Coef7 = coef7;
     }
 
     [Obsolete("Has no effect: EhlersFiniteImpulseResponseFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>The first tap weight.</summary>
+    public double Coef1 { get; }
+
+    /// <summary>The second tap weight.</summary>
+    public double Coef2 { get; }
+
+    /// <summary>The third tap weight.</summary>
+    public double Coef3 { get; }
+
+    /// <summary>The fourth tap weight.</summary>
+    public double Coef4 { get; }
+
+    /// <summary>The fifth tap weight.</summary>
+    public double Coef5 { get; }
+
+    /// <summary>The sixth tap weight.</summary>
+    public double Coef6 { get; }
+
+    /// <summary>The seventh tap weight.</summary>
+    public double Coef7 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersFirFilterSpecOptions(int length)
+        : this(length, 1, 3.5, 4.5, 3, 0.5, -0.5, -1.5)
+    {
+    }
 }
 
 /// <summary>
@@ -6526,15 +7228,32 @@ public sealed class SimpleLinesSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Double Exponential Smoothing indicator options.
 /// </summary>
-public sealed class DoubleExponentialSmoothingSpecOptions : IIndicatorSpecOptions
+public sealed class DoubleExponentialSmoothingSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public DoubleExponentialSmoothingSpecOptions(int length)
+    public DoubleExponentialSmoothingSpecOptions(int length = 14, double alpha = 0.01, double gamma = 0.9)
     {
         Length = Math.Max(1, length);
+        Alpha = alpha;
+        Gamma = gamma;
     }
 
     [Obsolete("Has no effect: DoubleExponentialSmoothing has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>Level smoothing factor.</summary>
+    public double Alpha { get; }
+
+    /// <summary>Trend smoothing factor.</summary>
+    public double Gamma { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Alpha == 0.01 && Gamma == 0.9; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public DoubleExponentialSmoothingSpecOptions(int length)
+        : this(length, 0.01, 0.9)
+    {
+    }
 }
 
 /// <summary>
@@ -6555,7 +7274,7 @@ public sealed class DetrendedSyntheticPriceSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class BelkhayateTimingSpecOptions : IIndicatorSpecOptions
 {
-    public BelkhayateTimingSpecOptions(int length)
+    public BelkhayateTimingSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6608,7 +7327,7 @@ public sealed class PsychologicalLineSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class MoveTrackerSpecOptions : IIndicatorSpecOptions
 {
-    public MoveTrackerSpecOptions(int length)
+    public MoveTrackerSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6665,7 +7384,7 @@ public sealed class MorphedSineWaveSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class FullTypicalPriceSpecOptions : IIndicatorSpecOptions
 {
-    public FullTypicalPriceSpecOptions(int length)
+    public FullTypicalPriceSpecOptions(int length = 14)
     {
         Length = Math.Max(1, length);
     }
@@ -6730,15 +7449,40 @@ public sealed class FastZScoreSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Kurtosis Indicator options.
 /// </summary>
-public sealed class KurtosisIndicatorSpecOptions : IIndicatorSpecOptions
+public sealed class KurtosisIndicatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public KurtosisIndicatorSpecOptions(int length)
+    public KurtosisIndicatorSpecOptions(int length = 14, int? length1 = null, int? length2 = null, int? fastLength = null, int? slowLength = null)
     {
         Length = Math.Max(1, length);
+        Length1 = Math.Max(1, length1 ?? 3);
+        Length2 = Math.Max(1, length2 ?? 1);
+        FastLength = Math.Max(1, fastLength ?? 3);
+        SlowLength = Math.Max(1, slowLength ?? 65);
     }
 
     [Obsolete("Has no effect: KurtosisIndicator has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>Momentum length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Second momentum length.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Fast smoothing length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>Slow smoothing length.</summary>
+    public int SlowLength { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == 3 && Length2 == 1 && FastLength == 3 && SlowLength == 65;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public KurtosisIndicatorSpecOptions(int length)
+        : this(length, null, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -6802,12 +7546,23 @@ public sealed class DemarkReversalPointsSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class BollingerBandsWidthSpecOptions : IIndicatorSpecOptions
 {
-    public BollingerBandsWidthSpecOptions(int length)
+    public BollingerBandsWidthSpecOptions(int length, double stdDevMult = 2)
     {
         Length = Math.Max(1, length);
+        StdDevMult = stdDevMult;
     }
 
     public int Length { get; }
+
+    /// <summary>The band width in standard deviations.</summary>
+    public double StdDevMult { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public BollingerBandsWidthSpecOptions(int length)
+        : this(length, 2)
+    {
+    }
 }
 
 /// <summary>
@@ -6870,12 +7625,31 @@ public sealed class MassIndexCoreSpecOptions : IIndicatorSpecOptions
 /// </summary>
 public sealed class RahulMohindarOscillatorSpecOptions : IIndicatorSpecOptions
 {
-    public RahulMohindarOscillatorSpecOptions(int length)
+    public RahulMohindarOscillatorSpecOptions(int length, int? length1 = null, int? length3 = null, int? length4 = null)
     {
         Length = Math.Max(1, length);
+        Length1 = Math.Max(1, length1 ?? 2);
+        Length3 = Math.Max(1, length3 ?? 30);
+        Length4 = Math.Max(1, length4 ?? 81);
     }
 
     public int Length { get; }
+
+    /// <summary>The base average length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The highest/lowest lookback.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signal length.</summary>
+    public int Length4 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public RahulMohindarOscillatorSpecOptions(int length)
+        : this(length, null, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -6946,9 +7720,36 @@ public sealed class GeneralizedDoubleExponentialMovingAverageSpecOptions : IIndi
 /// </summary>
 public sealed class EhlersFiniteImpulseResponseFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersFiniteImpulseResponseFilterSpecOptions(int length = 20) { Length = Math.Max(1, length); }
+    public EhlersFiniteImpulseResponseFilterSpecOptions(int length = 20, double coef1 = 1, double coef2 = 3.5, double coef3 = 4.5,
+        double coef4 = 3, double coef5 = 0.5, double coef6 = -0.5, double coef7 = -1.5)
+    {
+        Length = Math.Max(1, length);
+        Coef1 = coef1; Coef2 = coef2; Coef3 = coef3; Coef4 = coef4; Coef5 = coef5; Coef6 = coef6; Coef7 = coef7;
+    }
+
+    /// <summary>The tap weights, newest bar first; their sum is the divisor.</summary>
+    public double Coef1 { get; }
+    /// <summary>The second tap weight.</summary>
+    public double Coef2 { get; }
+    /// <summary>The third tap weight.</summary>
+    public double Coef3 { get; }
+    /// <summary>The fourth tap weight.</summary>
+    public double Coef4 { get; }
+    /// <summary>The fifth tap weight.</summary>
+    public double Coef5 { get; }
+    /// <summary>The sixth tap weight.</summary>
+    public double Coef6 { get; }
+    /// <summary>The seventh tap weight.</summary>
+    public double Coef7 { get; }
     [Obsolete("Has no effect: EhlersFiniteImpulseResponseFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersFiniteImpulseResponseFilterSpecOptions(int length)
+        : this(length, 1, 3.5, 4.5, 3, 0.5, -0.5, -1.5)
+    {
+    }
 }
 
 /// <summary>
@@ -7115,7 +7916,7 @@ public sealed class EhlersKaufmanAdaptiveMovingAverageSpecOptions : IIndicatorSp
 /// </summary>
 public sealed class EhlersModifiedOptimumEllipticFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersModifiedOptimumEllipticFilterSpecOptions(int length) { Length = Math.Max(1, length); }
+    public EhlersModifiedOptimumEllipticFilterSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersModifiedOptimumEllipticFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7134,7 +7935,7 @@ public sealed class EhlersNoiseEliminationTechnologySpecOptions : IIndicatorSpec
 /// </summary>
 public sealed class EhlersOptimumEllipticFilterSpecOptions : IIndicatorSpecOptions
 {
-    public EhlersOptimumEllipticFilterSpecOptions(int length) { Length = Math.Max(1, length); }
+    public EhlersOptimumEllipticFilterSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersOptimumEllipticFilter has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7142,22 +7943,39 @@ public sealed class EhlersOptimumEllipticFilterSpecOptions : IIndicatorSpecOptio
 /// <summary>
 /// Ehlers Variable Index Dynamic Average indicator options.
 /// </summary>
-public sealed class EhlersVariableIndexDynamicAverageSpecOptions : IIndicatorSpecOptions
+public sealed class EhlersVariableIndexDynamicAverageSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public EhlersVariableIndexDynamicAverageSpecOptions(int length)
         : this(length, MovingAvgType.WeightedMovingAverage)
     {
     }
 
-    public EhlersVariableIndexDynamicAverageSpecOptions(int length, MovingAvgType maType)
+    public EhlersVariableIndexDynamicAverageSpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
+        FastLength = Math.Max(1, fastLength ?? 9);
+        SlowLength = Math.Max(1, slowLength ?? 30);
     }
 
     [Obsolete("Has no effect: EhlersVariableIndexDynamicAverage has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Fast length.</summary>
+    public int FastLength { get; }
+
+    /// <summary>Slow length.</summary>
+    public int SlowLength { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => FastLength == 9 && SlowLength == 30;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersVariableIndexDynamicAverageSpecOptions(int length, MovingAvgType maType)
+        : this(length, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -7201,11 +8019,32 @@ public sealed class FisherLeastSquaresMovingAverageSpecOptions : IIndicatorSpecO
 /// <summary>
 /// Following Adaptive Moving Average indicator options.
 /// </summary>
-public sealed class FollowingAdaptiveMovingAverageSpecOptions : IIndicatorSpecOptions
+public sealed class FollowingAdaptiveMovingAverageSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
-    public FollowingAdaptiveMovingAverageSpecOptions(int length) { Length = Math.Max(1, length); }
+    public FollowingAdaptiveMovingAverageSpecOptions(int length = 14, double fastAlpha = 0.5, double slowAlpha = 0.05)
+    {
+        Length = Math.Max(1, length);
+        FastAlpha = fastAlpha;
+        SlowAlpha = slowAlpha;
+    }
+
+    /// <summary>Fast limit.</summary>
+    public double FastAlpha { get; }
+
+    /// <summary>Slow limit.</summary>
+    public double SlowAlpha { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => FastAlpha == 0.5 && SlowAlpha == 0.05; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
     [Obsolete("Has no effect: EhlersMotherOfAdaptiveMovingAverages has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public FollowingAdaptiveMovingAverageSpecOptions(int length)
+        : this(length, 0.5, 0.05)
+    {
+    }
 }
 
 /// <summary>
@@ -7267,7 +8106,7 @@ public sealed class InverseDistanceWeightedMovingAverageSpecOptions : IIndicator
 /// </summary>
 public sealed class InverseFisherTransformCoreSpecOptions : IIndicatorSpecOptions
 {
-    public InverseFisherTransformCoreSpecOptions(int length) { Length = Math.Max(1, length); }
+    public InverseFisherTransformCoreSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: EhlersInverseFisherTransform has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -7697,7 +8536,7 @@ public sealed class SequentiallyFilteredMovingAverageSpecOptions : IIndicatorSpe
 /// </summary>
 public sealed class SettingLessTrendStepFilteringSpecOptions : IIndicatorSpecOptions
 {
-    public SettingLessTrendStepFilteringSpecOptions(int length) { Length = Math.Max(1, length); }
+    public SettingLessTrendStepFilteringSpecOptions(int length = 14) { Length = Math.Max(1, length); }
     [Obsolete("Has no effect: SettingLessTrendStepFiltering has no parameter this option could set. It will be removed in the next major version.")]
     public int Length { get; }
 }
@@ -8088,24 +8927,37 @@ public sealed class EhlersRoofingFilterSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// Ehlers Deviation Scaled Super Smoother indicator options.
 /// </summary>
-public sealed class EhlersDeviationScaledSuperSmootherSpecOptions : IIndicatorSpecOptions
+public sealed class EhlersDeviationScaledSuperSmootherSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public EhlersDeviationScaledSuperSmootherSpecOptions(int length, int poles = 2)
         : this(length, poles, MovingAvgType.EhlersHannMovingAverage)
     {
     }
 
-    public EhlersDeviationScaledSuperSmootherSpecOptions(int length, int poles, MovingAvgType maType)
+    public EhlersDeviationScaledSuperSmootherSpecOptions(int length, int poles, MovingAvgType maType, int? length2 = null)
     {
         Length = Math.Max(1, length);
         Poles = poles;
         MaType = maType;
+        Length2 = Math.Max(1, length2 ?? 50);
     }
 
     public int Length { get; }
     [Obsolete("Has no effect: EhlersDeviationScaledSuperSmoother has no parameter this option could set. It will be removed in the next major version.")]
     public int Poles { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Deviation length.</summary>
+    public int Length2 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length2 == 50;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public EhlersDeviationScaledSuperSmootherSpecOptions(int length, int poles, MovingAvgType maType)
+        : this(length, poles, maType, null)
+    {
+    }
 }
 
 /// <summary>
@@ -8667,47 +9519,73 @@ public sealed class TotalPowerIndicatorSpecOptions : IIndicatorSpecOptions
 /// <summary>
 /// TurboTrigger indicator options.
 /// </summary>
-public sealed class TurboTriggerSpecOptions : IIndicatorSpecOptions
+public sealed class TurboTriggerSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public TurboTriggerSpecOptions(int length = 100, double pctMultiplier = 1.0)
         : this(length, pctMultiplier, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    public TurboTriggerSpecOptions(int length, double pctMultiplier, MovingAvgType maType)
+    public TurboTriggerSpecOptions(int length, double pctMultiplier, MovingAvgType maType, int? smoothLength = null)
     {
         Length = Math.Max(1, length);
         PctMultiplier = pctMultiplier;
         MaType = maType;
+        SmoothLength = Math.Max(1, smoothLength ?? 2);
     }
 
     public int Length { get; }
     [Obsolete("Has no effect: TurboTrigger has no parameter this option could set. It will be removed in the next major version.")]
     public double PctMultiplier { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Smoothing length.</summary>
+    public int SmoothLength { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => SmoothLength == 2;
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public TurboTriggerSpecOptions(int length, double pctMultiplier, MovingAvgType maType)
+        : this(length, pctMultiplier, maType, null)
+    {
+    }
 }
 
 /// <summary>
 /// TurboScaler indicator options.
 /// </summary>
-public sealed class TurboScalerSpecOptions : IIndicatorSpecOptions
+public sealed class TurboScalerSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public TurboScalerSpecOptions(int length = 50, double pctMultiplier = 1.0)
         : this(length, pctMultiplier, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    public TurboScalerSpecOptions(int length, double pctMultiplier, MovingAvgType maType)
+    public TurboScalerSpecOptions(int length, double pctMultiplier, MovingAvgType maType, double alpha = 0.5)
     {
         Length = Math.Max(1, length);
         PctMultiplier = pctMultiplier;
         MaType = maType;
+        Alpha = alpha;
     }
 
     public int Length { get; }
     [Obsolete("Has no effect: TurboScaler has no parameter this option could set. It will be removed in the next major version.")]
     public double PctMultiplier { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Smoothing factor.</summary>
+    public double Alpha { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Alpha == 0.5; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public TurboScalerSpecOptions(int length, double pctMultiplier, MovingAvgType maType)
+        : this(length, pctMultiplier, maType, 0.5)
+    {
+    }
 }
 
 /// <summary>
@@ -9460,16 +10338,27 @@ public sealed class AverageTrueRangeTrailingStopsSpecOptions : IIndicatorSpecOpt
     {
     }
 
-    public AverageTrueRangeTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType)
+    public AverageTrueRangeTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType, int? length1 = null)
     {
         Length = Math.Max(1, length);
         Multiplier = multiplier;
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 63);
     }
 
     public int Length { get; }
     public double Multiplier { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The length of the trend average the stop trails; Length is the average true range length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public AverageTrueRangeTrailingStopsSpecOptions(int length, double multiplier, MovingAvgType maType)
+        : this(length, multiplier, maType, null)
+    {
+    }
 }
 
 /// <summary>
@@ -12508,16 +13397,31 @@ public sealed class ElderSafeZoneStopsSpecOptions : IIndicatorSpecOptions
     {
     }
 
-    public ElderSafeZoneStopsSpecOptions(int length, double mult, MovingAvgType maType)
+    public ElderSafeZoneStopsSpecOptions(int length, double mult, MovingAvgType maType, int? length1 = null, int? length3 = null)
     {
         Length = Math.Max(1, length);
         Mult = mult;
         MaType = maType;
+        Length1 = Math.Max(1, length1 ?? 63);
+        Length3 = Math.Max(1, length3 ?? 3);
     }
 
     public int Length { get; }
     public double Mult { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>The length of the trend average that decides the stop side; Length is the penetration average length.</summary>
+    public int Length1 { get; }
+
+    /// <summary>The stop lookback.</summary>
+    public int Length3 { get; }
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ElderSafeZoneStopsSpecOptions(int length, double mult, MovingAvgType maType)
+        : this(length, mult, maType, null, null)
+    {
+    }
 }
 
 /// <summary>
@@ -13403,24 +14307,37 @@ public sealed class MassThrustIndicatorSpecOptions : IIndicatorSpecOptions
     public MovingAvgType MaType { get; }
 }
 
-public sealed class ModifiedGannHiloActivatorSpecOptions : IIndicatorSpecOptions
+public sealed class ModifiedGannHiloActivatorSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public ModifiedGannHiloActivatorSpecOptions(int lookbackLength = 3, int length = 10)
         : this(lookbackLength, length, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    public ModifiedGannHiloActivatorSpecOptions(int lookbackLength, int length, MovingAvgType maType)
+    public ModifiedGannHiloActivatorSpecOptions(int lookbackLength, int length, MovingAvgType maType, double mult = 1)
     {
         LookbackLength = Math.Max(1, lookbackLength);
         Length = Math.Max(1, length);
         MaType = maType;
+        Mult = mult;
     }
 
     [Obsolete("Has no effect: ModifiedGannHiloActivator has no parameter this option could set. It will be removed in the next major version.")]
     public int LookbackLength { get; }
     public int Length { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Band multiplier.</summary>
+    public double Mult { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Mult == 1; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ModifiedGannHiloActivatorSpecOptions(int lookbackLength, int length, MovingAvgType maType)
+        : this(lookbackLength, length, maType, 1)
+    {
+    }
 }
 
 public sealed class MomentumOscillatorSpecOptions : IIndicatorSpecOptions
@@ -13517,24 +14434,37 @@ public sealed class MovingAverageSupportResistanceSpecOptions : IIndicatorSpecOp
     public MovingAvgType MaType { get; }
 }
 
-public sealed class NarrowSidewaysChannelSpecOptions : IIndicatorSpecOptions
+public sealed class NarrowSidewaysChannelSpecOptions : IIndicatorSpecOptions, IBatchKnobs
 {
     public NarrowSidewaysChannelSpecOptions(int length = 20, double pct = 0.03)
         : this(length, pct, MovingAvgType.SimpleMovingAverage)
     {
     }
 
-    public NarrowSidewaysChannelSpecOptions(int length, double pct, MovingAvgType maType)
+    public NarrowSidewaysChannelSpecOptions(int length, double pct, MovingAvgType maType, double stdDevMult = 3)
     {
         Length = Math.Max(1, length);
         Pct = pct;
         MaType = maType;
+        StdDevMult = stdDevMult;
     }
 
     public int Length { get; }
     [Obsolete("Has no effect: NarrowSidewaysChannel has no parameter this option could set. It will be removed in the next major version.")]
     public double Pct { get; }
     public MovingAvgType MaType { get; }
+
+    /// <summary>Standard deviation multiplier.</summary>
+    public double StdDevMult { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => StdDevMult == 3; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+
+    /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public NarrowSidewaysChannelSpecOptions(int length, double pct, MovingAvgType maType)
+        : this(length, pct, maType, 3)
+    {
+    }
 }
 
 public sealed class NaturalStochasticIndicatorSpecOptions : IIndicatorSpecOptions
@@ -14716,3 +15646,69 @@ public sealed class KaseDevStopV2SpecOptions : IIndicatorSpecOptions
     public MovingAvgType MaType { get; }
 }
 
+/// <summary>
+/// Options for an indicator whose own length has no effect and whose three lengths reach only the batch path:
+/// each is its batch default unless set.
+/// </summary>
+public abstract class ThreeLengthOptionsBase : IIndicatorSpecOptions, IBatchKnobs
+{
+    private readonly int _default1, _default2, _default3;
+
+    private protected ThreeLengthOptionsBase(int length, int? length1, int? length2, int? length3, int default1, int default2, int default3)
+    {
+        UnusedLength = Math.Max(1, length);
+        _default1 = default1; _default2 = default2; _default3 = default3;
+        Length1 = Math.Max(1, length1 ?? default1);
+        Length2 = Math.Max(1, length2 ?? default2);
+        Length3 = Math.Max(1, length3 ?? default3);
+    }
+
+    private protected int UnusedLength { get; }
+
+    /// <summary>First length; see the indicator's remarks.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Second length; see the indicator's remarks.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Third length; see the indicator's remarks.</summary>
+    public int Length3 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == _default1 && Length2 == _default2 && Length3 == _default3;
+}
+
+/// <summary>
+/// Options for an indicator whose own length has no effect and whose four lengths reach only the batch path:
+/// each is its batch default unless set.
+/// </summary>
+public abstract class FourLengthOptionsBase : IIndicatorSpecOptions, IBatchKnobs
+{
+    private readonly int _default1, _default2, _default3, _default4;
+
+    private protected FourLengthOptionsBase(int length, int? length1, int? length2, int? length3, int? length4,
+        int default1, int default2, int default3, int default4)
+    {
+        UnusedLength = Math.Max(1, length);
+        _default1 = default1; _default2 = default2; _default3 = default3; _default4 = default4;
+        Length1 = Math.Max(1, length1 ?? default1);
+        Length2 = Math.Max(1, length2 ?? default2);
+        Length3 = Math.Max(1, length3 ?? default3);
+        Length4 = Math.Max(1, length4 ?? default4);
+    }
+
+    private protected int UnusedLength { get; }
+
+    /// <summary>First length; see the indicator's remarks.</summary>
+    public int Length1 { get; }
+
+    /// <summary>Second length; see the indicator's remarks.</summary>
+    public int Length2 { get; }
+
+    /// <summary>Third length; see the indicator's remarks.</summary>
+    public int Length3 { get; }
+
+    /// <summary>Fourth length; see the indicator's remarks.</summary>
+    public int Length4 { get; }
+
+    bool IBatchKnobs.KnobsAtDefaults => Length1 == _default1 && Length2 == _default2 && Length3 == _default3 && Length4 == _default4;
+}
