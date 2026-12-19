@@ -184,6 +184,10 @@ internal static class BuilderArmBinding
         var declared = new HashSet<string>(target.Arguments.Select(a => a.Property), StringComparer.Ordinal);
         return optionsType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => !names.Contains(p.Name) && !declared.Contains(p.Name) && p.GetCustomAttribute<ObsoleteAttribute>() is null)
+            // An option that only derives others' defaults reaches the batch through them, so it counts as mapped
+            // exactly when every option it derives does.
+            .Where(p => p.GetCustomAttribute<DerivesDefaultOfAttribute>() is not { } derives
+                || !derives.Properties.All(d => names.Contains(d) || declared.Contains(d)))
             .Select(p => p.Name)
             .ToList();
     }
@@ -245,7 +249,19 @@ internal static class BuilderArmBinding
 
         public object? Read(object options)
         {
-            var value = _property.GetValue(options);
+            object? value;
+            try
+            {
+                value = _property.GetValue(options);
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is { } inner)
+            {
+                // An option derived on read (a length that overflows, say) throws from its getter. Raise what it
+                // threw, as a converter computing the same value here would, not the reflection wrapper.
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(inner).Throw();
+                throw;
+            }
+
             return _convert is null ? value : _convert(value);
         }
     }

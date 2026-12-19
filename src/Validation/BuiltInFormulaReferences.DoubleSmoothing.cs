@@ -4,6 +4,11 @@ namespace OoplesFinance.StockIndicators.Validation;
 
 internal static partial class BuiltInFormulaReferences
 {
+    // The indicator's own alpha and gamma: a reference with its own defaults validated a customised smoothing against
+    // the default one.
+    internal static IReadOnlyDictionary<string, double[]> DoubleSmoothingOutputs(IReadOnlyList<Bar> bars,
+        Builder.Specs.DoubleExponentialSmoothingSpecOptions options) => DoubleSmoothingOutputs(bars, options.Alpha, options.Gamma);
+
     internal static IReadOnlyDictionary<string, double[]> DoubleSmoothingOutputs(IReadOnlyList<Bar> bars, double alpha = .01, double gamma = .9)
     {
         var a = ReferenceFraction.FromDouble(alpha); var g = ReferenceFraction.FromDouble(gamma);
