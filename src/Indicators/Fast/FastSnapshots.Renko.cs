@@ -74,8 +74,12 @@ internal static partial class FastSnapshots
             open = up ? Math.Max(open, close) : Math.Min(open, close);
             if (bricks is null)
             {
-                // Counting only: where the bar's last brick closes is all the next bar needs.
+                // Counting only: where the bar's last brick closes is all the next bar needs. Its first and last
+                // edges are priced too: prices move one way within a bar, so if both are representable every
+                // brick between is, and a chart that would overflow fails here, before the list is allocated.
+                RenkoPrice(origin, open, step, scale);
                 close = open + (direction * quantity);
+                RenkoPrice(origin, close, step, scale);
                 open = close - direction;
                 continue;
             }
