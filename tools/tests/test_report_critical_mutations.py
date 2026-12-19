@@ -39,6 +39,14 @@ class ReportTests(unittest.TestCase):
         self.assertIn("| `a` | survived |", body)
         self.assertIn("https://example.invalid/run", body)
 
+    def test_a_lone_shard_of_several_extracted_into_the_root_keeps_its_index(self):
+        evidence = {"baseline": {"outcome": "passed"}, "shardIndex": 1,
+                    "mutations": [{"id": "b", "disposition": "killed"}], "selectedMutationIds": ["b"]}
+        (self.root / "evidence.json").write_text(json.dumps(evidence), encoding="utf-8")
+        problems, faults = summarise(self.root, 2, "failure")
+        self.assertEqual([], faults)
+        self.assertEqual(["Shard 0 produced no evidence."], problems)
+
     def test_an_issue_body_stays_under_the_github_limit(self):
         faults = [(f"fault-{i:05d}", "inconclusive", "no complete test result " * 3) for i in range(5000)]
         body = render([], faults, "https://example.invalid/run")

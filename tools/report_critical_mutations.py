@@ -16,9 +16,15 @@ SHARD = re.compile(r"critical-mutation-shard-(\d+)$")
 def summarise(root, expected_shards, gate_result):
     problems, faults = [], []
     found = {}
-    # One matching artifact is extracted into the root itself rather than into its own folder.
-    if expected_shards == 1 and (Path(root) / "evidence.json").exists():
-        found[0] = Path(root)
+    # One matching artifact is extracted into the root itself rather than into its own folder, which
+    # also happens when only one shard of several uploaded. The evidence names its own shard.
+    lone = Path(root) / "evidence.json"
+    if lone.exists():
+        try:
+            index = json.loads(lone.read_text(encoding="utf-8")).get("shardIndex", 0)
+        except ValueError:
+            index = 0
+        found[index if isinstance(index, int) else 0] = Path(root)
     for directory in sorted(Path(root).glob("critical-mutation-shard-*")):
         match = SHARD.search(directory.name)
         if match:
