@@ -6166,14 +6166,15 @@ public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions, IBat
     {
     }
 
-    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? signalLength = null, double mult = 1000)
+    // No mult: it scaled the single-instrument computation, which is McClellanBreadthProxy now (#320). The
+    // published oscillator reads net advances as they are.
+    public McClellanOscillatorSpecOptions(int length, MovingAvgType maType, int? fastLength = null, int? slowLength = null, int? signalLength = null)
     {
         Length = Math.Max(1, length);
         MaType = maType;
         FastLength = Math.Max(1, fastLength ?? 19);
         SlowLength = Math.Max(1, slowLength ?? 39);
         SignalLength = Math.Max(1, signalLength ?? 9);
-        Mult = mult;
     }
 
     [Obsolete("Has no effect: McClellanOscillator has no parameter this option could set. It will be removed in the next major version.")]
@@ -6189,17 +6190,35 @@ public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions, IBat
     /// <summary>Signal length.</summary>
     public int SignalLength { get; }
 
-    /// <summary>Breadth multiplier.</summary>
-    public double Mult { get; }
-
-    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9 && Mult == 1000; // NOSONAR: S1244 - A knob is at its default only when it is exactly the default literal; any other value was set.
+    bool IBatchKnobs.KnobsAtDefaults => FastLength == 19 && SlowLength == 39 && SignalLength == 9;
 
     /// <summary>The signature compiled callers bound to before optional parameters were added.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public McClellanOscillatorSpecOptions(int length, MovingAvgType maType)
-        : this(length, maType, null, null, null, 1000)
+        : this(length, maType, null, null, null)
     {
     }
+}
+
+/// <summary>
+/// McClellan breadth proxy options: the single-instrument computation McClellanOscillator used to do.
+/// </summary>
+public sealed class McClellanBreadthProxySpecOptions : IIndicatorSpecOptions
+{
+    public McClellanBreadthProxySpecOptions(int fastLength, int slowLength, int signalLength, double mult, MovingAvgType maType)
+    {
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
+        SignalLength = Math.Max(1, signalLength);
+        Mult = mult;
+        MaType = maType;
+    }
+
+    public int FastLength { get; }
+    public int SlowLength { get; }
+    public int SignalLength { get; }
+    public double Mult { get; }
+    public MovingAvgType MaType { get; }
 }
 
 /// <summary>

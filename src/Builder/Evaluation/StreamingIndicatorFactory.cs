@@ -58,6 +58,7 @@ internal static class StreamingIndicatorFactory
             ValueChartIndicatorSpecOptions or
             NaturalMarketSlopeSpecOptions or
             McClellanOscillatorSpecOptions or
+            McClellanBreadthProxySpecOptions or
             DecisionPointBreadthSwenlinTradingOscillatorSpecOptions or
             ZweigMarketBreadthIndicatorSpecOptions or
             TickLineMomentumOscillatorSpecOptions or

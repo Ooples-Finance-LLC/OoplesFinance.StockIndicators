@@ -549,8 +549,8 @@
     "module": "triangular-numerics",
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class TriangularMovingAverageState",
-    "before": "_primary = maType == MovingAvgType.SimpleMovingAverage\n            ? new RoundedSimpleMovingAverageSmoother(resolved) : MovingAverageSmootherFactory.Create(maType, resolved);",
-    "after": "_primary = MovingAverageSmootherFactory.Create(maType, resolved);",
+    "before": "_primary = maType == MovingAvgType.SimpleMovingAverage\n            ? new RoundedSimpleMovingAverageSmoother(firstLength) : MovingAverageSmootherFactory.Create(maType, firstLength);",
+    "after": "_primary = MovingAverageSmootherFactory.Create(maType, firstLength);",
     "filter": "FullyQualifiedName~TriangularNumericalTests"
   },
   {
@@ -29476,8 +29476,8 @@
     "id": "dmi-numerical-raw-orientation",
     "module": "numerical",
     "file": "src/Builder/Compute/IndicatorCompute.cs",
-    "before": "var oscillator = diMinus[i] - diPlus[i];",
-    "after": "var oscillator = diPlus[i] - diMinus[i];",
+    "before": "var oscillator = diPlus[i] - diMinus[i];",
+    "after": "var oscillator = diMinus[i] - diPlus[i];",
     "filter": "FullyQualifiedName~DmiStochasticNumericalTests",
     "scope": "internal static ComputeBuffer ComputeDMIStochasticFast("
   },

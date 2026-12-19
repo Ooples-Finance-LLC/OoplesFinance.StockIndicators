@@ -8461,17 +8461,18 @@ public sealed class GoldenFileTests
     }
 
     /// <summary>
-    /// Validates McClellan Oscillator
+    /// Validates the McClellan breadth proxy, the single-instrument reading McClellanOscillator used to give.
     ///
-    /// Reference: McClellan Financial Publications
     /// Key properties:
-    /// - Breadth oscillator for market internals
+    /// - Counts one instrument's up and down closes, since its prices carry no market breadth
+    /// - The McClellan Oscillator itself reads net advances and refuses an instrument's prices
+    ///   (McClellanOscillatorPublishedTests)
     /// </summary>
     [Fact]
-    public async Task McClellanOscillator_GoldenFile_McClellanFormula()
+    public async Task McClellanBreadthProxy_GoldenFile_McClellanFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new McClellanOscillator(fastLength: 19, slowLength: 39, length: 14);
+        var indicator = new McClellanBreadthProxy(fastLength: 19, slowLength: 39);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = run[indicator.Mo].ToArray();
 
