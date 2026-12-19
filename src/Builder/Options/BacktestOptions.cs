@@ -90,4 +90,14 @@ public sealed class BacktestOptions
     /// Prevents rapid-fire trading. Defaults to 1.
     /// </summary>
     public int? MinTradingInterval { get; set; } = 1;
+
+    /// <summary>
+    /// Which of a stop and a target fills when one bar reaches both. Defaults to
+    /// <see cref="IntrabarFillOrder.WorstCase"/>, the stop.
+    /// </summary>
+    /// <remarks>
+    /// A stop fills at its price, or at the open when the bar opened beyond it, with the configured slippage. A
+    /// target fills at its price, or at the open when the bar opened beyond it, with none: it is a limit order.
+    /// </remarks>
+    public IntrabarFillOrder IntrabarFillOrder { get; set; } = IntrabarFillOrder.WorstCase;
 }
