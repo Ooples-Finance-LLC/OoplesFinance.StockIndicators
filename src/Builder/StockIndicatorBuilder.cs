@@ -218,7 +218,26 @@ public sealed class StockIndicatorBuilder
     // ConfigureBehavior sends a finite run through the general route, past every direct path, and a paired
     // indicator is computed only there: none of the direct paths reads a second source.
     private bool CanUseDirectFusedExecution => !_requiresEvaluator
-        && !_configuredIndicators.Exists(indicator => indicator is Indicators.ISecondSourceIndicator);
+        && !_configuredIndicators.Exists(ReachesSecondSource);
+
+    // Looks through sources and components too: a second-source indicator another indicator reads still needs the
+    // general route.
+    private static bool ReachesSecondSource(Indicators.IIndicator indicator)
+    {
+        var pending = new Stack<Indicators.IIndicator>();
+        var seen = new HashSet<Indicators.IIndicator>(Indicators.IndicatorIdentity.Comparer);
+        pending.Push(indicator);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (!seen.Add(current)) continue;
+            if (current is Indicators.ISecondSourceIndicator) return true;
+            foreach (var component in current.Components) pending.Push(component);
+            if (current.Source is not null) pending.Push(current.Source);
+        }
+
+        return false;
+    }
 
     // The direct paths implement batch-only parameters at their defaults; see IBatchKnobs. Asked only once a direct
     // path has accepted the graph, so an options value that is invalid keeps the error its own path raises.
@@ -264,6 +283,9 @@ public sealed class StockIndicatorBuilder
         foreach (var indicator in reachable)
         {
             if (indicator is not Indicators.ISecondSourceIndicator paired) continue;
+            if (indicator is not Indicators.SecondSourceIndicatorBase)
+                throw new NotSupportedException(indicator.GetType().Name + " implements ISecondSourceIndicator, but only "
+                    + "the library's second-source indicators can be paired with a second source.");
             read ??= new(StringComparer.OrdinalIgnoreCase);
             if (read.ContainsKey(paired.SecondSource)) continue;
             if (_secondSources is null || !_secondSources.TryGetValue(paired.SecondSource, out var source))

@@ -251,6 +251,94 @@ public sealed class MultiStockIndicatorTests : GlobalTestData
         }
     }
 
+    [Theory]
+    [InlineData("PRIMARY")]
+    [InlineData("primary")]
+    public async Task ASecondSourceNamedLikeTheInternalPrimaryKeyIsStillPairedWithTheRun(string name)
+    {
+        var times = Days(6);
+        var primary = times.Select((t, i) => Day(t, 100 + i * (i % 2 == 0 ? 1 : -1))).ToArray();
+        var market = times.Select((t, i) => Day(t, 10 + i)).ToArray();
+        var named = new RelativeNormalizedVolatility(name, 2);
+        var plain = new RelativeNormalizedVolatility("market", 2);
+
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource(name, Bars.From(market)).AddDataSource("market", Bars.From(market))
+            .ConfigureIndicators(named, plain).BuildAsync();
+
+        run[named].ToArray().Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            run[plain].ToArray().Select(BitConverter.DoubleToInt64Bits));
+    }
+
+    [Fact]
+    public async Task ASecondSourceIndicatorReadByAnotherIndicatorStillReadsItsSecondSource()
+    {
+        var times = Days(12);
+        var primary = times.Select((t, i) => Day(t, 100 + i * (i % 3 == 0 ? 2 : -1))).ToArray();
+        var market = times.Select((t, i) => Day(t, 10 + (i % 4))).ToArray();
+        var alone = new RelativeNormalizedVolatility("market", 2);
+        var inner = new RelativeNormalizedVolatility("market", 2);
+        var smoothed = new Sma(3).Of(inner);
+
+        using var expected = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(alone).BuildAsync();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(smoothed).BuildAsync();
+
+        var rnv = expected[alone].ToArray();
+        var actual = run[smoothed].ToArray();
+        actual.Should().HaveCount(rnv.Length);
+        for (var i = 2; i < actual.Length; i++)
+            actual[i].Should().BeApproximately((rnv[i - 2] + rnv[i - 1] + rnv[i]) / 3, 1e-12);
+    }
+
+    [Fact]
+    public async Task AnIndicatorThatOnlyClaimsASecondSourceIsRefusedByName()
+    {
+        var builder = new StockIndicatorBuilder().ConfigureSource(StockSource())
+            .AddDataSource("market", Bars.From(CreateMarketData(StockTestData.Count)))
+            .ConfigureIndicators(new ClaimsSecondSource());
+
+        var action = () => builder.BuildAsync();
+
+        (await action.Should().ThrowAsync<NotSupportedException>()).WithMessage("*ClaimsSecondSource*");
+    }
+
+    [Fact]
+    public void AMaximumAgeIsRefusedUnderStrictAlignmentWhereItCannotApply()
+    {
+        var action = () => new Rsmk("market", maximumSecondSourceAge: TimeSpan.FromDays(1));
+
+        action.Should().Throw<ArgumentException>().WithParameterName("maximumSecondSourceAge");
+    }
+
+    [Fact]
+    public void AnUndefinedAverageIsRefusedWhenTheIndicatorIsCreated()
+    {
+        var action = () => new SectorRotationModel("market", maType: (MovingAvgType)(-1));
+
+        action.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("maType");
+    }
+
+    private sealed class ClaimsSecondSource : ISecondSourceIndicator
+    {
+        public ClaimsSecondSource() => Outputs = new IIndicatorOutput[0];
+
+        public string SecondSource => "market";
+
+        public SeriesAlignmentPolicy Alignment => SeriesAlignmentPolicy.Strict;
+
+        public TimeSpan? MaximumSecondSourceAge => null;
+
+        public IIndicator? Source => null;
+
+        public IReadOnlyList<IIndicatorOutput> Outputs { get; }
+
+        public IReadOnlyList<IIndicator> Components => Array.Empty<IIndicator>();
+
+        public int WarmupBars => 0;
+    }
+
     private static DateTime[] Days(int count) =>
         Enumerable.Range(0, count).Select(i => new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(i)).ToArray();
 

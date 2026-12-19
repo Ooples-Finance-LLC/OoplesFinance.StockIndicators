@@ -53,9 +53,15 @@ public interface ISecondSourceIndicator : IIndicator
 /// The built-in indicators that read a second named source.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Each is driven by its multi-series streaming state, the arithmetic the live multi-series engine runs, so
 /// a finite run and a live feed answer from one implementation. Callers cannot derive from it: the pairing is
-/// part of the library's contract, not an extension point.
+/// part of the library's contract, not an extension point, and a build refuses any other
+/// <see cref="ISecondSourceIndicator"/>.
+/// </para>
+/// <para>
+/// A length below one is read as one, exactly as the batch calculation each one reproduces reads it.
+/// </para>
 /// </remarks>
 public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrimaryOutputIndicator
 {
@@ -70,6 +76,9 @@ public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrima
             throw new ArgumentOutOfRangeException(nameof(alignment));
         if (maximumSecondSourceAge < TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(maximumSecondSourceAge), "An age cannot be negative.");
+        if (maximumSecondSourceAge is not null && alignment == SeriesAlignmentPolicy.Strict)
+            throw new ArgumentException("A strict pairing only takes a bar at the same time, so an age limit cannot "
+                + "apply; pass SeriesAlignmentPolicy.LastKnown with it.", nameof(maximumSecondSourceAge));
 
         SecondSource = secondSource;
         Alignment = alignment;
@@ -108,6 +117,11 @@ public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrima
     /// <summary>A fresh state reading <paramref name="primary"/> against <paramref name="second"/>.</summary>
     private protected abstract IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second);
 
+    /// <summary>Refuses an average the library does not define, when the indicator is created.</summary>
+    private protected static MovingAvgType RequireDefined(MovingAvgType maType) =>
+        Enum.IsDefined(typeof(MovingAvgType), maType) ? maType
+            : throw new ArgumentOutOfRangeException(nameof(maType), maType, "Pick a defined moving-average type.");
+
     /// <summary>The output keys in slot order, for the validation references.</summary>
     internal IReadOnlyList<string> ValidationOutputKeys => OutputKeys;
 
@@ -125,7 +139,7 @@ public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrima
     /// </summary>
     internal double[][] CalculateHistory(IReadOnlyList<Bar> bars, IReadOnlyList<Bar> second)
     {
-        var primaryKey = new SeriesKey(SecondSourceHistory.PrimarySymbol, SecondSourceHistory.Timeframe);
+        var primaryKey = new SeriesKey(SecondSourceHistory.PrimarySymbolFor(SecondSource), SecondSourceHistory.Timeframe);
         var secondKey = new SeriesKey(SecondSource, SecondSourceHistory.Timeframe);
         var state = CreateState(primaryKey, secondKey);
         try
@@ -146,6 +160,13 @@ public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrima
 internal static class SecondSourceHistory
 {
     internal const string PrimarySymbol = "PRIMARY";
+
+    /// <summary>
+    /// The key the run's own bars go under: never the second source's, which series keys compare ignoring case,
+    /// or the two series would be merged into one.
+    /// </summary>
+    internal static string PrimarySymbolFor(string secondSource) =>
+        string.Equals(secondSource, PrimarySymbol, StringComparison.OrdinalIgnoreCase) ? PrimarySymbol + "_RUN" : PrimarySymbol;
     internal static readonly BarTimeframe Timeframe = BarTimeframe.Days(1);
 
     /// <summary>
@@ -266,7 +287,7 @@ public sealed class Rsmk : SecondSourceIndicatorBase, IMomentumIndicator
     {
         Length = length;
         SmoothLength = smoothLength;
-        MaType = maType;
+        MaType = RequireDefined(maType);
     }
 
     /// <summary>The look-back of the log-ratio change.</summary>
@@ -371,7 +392,7 @@ public sealed class RelativeNormalizedVolatility : SecondSourceIndicatorBase, IV
         : base(secondSource, 1, alignment, maximumSecondSourceAge)
     {
         Length = length;
-        MaType = maType;
+        MaType = RequireDefined(maType);
     }
 
     /// <summary>The volatility window.</summary>
@@ -411,7 +432,7 @@ public sealed class RelativeStrength3D : SecondSourceIndicatorBase, IMomentumInd
         Length3 = length3;
         Length4 = length4;
         Length5 = length5;
-        MaType = maType;
+        MaType = RequireDefined(maType);
     }
 
     /// <summary>The first look-back.</summary>
@@ -463,7 +484,7 @@ public sealed class SectorRotationModel : SecondSourceIndicatorBase, ITrendIndic
     {
         Length1 = length1;
         Length2 = length2;
-        MaType = maType;
+        MaType = RequireDefined(maType);
         Value = Outputs[0];
         Signal = Outputs[1];
     }
