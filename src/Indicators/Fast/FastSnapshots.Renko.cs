@@ -19,9 +19,9 @@ internal static partial class FastSnapshots
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
     internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow, long maxBricks)
     {
-        // The bricks are held in one list, so the budget can never exceed a list's int capacity. Bounding it
+        // The bricks are held in one list, so the budget can never exceed the largest list the runtime allocates. Bounding it
         // here also keeps maxBricks - total below overflow for every total the loop can reach.
-        if (maxBricks < 0 || maxBricks > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(maxBricks));
+        if (maxBricks < 0 || maxBricks > RenkoSnapshot.MaxMaterializedBricks) throw new ArgumentOutOfRangeException(nameof(maxBricks));
         if (bars.Count == 0) return new List<RenkoBrick>();
         var rows = Rows(bars);
         var grid = RenkoSnapshot.Grid(rows[0].Close, brickSize);

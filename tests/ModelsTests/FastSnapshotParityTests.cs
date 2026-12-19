@@ -187,6 +187,15 @@ public sealed class FastSnapshotParityTests
     }
 
     [Fact]
+    public void TheFastRouteRefusesABudgetPastTheLargestListTheRuntimeAllocates()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 10, 20)];
+        Assert.Equal(10, FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxMaterializedBricks).Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxMaterializedBricks + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, int.MaxValue));
+    }
+
+    [Fact]
     public void AChartOneBrickPastTheListLimitFailsFastAndStaysLazilyExact()
     {
         const long limit = RenkoSnapshot.MaxMaterializedBricks;
