@@ -97,6 +97,19 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.DemandOscillator:
                 if (kind == 0) return null;
                 return new("Do", new[] { "Do", "Signal" }, bars => DemandOscillatorOutputs(bars, indicator));
+            case IndicatorName.McClellanOscillator:
+                // McClellan Financial Publications: the 19- and 39-bar (10% and 5%) trends of the net advances, and a
+                // 9-bar signal. The validation case reads the close through Sma(1), whose values are the closes exactly.
+                if (kind == 0 || (indicator as IIndicator)?.Source is not Sma) return null;
+                return new("Mo", new[] { "Mo", "Signal", "Histogram" }, bars =>
+                {
+                    var net = bars.Select(b => b.Close).ToArray();
+                    var fast = Average(net, 19, kind);
+                    var slow = Average(net, 39, kind);
+                    var line = fast.Select((v, i) => v - slow[i]).ToArray();
+                    var signal = Average(line, 9, kind);
+                    return Outputs(("Mo", line), ("Signal", signal), ("Histogram", line.Select((v, i) => v - signal[i]).ToArray()));
+                });
             case IndicatorName.McClellanBreadthProxy:
                 if (kind == 0) return null;
                 return new("Mo", new[] { "AdvSum", "DecSum", "Mo", "Signal", "Histogram" }, bars =>
