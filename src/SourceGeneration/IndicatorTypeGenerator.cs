@@ -111,7 +111,6 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["PringSpecialK"] = 734,
 
         // Path-dependent or recursive: the latest bar over the four series.
-        ["ZigZag"] = 5,
         ["EhlersModifiedOptimumEllipticFilter"] = 38,
         ["ChandeCompositeMomentumIndex"] = 48,
         ["DynamicMomentumIndex"] = 48,
@@ -133,6 +132,20 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["EhlersFiniteImpulseResponseFilter"] = 7,
         ["Spencer15PointMovingAverage"] = 15,
         ["Spencer21PointMovingAverage"] = 21,
+
+        // Cumulative from the first bar, so never independent of earlier history: the warm-up is the bars the
+        // first defined value reads. VWAP and the step filter start at the first bar's price; CVI and Williams
+        // A/D add nothing until a close can be compared with the one before.
+        ["VolumeWeightedAveragePrice"] = 1,
+        ["SettingLessTrendStepFiltering"] = 1,
+        ["CumulativeVolumeIndex"] = 2,
+        ["WilliamsAccumulationDistribution"] = 2,
+
+        // No bound at all, like the cumulative ones: until the price reverses by the deviation, ZigZag's line
+        // still runs from the last pivot, however far back, and a later pivot rewrites the bars before it. No
+        // number of bars makes it independent of earlier history, so the warm-up is the one bar its first value
+        // reads, not a measured figure. WarmupHistoryIndependenceTests shows the dependence never ends.
+        ["ZigZag"] = 1,
 
         // Alpha is 2 / (count + 1): 2 on the first bar, which doubles the input, and 1 on the second, so the
         // average is the input from the second bar.
@@ -518,6 +531,13 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     /// The widest constructor is the canonical one: the narrower overloads exist to default a parameter the
     /// widest one takes, so reading a narrow one would silently drop a knob the caller should have.
     /// </summary>
+    // [Obsolete], [ObsoleteAttribute], [System.Obsolete] and [global::System.ObsoleteAttribute] all name it.
+    private static bool IsObsoleteName(string name)
+    {
+        var simple = name.Substring(name.LastIndexOfAny(new[] { '.', ':' }) + 1);
+        return simple == "Obsolete" || simple == "ObsoleteAttribute";
+    }
+
     private static OptionsReading? ReadOptionsType(SyntaxNode node)
     {
         var declaration = (ClassDeclarationSyntax)node;
@@ -551,7 +571,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         {
             if (member is PropertyDeclarationSyntax property
                 && property.AttributeLists.SelectMany(list => list.Attributes).Any(attribute =>
-                    attribute.Name.ToString().EndsWith("Obsolete", StringComparison.Ordinal)
+                    IsObsoleteName(attribute.Name.ToString())
                     && attribute.ArgumentList is not null
                     && attribute.ArgumentList.ToString().Contains("Has no effect")))
             {

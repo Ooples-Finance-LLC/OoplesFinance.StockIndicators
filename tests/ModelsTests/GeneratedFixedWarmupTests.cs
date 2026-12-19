@@ -40,6 +40,26 @@ public sealed class GeneratedFixedWarmupTests
         Math.Abs(values[warmup - 2] - 1).Should().BeGreaterThan(1e-12, "the bar before warm-up is still incomplete");
     }
 
+    /// <summary>
+    /// Cumulative indicators whose only length had no effect: VWAP and the step filter are the first bar's price
+    /// on that bar, and CVI and Williams A/D first move on the second bar, when a close has one before it.
+    /// </summary>
+    [Fact]
+    public async Task ACumulativeIndicatorWarmsUpOnTheFirstBarItsValueReads()
+    {
+        var start = new DateTime(2021, 1, 4, 14, 30, 0, DateTimeKind.Utc);
+        var bars = Enumerable.Range(0, 6).Select(i => new Bar(start.AddMinutes(i), 10 + i, 11 + i, 9 + i, 10 + i, 1000)).ToList();
+        var vwap = new Vwap(); var step = new SettingLessTrendStepFiltering();
+        var cvi = new CumulativeVolumeIndex(); var wad = new WilliamsAccumulationDistribution();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(vwap, step, cvi, wad).BuildAsync();
+
+        vwap.WarmupBars.Should().Be(1); step.WarmupBars.Should().Be(1); cvi.WarmupBars.Should().Be(2); wad.WarmupBars.Should().Be(2);
+        run[vwap].ToArray()[0].Should().Be(10, "the first typical price is (11 + 9 + 10) / 3");
+        run[step].ToArray()[0].Should().Be(10, "the step filter starts at the first price");
+        run[cvi].ToArray()[0].Should().Be(0); run[cvi].ToArray()[1].Should().Be(1000, "the second close is up on volume 1000");
+        run[wad].ToArray()[0].Should().Be(0); run[wad].ToArray()[1].Should().Be(1, "close 11 less min(low 10, previous close 10)");
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

@@ -18,7 +18,7 @@ public sealed class WarmupHistoryIndependenceTests
     public static TheoryData<string> Fixed() => new()
     {
         "TrueRange", "ParabolicSar", "SpecialK", "TypicalPrice", "MedianPrice", "WeightedClose", "AveragePrice",
-        "FractalChaosOscillator", "DynamicMomentumIndex", "NetVolume", "TrendDetection", "ZigZag", "PivotPoint",
+        "FractalChaosOscillator", "DynamicMomentumIndex", "NetVolume", "TrendDetection", "PivotPoint",
         "Range", "DemandIndex", "ChandeCompositeMomentumIndex", "AdaptiveRsi", "MarketFacilitationIndex",
         "ChandeMomentumOscillatorAbsoluteAverage", "ChandeMomentumOscillatorAverage", "DemandOscillator",
         "DoubleSmoothedRelativeStrengthIndex", "CCTStochRelativeStrengthIndex",
@@ -96,5 +96,34 @@ public sealed class WarmupHistoryIndependenceTests
         }
 
         latest.Should().Be(warmup, "{0}'s warm-up is the latest bar it still depended on earlier history, not more", name);
+    }
+
+    /// <summary>
+    /// ZigZag has no fixed warm-up: with no reversal of its deviation, its line still runs from the last pivot
+    /// before the series was cut, so a run over the second half differs from the full run long after the cut.
+    /// Like a cumulative indicator, its warm-up is the one bar its first value reads, not a measured figure.
+    /// </summary>
+    [Fact]
+    public async Task ZigZagNeverStopsDependingOnEarlierHistory()
+    {
+        new ZigZag().WarmupBars.Should().Be(1);
+
+        // Swings of 20% then a slow rise of 0.01% a bar: the rise never reverses by 5%, so no new pivot appears.
+        var start = new DateTime(2021, 1, 4);
+        var closes = Enumerable.Range(0, 200).Select(i => 100 + 20 * Math.Sin(i * .2))
+            .Concat(Enumerable.Range(1, 2000).Select(i => 100 * Math.Pow(1.0001, i))).ToArray();
+        var bars = closes.Select((c, i) => new Bar(start.AddDays(i), c, c, c, c, 1000)).ToArray();
+        var full = new ZigZag(); var tail = new ZigZag();
+        using var fullRun = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(full).BuildAsync();
+        using var tailRun = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars.Skip(1000).ToArray()))
+            .ConfigureIndicators(tail).BuildAsync();
+
+        var f = fullRun[full].ToArray(); var t = tailRun[tail].ToArray();
+        var lastDifferent = -1;
+        for (var j = 0; j < t.Length; j++)
+        {
+            if (!(Math.Abs(f[1000 + j] - t[j]) <= 1e-6 * Math.Max(1, Math.Abs(t[j])))) lastDifferent = j;
+        }
+        lastDifferent.Should().BeGreaterThanOrEqualTo(1000, "bars far past the cut still depend on what came before it");
     }
 }
