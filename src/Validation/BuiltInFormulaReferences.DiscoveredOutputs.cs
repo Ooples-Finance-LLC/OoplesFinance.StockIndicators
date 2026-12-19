@@ -99,8 +99,9 @@ internal static partial class BuiltInFormulaReferences
                 return new("Do", new[] { "Do", "Signal" }, bars => DemandOscillatorOutputs(bars, indicator));
             case IndicatorName.McClellanOscillator:
                 // McClellan Financial Publications: the 19- and 39-bar (10% and 5%) trends of the net advances, and a
-                // 9-bar signal. The validation case reads the close through Sma(1), whose values are the closes exactly.
-                if (kind == 0 || (indicator as IIndicator)?.Source is not Sma) return null;
+                // 9-bar signal. The validation case reads the close through Sma(1), whose values are the closes exactly;
+                // any other source would need its own reference, so only that one is checked against the closes.
+                if (kind == 0 || (indicator as IIndicator)?.Source is not Sma { Length: 1, Source: null }) return null;
                 return new("Mo", new[] { "Mo", "Signal", "Histogram" }, bars =>
                 {
                     var net = bars.Select(b => b.Close).ToArray();
