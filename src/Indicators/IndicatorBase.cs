@@ -106,13 +106,11 @@ public abstract class IndicatorBase : IIndicator
 
         // Caught here rather than as a stack overflow inside the evaluator, or a cycle error naming handles
         // the caller never saw.
-        for (var link = source; link is not null; link = link.Source)
+        // Components close loops too: a pair indicator reads its inputs as components.
+        if (IndicatorGraph.Reads(source, this))
         {
-            if (ReferenceEquals(link, this))
-            {
-                throw new InvalidOperationException(
-                    "An indicator cannot read a series that is computed from itself.");
-            }
+            throw new InvalidOperationException(
+                "An indicator cannot read a series that is computed from itself.");
         }
 
         Source = source;
@@ -215,13 +213,11 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
 
-        for (var link = source; link is not null; link = link.Source)
+        // Components close loops too: a pair indicator reads its inputs as components.
+        if (IndicatorGraph.Reads(source, this))
         {
-            if (ReferenceEquals(link, this))
-            {
-                throw new InvalidOperationException(
-                    "An indicator cannot read a series that is computed from itself.");
-            }
+            throw new InvalidOperationException(
+                "An indicator cannot read a series that is computed from itself.");
         }
 
         Source = source;
@@ -322,5 +318,33 @@ public readonly struct OutputSet
             throw new InvalidOperationException(
                 "This indicator declared " + declared + " outputs but is assigning " + count + ".");
         }
+    }
+}
+
+/// <summary>Walks what an indicator reads.</summary>
+internal static class IndicatorGraph
+{
+    /// <summary>Whether <paramref name="candidate"/> is <paramref name="target"/> or is computed from it.</summary>
+    /// <remarks>Walks both the Source chain and the components, since either can close a loop.</remarks>
+    internal static bool Reads(IIndicator candidate, IIndicator target)
+    {
+        var pending = new Stack<IIndicator>();
+        var seen = new HashSet<IIndicator>(IndicatorIdentity.Comparer);
+        pending.Push(candidate);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            if (ReferenceEquals(next, target)) return true;
+            if (!seen.Add(next)) continue;
+            if (next.Source is { } source) pending.Push(source);
+            // A caller's own IIndicator may hand back no component list, or a null entry in one.
+            if (next.Components is not { } components) continue;
+            foreach (var component in components)
+            {
+                if (component is not null) pending.Push(component);
+            }
+        }
+
+        return false;
     }
 }
