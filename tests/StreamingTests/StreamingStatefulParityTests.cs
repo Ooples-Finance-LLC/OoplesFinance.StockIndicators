@@ -2996,9 +2996,9 @@ public sealed class StreamingStatefulParityTests : GlobalTestData
             };
             yield return new object[]
             {
-                new StatefulIndicatorSpec("McClellanOscillator",
-                    () => new McClellanOscillatorState(),
-                    data => data.CalculateMcClellanOscillator().CustomValuesList)
+                new StatefulIndicatorSpec("McClellanBreadthProxy",
+                    () => new McClellanBreadthProxyState(),
+                    data => data.CalculateMcClellanBreadthProxy().CustomValuesList)
             };
             yield return new object[]
             {

@@ -7,12 +7,12 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 public sealed class SharedGeneratedBreadthMidpointTests
 {
     public static IEnumerable<object[]> NumericalCases => IndicatorValidationDiscovery.Discover([typeof(IIndicator).Assembly])
-        .Where(c => c.IndicatorType == typeof(McClellanOscillator) || c.IndicatorType == typeof(MidpointOscillator)).Select(c => new object[] { c });
+        .Where(c => c.IndicatorType == typeof(McClellanBreadthProxy) || c.IndicatorType == typeof(MidpointOscillator)).Select(c => new object[] { c });
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new McClellanOscillator(length) : new MidpointOscillator(length);
-    public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, kind == 1 && length == int.MaxValue ? 1024 : length };
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new McClellanBreadthProxy(length) : new MidpointOscillator(length);
+    public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, length == int.MaxValue ? 1024 : length };
 
     [Theory, MemberData(nameof(Cases))]
     public async Task AliasPeriodsRetainAllOutputBits(int kind, int length)
@@ -28,19 +28,53 @@ public sealed class SharedGeneratedBreadthMidpointTests
 
     [Theory] [InlineData(0)] [InlineData(1)]
     public async Task CustomAverageKeepsFallback(int kind)
-    { IIndicator root = kind == 0 ? new McClellanOscillator(14, new Sma(2)) : new MidpointOscillator(3, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
+    { IIndicator root = kind == 0 ? new McClellanBreadthProxy(14, maType: new Sma(2)) : new MidpointOscillator(3, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
     [Fact]
-    public async Task BreadthStartsAgainstZeroAndKeepsFixed19BarCounts()
+    public async Task BreadthProxyLeavesTheFirstBarUncountedAndKeeps19BarCounts()
     {
-        var root = new McClellanOscillator(14); var bars = ToBars(Enumerable.Range(1, 42).Select(i => (double)i).ToArray()); await Compare([root], bars);
+        // The first bar has no earlier close, so it is neither an advance nor a decline; every later bar of a
+        // rising series is an advance, and the fast window holds the last 19 of them.
+        var root = new McClellanBreadthProxy(); var bars = ToBars(Enumerable.Range(1, 42).Select(i => (double)i).ToArray()); await Compare([root], bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
-        Bits(Enumerable.Range(1, 42).Select(i => (double)Math.Min(i, 19)).ToArray(), run[root.AdvSum].ToArray());
-        foreach (var output in root.Outputs.Skip(1)) Bits(new double[bars.Length], run[output].ToArray());
+        Bits(Enumerable.Range(0, 42).Select(i => (double)Math.Min(i, 19)).ToArray(), run[root.AdvSum].ToArray());
+        // Nothing ever falls, so no bar is a decline.
+        Bits(new double[bars.Length], run[root.DecSum].ToArray());
+
+        // The net ratio is 0 at bar 0 (no advance or decline) and +1000 from bar 1. Each average is the mean of
+        // what it has seen until it holds its length, then the exponential recurrence (2 x + (n - 1) prev) / (n + 1),
+        // each step correctly rounded; Mo is the 19 less the 39, Signal its 9, Histogram their difference.
+        // Both means are 1000 i / (i + 1) until bar 19, so Mo is exactly 0 there; after it the 19 turns
+        // exponential and pulls towards 1000 faster than the 39's mean, so Mo is positive and decays.
+        static double[] Ema(double[] values, int n)
+        {
+            var result = new double[values.Length];
+            var sum = new ReferenceFraction(0);
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (i < n) { sum += ReferenceFraction.FromDouble(values[i]); result[i] = (sum / new ReferenceFraction(i + 1)).ToDouble(); continue; }
+                var previous = result[i - 1];
+                result[i] = values[i] == previous ? previous
+                    : ((new ReferenceFraction(2) * ReferenceFraction.FromDouble(values[i]) + new ReferenceFraction(n - 1) * ReferenceFraction.FromDouble(previous))
+                        / new ReferenceFraction(n + 1)).ToDouble();
+            }
+
+            return result;
+        }
+
+        var net = Enumerable.Range(0, bars.Length).Select(i => i == 0 ? 0d : 1000d).ToArray();
+        var fast = Ema(net, 19); var slow = Ema(net, 39);
+        var mo = fast.Select((v, i) => v - slow[i]).ToArray();
+        var signal = Ema(mo, 9);
+        Bits(mo, run[root.Mo].ToArray());
+        Bits(signal, run[root.Signal].ToArray());
+        Bits(mo.Select((v, i) => v - signal[i]).ToArray(), run[root.Histogram].ToArray());
+        Assert.All(mo.Take(19), v => Assert.Equal(0, v));
+        Assert.True(mo[19] > 0);
     }
     [Fact]
     public async Task ObsoleteBreadthLengthKeepsEveryOutputUnchanged()
     {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new McClellanOscillator(p)).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
+        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => (IIndicator)new McClellanOscillator(p).Of(new Sma(1))).ToArray(); var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) for (var i = 0; i < root.Outputs.Count; i++) Bits(run[roots[0].Outputs[i]].ToArray(), run[root.Outputs[i]].ToArray());
     }
     [Fact]
@@ -58,7 +92,8 @@ public sealed class SharedGeneratedBreadthMidpointTests
     [Fact]
     public void OutputOrderAndPrimaryRemainStable()
     {
-        var breadth = new McClellanOscillator(14); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.AdvSum, breadth.PrimaryOutput);
+        var breadth = new McClellanBreadthProxy(); Assert.Equal(new[] { breadth.AdvSum, breadth.DecSum, breadth.Mo, breadth.Signal, breadth.Histogram }, breadth.Outputs); Assert.Same(breadth.AdvSum, breadth.PrimaryOutput);
+        var oscillator = new McClellanOscillator(14); Assert.Equal(new[] { oscillator.Value, oscillator.Signal, oscillator.Histogram }, oscillator.Outputs); Assert.Same(oscillator.Value, oscillator.PrimaryOutput);
         var midpoint = new MidpointOscillator(); Assert.Equal(new[] { midpoint.Value, midpoint.Signal }, midpoint.Outputs); Assert.Same(midpoint.Value, midpoint.PrimaryOutput);
     }
     [Theory] [InlineData(0)] [InlineData(1)]
@@ -79,7 +114,7 @@ public sealed class SharedGeneratedBreadthMidpointTests
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
         var type = typeof(ValuesBarExecution).GetNestedType(kind == 0 ? "GeneratedMcClellanState" : "GeneratedMidpointOscillatorState", System.Reflection.BindingFlags.NonPublic)!;
-        var state = Activator.CreateInstance(type, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, kind == 0 ? Array.Empty<object>() : new object[] { 3, bars.Length }, null)!;
+        var state = Activator.CreateInstance(type, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, kind == 0 ? new object[] { 19, 39, 9, 1000d } : new object[] { 3, bars.Length }, null)!;
         double[] Run() { var values = new List<double>(); foreach (var bar in bars) { if (state is IIndicatorState scalar) values.Add(scalar.Update(in bar)); else { var output = new double[kind == 0 ? 5 : 2]; ((IMultiOutputState)state).Update(in bar, output); values.AddRange(output); } } return values.ToArray(); }
         try { var expected = Run(); if (state is IIndicatorState scalar) scalar.Reset(); else ((IMultiOutputState)state).Reset(); Bits(expected, Run()); } finally { ((IDisposable)state).Dispose(); }
     }

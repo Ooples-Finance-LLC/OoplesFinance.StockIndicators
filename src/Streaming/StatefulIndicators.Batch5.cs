@@ -633,7 +633,7 @@ public sealed class DMIStochasticState : IStreamingIndicatorState, IDisposable
             diPlus = tr14 != 0 ? MathHelper.MinOrMax(100 * dmPlus14 / tr14, 100, 0) : 0;
             diMinus = tr14 != 0 ? MathHelper.MinOrMax(100 * dmMinus14 / tr14, 100, 0) : 0;
         }
-        var dmiOscillator = diMinus - diPlus;
+        var dmiOscillator = diPlus - diMinus;
 
         var highest = isFinal ? _maxWindow.Add(dmiOscillator, out _) : _maxWindow.Preview(dmiOscillator, out _);
         var lowest = isFinal ? _minWindow.Add(dmiOscillator, out _) : _minWindow.Preview(dmiOscillator, out _);
