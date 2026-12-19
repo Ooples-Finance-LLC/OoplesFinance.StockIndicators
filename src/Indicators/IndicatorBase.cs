@@ -234,8 +234,10 @@ public abstract class IndicatorBase : IIndicator
 
         public void Reset()
         {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
             _run._authoring.Dispose();
-            _run = owner.ForRun();
+            _run = next;
         }
 
         public double Update(in Bar bar) => _run.Step(in bar);
@@ -249,8 +251,10 @@ public abstract class IndicatorBase : IIndicator
 
         public void Reset()
         {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
             _run._authoring.Dispose();
-            _run = owner.ForRun();
+            _run = next;
         }
 
         public void Dispose() => _run._authoring.Dispose();
@@ -417,8 +421,10 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
 
         public void Reset()
         {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
             _run._authoring.Dispose();
-            _run = owner.ForRun();
+            _run = next;
         }
 
         public void Update(in Bar bar, Span<double> outputs) => _run.Step(in bar, outputs);
@@ -432,8 +438,10 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
 
         public void Reset()
         {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
             _run._authoring.Dispose();
-            _run = owner.ForRun();
+            _run = next;
         }
 
         public void Dispose() => _run._authoring.Dispose();
@@ -531,7 +539,12 @@ internal static class IndicatorGraph
             if (ReferenceEquals(next, target)) return true;
             if (!seen.Add(next)) continue;
             if (next.Source is { } source) pending.Push(source);
-            foreach (var component in next.Components) pending.Push(component);
+            // A caller's own IIndicator may hand back no component list, or a null entry in one.
+            if (next.Components is not { } components) continue;
+            foreach (var component in components)
+            {
+                if (component is not null) pending.Push(component);
+            }
         }
 
         return false;

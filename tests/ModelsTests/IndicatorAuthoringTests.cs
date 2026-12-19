@@ -493,4 +493,88 @@ public sealed class IndicatorAuthoringTests
         huge.Add(1e200);
         huge.Add(-1e200).Should().Be(1e200);
     }
+
+    [Fact]
+    public void SmoothEmaSeedsWithTheRunningMeanThenWeightsTwoOverLengthPlusOne()
+    {
+        // EMA(3): the first 3 values average (1, 1.5, 2), then (2x + 2 prev) / 4: (8 + 4) / 4 = 3, (16 + 6) / 4 = 5.5.
+        var ema = new Smooth.Ema(3);
+        new[] { 1d, 2, 3, 4, 8 }.Select(ema.Add).Should().Equal(1, 1.5, 2, 3, 5.5);
+        ema.Reset();
+        ema.Add(10).Should().Be(10, "Reset returns it to its start");
+    }
+
+    [Fact]
+    public void SmoothWilderStartsFromZeroAndMovesOneLengthOfTheGap()
+    {
+        // prev + (x - prev) / 2 from 0: 2, 5, 3.5.
+        var wilder = new Smooth.Wilder(2);
+        new[] { 4d, 8, 2 }.Select(wilder.Add).Should().Equal(2, 5, 3.5);
+        wilder.Reset();
+        wilder.Add(4).Should().Be(2);
+    }
+
+    [Fact]
+    public void RollingAndSmoothPrimitivesStartAgainAfterReset()
+    {
+        var sma = new Smooth.Sma(2);
+        sma.Add(1); sma.Add(3);
+        sma.Reset();
+        sma.Add(5).Should().Be(0, "the window is not full after one value");
+        sma.Add(7).Should().Be(6);
+
+        var max = new Rolling.Max(3);
+        max.Add(9);
+        max.Reset();
+        max.Add(1).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void EverySmootherRefusesANonFiniteValueTheSameWay(double bad)
+    {
+        var adds = new Func<double>[]
+        {
+            () => new Smooth.Sma(3).Add(bad),
+            () => new Smooth.Ema(3).Add(bad),
+            () => new Smooth.Wilder(3).Add(bad),
+            () => new Rolling.Sum(3).Add(bad),
+            () => new Rolling.Average(3).Add(bad),
+        };
+        foreach (var add in adds) add.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    private sealed class TracksIntoAList : IndicatorBase
+    {
+        private readonly List<Rolling.Max> _maxima = new();
+
+        public TracksIntoAList() => _maxima.Add(Track(() => new Rolling.Max(3)));
+
+        protected override double Compute(in Bar bar) => _maxima[0].Add(bar.Close);
+    }
+
+    [Fact]
+    public void APrimitiveKeptWhereARunCannotGetItsOwnIsRefusedRatherThanShared()
+    {
+        var run = () => Series(new TracksIntoAList(), Walk(5));
+        run.Should().Throw<InvalidOperationException>().WithMessage("*TracksIntoAList*keep each Track result in a field*");
+    }
+
+    private sealed class WriteOnlyWarmup : IndicatorBase
+    {
+        private int _length = 3;
+
+        [Warmup] public int Length { set => _length = value; }
+
+        protected override double Compute(in Bar bar) => bar.Close + (_length * 0);
+    }
+
+    [Fact]
+    public void AWarmupWithNoGetterIsReportedByName()
+    {
+        var read = () => new WriteOnlyWarmup().WarmupBars;
+        read.Should().Throw<InvalidOperationException>().WithMessage("*WriteOnlyWarmup.Length*no getter*");
+    }
 }

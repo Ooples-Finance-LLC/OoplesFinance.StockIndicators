@@ -55,7 +55,7 @@ public sealed class StreamingOutputKeyTests
     [Fact]
     public void StartingWithAKeyTheIndicatorDoesNotPublishRaises()
     {
-        GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBands).Should().NotContain(Unpublished,
+        GeneratedIndicatorOutputs.OutputsFor(IndicatorName.BollingerBands).Should().NotContain(Unpublished,
             "the key this asks for has to be one the indicator really does not publish");
 
         var act = () => Start(Unpublished);
@@ -69,7 +69,7 @@ public sealed class StreamingOutputKeyTests
     [Fact]
     public void StartingWithAPublishedKeyDoesNotRaise()
     {
-        var published = GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBands);
+        var published = GeneratedIndicatorOutputs.OutputsFor(IndicatorName.BollingerBands);
         published.Should().Contain(IndicatorOutput.UpperBand, "the positive arm has to name a key the indicator really publishes");
 
         var act = () => Start(IndicatorOutput.UpperBand);
@@ -100,7 +100,7 @@ public sealed class StreamingOutputKeyTests
         var arguments = method.GetParameters().Select((p, i) => i == 0 ? Data() : Type.Missing).ToArray();
         var batch = (StockData)(method.Invoke(null, arguments) ?? throw new InvalidOperationException("no result"));
 
-        foreach (var output in GeneratedIndicatorOutputs.KeysFor(name))
+        foreach (var output in GeneratedIndicatorOutputs.OutputsFor(name))
         {
             var spec = IndicatorSpecs.Create(name, new GenericIndicatorOptions(Array.Empty<object>()), output);
             var state = StreamingIndicatorFactory.CreateState(spec);

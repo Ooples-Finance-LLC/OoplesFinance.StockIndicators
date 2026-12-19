@@ -226,6 +226,10 @@ public sealed class PairIndicatorTests
 
         history.Should().OnlyContain(v => double.IsFinite(v));
         history.Take(14).Should().OnlyContain(v => v == 0, "five bars have no close and nine more fill the window");
+        history[14].Should().NotBe(0, "the fifteenth bar completes the first ten-pair window");
+        // The output contract holds bars before WarmupBars to the startup policy and every bar from it to a
+        // finite value, so WarmupBars = 14 makes bar index 14 the first that must be meaningful, which it is.
+        new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open)).WarmupBars.Should().Be(14);
         history.Skip(5).Should().Equal(reference);
         live.Should().Equal(history);
     }
@@ -256,5 +260,87 @@ public sealed class PairIndicatorTests
             .Should().Equal(bars.Select(b => b.High - b.Low));
         History(new Spread().Of(new CandleField(CandlePriceField.Open), new CandleField(CandlePriceField.Close)), bars)
             .Should().Equal(bars.Select(b => b.Open - b.Close));
+    }
+
+    /// <summary>The close, except one bar that reads <c>bad</c> instead.</summary>
+    private sealed class CloseWithGap(int at, double bad) : IndicatorBase
+    {
+        protected internal override object? CreateState() => new State(at, bad);
+
+        private sealed class State(int at, double bad) : IIndicatorState
+        {
+            private int _seen;
+
+            public void Reset() => _seen = 0;
+
+            public double Update(in Bar bar) => _seen++ == at ? bad : bar.Close;
+        }
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void AnInputThatGoesNonFiniteAfterWarmUpStopsTheRunInsteadOfReachingThePair(double bad)
+    {
+        // The output contract refuses the input's bar, so the correlation never measures it. (The pair's own
+        // state also restarts its window on a non-finite pair, for an input whose contract lets one through.)
+        var bars = Walk(60);
+        foreach (var pair in new[]
+        {
+            new Correlation(10).Of(new CloseWithGap(30, bad), new CandleField(CandlePriceField.Open)),
+            new Correlation(10).Of(new CandleField(CandlePriceField.Open), new CloseWithGap(30, bad)),
+        })
+        {
+            var run = () => History(pair, bars);
+            run.Should().Throw<IndicatorOutputException>().WithMessage("*CloseWithGap*bar 30*");
+        }
+    }
+
+    [Fact]
+    public void ASeriesAgainstItsNegationReadsExactlyMinusOne()
+    {
+        var close = new CandleField(CandlePriceField.Close);
+        var values = History(new Correlation(10).Of(close, new Spread().Of(new Constant(0), close)), Walk());
+        values.Skip(9).Should().OnlyContain(v => v == -1);
+    }
+
+    [Fact]
+    public void AFlatSeriesReadsZeroWhereTheCorrelationIsUndefined()
+    {
+        var close = new CandleField(CandlePriceField.Close);
+        History(new Correlation(10).Of(new Constant(3), close), Walk(40)).Should().OnlyContain(v => v == 0);
+        History(new Correlation(10).Of(close, new Constant(3)), Walk(40)).Should().OnlyContain(v => v == 0);
+        History(new Correlation(10).Of(new Constant(3), new Constant(4)), Walk(40)).Should().OnlyContain(v => v == 0);
+    }
+
+    [Fact]
+    public void APairCannotReadItself()
+    {
+        var pair = new Correlation(5);
+        var self = () => pair.Of(pair, new CandleField());
+        self.Should().Throw<InvalidOperationException>();
+        var viaInput = () => pair.Of(new Sma(3).Of(pair), new CandleField());
+        viaInput.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void OfKeepsTheCorrelationType()
+    {
+        Correlation chained = new Correlation(7).Of(new CandleField(), new CandleField(CandlePriceField.Open));
+        chained.Length.Should().Be(7);
+    }
+
+    /// <summary>One value on every bar.</summary>
+    private sealed class Constant(double value) : IndicatorBase
+    {
+        protected internal override object? CreateState() => new State(value);
+
+        private sealed class State(double value) : IIndicatorState
+        {
+            public void Reset() { }
+
+            public double Update(in Bar bar) => value;
+        }
     }
 }
