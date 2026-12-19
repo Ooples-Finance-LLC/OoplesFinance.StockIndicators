@@ -97,6 +97,72 @@ public sealed class IndicatorAuthoringTests
         protected override double Compute(in Bar bar) => PreviousAt(3).Close > 0 ? bar.Close - PreviousAt(3).Close : 0;
     }
 
+    /// <summary>Two fields share one tracked window, and an array holds one maximum per length.</summary>
+    private sealed class SharedAndArrayed : IndicatorBase
+    {
+        private readonly Rolling.Window _window;
+        private readonly Rolling.Window _sameWindow;
+        private readonly Rolling.Max[] _maxima;
+
+        public SharedAndArrayed()
+        {
+            _window = Track(() => new Rolling.Window(4));
+            _sameWindow = _window;
+            _maxima = [Track(() => new Rolling.Max(3)), Track(() => new Rolling.Max(5))];
+        }
+
+        protected override double Compute(in Bar bar)
+        {
+            _window.Add(bar.Close);
+            // Read through the second field: it must see what the first one added.
+            return _sameWindow.Count * 1000 + _maxima[0].Add(bar.Close) + _maxima[1].Add(bar.Close);
+        }
+    }
+
+    private sealed class LazyTracker : IndicatorBase
+    {
+        private Rolling.Max? _max;
+
+        protected override double Compute(in Bar bar) => (_max ??= Track(() => new Rolling.Max(3))).Add(bar.Close);
+    }
+
+    private sealed class Disposable : IDisposable
+    {
+        public static int Disposed;
+
+        public void Dispose() => Interlocked.Increment(ref Disposed);
+    }
+
+    private sealed class HoldsDisposable : IndicatorBase
+    {
+        private readonly Disposable _held;
+
+        public HoldsDisposable() => _held = Track(() => new Disposable());
+
+        protected override double Compute(in Bar bar) => _held is null ? 0 : bar.Close;
+    }
+
+    private abstract class WarmupBase : IndicatorBase
+    {
+        [Warmup] public virtual int Length => 3;
+
+        [Warmup] private int Hidden => 7;
+
+        protected override double Compute(in Bar bar) => bar.Close;
+    }
+
+    private sealed class WarmupOverride : WarmupBase
+    {
+        public override int Length => 12;
+    }
+
+    private sealed class SelfUser : IndicatorBase
+    {
+        public SelfUser() => Use(this);
+
+        protected override double Compute(in Bar bar) => bar.Close;
+    }
+
     private static IReadOnlyList<Bar> Walk(int count = 80)
     {
         var bars = new List<Bar>(count);
@@ -314,5 +380,117 @@ public sealed class IndicatorAuthoringTests
     {
         CompileAgainstTheLibrary("new BollingerBands(20, 2, new Rsi(14))")
             .Should().ContainSingle(d => d.Id == "CS1503", "Rsi is not an IMovingAverage");
+    }
+
+    [Fact]
+    public async Task TwoInterleavedLiveRunsOfOneIndicatorKeepTheirOwnWindows()
+    {
+        var shared = new HighestClose(5);
+        var rising = Walk(40);
+        var falling = rising.Select(b => new Bar(b.Time, 300 - b.Open, 300 - b.Low, 300 - b.High, 300 - b.Close, b.Volume)).ToArray();
+        var risingAlone = Series(new HighestClose(5), rising);
+        var fallingAlone = Series(new HighestClose(5), falling);
+
+        var risingFeed = Bars.Live();
+        var fallingFeed = Bars.Live();
+        using var risingRun = await new StockIndicatorBuilder().ConfigureSource(risingFeed).PublishBeforeWarmup()
+            .ConfigureIndicators(shared).BuildAsync();
+        using var fallingRun = await new StockIndicatorBuilder().ConfigureSource(fallingFeed).PublishBeforeWarmup()
+            .ConfigureIndicators(shared).BuildAsync();
+        for (var i = 0; i < rising.Count; i++)
+        {
+            fallingFeed.Publish(falling[i]);
+            risingFeed.Publish(rising[i]);
+        }
+
+        risingFeed.Complete();
+        fallingFeed.Complete();
+        var risingValues = new List<double>();
+        await foreach (var snapshot in risingRun) risingValues.Add(snapshot[shared]);
+        var fallingValues = new List<double>();
+        await foreach (var snapshot in fallingRun) fallingValues.Add(snapshot[shared]);
+
+        risingValues.Should().Equal(risingAlone);
+        fallingValues.Should().Equal(fallingAlone);
+    }
+
+    [Fact]
+    public void FieldsSharingATrackedPrimitiveStillShareItAndArraysOfThemAreCopiedPerRun()
+    {
+        var bars = Walk(30);
+        var indicator = new SharedAndArrayed();
+        var alone = Series(indicator, bars);
+        using var other = History(bars.Reverse().ToArray(), indicator);
+        Series(indicator, bars).Should().Equal(alone, "a run must not inherit another run's maxima");
+
+        var closes = bars.Select(b => b.Close).ToArray();
+        for (var i = 0; i < closes.Length; i++)
+        {
+            var expected = Math.Min(4, i + 1) * 1000 + closes.Skip(Math.Max(0, i - 2)).Take(Math.Min(3, i + 1)).Max()
+                           + closes.Skip(Math.Max(0, i - 4)).Take(Math.Min(5, i + 1)).Max();
+            alone[i].Should().Be(expected);
+        }
+    }
+
+    [Fact]
+    public void TrackInsideComputeIsRefused()
+    {
+        var act = () => Series(new LazyTracker(), Walk(5));
+        act.Should().Throw<InvalidOperationException>().WithMessage("*not inside Compute*");
+    }
+
+    [Fact]
+    public void ARunDisposesTheDisposablesItWasGiven()
+    {
+        var indicator = new HoldsDisposable();
+        var before = Volatile.Read(ref Disposable.Disposed);
+        using (History(Walk(5), indicator))
+        {
+        }
+
+        Volatile.Read(ref Disposable.Disposed).Should().BeGreaterThan(before);
+    }
+
+    [Fact]
+    public void WarmupIsInheritedByAnOverrideAndFromAPrivateBaseProperty()
+    {
+        new WarmupOverride().WarmupBars.Should().Be(12);
+        new SelfCheckedWarmup().WarmupBars.Should().Be(7);
+    }
+
+    private sealed class SelfCheckedWarmup : WarmupBase
+    {
+        public override int Length => 2;
+    }
+
+    [Fact]
+    public void AnIndicatorCannotUseItselfOrReadWhatUsesIt()
+    {
+        ((Action)(() => _ = new SelfUser())).Should().Throw<InvalidOperationException>().WithMessage("*computed from itself*");
+
+        var inner = new MyAverage(3);
+        var bands = new OffsetBands(inner, 1);
+        ((Action)(() => inner.Of(bands))).Should().Throw<InvalidOperationException>().WithMessage("*computed from itself*");
+    }
+
+    [Fact]
+    public void PrimitivesRefuseNonFiniteValuesAndInvalidLengthsAndDeviationIsExact()
+    {
+        ((Action)(() => new Rolling.Max(3).Add(double.NaN))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => new Rolling.Min(3).Add(double.PositiveInfinity))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => new Rolling.StdDev(3).Add(double.NaN))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _ = new Smooth.Ema(0))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => _ = new Smooth.Wilder(-1))).Should().Throw<ArgumentOutOfRangeException>();
+
+        var flat = new Rolling.StdDev(3);
+        for (var i = 0; i < 3; i++) flat.Add(100.1).Should().Be(0);
+
+        var wide = new Rolling.StdDev(2);
+        wide.Add(1e16);
+        wide.Add(1e16 + 2).Should().Be(1);
+
+        var huge = new Rolling.StdDev(2);
+        huge.Add(1e200);
+        huge.Add(-1e200).Should().Be(1e200);
     }
 }

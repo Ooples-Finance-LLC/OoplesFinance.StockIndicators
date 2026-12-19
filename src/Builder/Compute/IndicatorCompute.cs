@@ -391,8 +391,22 @@ internal static partial class IndicatorCompute
                 IndicatorOutput.Histogram => ComputeMacdHistogramFast(data, context, macdl.FastLength, macdl.SlowLength, 9),
                 _ => null
             },
-            MacdSignalSpecOptions macds => ComputeMacdSignalFast(data, context, macds.FastLength, macds.SlowLength, macds.SignalLength),
-            MacdHistogramSpecOptions macdh => ComputeMacdHistogramFast(data, context, macdh.FastLength, macdh.SlowLength, macdh.SignalLength),
+            // An alias names its line, but an explicit output on the spec is the caller's choice and wins, as the
+            // batch binding honours it; answering the alias's own line would hand back a different series.
+            MacdSignalSpecOptions macds => spec.Output switch
+            {
+                null or IndicatorOutput.Signal => ComputeMacdSignalFast(data, context, macds.FastLength, macds.SlowLength, macds.SignalLength),
+                IndicatorOutput.Macd => ComputeMacdLineFast(data, context, macds.FastLength, macds.SlowLength),
+                IndicatorOutput.Histogram => ComputeMacdHistogramFast(data, context, macds.FastLength, macds.SlowLength, macds.SignalLength),
+                _ => null
+            },
+            MacdHistogramSpecOptions macdh => spec.Output switch
+            {
+                null or IndicatorOutput.Histogram => ComputeMacdHistogramFast(data, context, macdh.FastLength, macdh.SlowLength, macdh.SignalLength),
+                IndicatorOutput.Macd => ComputeMacdLineFast(data, context, macdh.FastLength, macdh.SlowLength),
+                IndicatorOutput.Signal => ComputeMacdSignalFast(data, context, macdh.FastLength, macdh.SlowLength, macdh.SignalLength),
+                _ => null
+            },
 
             // Batch 3 - Trend indicators
             ParabolicSarSpecOptions sar => ComputeParabolicSarFast(data, context, sar.Start, sar.Increment, sar.Maximum),

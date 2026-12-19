@@ -303,7 +303,7 @@ var goldenCross = Condition.When(fastMa).CrossesAbove(slowMa).Named("golden_cros
 var oversold = Condition.When(rsi).CrossesBelow(30).Named("oversold");
 
 // Several conditions on the same bar, held for three bars in a row
-var confirmed = Condition.All(Condition.When(rsi).IsAbove(50), Condition.When(close).IsAbove(sma200))
+var confirmed = Condition.All(Condition.When(rsi).IsAbove(50), Condition.When(close).IsAbove(200))
     .ForBars(3)
     .Named("bullish_confirmation");
 

@@ -49,6 +49,25 @@ public sealed class IndicatorSpec
         Output = output;
     }
 
+    /// <summary>The constructor that took the output as a string.</summary>
+    /// <remarks>
+    /// Kept, hidden and refused at compile time, so a call written for it reports what to write instead, and
+    /// a binary compiled against it still runs.
+    /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: new IndicatorSpec(name, options, IndicatorOutput.X).", true)]
+    public IndicatorSpec(IndicatorName name, IIndicatorSpecOptions options, string outputKey)
+        : this(name, options, ParseLegacyKey(outputKey, nameof(outputKey)))
+    {
+    }
+
+    /// <summary>The member published under a key written as a string by a caller of a removed overload.</summary>
+    /// <exception cref="ArgumentException">No indicator publishes the key.</exception>
+    internal static IndicatorOutput ParseLegacyKey(string outputKey, string parameterName) =>
+        outputKey is not null && IndicatorOutputExtensions.TryParseKey(outputKey, out var output)
+            ? output
+            : throw new ArgumentException($"No indicator publishes an output named '{outputKey}'.", parameterName);
+
     /// <summary>
     /// Refuses an output the indicator does not publish, naming the ones it does.
     /// </summary>
@@ -88,6 +107,11 @@ public sealed class IndicatorSpec
     /// Always one the indicator publishes: the constructor refuses any other.
     /// </remarks>
     public IndicatorOutput? Output { get; }
+
+    /// <summary>The published key this spec continues from, as the string it used to be.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Read Output, an IndicatorOutput; Output?.ToKey() gives the published key.", true)]
+    public string? OutputKey => Output?.ToKey();
 }
 
 /// <summary>
@@ -122,6 +146,14 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates a MACD specification.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Macd(fast, slow, signal, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Macd(int fastLength, int slowLength, int signalLength, string outputKey) =>
+        Macd(fastLength, slowLength, signalLength, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates a MACD specification that continues from a named published output.
+    /// </summary>
     public static IndicatorSpec Macd(int fastLength, int slowLength, int signalLength, IndicatorOutput output)
     {
         return new IndicatorSpec(IndicatorName.MovingAverageConvergenceDivergence,
@@ -130,6 +162,14 @@ public static class IndicatorSpecs
 
     /// <summary>
     /// Creates a Bollinger Bands specification.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.BollingerBands(length, mult, IndicatorOutput.X).", true)]
+    public static IndicatorSpec BollingerBands(int length, double stdDevMult, string outputKey) =>
+        BollingerBands(length, stdDevMult, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates a Bollinger Bands specification that continues from a named published output.
     /// </summary>
     public static IndicatorSpec BollingerBands(int length, double stdDevMult, IndicatorOutput output)
     {
@@ -146,6 +186,14 @@ public static class IndicatorSpecs
 
     /// <summary>
     /// Creates a Stochastic specification.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Stochastic(kLength, dLength, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Stochastic(int kLength, int dLength, string outputKey) =>
+        Stochastic(kLength, dLength, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates a Stochastic specification that continues from a named published output.
     /// </summary>
     public static IndicatorSpec Stochastic(int kLength, int dLength, IndicatorOutput output)
     {
@@ -315,6 +363,14 @@ public static class IndicatorSpecs
     /// <summary>
     /// Creates an Aroon specification.
     /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Aroon(length, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Aroon(int length, string outputKey) =>
+        Aroon(length, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
+
+    /// <summary>
+    /// Creates an Aroon specification that continues from a named published output.
+    /// </summary>
     public static IndicatorSpec Aroon(int length, IndicatorOutput output)
     {
         return new IndicatorSpec(IndicatorName.AroonOscillator, new AroonSpecOptions(length), output);
@@ -383,6 +439,14 @@ public static class IndicatorSpecs
     {
         return new IndicatorSpec(name, options);
     }
+
+    /// <summary>
+    /// Creates a generic indicator specification that continues from a named published output.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: IndicatorSpecs.Create(name, options, IndicatorOutput.X).", true)]
+    public static IndicatorSpec Create(IndicatorName name, IIndicatorSpecOptions options, string outputKey) =>
+        Create(name, options, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
 
     /// <summary>
     /// Creates a generic indicator specification that continues from a named published output.

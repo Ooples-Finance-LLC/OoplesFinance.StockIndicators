@@ -287,6 +287,40 @@ gone. `signals.When(x).CrossesAbove(70).Emit("name")` becomes `Condition.When(x)
 Notification routes and trade rules take the signal object (`OnSignal(overbought)`) or a name pattern. The backtest
 is `ConfigureBacktesting(options)` and `run.Backtest`, and it simulates the auto-trading rules.
 
+#### Signals, notifications and auto-trading on the run
+
+Code written for v1.1.0 still finds every name it used: `SignalCatalog`, `SignalHandle`, `SignalOptions`,
+`SignalWindow`, the rule and builder types, `BacktestEngine`, `StockIndicatorBuilder.Backtest()`,
+`ConfigureSignals(SignalOptions, Action<SignalCatalog>)`, and the `OnSignal(SignalHandle)` and `SignalHandle`
+overloads on notification and trade types. Each is hidden and a compile error whose message names its replacement,
+and an already compiled binary that reaches one gets a `NotSupportedException` saying the same. Properties that
+kept their name but now hold the signal object (`NotificationEvent.Signal`, `TradeRequest.Signal`,
+`AutoTradeRule.Signal`) cannot keep both types and changed from `SignalHandle` to `ISignal`.
+
+- `Build()` refuses a builder with signals, notifications, auto-trading or a backtest configured, which it would
+  have ignored. Call `BuildAsync`.
+- The boundaries keep their v1.1.0 meaning: `IsAbove`/`IsBelow` count the level itself, `IsBetween` leaves the
+  bounds out, and a cross is reported on the bar the series reaches the line. Pass `ThresholdMode.Strict` to leave
+  the level out of `IsAbove`/`IsBelow`, `ThresholdMode.Inclusive` to include the bounds in `IsBetween`, and
+  `CrossMode.Leave` to report a cross on the bar the series moves past the line, as TradingView's `ta.crossover`
+  does.
+- Webhook and WebSocket payloads still carry `signalId`: the signal's position among the configured signals,
+  from 1 (`NotificationEvent.SignalId`). Default signal names include the indicator's parameters, as in
+  `Sma(20) crosses above Sma(50)`, so two differently configured indicators never share one.
+- Backtest results that v1.1.0 computed differently:
+  - `MonthlyReturns` is still dollars per `yyyy-MM`, but it is the change in equity marked to each close, so an
+    open position counts in the month it moved and the months add up to the net profit. v1.1.0 put a trade's
+    whole realised result in the month it closed.
+  - `WarmupBars` and `MinTradingInterval` are applied (the default interval of one bar allows one trade per bar),
+    and reaching `MaxDrawdownPercent` stops trading for the rest of the backtest.
+  - `StopLossType.AtrBased` and `TakeProfitType.AtrBased` stop and target at a multiple of the ATR, and a
+    `FixedDollar` stop is dollars, not a percent, in risk sizing and risk/reward targets.
+  - `MaxDrawdownPercent` and `MaxDrawdownDurationDays` are the deepest and longest declines, each on its own.
+    Sharpe and Sortino are annualised by the bars per year the equity curve spans rather than 252, and Sortino's
+    downside deviation is taken over every return.
+- `IIndicatorRun` and `IBarSnapshot` gained `Signals`, `Backtest` and `this[ISignal]`. Neither interface was in a
+  release before, but code implementing them from master has to add these members.
+
 ## API Mapping
 
 ### Moving Averages
@@ -737,12 +771,17 @@ Yes. `IndicatorBuffer<T>` implements `IReadOnlyList<T>` and works with all LINQ 
 // Create streaming source
 var source = IndicatorDataSource.FromStreaming(streamSource);
 
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(i => i.Sma(20))
-    .ConfigureSignals(Condition.When(sma).CrossesAbove(100));
+var sma = new Sma(20);
+var live = Bars.Live();
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(live)
+    .ConfigureIndicators(sma)
+    .ConfigureSignals(Condition.When(sma).CrossesAbove(100))
+    .BuildAsync();
 
-using var runtime = builder.Build();
-// Runtime will process streaming updates automatically
+// Publish bars to `live`; each enumerated bar carries the signals that fired on it
+await foreach (var bar in run)
+    foreach (var fired in bar.Signals) Console.WriteLine(fired.Name);
 ```
 
 ## IndicatorSnapshot takes memory, not lists

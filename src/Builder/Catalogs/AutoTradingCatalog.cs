@@ -73,6 +73,11 @@ public sealed class AutoTradingCatalog
         return new SignalTradeRuleBuilder(signalNameOrPattern, AddExtendedRule);
     }
 
+    /// <summary>The v1.1.0 overload that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public SignalTradeRuleBuilder OnSignal(OoplesFinance.StockIndicators.Builder.SignalHandle signalHandle) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a trade rule for a signal object configured on the run.
     /// </summary>

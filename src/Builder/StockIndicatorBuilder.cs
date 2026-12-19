@@ -16,7 +16,8 @@ public sealed class StockIndicatorBuilder
     private Indicators.IBarSource? _barSource;
     // Set only while a build that began on borrowed columns runs on the exact routes.
     private Indicators.IBarSource? _materializedSource;
-    private readonly List<Indicators.IIndicator> _configuredIndicators = new();
+    // Not readonly only so a signal build can give its private copy of this builder its own list.
+    private List<Indicators.IIndicator> _configuredIndicators = new();
     // Typed fused builds do not need the legacy graph or callback catalogs.
     // Keep per-builder instances when a legacy configuration first uses them.
     private Dictionary<SeriesHandle, SeriesNode>? _nodes;
@@ -434,27 +435,35 @@ public sealed class StockIndicatorBuilder
 
         var plan = new SignalPlan(_configuredSignals, Notifications, AutoTrading, _backtestOptions);
 
-        // A signal can read a series nobody configured. It is computed for the signal, and taken out again
-        // afterwards so a second build from this builder starts from what the caller actually configured.
-        var configuredCount = _configuredIndicators.Count;
-        foreach (var signal in _configuredSignals)
+        // A signal can read a series nobody configured. It is computed for the signal by a copy of this builder
+        // with its own indicator list, so this builder's configuration is never touched: adding to it across the
+        // await let two builds from one builder remove each other's inputs, or the caller's later indicators.
+        var indicators = new List<Indicators.IIndicator>(_configuredIndicators);
+        foreach (var signal in plan.Signals)
             foreach (var input in signal.Inputs)
-                if (!_configuredIndicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
-                    _configuredIndicators.Add(input.Indicator);
+                if (!indicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
+                    indicators.Add(input.Indicator);
 
+        var copy = (StockIndicatorBuilder)MemberwiseClone();
+        copy._configuredIndicators = indicators;
+
+        // A history backtest covers every bar from the first, warm-up included. A live run hands the signal node
+        // its warm-up bars too, so the same strategy is dated and annualised the same way live; the node still
+        // shows the caller only what the caller asked to see.
+        if (_backtestOptions is not null) copy._publishBeforeWarmup = true;
         Indicators.IIndicatorRun inner;
         try
         {
-            inner = await BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
+            inner = await copy.BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            _configuredIndicators.RemoveRange(configuredCount, _configuredIndicators.Count - configuredCount);
+            LastExecution = copy.LastExecution;
         }
 
         try
         {
-            return await SignalRun.CreateAsync(inner, plan, cancellationToken).ConfigureAwait(false);
+            return await SignalRun.CreateAsync(inner, plan, _publishBeforeWarmup, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -710,7 +719,7 @@ public sealed class StockIndicatorBuilder
             return new Indicators.IndicatorRun(null, outputs, bars, 0, reachable.Max(indicator => indicator.WarmupBars));
         }
 
-        var runtime = Build();
+        var runtime = BuildRuntime();
         try
         {
         runtime.Start();
@@ -897,7 +906,8 @@ public sealed class StockIndicatorBuilder
 
         var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators)
         {
-            PublishBeforeWarmup = _publishBeforeWarmup
+            PublishBeforeWarmup = _publishBeforeWarmup,
+            RetainWarmupSnapshots = _configuredSignals.Count > 0
         };
         try
         {
@@ -1071,6 +1081,35 @@ public sealed class StockIndicatorBuilder
         return this;
     }
 
+    /// <summary>The v1.1.0 signal catalog overload. One per arity, without defaults, so no new call binds to it.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options, Action<SignalCatalog>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(Action<SignalCatalog> configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest() => throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest(Action<BacktestOptions>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
     /// <summary>
     /// The signals the run evaluates, from any sequence.
     /// </summary>
@@ -1148,6 +1187,21 @@ public sealed class StockIndicatorBuilder
     /// Builds the indicator runtime.
     /// </summary>
     public IndicatorRuntime Build()
+    {
+        // The runtime Build returns has no signal, notification, auto-trading or backtest node; those run only on
+        // the run BuildAsync returns. Building without them would drop them without a word.
+        if (_configuredSignals.Count > 0 || _notifications is not null || _autoTrading is not null || _backtestOptions is not null)
+        {
+            LastExecution = null;
+            throw new InvalidOperationException("Signals, notifications, auto-trading and backtesting run on the run "
+                + "BuildAsync returns; Build() would ignore them. Call BuildAsync, or remove them from this builder.");
+        }
+
+        return BuildRuntime();
+    }
+
+    // The runtime under BuildAsync, which wraps it in the signal nodes Build() itself refuses to drop.
+    private IndicatorRuntime BuildRuntime()
     {
         if (_executionBackend == IndicatorExecutionBackend.Gpu)
         {
