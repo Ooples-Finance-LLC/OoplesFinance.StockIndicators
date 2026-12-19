@@ -159,19 +159,104 @@ public sealed class MayerMultipleState : IStreamingIndicatorState, IDisposable
     }
 }
 
+/// <summary>
+/// The McClellan Oscillator: the 10% trend less the 5% trend of daily net advances - advancing less declining issues
+/// across a market - which with the default lengths is the 19-period exponential average less the 39-period one.
+/// </summary>
+/// <remarks>
+/// Each bar's close is read as that day's net advances, so feed it bars from a breadth series. Over one instrument's
+/// prices use <see cref="McClellanBreadthProxyState"/>, which is the computation this state used to do.
+/// </remarks>
 [PrimaryOutput("Mo")]
-public sealed class McClellanOscillatorState : IStreamingIndicatorState, IDisposable
+public sealed class McClellanOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
+{
+    private readonly MacdEngine _macd;
+    private readonly StreamingInputResolver _input;
+    private bool _selected;
+
+    /// <summary>Creates the oscillator over a net advances series.</summary>
+    public McClellanOscillatorState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
+        int fastLength = 19, int slowLength = 39, int signalLength = 9)
+    {
+        _macd = new MacdEngine(maType, Math.Max(1, fastLength), Math.Max(1, slowLength), Math.Max(1, signalLength));
+        _input = new StreamingInputResolver(InputName.Close, null);
+    }
+
+    /// <summary>The v2.0 preview signature, whose <c>mult</c> belonged to the single-instrument computation.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(McClellanBreadth.StateMultMoved, true)]
+    public McClellanOscillatorState(MovingAvgType maType, int fastLength, int slowLength, int signalLength, double mult)
+    {
+        throw new NotSupportedException(McClellanBreadth.StateMultMoved);
+    }
+
+    /// <summary>
+    /// Set by the builder's factories, which hand this state the instrument's own bars unless a series was
+    /// selected for it. Those bars are prices, not net advances, so it refuses them rather than publish a
+    /// McClellan Oscillator of a price.
+    /// </summary>
+    internal bool RequiresSelectedInput { get; set; }
+
+    public IndicatorName Name => IndicatorName.McClellanOscillator;
+
+    void ICustomInputConsumer.ReadCloseAsInput() => _selected = true;
+
+    public void Reset() => _macd.Reset();
+
+    public StreamingIndicatorStateResult Update(OhlcvBar bar, bool isFinal, bool includeOutputs)
+    {
+        if (RequiresSelectedInput && !_selected) throw new Exceptions.CalculationException(McClellanBreadth.NeedsNetAdvances);
+
+        var netAdvances = _input.GetValue(bar);
+        var macd = _macd.Next(netAdvances, isFinal, out var signal, out var histogram);
+
+        IReadOnlyDictionary<string, double>? outputs = null;
+        if (includeOutputs)
+        {
+            outputs = new Dictionary<string, double>(3)
+            {
+                { "Mo", macd },
+                { "Signal", signal },
+                { "Histogram", histogram }
+            };
+        }
+
+        return new StreamingIndicatorStateResult(macd, outputs);
+    }
+
+    public void Dispose() => _macd.Dispose();
+}
+
+/// <summary>
+/// A McClellan-style oscillator from one instrument alone: over each fast window it counts the bars that closed up
+/// and down, scales their net by <c>mult</c>, and publishes the fast average of that less the slow one. A proxy for
+/// market breadth, not the McClellan Oscillator.
+/// </summary>
+/// <remarks>The first bar has no earlier close, so it is neither an advance nor a decline.</remarks>
+[PrimaryOutput("Mo")]
+public sealed class McClellanBreadthProxyState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowSum _advSum;
     private readonly RollingWindowSum _decSum;
     private readonly MacdEngine _macd;
     private readonly StreamingInputResolver _input;
     private readonly double _mult;
+    private readonly bool _firstBarAgainstZero;
     private double _prevValue;
     private bool _hasPrev;
 
-    public McClellanOscillatorState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
+    /// <summary>Creates the proxy.</summary>
+    public McClellanBreadthProxyState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
         int fastLength = 19, int slowLength = 39, int signalLength = 9, double mult = 1000)
+        : this(maType, fastLength, slowLength, signalLength, mult, firstBarAgainstZero: false)
+    {
+    }
+
+    /// <param name="firstBarAgainstZero">
+    /// Whether the first close is compared with zero, as the Ultimate Momentum Indicator's published count does.
+    /// </param>
+    internal McClellanBreadthProxyState(MovingAvgType maType, int fastLength, int slowLength, int signalLength, double mult,
+        bool firstBarAgainstZero)
     {
         var resolvedFast = Math.Max(1, fastLength);
         _advSum = new RollingWindowSum(resolvedFast);
@@ -179,9 +264,10 @@ public sealed class McClellanOscillatorState : IStreamingIndicatorState, IDispos
         _macd = new MacdEngine(maType, resolvedFast, Math.Max(1, slowLength), Math.Max(1, signalLength));
         _input = new StreamingInputResolver(InputName.Close, null);
         _mult = mult;
+        _firstBarAgainstZero = firstBarAgainstZero;
     }
 
-    public IndicatorName Name => IndicatorName.McClellanOscillator;
+    public IndicatorName Name => IndicatorName.McClellanBreadthProxy;
 
     public void Reset()
     {
@@ -195,9 +281,10 @@ public sealed class McClellanOscillatorState : IStreamingIndicatorState, IDispos
     public StreamingIndicatorStateResult Update(OhlcvBar bar, bool isFinal, bool includeOutputs)
     {
         var value = _input.GetValue(bar);
+        var compared = _hasPrev || _firstBarAgainstZero;
         var prevValue = _hasPrev ? _prevValue : 0;
-        var advance = value > prevValue ? 1d : 0d;
-        var decline = value < prevValue ? 1d : 0d;
+        var advance = compared && value > prevValue ? 1d : 0d;
+        var decline = compared && value < prevValue ? 1d : 0d;
 
         var advanceSum = isFinal ? _advSum.Add(advance, out _) : _advSum.Preview(advance, out _);
         var declineSum = isFinal ? _decSum.Add(decline, out _) : _decSum.Preview(decline, out _);
