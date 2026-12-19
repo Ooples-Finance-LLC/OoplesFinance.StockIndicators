@@ -18,6 +18,7 @@ internal sealed class SimpleCycleIndicatorWindow
         var current = new RocBankValue(price); var total = Add(Add(Add(current, _price1.Multiply(2)), _price2.Multiply(2)), _price3);
         var sum = new ExactMeanAccumulator(); total.AddTo(ref sum); var smooth = RocBankValue.Round(sum, count: 6);
         var cycle = Add(Add(Product(_lead, Difference(smooth, _smooth1, _smooth2)), Product(_retention, _cycle1)), Product(_square, _cycle2), -1);
+        // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
         var result = (_startup < 7 ? Difference(current, _price1, _price2).Multiply(.25) : cycle).Publish();
         if (commit) { _price3 = _price2; _price2 = _price1; _price1 = current; _smooth2 = _smooth1; _smooth1 = smooth; _cycle2 = _cycle1; _cycle1 = cycle; if (_startup < 7) _startup++; }
         return result;

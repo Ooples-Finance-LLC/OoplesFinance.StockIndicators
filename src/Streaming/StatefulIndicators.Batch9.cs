@@ -840,6 +840,7 @@ internal sealed class EhlersSpectrumDerivedFilterBankEngine : IDisposable
         var prevHp4 = EhlersStreamingWindow.GetOffsetValue(_hpValues, 4) * rescale;
         var prevHp5 = EhlersStreamingWindow.GetOffsetValue(_hpValues, 5) * rescale;
 
+        // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
         var hp = _index < 7 ? value : (0.5 * (1 + _alpha1) * (value - prevValue)) + (_alpha1 * prevHp1);
         var prevSmoothHp = EhlersStreamingWindow.GetOffsetValue(_smoothHpValues, 1) * rescale;
         var smoothHp = _index < 7

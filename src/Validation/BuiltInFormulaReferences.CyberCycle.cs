@@ -17,6 +17,7 @@ internal static partial class BuiltInFormulaReferences
         {
             var total = Round(Round(Round(prices[i] + Twice(Previous(prices, i - 1))) + Twice(Previous(prices, i - 2))) + Previous(prices, i - 3)); smooth[i] = Round(total / new ReferenceFraction(6));
             cycle[i] = Round(Round(Product(lead, Difference(smooth, i)) + Product(retention, Previous(cycle, i - 1))) - Product(square, Previous(cycle, i - 2)));
+            // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
             if (i < 7) cycle[i] = Round(Difference(prices, i) / new ReferenceFraction(4));
         }
         return cycle;

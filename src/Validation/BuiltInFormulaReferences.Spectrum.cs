@@ -43,6 +43,7 @@ internal static partial class BuiltInFormulaReferences
         for (var i = 0; i < bars.Count; i++)
         {
             var change = Price(i, i) - Price(i - 1, i);
+            // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
             highPass[i] = i < 7 ? Price(i, i) : highPassPole * highPass[i - 1] * Factor(i - 1, i) + (1 + highPassPole) * change / 2;
             smooth[i] = i < 7 ? change : taps.Select((weight, lag) => weight * highPass[i - lag] * Factor(i - lag, i)).Sum() / 12;
         }
