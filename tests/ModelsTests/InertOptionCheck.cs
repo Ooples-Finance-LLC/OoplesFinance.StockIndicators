@@ -36,6 +36,31 @@ internal static class InertOptionCheck
     }
 
     /// <summary>
+    /// Builds <typeparamref name="T"/> through the hidden error-obsolete constructor whose parameters take each
+    /// argument list, and requires every output to keep the bits of <paramref name="current"/>. Argument lists
+    /// of different lengths reach the different removed signatures.
+    /// </summary>
+    public static async Task LegacyArgumentsMatchCurrent<T>(T current, Bar[] bars, params object?[][] arguments)
+        where T : IIndicator
+    {
+        Assert.NotEmpty(arguments);
+        foreach (var group in arguments.GroupBy(a => a.Length))
+        {
+            var constructor = typeof(T).GetConstructors().Where(c =>
+                    c.GetCustomAttributes(typeof(ObsoleteAttribute), false).OfType<ObsoleteAttribute>().Any(o => o.IsError)
+                    && c.GetParameters().Length == group.Key
+                    && group.All(a => c.GetParameters().Select((p, i) => a[i] is null
+                        ? !p.ParameterType.IsValueType || Nullable.GetUnderlyingType(p.ParameterType) is not null
+                        : p.ParameterType.IsInstanceOfType(a[i])).All(ok => ok)))
+                .ToArray();
+            Assert.True(constructor.Length == 1,
+                $"{typeof(T).Name} needs exactly one removed signature of {group.Key} parameter(s) for these arguments; found {constructor.Length}");
+            await RemovedSignatureMatchesCurrent(current, constructor[0].GetParameters().Select(p => p.ParameterType).ToArray(),
+                group, bars);
+        }
+    }
+
+    /// <summary>
     /// Runs each options value through both the fast path and the stateful route, and requires every one to keep
     /// the bits of the first. The options differ only in the option that has no effect.
     /// </summary>
