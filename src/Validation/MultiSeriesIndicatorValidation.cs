@@ -118,7 +118,7 @@ public static partial class IndicatorValidationDiscovery
                     else
                     {
                         var keys = contract?.ValidationOutputKeys
-                            ?? GeneratedIndicatorOutputs.KeysFor(probe.Name).Select(output => output.ToKey()).ToArray();
+                            ?? GeneratedIndicatorOutputs.OutputsFor(probe.Name).Select(output => output.ToKey()).ToArray();
                         var domains = probe as IMultiSeriesInputDomainContract;
                         result.Add(new(type, variant.Name, Create, keys, contract?.FormulaReference ?? BuiltInFormulaReferences.MultiSeriesFormula(probe.Name, arguments),
                             primaryDomain: domains?.PrimaryInputDomain, benchmarkDomain: domains?.BenchmarkInputDomain));

@@ -45,6 +45,18 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // statistic in [-1, 1] whatever the input is worth. It belongs on an oscillator or another bounded
     // series. IMovingAverage is what a caller hands to anything asking for a price average, so it stays
     // out of that surface and keeps its MovingAvgType member, which is how the batch still reaches it.
+    /// <summary>
+    /// Whether an expression names the IndicatorOutput enum, bare or qualified (Enums.IndicatorOutput,
+    /// global::...IndicatorOutput); a qualified name must not drop the output and leave the arm on the primary.
+    /// </summary>
+    private static bool IsIndicatorOutputType(ExpressionSyntax expression) => expression switch
+    {
+        IdentifierNameSyntax identifier => identifier.Identifier.Text == "IndicatorOutput",
+        MemberAccessExpressionSyntax member => member.Name.Identifier.Text == "IndicatorOutput",
+        AliasQualifiedNameSyntax alias => alias.Name.Identifier.Text == "IndicatorOutput",
+        _ => false,
+    };
+
     private static readonly HashSet<string> NotAnAverage = new(StringComparer.Ordinal)
     {
         "EhlersNoiseEliminationTechnology",
@@ -529,8 +541,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 // the member stands for, since that is what the published-output readings are keyed by.
                 if (creation.ArgumentList.Arguments.Count > 1
                     && creation.ArgumentList.Arguments[1].Expression is MemberAccessExpressionSyntax outputMember
-                    && outputMember.Expression is IdentifierNameSyntax outputEnum
-                    && outputEnum.Identifier.Text == "IndicatorOutput")
+                    && IsIndicatorOutputType(outputMember.Expression))
                 {
                     outputKey = outputMember.Name.Identifier.Text;
                 }

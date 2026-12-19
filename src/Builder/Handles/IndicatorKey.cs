@@ -45,10 +45,31 @@ public readonly struct IndicatorKey : IEquatable<IndicatorKey>
     [System.Obsolete("Read Output, an IndicatorOutput; Output?.ToKey() gives the published key.", true)]
     public string? OutputKey => Output?.ToKey();
 
+    /// <summary>The label for an output written as its published key, as callers compiled before the enum did.</summary>
+    /// <remarks>
+    /// Kept so a binary compiled against the string signature still binds; a null key is the indicator's own
+    /// series, as it was. Has no default, so a call naming only the indicator picks the enum constructor.
+    /// </remarks>
+    /// <exception cref="ArgumentException">No indicator publishes the key, or this one does not.</exception>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete("Pass an IndicatorOutput: new IndicatorKey(name, IndicatorOutput.X).", true)]
+    public IndicatorKey(IndicatorName name, string outputKey)
+        : this(name, outputKey is null ? null : IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)))
+    {
+    }
+
     /// <inheritdoc cref="IndicatorKey(IndicatorName, IndicatorOutput?)"/>
     public static IndicatorKey From(IndicatorName name, IndicatorOutput? output = null)
     {
         return new IndicatorKey(name, output);
+    }
+
+    /// <inheritdoc cref="IndicatorKey(IndicatorName, string)"/>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete("Pass an IndicatorOutput: IndicatorKey.From(name, IndicatorOutput.X).", true)]
+    public static IndicatorKey From(IndicatorName name, string outputKey)
+    {
+        return new IndicatorKey(name, outputKey is null ? null : IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)));
     }
 
     // Common built-in labels for convenience
