@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using System.Reflection;
 using OoplesFinance.StockIndicators.Helpers;
 
@@ -10,8 +10,10 @@ public sealed class MacZAdditionArithmeticTests
     {
         var type = typeof(MacZWindow.Number);
         object Read(string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(value)!;
-        var denominator = ((ExactInteger)Read("_denominator")).Big();
-        return (((ExactInteger)Read("_coefficient")).Big(), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
+        // The fields hold the library's ExactInteger since #288; convert to BigInteger to compare.
+        BigInteger Integer(string name) => (ExactInteger)Read(name);
+        var denominator = Integer("_denominator");
+        return (Integer("_coefficient"), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
     }
 
     [Theory]
