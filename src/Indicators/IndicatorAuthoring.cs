@@ -327,7 +327,13 @@ public static class Smooth
         public Ema(int length) => _inner = Create(MovingAvgType.ExponentialMovingAverage, length);
 
         /// <summary>Adds a value and returns the average.</summary>
-        public double Add(double value) => _inner.Next(value, isFinal: true);
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when value is not finite, as Smooth.Sma refuses it.</exception>
+        public double Add(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(nameof(value), "A smoother takes finite values.");
+            return _inner.Next(value, isFinal: true);
+        }
 
         /// <summary>Returns the smoother to its start.</summary>
         public void Reset() => _inner.Reset();
@@ -350,7 +356,13 @@ public static class Smooth
         public Wilder(int length) => _inner = Create(MovingAvgType.WildersSmoothingMethod, length);
 
         /// <summary>Adds a value and returns the average.</summary>
-        public double Add(double value) => _inner.Next(value, isFinal: true);
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when value is not finite, as Smooth.Sma refuses it.</exception>
+        public double Add(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(nameof(value), "A smoother takes finite values.");
+            return _inner.Next(value, isFinal: true);
+        }
 
         /// <summary>Returns the smoother to its start.</summary>
         public void Reset() => _inner.Reset();
@@ -504,6 +516,17 @@ internal sealed class AuthoringCore : IDisposable
                     if (own is not null) field.SetValue(copy, own);
                 }
             }
+
+            // A primitive kept anywhere the copy cannot be given its own - inside a list, a dictionary or a
+            // helper object - would be one window written by every run at once. Refuse it rather than share it.
+            // A component is exempt: one never kept in a field still gets its slot below.
+            foreach (var (instance, _) in declared)
+            {
+                if (instance is Component || fresh.ContainsKey(instance)) continue;
+                throw new InvalidOperationException(
+                    copy.GetType().Name + " tracks a " + instance.GetType().Name + " that is not held in one of its fields "
+                    + "or in an array in one, so a run cannot be given its own; keep each Track result in a field.");
+            }
         }
         catch
         {
@@ -556,6 +579,12 @@ internal sealed class AuthoringCore : IDisposable
             {
                 if (property.GetIndexParameters().Length != 0
                     || !Attribute.IsDefined(property, typeof(WarmupAttribute), inherit: true)) continue;
+                if (property.GetGetMethod(nonPublic: true) is null)
+                {
+                    throw new InvalidOperationException(
+                        "[Warmup] marks " + type.Name + "." + property.Name + ", which has no getter to read.");
+                }
+
                 // An override and the property it overrides read the same value; ask once.
                 var getter = property.GetGetMethod(nonPublic: true);
                 var key = getter is not null && getter.IsVirtual && !getter.IsPrivate
