@@ -29,10 +29,16 @@ internal sealed class StrengthAverage : IDisposable
     private ExactMeanAccumulator _sum, _weighted;
     private StrengthValue _previous;
     private long _count;
+    private readonly bool _wilderMeanSeed;
 
-    internal StrengthAverage(MovingAvgType kind, int length, int capacityHint = int.MaxValue)
+    /// <param name="wilderMeanSeed">
+    /// Seed Wilder's smoothing with the mean of its first <paramref name="length"/> values, as Wilder starts the
+    /// RSI's average gain and loss, instead of smoothing from zero. The mean is an expanding one until then.
+    /// </param>
+    internal StrengthAverage(MovingAvgType kind, int length, int capacityHint = int.MaxValue, bool wilderMeanSeed = false)
     {
         _kind = kind; _length = Math.Max(1, length);
+        _wilderMeanSeed = wilderMeanSeed && kind == MovingAvgType.WildersSmoothingMethod;
         if (kind is MovingAvgType.SimpleMovingAverage or MovingAvgType.WeightedMovingAverage)
             _window = new(Math.Min(_length, Math.Max(1, capacityHint)));
     }
@@ -51,7 +57,7 @@ internal sealed class StrengthAverage : IDisposable
                 ? StrengthValue.Round(weighted, (long)_length * (_length + 1L) / 2)
                 : _count + 1 < _length ? default : StrengthValue.Round(sum, _length);
         }
-        else if (_kind == MovingAvgType.ExponentialMovingAverage && _count < _length)
+        else if ((_kind == MovingAvgType.ExponentialMovingAverage || _wilderMeanSeed) && _count < _length)
         {
             value.AddTo(ref sum);
             result = StrengthValue.Round(sum, _count + 1);

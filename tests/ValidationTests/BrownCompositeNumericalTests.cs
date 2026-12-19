@@ -49,8 +49,10 @@ public sealed class BrownCompositeNumericalTests
     [Fact]
     public void HandMomentumSeedsAndFlatCarryArePreserved()
     {
+        // Wilder's RSI(2) (1978; TA-Lib ta_RSI.c) of 1, 2, 1, 2 reads 100, 100, 50 (gain 1/2, loss 1/2), 75 (gain 3/4,
+        // loss 1/4). CBI = RSI - RSI one bar back + SMA(2) of RSI(2): 0, 100, (50 - 100) + 75 = 25, (75 - 50) + 62.5 = 87.5.
         var values = Check(Bars(new[] { 1d, 2, 1, 2 }), fast: 2, slow: 3, length: 2, lag: 1, smooth: 2);
-        Assert.Equal(0, values[0]); Assert.Equal(100, values[1]); Assert.InRange(Math.Abs(values[2]), 0, 2e-14); Assert.InRange(Math.Abs(values[3] - 1900d / 21), 0, 3e-14);
+        Assert.Equal(0, values[0]); Assert.Equal(100, values[1]); Assert.InRange(Math.Abs(values[2] - 25), 0, 2e-14); Assert.InRange(Math.Abs(values[3] - 87.5), 0, 3e-14);
         Assert.Equal(new[] { 0d, 100, 100, 100, 100 }, Check(Bars(Enumerable.Repeat(3d, 5))));
         Check(Bars(new[] { 0d, 0, 2, 0, 1, 1, 1, 1, 1, 0, 0 }), length: 3, lag: 1, smooth: 3);
     }
@@ -64,10 +66,12 @@ public sealed class BrownCompositeNumericalTests
     [Fact]
     public void BatchCustomMeansKeepLevelFastSlowOrder()
     {
+        // The level's input is Wilder's RSI(2) of the selected 1, 2, 1 (1978; TA-Lib ta_RSI.c): 100 before any change,
+        // 100 after +1, then changes +1, -1 average to gain 1/2 and loss 1/2, so 50.
         var original = Bars(new[] { 8d, 9, 10, 11, 12 }); var selected = new[] { 1d, 2, 1, 2, 1 }; var data = Data(original); data.SetCustomValues(selected.ToList());
         var external = new[] { Enumerable.Repeat(10d, 5).ToArray(), Enumerable.Repeat(20d, 5).ToArray(), Enumerable.Repeat(30d, 5).ToArray() };
         var expected = BuiltInFormulaReferences.BrownCompositeValues(Bars(selected), 2, 4, 3, 1, 2, 1, external); var slot = 0;
-        Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { Assert.Equal(new[] { 2, 2, 4 }[slot], period); if (slot == 0) { Assert.Equal(100, values[0]); Assert.Equal(100, values[1]); Assert.InRange(Math.Abs(values[2] - 100d / 3), 0, 1e-14); } else Assert.Equal(expected.Outputs["Cbci"], values.ToArray()); return external[slot++]; }; using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 3).ToArray());
+        Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { Assert.Equal(new[] { 2, 2, 4 }[slot], period); if (slot == 0) { Assert.Equal(100, values[0]); Assert.Equal(100, values[1]); Assert.InRange(Math.Abs(values[2] - 50), 0, 1e-14); } else Assert.Equal(expected.Outputs["Cbci"], values.ToArray()); return external[slot++]; }; using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 3).ToArray());
         data.CalculateConstanceBrownCompositeIndex(fastLength: 2, slowLength: 4, length1: 3, length2: 1, smoothLength: 2);
         Assert.Equal(3, slot); Assert.Equal(3, ComponentAverage.Requests); Assert.Equal(3, ComponentAverage.Substitutions); Assert.Equal(expected.Signals, data.SignalsList); foreach (var key in Keys) Assert.Equal(expected.Outputs[key], data.OutputValues[key]);
     }

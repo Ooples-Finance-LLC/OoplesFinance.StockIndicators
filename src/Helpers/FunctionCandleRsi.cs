@@ -4,15 +4,19 @@ namespace OoplesFinance.StockIndicators.Helpers;
 internal sealed class FunctionCandleRsi : IDisposable
 {
     private readonly Average _gains, _losses;
-    private readonly bool _carryFlat;
+    private readonly bool _carryFlat, _wilder;
     private bool _started; private double _previous, _line;
     internal FunctionCandleRsi(MovingAvgType kind, int length)
-    { length = Math.Max(1, length); _gains = new(kind, length); _losses = new(kind, length); _carryFlat = length > 1 && kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod; }
+    {
+        // Wilder's averages start from the mean of the first length changes; the first price has no change.
+        length = Math.Max(1, length); _wilder = kind == MovingAvgType.WildersSmoothingMethod;
+        _gains = new(kind, length); _losses = new(kind, length); _carryFlat = length > 1 && kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod; }
     internal double Next(double price, bool final, double? gainOverride = null, double? lossOverride = null)
     {
         var change = _started ? GainLossShare.Change(price, _previous) : default;
-        var gain = gainOverride.HasValue ? new StrengthValue(gainOverride.Value) : _gains.Next(change.Mantissa > 0 ? change : default, final);
-        var loss = lossOverride.HasValue ? new StrengthValue(lossOverride.Value) : _losses.Next(change.Mantissa < 0 ? change.Absolute : default, final);
+        var counted = _started || !_wilder;
+        var gain = gainOverride.HasValue ? new StrengthValue(gainOverride.Value) : counted ? _gains.Next(change.Mantissa > 0 ? change : default, final) : default;
+        var loss = lossOverride.HasValue ? new StrengthValue(lossOverride.Value) : counted ? _losses.Next(change.Mantissa < 0 ? change.Absolute : default, final) : default;
         var numerator = new ExactMeanAccumulator(); gain.AddTo(ref numerator, 100);
         var denominator = new ExactMeanAccumulator(); gain.AddTo(ref denominator); loss.AddTo(ref denominator);
         var line = _carryFlat && !gainOverride.HasValue && !lossOverride.HasValue && _started && price == _previous ? _line : GainLossShare.Of(numerator, denominator, 100); // NOSONAR: S1244 - Exact equality selects the unchanged-price recurrence.
@@ -40,7 +44,7 @@ internal sealed class FunctionCandleRsi : IDisposable
         private readonly Queue<StrengthValue> _history = new(); private ExactMeanAccumulator _sum, _weighted;
         private readonly StrengthAverage? _recursive;
         internal Average(MovingAvgType kind, int length)
-        { _kind = kind; _length = length; if (kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod) _recursive = new(kind, length, 1); }
+        { _kind = kind; _length = length; if (kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod) _recursive = new(kind, length, 1, wilderMeanSeed: true); }
         internal StrengthValue Next(StrengthValue value, bool final)
         {
             if (_recursive is not null) return _recursive.Next(value, final);

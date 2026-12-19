@@ -3300,9 +3300,12 @@ public sealed class FormulaContractCoverageTests
     {
         var prices = new[] { 1d, 2, 1, 2 };
         var bars = prices.Select((v, i) => new Bar(new DateTime(2021, 1, 4).AddDays(i), v, v, v, v, 1)).ToArray();
-        // Independently rounded binary64 RSI, lag subtraction, level mean, and signal means.
-        // At bar 2, (100/3 - 100) + mean(100, 100/3) retains a 2^-46 residual.
-        var expected = new[] { new[] { 0d, 100, 1.4210854715202004e-14, 90.47619047619048 }, new[] { 0d, 50, 50.00000000000001, 45.23809523809525 }, new[] { 0d, 0, 33.333333333333336, 63.4920634920635 } };
+        // Brown (1999): CBI = RSI(length) - RSI(length) lag bars back + SMA(RSI(smooth), smooth). Both RSIs are
+        // Wilder's (1978; TA-Lib ta_RSI.c), seeded by the mean of the first changes. Closes 1, 2, 1, 2 change
+        // +1, -1, +1, so RSI(2) reads 100, 100, 50 (gain 1/2, loss 1/2), 75 (gain 3/4, loss 1/4).
+        // CBI: 0 (level not yet averaged), 0 + 100, (50 - 100) + 75 = 25, (75 - 50) + 62.5 = 87.5.
+        // Fast SMA(2) of CBI: 50, 62.5, 56.25; slow SMA(3): 125 / 3 and 212.5 / 3, each rounded once.
+        var expected = new[] { new[] { 0d, 100, 25, 87.5 }, new[] { 0d, 50, 62.5, 56.25 }, new[] { 0d, 0, 41.666666666666664, 70.83333333333333 } };
         var indicator = new ConstanceBrownCompositeIndex(2, 3, 2, 1, 2);
         foreach (var rule in BuiltInFormulaReferences.For(indicator))
             rule.Check(new IndicatorValidationContext("rsi-momentum-reversal", bars, expected, 0));
