@@ -107,6 +107,15 @@ class MutationEvidenceTests(unittest.TestCase):
         self.assertTrue(mutations.mutates_generator({"file": "src/SourceGeneration/IndicatorTypeGenerator.cs"}))
         self.assertFalse(mutations.mutates_generator({"file": "src/Helpers/Qqe.cs"}))
 
+    def test_a_compiler_server_that_will_not_stop_is_reported_not_raised(self):
+        worktree = Path("si-critical-example")
+        for error in [mutations.subprocess.TimeoutExpired("dotnet", 120), OSError("gone")]:
+            with self.subTest(error=type(error).__name__), \
+                 patch.object(mutations, "_shutdown_compiler_server", side_effect=error), \
+                 patch("builtins.print") as output:
+                mutations.stop_compiler_server(worktree)
+                self.assertIn("could not stop the compiler server", output.call_args.args[0])
+
     def test_a_changed_pdb_alone_is_not_a_changed_library(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

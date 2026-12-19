@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import sys
 import subprocess
 import tempfile
 import time
@@ -94,7 +95,17 @@ def compiler_server(worktree):
 
 
 def stop_compiler_server(worktree):
-    """Stop this shard's compiler server. On Windows it holds the workspace's generator open."""
+    """Stop this shard's compiler server. On Windows it holds the workspace's generator open.
+
+    A server that will not stop is reported, not raised: the caller still has to clean up.
+    """
+    try:
+        _shutdown_compiler_server(worktree)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"warning: could not stop the compiler server for {worktree.name}: {error}", file=sys.stderr, flush=True)
+
+
+def _shutdown_compiler_server(worktree):
     version = subprocess.run(["dotnet", "--version"], cwd=worktree, capture_output=True, text=True, check=False).stdout.strip()
     sdks = subprocess.run(["dotnet", "--list-sdks"], cwd=worktree, capture_output=True, text=True, check=False).stdout
     for line in sdks.splitlines():
@@ -297,7 +308,8 @@ def main():
     full = len(chosen) == len(all_entries)
     evidence = {"scope": "reviewed-critical-faults" if full else "selected-critical-faults",
                 "requiredKillRate": 1.0, "manifest": all_entries, "selection": selection,
-                "selectedMutationIds": [entry["id"] for entry in entries], "sourceFiles": [], "mutations": []}
+                "selectedMutationIds": [entry["id"] for entry in entries], "sourceFiles": [], "mutations": [],
+                "shardIndex": args.shard_index if args.shard_index is not None else 0}
     try:
         snapshot = hashlib.sha256()
         for relative in paths:
@@ -352,6 +364,10 @@ def main():
         for entry in entries:
             path = worktree / entry["file"]
             original = path.read_bytes()
+            if mutates_generator(entry):
+                # The warm server loaded the generator DLL and keeps it open on Windows, so the
+                # generator could not be rebuilt over it.
+                stop_compiler_server(worktree)
             try:
                 path.write_text(mutate(original.decode("utf-8").replace("\r\n", "\n"), entry), encoding="utf-8")
                 result = run_mutant(worktree, output / entry["id"], entry, baseline_digest, args.timeout)
@@ -368,11 +384,13 @@ def main():
         return 0 if evidence["selectedComplete"] else 1
     finally:
         (output / "evidence.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
-        stop_compiler_server(worktree)
-        # Verify the resolved temporary target before recursive cleanup on Windows or Unix.
-        if worktree.parent != temp_root or not worktree.name.startswith("si-critical-"):
-            raise RuntimeError("Refusing cleanup outside the verified temporary workspace.")
-        shutil.rmtree(worktree)
+        try:
+            stop_compiler_server(worktree)
+        finally:
+            # Verify the resolved temporary target before recursive cleanup on Windows or Unix.
+            if worktree.parent != temp_root or not worktree.name.startswith("si-critical-"):
+                raise RuntimeError("Refusing cleanup outside the verified temporary workspace.")
+            shutil.rmtree(worktree)
 
 
 if __name__ == "__main__":
