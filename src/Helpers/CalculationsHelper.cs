@@ -512,6 +512,9 @@ public static class CalculationsHelper
         var callerSignals = stockData.SignalsList;
         var callerName = stockData.IndicatorName;
         stockData.SetInputSeries(customValuesList is not null ? new List<double>(customValuesList) : stockData.CaptureInputSeries());
+        // An indicator that runs with signals off clears the list it finds in place, so it is handed its own;
+        // otherwise the caller's list would come back as the same, now empty, object.
+        stockData.SignalsList = new List<Signal>();
         try
         {
             return GetMovingAverageListCore(stockData, movingAvgType, length, customValuesList, fastLength, slowLength);
