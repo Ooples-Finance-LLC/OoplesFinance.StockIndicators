@@ -145,7 +145,7 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
             .Should().BeTrue("the MACD options type stands for a batch indicator");
 
         var spec = new IndicatorSpec(bound.Name, new MacdSpecOptions(12, 26, 9));
-        var published = GeneratedIndicatorOutputs.KeysFor(bound.Name);
+        var published = GeneratedIndicatorOutputs.OutputsFor(bound.Name);
         published.Should().NotBeEmpty("the indicator must publish something for this to discriminate");
 
         var answered = BuilderArmBinding.Compute(new StockData(bars),
@@ -240,7 +240,7 @@ public sealed class BuilderArmOutputKeyTests : GlobalTestData
     /// <summary>The first output, in declaration order, that the indicator does not publish.</summary>
     private static IndicatorOutput Unpublished(IndicatorName name)
     {
-        var published = GeneratedIndicatorOutputs.KeysFor(name);
+        var published = GeneratedIndicatorOutputs.OutputsFor(name);
         return Enum.GetValues(typeof(IndicatorOutput)).Cast<IndicatorOutput>().First(output => !published.Contains(output));
     }
 }

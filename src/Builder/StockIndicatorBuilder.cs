@@ -658,7 +658,7 @@ public sealed class StockIndicatorBuilder
 
             var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
             return (StreamingIndicatorFactory.CreateState(spec),
-                GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName));
+                GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName));
         },
         computeWithAverage: (indicator, averages) =>
         {
@@ -798,7 +798,7 @@ public sealed class StockIndicatorBuilder
                         + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
 
                 states[indicator] = streaming;
-                outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+                outputKeys[indicator] = GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName);
                 continue;
             }
 
@@ -887,7 +887,7 @@ public sealed class StockIndicatorBuilder
     }
     /// <summary>The published output a multi-output indicator''s slot stands for.</summary>
     private static IndicatorOutput? OutputKeyFor(Indicators.IIndicator indicator, int slot) =>
-        GeneratedIndicatorOutputs.KeysFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
+        GeneratedIndicatorOutputs.OutputsFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
         && slot < keys.Count
             ? keys[slot]
             : null;
