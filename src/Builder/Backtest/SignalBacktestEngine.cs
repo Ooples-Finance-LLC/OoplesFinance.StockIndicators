@@ -246,9 +246,10 @@ internal sealed class SignalBacktestEngine
             return;
         }
 
-        var fees = CalculateFees(bar.Close * quantity);
         var slippage = CalculateSlippage(bar.Close, direction);
         var entryPrice = bar.Close + slippage;
+        // A percent fee is charged on the fill's value, the slipped price, as the exit's is.
+        var fees = CalculateFees(entryPrice * quantity);
 
         _currentPosition = new Position
         {

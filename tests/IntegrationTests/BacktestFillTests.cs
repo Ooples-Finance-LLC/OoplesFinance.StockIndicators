@@ -108,6 +108,24 @@ public sealed class BacktestFillTests
         Assert.Equal(212d, target.ExitPrice);
     }
 
+    [Fact]
+    public async Task BothFeesAreChargedOnTheSlippedFillPrice()
+    {
+        // 1% slippage and a 1% fee on 10 units: the entry fills at 202 (fee 20.20, not 20.00 on the unslipped
+        // 200 close), the stop at 197 fills at 197 - 1.97 = 195.03 (fee 19.503). Total 39.703.
+        var trade = await OnlyTradeAsync(Entry(At(2, 200, 201, 194, 204)), StopAndTarget(o =>
+        {
+            o.SlippageModel = SlippageModel.Percent;
+            o.SlippagePercent = 1;
+            o.FeeModel = FeeModel.Percent;
+            o.PercentFee = 1;
+        }));
+
+        Assert.Equal(202d, trade.EntryPrice, 9);
+        Assert.Equal(195.03, trade.ExitPrice, 9);
+        Assert.Equal(20.2 + 19.503, trade.Fees, 9);
+    }
+
     [Theory]
     [InlineData(IntrabarFillOrder.WorstCase, TradeExitReason.StopLoss, 195)]
     [InlineData(IntrabarFillOrder.BestCase, TradeExitReason.TakeProfit, 210)]
