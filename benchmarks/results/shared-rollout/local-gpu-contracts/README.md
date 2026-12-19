@@ -14,10 +14,15 @@ python scripts/verify-competitor-local-gpu.py record "GPU model and driver"
 
 The command builds the net10 comparison test project, runs the selected methods
 serially, requires every TRX result to pass and saves `receipt.json` and
-`gpu.trx.gz`. The receipt records the test assembly hash, runtime, adapter
+`gpu.trx.gz` in a directory named for the first 16 hex digits of the source
+fingerprint, removing any other recording. The receipt records the test assembly hash, runtime, adapter
 description, passed-case count and a fingerprint of production and comparator
 sources, resources, build configuration, method inventory and validation scripts.
-Commit both evidence files with the source change. Existing competitor timings
+Commit the new directory (and the removal of the old one) with the source change.
+Because each source records into its own path, two branches' recordings never edit
+the same file, so merging them cannot conflict; the merged source has a new
+fingerprint and no recording, so the gate below refuses it until it is re-recorded
+on the merged source. Existing competitor timings
 remain reusable; this command does not run BenchmarkDotNet timing methods.
 
 Hosted CI discovers the full compiled method inventory, validates the local
