@@ -208,21 +208,24 @@ public sealed class TradeExecutionEngine : IDisposable
             return null;
         }
 
-        // Check max positions limit for buy orders
-        if (rule.Action == TradeAction.MarketBuy)
+        var symbol2 = rule.Symbol ?? _settings.DefaultSymbol;
+
+        // A buy counts against the limit as it always has. A sell in a symbol with no open position opens a
+        // short, and counts too: only buys were counted, so short entries went past the limit.
+        var opensShort = rule.Action == TradeAction.MarketSell
+            && !positions.Any(position => string.Equals(position.Symbol, symbol2, StringComparison.OrdinalIgnoreCase));
+        if ((rule.Action == TradeAction.MarketBuy || opensShort) && positions.Count >= _settings.MaxPositions)
         {
-            if (positions.Count >= _settings.MaxPositions)
-            {
-                Block($"Max positions limit ({_settings.MaxPositions}) reached");
-                return null;
-            }
+            Block($"Max positions limit ({_settings.MaxPositions}) reached");
+            return null;
         }
 
         // Price the order before sizing it. With no price there is nothing to size against, and a made-up one
-        // sizes a $500 stock as if it were $100 - five times the exposure asked for.
-        var symbol2 = rule.Symbol ?? _settings.DefaultSymbol;
+        // sizes a $500 stock as if it were $100 - five times the exposure asked for. The run's own bar prices
+        // the run's symbol, whether the rule names it or leaves it to the default.
+        var runSymbol = string.Equals(symbol2, _settings.DefaultSymbol, StringComparison.OrdinalIgnoreCase);
         var known = await GetCurrentPriceAsync(symbol2, cancellationToken).ConfigureAwait(false)
-            ?? (rule.Symbol is null ? referencePrice : null);
+            ?? (runSymbol ? referencePrice : null);
         if (known is not { } currentPrice || currentPrice <= 0)
         {
             Block($"No price is known for {symbol2}, so the order was not sized or sent");
