@@ -1672,5 +1672,7 @@ public enum IndicatorName
     [Category(IndicatorType.Trend)]
     ZigZag,
     [Category(IndicatorType.Momentum)]
-    ZweigMarketBreadthIndicator
+    ZweigMarketBreadthIndicator,
+    [Category(IndicatorType.Momentum)]
+    McClellanBreadthProxy
 }

@@ -35,6 +35,9 @@ public sealed class IndicatorInvariantTests
     {
         IndicatorName.ComparePriceMomentumOscillator,
         IndicatorName.KaufmanStressIndicator,
+        // Reads a market's net advances, which one instrument's bars cannot give; it refuses them, and
+        // McClellanOscillatorPublishedTests holds it to its published definition over a breadth series.
+        IndicatorName.McClellanOscillator,
         IndicatorName.RSMKIndicator,
         IndicatorName.RelativeNormalizedVolatility,
         IndicatorName.RelativeStrength3DIndicator,
