@@ -8,7 +8,7 @@ internal sealed class TradersDynamicWindow : IDisposable
 {
     private readonly RocBankAverage _gains, _losses, _center, _fast, _slow;
     private readonly int _period;
-    private readonly bool _carryFlat;
+    private readonly bool _carryFlat, _wilderRsi;
     private readonly Queue<double> _history = new();
     private bool _started;
     private double _price, _rsi, _previousFast, _previousUpper, _previousLower;
@@ -16,7 +16,10 @@ internal sealed class TradersDynamicWindow : IDisposable
     internal TradersDynamicWindow(MovingAvgType kind,int length1,int length2,int length3,int length4)
     {
         _period=Math.Max(1,length2);_carryFlat=length1>1 && kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod;
-        _gains=new(kind,length1,1,true);_losses=new(kind,length1,1,true);
+        // Wilder's RSI (1978; TA-Lib ta_RSI.c) seeds its averages with the mean of the first length1 changes, and the
+        // first price has no change to count.
+        _wilderRsi=kind==MovingAvgType.WildersSmoothingMethod;
+        _gains=new(kind,length1,1,true,wilderMeanSeed:true);_losses=new(kind,length1,1,true,wilderMeanSeed:true);
         _center=new(kind,length2,1,true);_fast=new(kind,length3,1,true);_slow=new(kind,length4,1,true);
     }
     private double Deviation(double current)
@@ -37,8 +40,9 @@ internal sealed class TradersDynamicWindow : IDisposable
         StreamingInputValidation.Finite(price,nameof(price));
         var difference=new ExactMeanAccumulator();if(_started){difference.Add(price);difference.Add(_price,-1);}
         var change=RocBankValue.Round(difference);
-        var gain=_gains.Next(change.Mantissa>0?change:default,final);
-        var loss=_losses.Next(change.Mantissa<0?new RocBankValue(-change.Mantissa,change.UpperShift):default,final);
+        var counted=_started || !_wilderRsi;
+        var gain=counted?_gains.Next(change.Mantissa>0?change:default,final):default;
+        var loss=counted?_losses.Next(change.Mantissa<0?new RocBankValue(-change.Mantissa,change.UpperShift):default,final):default;
         var numerator=new ExactMeanAccumulator();gain.AddTo(ref numerator,100);
         var total=new ExactMeanAccumulator();gain.AddTo(ref total);loss.AddTo(ref total);
 #pragma warning disable S1244 // Flat-price carry applies only to exactly identical prices.
