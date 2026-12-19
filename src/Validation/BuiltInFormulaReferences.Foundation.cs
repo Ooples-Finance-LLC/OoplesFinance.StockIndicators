@@ -71,7 +71,9 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.WellesWilderMovingAverage:
                 return Single("Wwma", bars => Average(Closes(bars), length, 6));
             case IndicatorName.TriangularMovingAverage:
-                return Single("Tma", bars => Smooth(Smooth(Closes(bars))));
+                // TA-Lib TRIMA: (n + 1) / 2 twice for an odd n, n / 2 then n / 2 + 1 for an even one.
+                return Single("Tma", bars => Smooth(Smooth(Closes(bars), length % 2 == 1 ? length / 2 + 1 : length / 2),
+                    length / 2 + 1));
             case IndicatorName.ZeroLagExponentialMovingAverage:
                 return Single("Zema", bars =>
                 {
