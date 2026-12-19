@@ -5545,6 +5545,27 @@ public sealed class McClellanOscillatorSpecOptions : IIndicatorSpecOptions
 }
 
 /// <summary>
+/// McClellan breadth proxy options: the single-instrument computation McClellanOscillator used to do.
+/// </summary>
+public sealed class McClellanBreadthProxySpecOptions : IIndicatorSpecOptions
+{
+    public McClellanBreadthProxySpecOptions(int fastLength, int slowLength, int signalLength, double mult, MovingAvgType maType)
+    {
+        FastLength = Math.Max(1, fastLength);
+        SlowLength = Math.Max(1, slowLength);
+        SignalLength = Math.Max(1, signalLength);
+        Mult = mult;
+        MaType = maType;
+    }
+
+    public int FastLength { get; }
+    public int SlowLength { get; }
+    public int SignalLength { get; }
+    public double Mult { get; }
+    public MovingAvgType MaType { get; }
+}
+
+/// <summary>
 /// Vervoort Heiken Ashi Candlestick Oscillator indicator options.
 /// </summary>
 public sealed class VervoortHeikenAshiCandlestickOscillatorSpecOptions : IIndicatorSpecOptions

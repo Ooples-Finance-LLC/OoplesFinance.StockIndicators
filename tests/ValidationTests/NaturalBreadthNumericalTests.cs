@@ -44,7 +44,7 @@ public sealed class NaturalBreadthNumericalTests
     internal static readonly HashSet<string> Families = new(StringComparer.Ordinal)
     {
         "NaturalDirectionalCombo", "NaturalDirectionalIndex", "NaturalStochasticIndicator", "NaturalMarketMirror",
-        "NaturalMarketRiver", "NaturalMarketCombo", "NaturalMarketSlope", "McClellanOscillator",
+        "NaturalMarketRiver", "NaturalMarketCombo", "NaturalMarketSlope", "McClellanBreadthProxy",
         "DecisionPointBreadthSwenlinTradingOscillator", "ZweigMarketBreadthIndicator", "TickLineMomentumOscillator"
     };
     public static IEnumerable<object[]> Cases => IndicatorValidationDiscovery.Discover(new[] { typeof(IIndicator).Assembly })

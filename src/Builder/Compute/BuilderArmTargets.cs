@@ -592,6 +592,7 @@ internal static class BuilderArmTargets
         [typeof(MassThrustSpecOptions)] = new(IndicatorName.MassThrustIndicator),
         [typeof(MayerMultipleSpecOptions)] = new(IndicatorName.MayerMultiple),
         [typeof(McClellanOscillatorSpecOptions)] = new(IndicatorName.McClellanOscillator),
+        [typeof(McClellanBreadthProxySpecOptions)] = new(IndicatorName.McClellanBreadthProxy),
         [typeof(McGinleyDynamicSpecOptions)] = new(IndicatorName.McGinleyDynamicIndicator),
         [typeof(McNichollMovingAverageSpecOptions)] = new(IndicatorName.McNichollMovingAverage),
         [typeof(MedianMaSpecOptions)] = new(IndicatorName.MedianValue),

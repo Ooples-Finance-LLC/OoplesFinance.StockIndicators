@@ -98,17 +98,36 @@ internal static partial class BuiltInFormulaReferences
                 if (kind == 0) return null;
                 return new("Do", new[] { "Do", "Signal" }, bars => DemandOscillatorOutputs(bars, indicator));
             case IndicatorName.McClellanOscillator:
-                if (kind == 0) return null;
-                return new("Mo", new[] { "AdvSum", "DecSum", "Mo", "Signal", "Histogram" }, bars =>
+                // McClellan Financial Publications: the 19- and 39-bar (10% and 5%) trends of the net advances, and a
+                // 9-bar signal. The validation case reads the close through Sma(1), whose values are the closes exactly;
+                // any other source would need its own reference, so only that one is checked against the closes.
+                if (kind == 0 || (indicator as IIndicator)?.Source is not Sma { Length: 1, Source: null }) return null;
+                return new("Mo", new[] { "Mo", "Signal", "Histogram" }, bars =>
                 {
-                    var directions = bars.Select((b, i) => Math.Sign(b.Close - (i == 0 ? 0 : bars[i - 1].Close))).ToArray();
-                    var advances = directions.Select((_, i) => (double)Window(directions, i, 19).Count(d => d > 0)).ToArray();
-                    var declines = directions.Select((_, i) => (double)Window(directions, i, 19).Count(d => d < 0)).ToArray();
-                    var net = advances.Select((v, i) => v + declines[i] == 0 ? 0 : 1000 * (v - declines[i]) / (v + declines[i])).ToArray();
+                    var net = bars.Select(b => b.Close).ToArray();
                     var fast = Average(net, 19, kind);
                     var slow = Average(net, 39, kind);
                     var line = fast.Select((v, i) => v - slow[i]).ToArray();
                     var signal = Average(line, 9, kind);
+                    return Outputs(("Mo", line), ("Signal", signal), ("Histogram", line.Select((v, i) => v - signal[i]).ToArray()));
+                });
+            case IndicatorName.McClellanBreadthProxy:
+                // The reference counts the closes' directions, which a chained source would change; only the bars
+                // themselves, or an unchained Sma(1) of them, are checked against it.
+                if (kind == 0 || (indicator as IIndicator)?.Source is not (null or Sma { Length: 1, Source: null })) return null;
+                return new("Mo", new[] { "AdvSum", "DecSum", "Mo", "Signal", "Histogram" }, bars =>
+                {
+                    var fastLength = Integer(options, "FastLength");
+                    var mult = Number(options, 1000, "Mult");
+                    // The first bar has nothing to have risen or fallen from.
+                    var directions = bars.Select((b, i) => i == 0 ? 0 : Math.Sign(b.Close - bars[i - 1].Close)).ToArray();
+                    var advances = directions.Select((_, i) => (double)Window(directions, i, fastLength).Count(d => d > 0)).ToArray();
+                    var declines = directions.Select((_, i) => (double)Window(directions, i, fastLength).Count(d => d < 0)).ToArray();
+                    var net = advances.Select((v, i) => v + declines[i] == 0 ? 0 : mult * (v - declines[i]) / (v + declines[i])).ToArray();
+                    var fast = Average(net, fastLength, kind);
+                    var slow = Average(net, Integer(options, "SlowLength"), kind);
+                    var line = fast.Select((v, i) => v - slow[i]).ToArray();
+                    var signal = Average(line, Integer(options, "SignalLength"), kind);
                     return Outputs(("AdvSum", advances), ("DecSum", declines), ("Mo", line), ("Signal", signal),
                         ("Histogram", line.Select((v, i) => v - signal[i]).ToArray()));
                 });
