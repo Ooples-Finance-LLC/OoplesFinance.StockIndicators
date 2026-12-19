@@ -95,10 +95,13 @@ public sealed class MobilityOscillatorNumericalTests
         var bars = Enumerable.Range(0, 60).Select(i =>
         {
             var open = close; close = Math.Round(close + (random.NextDouble() - .5) * 4, 2);
-            // Every fifth bar has no range, so point masses meet the candle integrals.
-            var spread = i % 5 == 0 ? 0 : Math.Round(random.NextDouble() * 2, 2);
+            // Every fifth bar is a point mass - open, high, low and close all one price - so point masses meet the
+            // candle integrals. A zero spread alone still leaves the open-to-close range.
+            if (i % 5 == 0) return new Bar(DateTime.UnixEpoch.AddMinutes(i), close, close, close, close, 1);
+            var spread = Math.Round(random.NextDouble() * 2, 2);
             return new Bar(DateTime.UnixEpoch.AddMinutes(i), open, Math.Max(open, close) + spread, Math.Min(open, close) - spread, close, 1);
         }).ToArray();
+        Assert.Equal(12, bars.Count(bar => bar.High == bar.Low));
         var reference = BuiltInFormulaReferences.MobilityValues(bars, 14, MovingAvgType.WeightedMovingAverage, bins, 7);
         var data = Data(bars).CalculateMobilityOscillator(length1: bins, length2: 14, signalLength: 7);
         Assert.Equal(data.OutputValues["Mo"], reference["Mo"]);

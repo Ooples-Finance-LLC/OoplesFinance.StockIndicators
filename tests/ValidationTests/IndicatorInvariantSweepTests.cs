@@ -58,8 +58,12 @@ public sealed class IndicatorInvariantSweepTests
 
         try
         {
-            return (IIndicator)constructor.Invoke(
+            var indicator = (IIndicator)constructor.Invoke(
                 constructor.GetParameters().Select(p => p.DefaultValue).ToArray());
+
+            // An indicator of two series has no meaning until it is given them; swept over the price twice it is
+            // still subject to every invariant, rather than failing for want of inputs or being left out.
+            return indicator is PairIndicatorBase pair ? pair.Of(new Sma(1), new Sma(1)) : indicator;
         }
         catch (Exception ex)
         {

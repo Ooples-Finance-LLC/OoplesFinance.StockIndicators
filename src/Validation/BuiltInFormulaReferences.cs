@@ -1027,7 +1027,7 @@ internal static partial class BuiltInFormulaReferences
         if (builtIn.BatchName == IndicatorName.EhlersLaguerreRelativeStrengthIndex)
         {
             var laguerre = (EhlersLaguerreRsiSpecOptions)builtIn.CreateOptions();
-            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => LaguerreRsiValues(bars, 1 - 2d / (Math.Max(1, laguerre.Length) + 1d)), IndicatorErrorBudget.Exact);
+            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => LaguerreRsiValues(bars, laguerre.Gamma), IndicatorErrorBudget.Exact);
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.EhlersEvenBetterSineWaveIndicator)
@@ -2535,7 +2535,7 @@ internal static partial class BuiltInFormulaReferences
         }
         if (builtIn.BatchName == IndicatorName.DoubleExponentialSmoothing)
         {
-            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DoubleSmoothingOutputs(bars)["Des"], IndicatorErrorBudget.Exact);
+            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(0, bars => DoubleSmoothingOutputs(bars, (Builder.Specs.DoubleExponentialSmoothingSpecOptions)builtIn.CreateOptions())["Des"], IndicatorErrorBudget.Exact);
             yield break;
         }
         if (builtIn.BatchName == IndicatorName.McNichollMovingAverage && AverageKind(builtIn.CreateOptions(), 3) is 1 or 2 or 3 or 6)

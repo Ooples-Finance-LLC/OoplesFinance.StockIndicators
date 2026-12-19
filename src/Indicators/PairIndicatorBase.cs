@@ -139,11 +139,11 @@ public sealed class Correlation : PairIndicatorBase, IMomentumIndicator
 {
     /// <summary>Creates a rolling correlation over <paramref name="length"/> bars.</summary>
     /// <remarks>
-    /// The length has no default: a correlation reads two series, so it cannot be built and run on its own the way
-    /// an indicator with an all-default constructor can. It needs <see cref="PairIndicatorBase.Of(IIndicator, IIndicator)"/>.
+    /// A correlation reads two series, so even with every default it cannot run on its own: it needs
+    /// <see cref="PairIndicatorBase.Of(IIndicator, IIndicator)"/>.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when length is below 2.</exception>
-    public Correlation(int length)
+    public Correlation(int length = 20)
     {
         if (length < 2) throw new ArgumentOutOfRangeException(nameof(length), "A correlation needs at least two points.");
         Length = length;

@@ -371,9 +371,24 @@ public sealed class StockIndicatorBuilder
     {
         // Without a signal node there is nothing to evaluate per bar, so the run is the indicators' run and
         // pays nothing for the signal machinery.
+        // A build that fails at any stage, including before a run is started, reports no execution.
+        LastExecution = null;
         if (_configuredSignals.Count == 0 && _notifications is null && _autoTrading is null && _backtestOptions is null)
             return BuildIndicatorsAsync(cancellationToken);
-        return BuildWithSignalsAsync(cancellationToken);
+        return BuildSignalsResettingExecutionAsync(cancellationToken);
+    }
+
+    private async Task<Indicators.IIndicatorRun> BuildSignalsResettingExecutionAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await BuildWithSignalsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            LastExecution = null;
+            throw;
+        }
     }
 
     /// <summary>
@@ -882,6 +897,13 @@ public sealed class StockIndicatorBuilder
         foreach (var component in indicator.Components)
         {
             if (component is not Indicators.IBuiltInMovingAverage)
+            {
+                return true;
+            }
+
+            // A built-in average with a knob away from its default (DoubleExponentialSmoothing's alpha, say)
+            // is not what its MovingAvgType alone names, so collapsing it would drop the knob.
+            if (Specs.BatchKnobs.AwayFromDefaults(new[] { component }))
             {
                 return true;
             }

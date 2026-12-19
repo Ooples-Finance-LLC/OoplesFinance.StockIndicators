@@ -196,6 +196,25 @@ public sealed class FastSnapshotParityTests
         Assert.All(exact, row => Assert.Equal(bars[bar].Time, row.Date));
     }
 
+    [Fact]
+    public void FastRenkoRefusesAChartThatOnlyOverflowsLaterBeforeAllocatingIt()
+    {
+        // Bar 1 asks for a billion one-dollar bricks, which a list can hold; bar 2 asks for two billion more, which
+        // takes the chart past the largest array. Counted from the closes, not from the implementation.
+        var bars = new[] { 1d, 1_000_000_001d, 3_000_000_001d }
+            .Select((close, i) => new Bar(new DateTime(2024, 1, 1).AddDays(i), close, close, close, close, 1))
+            .ToArray();
+        Assert.True(1_000_000_000L <= RenkoSnapshot.MaxBricks && 3_000_000_000L - 2 > RenkoSnapshot.MaxBricks);
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var overflow = Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(bars, 1, false, IndicatorNumerics.Fast));
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+
+        Assert.Equal(2, Assert.IsType<int>(overflow.Data[RenkoSnapshot.BrickBarKey]));
+        // A billion bricks would be tens of gigabytes; the refusal is decided before any of them exist.
+        Assert.True(allocated < 16 * 1024 * 1024, $"allocated {allocated} bytes before refusing");
+    }
+
     private static string Show(double? value) => value is double present ? present.ToString("R") : "absent";
 
     // Bricks are a list of their own length; a different number of bricks fails the length comparison.
