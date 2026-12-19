@@ -89,6 +89,13 @@ public sealed class BacktestOptions
     /// Gets or sets the minimum trade interval in bars.
     /// Prevents rapid-fire trading. Defaults to 1.
     /// </summary>
+    /// <remarks>
+    /// Counted from the last fill of any kind, and applied to trades a signal places: an entry, a reversal, or an
+    /// exit on an opposing signal. The default of one bar is what stops two opposing signals on one bar from
+    /// opening and closing a position on the same close. Exits that only reduce risk are never held back: a
+    /// close-all rule, and the stop, target, holding-period and drawdown exits, which are checked before the
+    /// signals on every bar.
+    /// </remarks>
     public int? MinTradingInterval { get; set; } = 1;
 
     /// <summary>
