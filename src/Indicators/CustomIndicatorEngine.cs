@@ -67,8 +67,9 @@ internal sealed class CustomIndicatorEngine
 
     // Runs a built-in's own calculation with the one average it asks for answered by a caller's series,
     // and reports how many averages it asked for - one means the substitution was unambiguous.
+    // The third argument is the series the indicator reads through Of(), or null when it reads the bars.
     private readonly Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
-        (double[][]? Values, int Requests)>? _computeWithAverage;
+        double[]?, (double[][]? Values, int Requests)>? _computeWithAverage;
 
     /// <summary>Runs an indicator over a series of values rather than over the bars' own closes.</summary>
     /// <remarks>
@@ -89,6 +90,9 @@ internal sealed class CustomIndicatorEngine
             (state, _) = _createBuiltInState(indicator);
         if (state is not IIndicatorState && state is not IStreamingIndicatorState)
             throw new NotSupportedException(indicator.GetType().Name + " cannot supply a scalar average state.");
+        // The series arrives as each bar's close; a state that reads another series by default must read it.
+        // The live route's ComponentSmoother does the same, so the two agree.
+        if (state is Streaming.ICustomInputConsumer consumer) consumer.ReadCloseAsInput();
 
         var values = new double[series.Count];
         try
@@ -109,10 +113,18 @@ internal sealed class CustomIndicatorEngine
         }
     }
 
+    /// <summary>
+    /// Whether a built-in's components say more than its options type can: several separately configured
+    /// stages, or a caller's own average that no MovingAvgType names.
+    /// </summary>
+    internal static bool NeedsComponentSubstitution(IIndicator indicator) =>
+        indicator.Components.Count > 1
+        || indicator.Components.Any(component => component is not IBuiltInMovingAverage);
+
     internal CustomIndicatorEngine(IReadOnlyList<Bar> bars, Func<IIndicator, double[][]?> resolveBuiltIn,
         Func<IIndicator, (object? State, IReadOnlyList<string>? Keys)>? createBuiltInState = null,
         Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
-            (double[][]? Values, int Requests)>? computeWithAverage = null,
+            double[]?, (double[][]? Values, int Requests)>? computeWithAverage = null,
         bool finiteInputValidated = false)
     {
         _bars = bars;
@@ -198,11 +210,16 @@ internal sealed class CustomIndicatorEngine
         {
             // Options carry one average kind. Preserve every supplied stage when that cannot
             // describe the composition, including built-ins before or after custom averages.
-            var needsSubstitution = indicator.Components.Count > 1
-                || indicator.Components.Any(component => component is not IBuiltInMovingAverage);
+            var needsSubstitution = NeedsComponentSubstitution(indicator);
             var substitutes = needsSubstitution ? indicator.Components.ToList() : new List<IIndicator>();
 
             var substitute = substitutes.Count > 0 ? substitutes[0] : null;
+            // A substituted component smooths the series it is handed, so a source given to it with Of() would
+            // be silently ignored. Refuse it by name instead.
+            var sourced = substitutes.FirstOrDefault(component => component.Source is not null);
+            if (sourced is not null)
+                throw new NotSupportedException(sourced.GetType().Name + " is a component and smooths the series "
+                    + indicator.GetType().Name + " hands it; it cannot also read the source given with Of().");
 
             if (substitute is not null && _computeWithAverage is not null)
             {
@@ -214,7 +231,12 @@ internal sealed class CustomIndicatorEngine
                     .Select<IIndicator, Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>(
                         component => (series, _) => RunOver(component, series))
                     .ToList();
-                var (substituted, requests) = _computeWithAverage(indicator, factories);
+                // Of() hands the indicator another series in place of the close; the batch calculation has to
+                // be given that series too, or it computes over the bars and ignores the chain.
+                var chainedInput = indicator.Source is null
+                    ? null
+                    : Compute(indicator.Source)[IndicatorContract.PrimaryOutput(indicator.Source).Slot];
+                var (substituted, requests) = _computeWithAverage(indicator, factories, chainedInput);
                 if (substituted is not null)
                 {
                     return Remember(indicator, substituted);
