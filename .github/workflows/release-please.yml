@@ -104,7 +104,7 @@ jobs:
 
       - name: Restore and build
         run: |
-          dotnet restore src/OoplesFinance.StockIndicators.csproj
+          dotnet restore src/OoplesFinance.StockIndicators.csproj --locked-mode
           dotnet build src/OoplesFinance.StockIndicators.csproj -c Release --no-restore
 
       - name: Pack NuGet
@@ -115,7 +115,7 @@ jobs:
       - name: Require regression and independent numerical tests
         run: dotnet test tests/OoplesFinance.StockIndicators.Tests.Unit.csproj -c Release -f net10.0 --logger trx --results-directory release-test-results
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: release-test-results
@@ -158,7 +158,7 @@ jobs:
           }
 
       - name: Upload the immutable release candidate
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
           path: out/*.nupkg
@@ -191,16 +191,16 @@ jobs:
           - os: macos-latest
             framework: net10.0
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             8.x
             10.x
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: out
@@ -210,7 +210,7 @@ jobs:
           $packages = @(Get-ChildItem out/*.nupkg)
           if ($packages.Count -ne 1) { throw 'Expected one release package.' }
           ./tools/Verify-CorrectnessPackage.ps1 -PackagePath $packages[0].FullName -TargetFramework '${{ matrix.framework }}' -EvidencePath correctness-evidence.xml
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: package-evidence-${{ matrix.os }}-${{ matrix.framework }}
@@ -225,18 +225,18 @@ jobs:
       id-token: write
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.x
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: out
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: package-evidence-*
           path: evidence
