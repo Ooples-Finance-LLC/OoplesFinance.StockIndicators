@@ -88,6 +88,8 @@ class HostedTimingTests(unittest.TestCase):
             evidence_path_from_tree('c', keyed + tree + '0123456789abcdef\n')
         with self.assertRaisesRegex(ValueError, 'holds 0 local GPU recordings'):
             evidence_path_from_tree('c', blob + 'README.md\n')
+        with self.assertRaisesRegex(ValueError, 'both the flat and a keyed'):
+            evidence_path_from_tree('c', flat + tree + 'ef026a3d0b2ca222\n')
 
     def test_fixed_batch_warmups_preserve_builder_and_legacy_contracts(self):
         plan = copy.deepcopy(read(PLAN))

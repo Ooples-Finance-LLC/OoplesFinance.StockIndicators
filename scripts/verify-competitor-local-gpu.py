@@ -21,6 +21,35 @@ KEY_LENGTH = 16
 
 def evidence_dir(fingerprint):
     return EVIDENCE / fingerprint[:KEY_LENGTH]
+
+
+def is_recording_dir(path):
+    return path.is_dir() and len(path.name) == KEY_LENGTH and all(c in "0123456789abcdef" for c in path.name)
+
+
+FLAT_FILES = ("receipt.json", "gpu.trx.gz")
+
+
+def other_recordings(fingerprint):
+    """Every recording that is not this source's: other keyed directories and the pre-keyed flat files."""
+    if not EVIDENCE.exists():
+        return []
+    target = evidence_dir(fingerprint)
+    return sorted(path for path in EVIDENCE.iterdir()
+                  if (is_recording_dir(path) and path != target) or (path.is_file() and path.name in FLAT_FILES))
+
+
+def write_recording(fingerprint, receipt, trx):
+    """Writes this source's recording, then removes every other one, so a failed write never leaves none."""
+    target = evidence_dir(fingerprint)
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "gpu.trx.gz").write_bytes(gzip.compress(trx, mtime=0))
+    (target / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    for stale in other_recordings(fingerprint):
+        if stale.is_dir():
+            shutil.rmtree(stale)
+        else:
+            stale.unlink()   # the pre-keyed flat layout; the README stays
 METHODS = ROOT / "scripts/competitor-gpu-methods.json"
 PROJECT = "benchmarks/OoplesFinance.StockIndicators.CompetitorTests"
 RELEASE_VERSION = b"x-release-please-version"
@@ -51,7 +80,13 @@ def load_recording(fingerprint):
     if not (folder / "receipt.json").is_file() or not (folder / "gpu.trx.gz").is_file():
         raise ValueError("Local GPU evidence is stale for this source or method inventory: no recording for source "
                          f"{fingerprint[:KEY_LENGTH]}; run `record` on this source")
-    return json.loads((folder / "receipt.json").read_text()), gzip.decompress((folder / "gpu.trx.gz").read_bytes())
+    extra = other_recordings(fingerprint)
+    if extra:
+        # The hosted timing pipeline reads the single recording of a commit; a leftover one would be read instead.
+        raise ValueError("Local GPU evidence holds recordings for other sources: "
+                         + ", ".join(path.name for path in extra) + "; run `record` on this source")
+    return (json.loads((folder / "receipt.json").read_text(encoding="utf-8")),
+            gzip.decompress((folder / "gpu.trx.gz").read_bytes()))
 
 
 def partition(methods, gpu):
@@ -102,16 +137,7 @@ def record(device):
                "test_assembly_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                "note": "Actual RequiredGPU fixture execution; correctness evidence, not performance qualification."}
     verify_evidence(receipt, trx, gpu, before)
-    target = evidence_dir(before)
-    if EVIDENCE.exists():
-        for stale in EVIDENCE.iterdir():
-            if stale.is_dir() and stale != target:
-                shutil.rmtree(stale)
-            elif stale.name in ("receipt.json", "gpu.trx.gz"):
-                stale.unlink()   # the pre-keyed flat layout; the README stays
-    target.mkdir(parents=True, exist_ok=True)
-    (target / "gpu.trx.gz").write_bytes(gzip.compress(trx, mtime=0))
-    (target / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    write_recording(before, receipt, trx)
     print(f"Recorded {count} passing local GPU cases across {len(gpu)} methods")
 
 

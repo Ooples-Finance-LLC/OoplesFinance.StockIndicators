@@ -106,9 +106,11 @@ def evidence_path_from_tree(commit, listing):
     # "<mode> <type> <object>\t<name>" per entry.
     entries = [(meta.split()[1], name) for meta, name in
                (line.split('\t', 1) for line in listing.splitlines() if line.strip())]
-    if any(kind == 'blob' and name == 'receipt.json' for kind, name in entries):
-        return LOCAL_GPU_EVIDENCE
     recordings = [name for kind, name in entries if kind == 'tree']
+    if any(kind == 'blob' and name == 'receipt.json' for kind, name in entries):
+        if recordings:
+            raise ValueError(f'{commit} holds both the flat and a keyed local GPU recording; expected exactly one')
+        return LOCAL_GPU_EVIDENCE
     if len(recordings) != 1:
         raise ValueError(f'{commit} holds {len(recordings)} local GPU recordings; expected exactly one')
     return LOCAL_GPU_EVIDENCE + recordings[0] + '/'
