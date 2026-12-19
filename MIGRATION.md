@@ -189,13 +189,16 @@ The builder had two execution paths: the typed indicators (`ConfigureIndicators(
 indicator now has a typed class, and the shared golden and validation suites run on the typed path, so the
 older path is removed. Code that used it no longer compiles.
 
-**Removed:** `StockIndicatorBuilder.Build()`, `ConfigureIndicators(Action<IndicatorCatalog>)`,
-`ConfigureSymbols`, `ConfigureData`, `ConfigureBenchmarking`, the `StockIndicatorBuilder(IndicatorDataSource)`
-constructor, `IndicatorRuntime`, `IndicatorCatalog`, `IndicatorDataSource`, `SeriesHandle`, `IndicatorKey`,
-`IndicatorNodeKey`, `SeriesNode`, `IndicatorSnapshot`, `MultiSeriesIndicators`, the builder's `SeriesKey` and
-`SymbolId`, `SymbolOptions`, `DataOptions`, `BenchmarkOptions`, the builder's `IndicatorOptions`,
-`MultiStockIndicatorOptions`, `IndicatorSpecs.CreateMultiStock`, `BatchCompute.ComputeAllMultiSeries`,
-`ComputeAllChained` and `WithCustomInput`, and the enums `IndicatorSourceKind` and `SeriesNodeKind`.
+**Removed:** `StockIndicatorBuilder.Build()`, both lambda overloads of `ConfigureIndicators`
+(`ConfigureIndicators(Action<IndicatorCatalog>)` and `ConfigureIndicators(IndicatorOptions?, Action<IndicatorCatalog>?)`),
+`ConfigureSymbols`, `ConfigureData`, `ConfigureBenchmarking`,
+`EnableCommonSubexpressionElimination`, the `StockIndicatorBuilder(IndicatorDataSource)` constructor,
+`AddDataSource(string, IndicatorDataSource)`, `IndicatorRuntime`, `IndicatorCatalog`, `IndicatorDataSource`,
+`SeriesHandle`, `IndicatorKey`, `IndicatorNodeKey`, `SeriesNode`, `IndicatorSnapshot`, `MultiSeriesIndicators`,
+the builder's `SeriesKey` and `SymbolId`, `SymbolDefaults`, `SymbolOptions`, `DataOptions`, `BenchmarkOptions`,
+the builder's `IndicatorOptions` and `IndicatorSelection`, `MultiStockIndicatorOptions`,
+`IndicatorSpecs.CreateMultiStock`, and the enums `IndicatorSourceKind` and `SeriesNodeKind`. The typed path
+fuses shared work on its own, so `EnableCommonSubexpressionElimination` has nothing to switch.
 `ConfigureBehavior` stays for now.
 
 **`AddDataSource` takes a bar source.** `AddDataSource(string name, IBarSource source)` registers a second,
@@ -230,7 +233,10 @@ that take the source's name: `Rsmk`, `ComparePriceMomentumOscillator`, `KaufmanS
 bars are paired by time, not by position. `Alignment` decides the pairing: `SeriesAlignmentPolicy.Strict`, the
 default, needs a second-source bar at exactly the same time, and `SeriesAlignmentPolicy.LastKnown` takes the
 latest one at or before it, no older than `maximumSecondSourceAge` when that is set. A bar with nothing to pair
-with fails the build and names the bar; the old catalog paired bars by index. A name that was never registered
+with fails the build and names the bar; the old catalog paired bars by index. A `maximumSecondSourceAge` needs
+`LastKnown`: under `Strict` it cannot apply, so the constructor refuses it. A length below one is read as one,
+as the batch calculation reads it. Only these six classes can be paired: a build refuses any other
+`ISecondSourceIndicator`. A name that was never registered
 throws `InvalidOperationException`, and a live primary or second source throws `NotSupportedException`. Where
 both series share every timestamp the values are bit-for-bit those of the batch `Calculate*` methods
 (`GoldenFileTests`).
