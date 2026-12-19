@@ -10,14 +10,16 @@ public sealed class MacZProductArithmeticTests
     {
         var type = typeof(MacZWindow.Number);
         object Read(string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(value)!;
-        var denominator = (BigInteger)Read("_denominator");
-        return ((BigInteger)Read("_coefficient"), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
+        // The fields hold the library's ExactInteger since #288; convert to BigInteger to compare.
+        BigInteger Integer(string name) => (ExactInteger)Read(name);
+        var denominator = Integer("_denominator");
+        return (Integer("_coefficient"), (int)Read("_exponent"), denominator.IsZero ? BigInteger.One : denominator);
     }
 
     private static MacZWindow.Number Create(BigInteger numerator, int exponent, BigInteger denominator) =>
         (MacZWindow.Number)Activator.CreateInstance(typeof(MacZWindow.Number),
             BindingFlags.Instance | BindingFlags.NonPublic, null,
-            new object[] { numerator, exponent, denominator, false }, null)!;
+            new object[] { (ExactInteger)numerator, exponent, (ExactInteger)denominator, false }, null)!;
 
     private static void EqualLegacy(MacZWindow.Number a, MacZWindow.Number b)
     {
