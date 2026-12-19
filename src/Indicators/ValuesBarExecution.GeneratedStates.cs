@@ -370,7 +370,7 @@ internal static partial class ValuesBarExecution
             or KaseIndicator { MaType: null }
             or KaseConvergenceDivergence { MaType: null }
             or KasePeakOscillatorV1
-            or KasePeakOscillatorV2 { MaType: null, Length3: 50 or null, DevFactor: 2 }
+            or KasePeakOscillatorV2 { MaType: null }
             or KarobeinOscillator { MaType: null } or KwanIndicator { MaType: null }
             or LindaRaschke310Oscillator { MaType: null, SecondAverage: null, ThirdAverage: null, FourthAverage: null }
             or LinearQuadraticConvergenceDivergenceOscillator
