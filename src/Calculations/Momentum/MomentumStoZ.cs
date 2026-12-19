@@ -37,10 +37,11 @@ public static partial class Calculations
         List<Signal>? signalsList = CreateSignalsList(stockData);
 
         // Each component reads the prices; each Calculate call leaves its own output on CustomValuesList.
-        var moVar = CalculateMcClellanOscillator(stockData, maType, fastLength: length2, slowLength: length4);
-        var advSumList = moVar.ChainedOutputs["AdvSum"];
-        var decSumList = moVar.ChainedOutputs["DecSum"];
-        var moList = moVar.ChainedOutputs["Mo"];
+        // The breadth counts as this indicator was published: the first close is compared with zero, unlike
+        // McClellanBreadthProxy, which leaves the first bar uncounted.
+        var (advSumList, decSumList, ranaList) = McClellanBreadthCounts(sourcePrices, length2, 1000, firstBarAgainstZero: true);
+        stockData.SetCustomValues(ranaList);
+        var moList = CalculateMovingAverageConvergenceDivergence(stockData, maType, length2, length4, 9).ChainedOutputs["Macd"];
         stockData.RestoreInputSeries(callerSeries);
         var bbPctList = CalculateBollingerBandsPercentB(stockData, stdDevMult, maType, length5).ChainedValues;
         if (!Builder.Compute.ComponentAverage.HasOverrides)

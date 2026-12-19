@@ -721,7 +721,7 @@ public sealed class UltimateMomentumIndicatorState : IStreamingIndicatorState, I
 {
     private readonly UltimateMomentumWindow? _safe;
     private bool _selected;
-    private readonly McClellanOscillatorState _mo = null!;
+    private readonly McClellanBreadthProxyState _mo = null!;
     private double _previousBlend;
     private bool _hasBlend;
     private readonly UltimateMomentumBand _bbPct = null!;
@@ -736,7 +736,7 @@ public sealed class UltimateMomentumIndicatorState : IStreamingIndicatorState, I
         _safe=UltimateMomentumWindow.Supports(maType)?new(maType,length1,length2,length3,length4,length5,stdDevMult):null;
         if(_safe is not null)return;
         _ = length6;
-        _mo = new McClellanOscillatorState(maType, length2, length4, 9, 1000);
+        _mo = new McClellanBreadthProxyState(maType, length2, length4, 9, 1000, firstBarAgainstZero: true);
         _bbPct = new UltimateMomentumBand(maType, length5, stdDevMult);
         _mfi1 = new MoneyFlowIndexState(length2);
         _mfi2 = new MoneyFlowIndexState(length3);
