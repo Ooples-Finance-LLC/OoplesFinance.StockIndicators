@@ -843,7 +843,11 @@ public static partial class Calculations
         List<double> tempList = new(stockData.Count);
         List<Signal>? signalsList = CreateSignalsList(stockData);
         var (inputList, _, _, _, _) = GetInputValuesList(stockData);
-        var (highestList, lowestList) = GetMaxAndMinValuesList(inputList, length);
+        length = Math.Max(1, length);
+        // Chande's window is the current bar and the length bars before it, as TA-Lib and the Up and Down legs
+        // take it, so a high set length bars ago reads 0 rather than dropping out a bar early. A list cannot
+        // hold more than int.MaxValue values, so at that length the whole series is the window either way.
+        var (highestList, lowestList) = GetMaxAndMinValuesList(inputList, length < int.MaxValue ? length + 1 : length);
 
         for (var i = 0; i < stockData.Count; i++)
         {
