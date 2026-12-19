@@ -28,7 +28,7 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 /// </remarks>
 public sealed class SingleOutputParityTests
 {
-    // Series that do not match their batch. Delete an entry when the indicator is fixed; the test says so.
+    // Built-ins with no v1 Calculate method, which nothing here compares.
     private static readonly string[] NoBatch = Array.Empty<string>();
 
     // The batch method's name. An enum member cannot start with a digit, so _3HMA is Calculate3HMA, and two
@@ -41,6 +41,7 @@ public sealed class SingleOutputParityTests
         _ => "Calculate" + name.ToString().TrimStart('_'),
     };
 
+    // Series that do not match their batch. Delete an entry when the indicator is fixed; the test says so.
     private static readonly HashSet<string> KnownDivergences = new(StringComparer.Ordinal)
     {
     };

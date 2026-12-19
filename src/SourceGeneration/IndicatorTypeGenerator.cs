@@ -531,10 +531,6 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 || name.EndsWith(".ObsoleteAttribute", StringComparison.Ordinal);
         }));
 
-    /// <summary>
-    /// The widest constructor is the canonical one: the narrower overloads exist to default a parameter the
-    /// widest one takes, so reading a narrow one would silently drop a knob the caller should have.
-    /// </summary>
     // [Obsolete], [ObsoleteAttribute], [System.Obsolete] and [global::System.ObsoleteAttribute] all name it.
     private static bool IsObsoleteName(string name)
     {
@@ -542,6 +538,10 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         return simple == "Obsolete" || simple == "ObsoleteAttribute";
     }
 
+    /// <summary>
+    /// The widest constructor is the canonical one: the narrower overloads exist to default a parameter the
+    /// widest one takes, so reading a narrow one would silently drop a knob the caller should have.
+    /// </summary>
     private static OptionsReading? ReadOptionsType(SyntaxNode node)
     {
         var declaration = (ClassDeclarationSyntax)node;
@@ -1239,7 +1239,9 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             builder.AppendLine("    string? IBuiltInIndicator.BatchOutputKey => "
                 + (target.OutputKey is null ? "null" : "\"" + target.OutputKey + "\"") + ";");
             builder.AppendLine();
-            var arguments = string.Join(", ", options.Parameters.Select((p, i) => p.Inert ? "default"
+            // An inert option still gets the value its own default names, so a dead MaType is not left as
+            // whichever enum member happens to be zero.
+            var arguments = string.Join(", ", options.Parameters.Select((p, i) => p.Inert ? resolved[i] ?? "default"
                 : asComponent[i]
                 ? Capitalise(p.Name) + " is IBuiltInMovingAverage __" + p.Name + " ? __" + p.Name
                     + ".AvgType : " + resolved[i]

@@ -5,9 +5,10 @@ using OoplesFinance.StockIndicators.Models;
 namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 
 /// <summary>
-/// The shared generated suites used to prove an inert option had no effect by passing extreme values through
-/// the public constructor. That constructor no longer takes the option, so the same values now go through the
-/// hidden removed signature an old binary still calls, and must keep every output bit of the current indicator.
+/// The hidden removed signatures an old binary still calls: each must still exist, accept the extreme values it
+/// used to, and build an indicator that keeps every output bit of the current one. The constructor drops the
+/// value, so this checks the forwarding, not the option's inertness; that the option itself has no effect where
+/// it can still be set, on the options types, is <see cref="InertSpecOptionsTests"/>.
 /// </summary>
 public sealed class RemovedInertArgumentTests
 {
