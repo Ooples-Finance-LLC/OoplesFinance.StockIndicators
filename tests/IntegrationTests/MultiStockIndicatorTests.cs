@@ -230,6 +230,27 @@ public sealed class MultiStockIndicatorTests : GlobalTestData
         await action.Should().ThrowAsync<NotSupportedException>();
     }
 
+    [Fact]
+    public async Task EverySecondSourceIndicatorPassesTheSharedValidationAgainstItsIndependentFormula()
+    {
+        var cases = OoplesFinance.StockIndicators.Validation.IndicatorValidationDiscovery
+            .Discover(new[] { typeof(IIndicator).Assembly })
+            .Where(c => typeof(SecondSourceIndicatorBase).IsAssignableFrom(c.IndicatorType)).ToArray();
+
+        cases.Select(c => c.IndicatorType).Distinct().Should().BeEquivalentTo(new[]
+        {
+            typeof(Rsmk), typeof(ComparePriceMomentumOscillator), typeof(KaufmanStress),
+            typeof(RelativeNormalizedVolatility), typeof(RelativeStrength3D), typeof(SectorRotationModel),
+        });
+        foreach (var testCase in cases)
+        {
+            var coverage = OoplesFinance.StockIndicators.Validation.IndicatorFormulaCoverage.Inspect(testCase);
+            coverage.MissingOutputSlots.Should().BeEmpty(testCase.ToString());
+            await OoplesFinance.StockIndicators.Validation.IndicatorValidation.ValidateAndThrowAsync(testCase,
+                new() { RequireFormulaReference = true });
+        }
+    }
+
     private static DateTime[] Days(int count) =>
         Enumerable.Range(0, count).Select(i => new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(i)).ToArray();
 

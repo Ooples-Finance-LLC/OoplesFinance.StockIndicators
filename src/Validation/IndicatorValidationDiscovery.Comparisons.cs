@@ -24,6 +24,10 @@ public static partial class IndicatorValidationDiscovery
 
     private static object? ComparisonRequiredArgument(Type type, ParameterInfo parameter)
     {
+        // A second-source indicator names the source it pairs with; the validation registers its own under this name.
+        if (typeof(SecondSourceIndicatorBase).IsAssignableFrom(type) && parameter.ParameterType == typeof(string)
+            && parameter.Name == "secondSource")
+            return SecondSourceValidation.SourceName;
         if (type == typeof(CandleArithmetic) || type == typeof(PriceCircularTransform)
             || type == typeof(PriceRoundingTransform) || type == typeof(PriceTranscendentalTransform)
             || type == typeof(PriorSeededDirectionalMeasure) || type == typeof(WindowDirectionalMeasure))

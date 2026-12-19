@@ -108,6 +108,18 @@ public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrima
     /// <summary>A fresh state reading <paramref name="primary"/> against <paramref name="second"/>.</summary>
     private protected abstract IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second);
 
+    /// <summary>The output keys in slot order, for the validation references.</summary>
+    internal IReadOnlyList<string> ValidationOutputKeys => OutputKeys;
+
+    /// <summary>
+    /// The state's constructor arguments by parameter name, for the independent multi-series reference.
+    /// </summary>
+    internal abstract IReadOnlyDictionary<string, object?> FormulaParameters { get; }
+
+    /// <summary>A fresh state over two validation keys; the caller disposes it.</summary>
+    internal IMultiSeriesIndicatorState CreateValidationState(SeriesKey primary, SeriesKey second) =>
+        CreateState(primary, second);
+
     /// <summary>
     /// Computes every output over the run's bars, pairing each with the second source's bars by time.
     /// </summary>
@@ -271,6 +283,11 @@ public sealed class Rsmk : SecondSourceIndicatorBase, IMomentumIndicator
 
     private protected override string[] OutputKeys => ["Rsmk"];
 
+    internal override IReadOnlyDictionary<string, object?> FormulaParameters => new Dictionary<string, object?>
+    {
+        ["maType"] = MaType, ["length"] = Length, ["smoothLength"] = SmoothLength,
+    };
+
     private protected override IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second) =>
         new RSMKIndicatorState(primary, second, MaType, Length, SmoothLength);
 }
@@ -301,6 +318,11 @@ public sealed class ComparePriceMomentumOscillator : SecondSourceIndicatorBase, 
 
     private protected override string[] OutputKeys => ["Cpmo"];
 
+    internal override IReadOnlyDictionary<string, object?> FormulaParameters => new Dictionary<string, object?>
+    {
+        ["length1"] = Length1, ["length2"] = Length2,
+    };
+
     private protected override IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second) =>
         new ComparePriceMomentumOscillatorState(primary, second, Length1, Length2);
 }
@@ -326,6 +348,11 @@ public sealed class KaufmanStress : SecondSourceIndicatorBase, IMomentumIndicato
     public override int WarmupBars => 2 * Math.Max(1, Length);
 
     private protected override string[] OutputKeys => ["Ksi"];
+
+    internal override IReadOnlyDictionary<string, object?> FormulaParameters => new Dictionary<string, object?>
+    {
+        ["length"] = Length,
+    };
 
     private protected override IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second) =>
         new KaufmanStressIndicatorState(primary, second, Length);
@@ -357,6 +384,11 @@ public sealed class RelativeNormalizedVolatility : SecondSourceIndicatorBase, IV
     public override int WarmupBars => Math.Max(1, Length);
 
     private protected override string[] OutputKeys => ["Rnv"];
+
+    internal override IReadOnlyDictionary<string, object?> FormulaParameters => new Dictionary<string, object?>
+    {
+        ["maType"] = MaType, ["length"] = Length,
+    };
 
     private protected override IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second) =>
         new RelativeNormalizedVolatilityState(primary, second, MaType, Length);
@@ -406,6 +438,12 @@ public sealed class RelativeStrength3D : SecondSourceIndicatorBase, IMomentumInd
 
     private protected override string[] OutputKeys => ["Rs3d"];
 
+    internal override IReadOnlyDictionary<string, object?> FormulaParameters => new Dictionary<string, object?>
+    {
+        ["maType"] = MaType, ["length1"] = Length1, ["length2"] = Length2, ["length3"] = Length3,
+        ["length4"] = Length4, ["length5"] = Length5,
+    };
+
     private protected override IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second) =>
         new RelativeStrength3DIndicatorState(primary, second, MaType, Length1, Length2, Length3, Length4, Length5);
 }
@@ -449,6 +487,11 @@ public sealed class SectorRotationModel : SecondSourceIndicatorBase, ITrendIndic
     public override int WarmupBars => Math.Max(Math.Max(1, Length1), Math.Max(1, Length2));
 
     private protected override string[] OutputKeys => ["Srm", "Signal"];
+
+    internal override IReadOnlyDictionary<string, object?> FormulaParameters => new Dictionary<string, object?>
+    {
+        ["maType"] = MaType, ["length1"] = Length1, ["length2"] = Length2,
+    };
 
     private protected override IMultiSeriesIndicatorState CreateState(SeriesKey primary, SeriesKey second) =>
         new SectorRotationModelState(primary, second, MaType, Length1, Length2);
