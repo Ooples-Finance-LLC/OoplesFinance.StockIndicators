@@ -970,15 +970,16 @@ internal static partial class BuiltInFormulaReferences
                 var key = oscillator ? "Aroon" : name == IndicatorName.AroonUp ? "AroonUp" : "AroonDown";
                 return new(key, oscillator ? new[] { "Aroon", "AroonUp", "AroonDown" } : new[] { key }, bars =>
                 {
-                    // The published oscillator uses closes and a length-bar window.
-                    // Standalone legs use OHLC extremes and length prior bars plus the current bar.
+                    // Chande's window is the current bar and the length bars before it (TA-Lib AROON/AROONOSC).
+                    // The oscillator reads closes, so it can be taken of a chained series; the standalone
+                    // legs read the bars' highs and lows.
                     var up = Leg(true);
                     var down = Leg(false);
                     return Outputs(("AroonUp", up), ("AroonDown", down), ("Aroon", up.Select((v, i) => v - down[i]).ToArray()));
                     double[] Leg(bool high) => bars.Select((_, i) =>
                     {
                         if (!oscillator && i < length) return 0;
-                        var first = Math.Max(0, i - (oscillator ? Math.Max(2, length) - 1 : length));
+                        var first = Math.Max(0, i - length);
                         var candidates = Enumerable.Range(first, i - first + 1)
                             .Select(j => (Index: j, Price: oscillator ? bars[j].Close : high ? bars[j].High : bars[j].Low));
                         var chosen = high ? candidates.OrderByDescending(v => v.Price).ThenByDescending(v => v.Index).First()
