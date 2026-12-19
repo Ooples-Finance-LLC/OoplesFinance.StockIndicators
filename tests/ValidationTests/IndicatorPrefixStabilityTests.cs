@@ -1,5 +1,6 @@
 using System.Reflection;
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 
@@ -9,9 +10,10 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 /// changes when later bars are appended has read the future, which in a backtest is look-ahead bias.
 /// </summary>
 /// <remarks>
-/// Every indicator <see cref="IndicatorInvoker"/> reaches is checked with every <see cref="MovingAvgType"/>
-/// its batch method accepts. A filter whose published definition is centred is exempt only through
-/// <see cref="IndicatorCausality"/>, never by a list kept here.
+/// Every <see cref="MovingAvgType"/> is checked on its own, and every indicator <see cref="IndicatorInvoker"/> reaches
+/// is checked with its defaults and, where its batch method takes an average, with a few ordinary averages, so a
+/// future read in the indicator's own code shows up whatever average it is given. A filter whose published
+/// definition is centred is exempt only through <see cref="IndicatorCausality"/>, never by a list kept here.
 /// </remarks>
 public sealed class IndicatorPrefixStabilityTests
 {
@@ -19,11 +21,12 @@ public sealed class IndicatorPrefixStabilityTests
     private const int ShortRun = 300;
 
     /// <summary>
-    /// Indicators that need a second price series and cannot be invoked with one symbol's bars.
+    /// Indicators that need a series one symbol's bars cannot give: a second symbol, or (McClellan) net advances.
     /// </summary>
     private static readonly HashSet<IndicatorName> NeedsMarketData = new()
     {
         IndicatorName.ComparePriceMomentumOscillator,
+        IndicatorName.McClellanOscillator,
         IndicatorName.KaufmanStressIndicator,
         IndicatorName.RSMKIndicator,
         IndicatorName.RelativeNormalizedVolatility,
@@ -48,6 +51,50 @@ public sealed class IndicatorPrefixStabilityTests
         }
     }
 
+    /// <summary>
+    /// Averages an indicator is checked with when it takes one: the ordinary price-scale ones. Each average type's
+    /// own causality is checked once, directly, by <see cref="EveryMovingAverageReadsOnlyThePast"/>.
+    /// </summary>
+    private static readonly MovingAvgType[] IndicatorAverages =
+    {
+        MovingAvgType.SimpleMovingAverage, MovingAvgType.ExponentialMovingAverage,
+        MovingAvgType.WeightedMovingAverage, MovingAvgType.WildersSmoothingMethod
+    };
+
+    public static TheoryData<MovingAvgType> AllAverages
+    {
+        get
+        {
+            var data = new TheoryData<MovingAvgType>();
+            foreach (var kind in Enum.GetValues(typeof(MovingAvgType)).Cast<MovingAvgType>())
+            {
+                data.Add(kind);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllAverages))]
+    public void EveryMovingAverageReadsOnlyThePast(MovingAvgType kind)
+    {
+        if (IndicatorCausality.IsNonCausal(kind))
+        {
+            return;
+        }
+
+        List<double> Run(int bars)
+        {
+            var data = Market(bars);
+            return CalculationsHelper.GetMovingAverageList(data, kind, 14, data.ClosePrices.ToList());
+        }
+
+        var failures = new List<string>();
+        Compare(kind.ToString(), "<average>", Run(ShortRun), Run(LongRun), failures);
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
     [Theory]
     [MemberData(nameof(AllIndicators))]
     public void EarlierValuesDoNotChangeWhenLaterBarsArrive(IndicatorName name)
@@ -59,9 +106,9 @@ public sealed class IndicatorPrefixStabilityTests
 
         var parameters = IndicatorInvoker.GetParameters(name) ?? Array.Empty<ParameterInfo>();
         var averageSlot = Array.FindIndex(parameters, p => p.ParameterType == typeof(MovingAvgType));
-        var kinds = averageSlot < 1
+        var kinds = averageSlot < 0
             ? new MovingAvgType?[] { null }
-            : Enum.GetValues(typeof(MovingAvgType)).Cast<MovingAvgType>().Select(k => (MovingAvgType?)k).ToArray();
+            : new MovingAvgType?[] { null }.Concat(IndicatorAverages.Select(k => (MovingAvgType?)k)).ToArray();
         var failures = new List<string>();
 
         foreach (var kind in kinds)
@@ -78,7 +125,7 @@ public sealed class IndicatorPrefixStabilityTests
             {
                 full = AllSeries(IndicatorInvoker.Invoke(Market(LongRun), name, arguments));
             }
-            catch (InvalidOperationException) when (kind is not null)
+            catch (InvalidOperationException ex) when (kind is not null && ex.GetBaseException() is NotSupportedException)
             {
                 // An average this indicator does not support is refused for every length of history alike.
                 continue;
@@ -98,41 +145,46 @@ public sealed class IndicatorPrefixStabilityTests
                     continue;
                 }
 
-                if (series.Value.Count != ShortRun || longer.Count != LongRun)
-                {
-                    failures.Add($"{label}: '{series.Key}' has {series.Value.Count} values for {ShortRun} bars and {longer.Count} for {LongRun}");
-                    continue;
-                }
-
-                for (var i = 0; i < ShortRun; i++)
-                {
-                    var early = series.Value[i];
-                    var late = longer[i];
-                    if (BitConverter.DoubleToInt64Bits(early) != BitConverter.DoubleToInt64Bits(late)
-                        && !(double.IsNaN(early) && double.IsNaN(late)))
-                    {
-                        failures.Add($"{label}: '{series.Key}' at bar {i} is {early:R} on {ShortRun} bars and {late:R} on {LongRun}");
-                        break;
-                    }
-                }
+                Compare(label, series.Key, series.Value, longer, failures);
             }
         }
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    private static void Compare(string label, string key, IReadOnlyList<double> prefix, IReadOnlyList<double> full, List<string> failures)
+    {
+        if (prefix.Count != ShortRun || full.Count != LongRun)
+        {
+            failures.Add($"{label}: '{key}' has {prefix.Count} values for {ShortRun} bars and {full.Count} for {LongRun}");
+            return;
+        }
+
+        for (var i = 0; i < ShortRun; i++)
+        {
+            var early = prefix[i];
+            var late = full[i];
+            if (BitConverter.DoubleToInt64Bits(early) != BitConverter.DoubleToInt64Bits(late)
+                && !(double.IsNaN(early) && double.IsNaN(late)))
+            {
+                failures.Add($"{label}: '{key}' at bar {i} is {early:R} on {ShortRun} bars and {late:R} on {LongRun}");
+                return;
+            }
+        }
+    }
+
     private static object[] Arguments(ParameterInfo[] parameters, int averageSlot, MovingAvgType kind)
     {
-        // Parameter 0 is the StockData; every parameter before the average keeps its default.
-        var arguments = new object[averageSlot];
-        for (var i = 1; i < averageSlot; i++)
+        // The invoker's parameters start after the StockData; every one before the average keeps its default.
+        var arguments = new object[averageSlot + 1];
+        for (var i = 0; i < averageSlot; i++)
         {
-            arguments[i - 1] = parameters[i].HasDefaultValue && parameters[i].DefaultValue is { } value
+            arguments[i] = parameters[i].HasDefaultValue && parameters[i].DefaultValue is { } value
                 ? value
                 : throw new InvalidOperationException($"Parameter '{parameters[i].Name}' has no default to keep.");
         }
 
-        arguments[averageSlot - 1] = kind;
+        arguments[averageSlot] = kind;
         return arguments;
     }
 
