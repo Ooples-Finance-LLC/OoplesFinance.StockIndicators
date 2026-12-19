@@ -650,6 +650,9 @@ public sealed class WebSocketNotificationChannel : INotificationChannel, IReport
     /// </summary>
     private int _users;
 
+    /// <summary>How many runs are using this builder-made channel.</summary>
+    internal int Users => Volatile.Read(ref _users);
+
     /// <summary>A run starts using this builder-made channel.</summary>
     internal void Acquire() => Interlocked.Increment(ref _users);
 

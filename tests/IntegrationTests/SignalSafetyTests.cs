@@ -300,6 +300,40 @@ public sealed class SignalSafetyTests
         Assert.Empty(levelRun.Signals);
     }
 
+    [Fact]
+    public async Task ARunThatFailsToStartReleasesTheBuilderSocketItAcquired()
+    {
+        var close = new Sma(1);
+        var up = Condition.When(close).CrossesAbove(2).Named("up");
+        var socket = new WebSocketNotificationChannel(new WebSocketOptions()) { CreatedByBuilder = true };
+
+        // A backtest refuses a rule for another symbol, after the signal node has been planned.
+        await Assert.ThrowsAsync<NotSupportedException>(() => RunAsync(BarsOf(1, 3), b => b.ConfigureSignals(up)
+            .ConfigureNotifications(n => n.AddChannel(socket))
+            .ConfigureAutoTrading(t => t.OnSignal(up).Buy().ForSymbol("QQQ").Execute())
+            .ConfigureBacktesting(new BacktestOptions())));
+
+        Assert.Equal(0, socket.Users);
+    }
+
+    [Fact]
+    public void ACrossCannotBeRequiredToHoldForSeveralBars()
+    {
+        var sma = new Sma(1);
+        var cross = Condition.When(sma).CrossesAbove(2);
+        var level = Condition.When(sma).IsAbove(2);
+
+        Assert.Throws<ArgumentException>(() => cross.ForBars(2));
+        Assert.Throws<ArgumentException>(() => cross.Named("x").ForBars(3));
+        Assert.Throws<ArgumentException>(() => Condition.All(cross, level).ForBars(2));
+        Assert.Throws<ArgumentException>(() => Condition.AtLeast(2, cross, level).ForBars(2));
+
+        // One bar is the cross itself, and a level can still carry an Any.
+        Assert.Same(cross, cross.ForBars(1));
+        Assert.NotNull(Condition.Any(cross, level).ForBars(2));
+        Assert.NotNull(Condition.AtLeast(1, cross, level).ForBars(2));
+    }
+
     private sealed class RecordingChannel : INotificationChannel
     {
         public List<NotificationEvent> Received { get; } = new();

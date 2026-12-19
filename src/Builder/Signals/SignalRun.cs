@@ -231,7 +231,6 @@ internal sealed class SignalRun : IIndicatorRun
         _states = plan.Signals.Select(signal => signal.CreateState()).ToArray();
         _presence = plan.Signals.Select(SignalInputs.PresenceFlags).ToArray();
         _holding = new bool[_states.Length];
-        _dispatcher = new SignalDispatcher(plan);
         if (plan.Backtest is { } options)
             _backtest = new SignalBacktestEngine(options, plan.Trading);
 
@@ -241,6 +240,10 @@ internal sealed class SignalRun : IIndicatorRun
         if (inner is LiveIndicatorRun live)
             foreach (var bar in live.TakeWarmupSnapshots())
                 Prime(bar);
+
+        // Last: the dispatcher acquires shared WebSocket channels, and nothing after it can throw, so a failed
+        // backtest setup or warm-up evaluation above never leaves a channel acquired with no run to release it.
+        _dispatcher = new SignalDispatcher(plan);
     }
 
     /// <summary>Evaluates every signal on a bar without firing anything.</summary>

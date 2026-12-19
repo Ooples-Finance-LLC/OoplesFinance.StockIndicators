@@ -84,9 +84,9 @@ public sealed class SignalEvent
     /// </summary>
     /// <remarks>
     /// A failing channel does not stop the run or the other channels, so its exception is kept here for the
-    /// caller to log rather than lost. Empty when every dispatch succeeded or nothing was dispatched.
+    /// caller to log rather than lost. Empty when every dispatch succeeded or nothing was dispatched. Dispatch
+    /// runs after the event is published, so this is a snapshot taken under a lock.
     /// </remarks>
-    /// <remarks>Dispatch runs after the event is published, so this is a snapshot taken under a lock.</remarks>
     public IReadOnlyList<Exception> DispatchFailures
     {
         get
@@ -171,14 +171,37 @@ public static class Condition
     }
 
     /// <summary>Holds once the condition has held for <paramref name="bars"/> bars in a row.</summary>
+    /// <remarks>
+    /// A cross holds only on the bar it happens: on the next bar the series is already past the line, so a cross
+    /// never holds two bars in a row. A condition that can only hold through crosses (a cross, or an
+    /// <c>All</c>/<c>AtLeast</c> that needs one) is refused for two bars or more rather than built to never fire.
+    /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when signal is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when bars is less than one.</exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when bars is two or more and the condition can only hold through a cross.
+    /// </exception>
     public static ISignal ForBars(this ISignal signal, int bars)
     {
         if (signal is null) throw new ArgumentNullException(nameof(signal));
         if (bars < 1) throw new ArgumentOutOfRangeException(nameof(bars), bars, "A signal must hold for at least one bar.");
-        return bars == 1 ? signal : new PersistentSignal(signal, bars);
+        if (bars == 1) return signal;
+        if (!CanHoldOnConsecutiveBars(signal))
+            throw new ArgumentException(
+                "'" + signal.Name + "' can only hold through a cross, which holds on one bar at a time, so it can never " +
+                "hold for " + bars + " bars in a row. Hold the level instead (IsAbove/IsBelow), or leave out ForBars.",
+                nameof(signal));
+        return new PersistentSignal(signal, bars);
     }
+
+    /// <summary>Whether a signal can hold on two bars in a row; false only when every way it holds is a cross.</summary>
+    private static bool CanHoldOnConsecutiveBars(ISignal signal) => signal switch
+    {
+        CrossSignal => false,
+        NamedSignal named => CanHoldOnConsecutiveBars(named.Inner),
+        CompositeSignal composite => composite.Children.Count(CanHoldOnConsecutiveBars) >= composite.Required,
+        _ => true
+    };
 
     private static ISignal[] Require(ISignal[] signals)
     {
@@ -515,6 +538,12 @@ internal sealed class CompositeSignal : ISignal
 
     public IReadOnlyList<IIndicatorOutput> Inputs { get; }
 
+    /// <summary>The conditions it combines.</summary>
+    internal IReadOnlyList<ISignal> Children => _signals;
+
+    /// <summary>How many of them must hold.</summary>
+    internal int Required => _required;
+
     public ISignalState CreateState() => new State(this, _signals.Select(signal => signal.CreateState()).ToArray());
 
     private sealed class State(CompositeSignal signal, ISignalState[] states) : ISignalState
@@ -572,6 +601,9 @@ internal sealed class PersistentSignal : ISignal
 internal sealed class NamedSignal(ISignal signal, string name) : ISignal
 {
     public string Name { get; } = name;
+
+    /// <summary>The condition it renames.</summary>
+    internal ISignal Inner => signal;
 
     public IReadOnlyList<IIndicatorOutput> Inputs => signal.Inputs;
 
