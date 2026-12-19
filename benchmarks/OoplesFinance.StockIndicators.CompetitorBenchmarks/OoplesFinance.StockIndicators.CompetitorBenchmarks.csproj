@@ -25,6 +25,18 @@
     <PackageReference Include="QuanTAlib" Version="1.0.0" />
   </ItemGroup>
 
+  <!-- Stamp each referenced package's version into the assembly, so the coverage table's library
+       labels follow the PackageReference. A package's own assembly version cannot be used: Skender
+       2.7.x ships AssemblyInformationalVersion 1.0.0. -->
+  <Target Name="EmbedPackageReferenceVersions" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>PackageVersion:%(PackageReference.Identity)</_Parameter1>
+        <_Parameter2>%(PackageReference.Version)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\OoplesFinance.StockIndicators.csproj" />
   </ItemGroup>
