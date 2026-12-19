@@ -4,11 +4,11 @@ using System.Collections.Concurrent;
 namespace OoplesFinance.StockIndicators.Builder.Compute;
 
 /// <summary>
-/// Manages ArrayPool for a single IndicatorRuntime instance.
+/// Manages ArrayPool buffers for one batch evaluation.
 /// Provides efficient buffer allocation and tracking for indicator computations.
 /// </summary>
 /// <remarks>
-/// <para>Each IndicatorRuntime owns a ComputeContext that manages buffer lifecycle.</para>
+/// <para>Each <see cref="BuiltInBatchExecutor"/> owns a ComputeContext that manages buffer lifecycle.</para>
 /// <para>Buffers are rented from ArrayPool.Shared for maximum efficiency.</para>
 /// <para>When the context is disposed, all active buffers are returned to the pool.</para>
 /// </remarks>

@@ -143,7 +143,7 @@ internal static class BuilderArmBinding
             //
             // A caller who named the key is told which key, not which slot: saying "does not publish a Primary
             // output" of a request that asked for "Signal" would describe the wrong thing, since a key-addressed
-            // spec carries Primary by construction. The wording matches SeriesEvaluator's for the same failure.
+            // spec carries Primary by construction. The wording is the one every resolver uses for this failure.
             throw DoesNotPublishKey(target.Name, output);
         }
 
@@ -151,14 +151,14 @@ internal static class BuilderArmBinding
     }
 
     /// <summary>
-    /// The refusal for a key the indicator does not publish, worded as <c>SeriesEvaluator</c> words it.
+    /// The refusal for a key the indicator does not publish, worded as every resolver words it.
     /// </summary>
     /// <remarks>
     /// #186 replaced this substitution with a raise in the other resolver, and recorded why there: an output the
     /// indicator does not produce is an error, not a series. The same message is used here so a caller cannot
     /// tell which of the resolvers refused, and so all of them name what the indicator does publish. Internal
-    /// rather than private for that reason: the streaming registration in <c>IndicatorRuntime</c> refuses the
-    /// same mistake, and a second wording there would be a second account of one failure. See PR #230.
+    /// rather than private for that reason: a second wording elsewhere would be a second account of one failure.
+    /// See PR #230.
     /// </remarks>
     internal static CalculationException DoesNotPublishKey(IndicatorName name, IndicatorOutput output)
     {

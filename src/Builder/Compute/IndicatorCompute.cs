@@ -20,7 +20,7 @@ namespace OoplesFinance.StockIndicators.Builder.Compute;
 /// <remarks>
 /// <para>This class provides a zero-allocation computation path for common indicators.</para>
 /// <para>Results are stored in pooled buffers that are automatically returned on dispose.</para>
-/// <para>For complex multi-output or chained indicators, use the standard SeriesEvaluator path.</para>
+/// <para>An indicator with no fast arm is computed from its streaming state instead.</para>
 /// </remarks>
 /// <summary>
 /// Lets a caller's own moving average stand in for the one an indicator would have computed from its
@@ -7262,8 +7262,8 @@ internal static partial class IndicatorCompute
     /// CalculateComparePriceMomentumOscillator is PMO(stock) - PMO(market): it takes a second StockData and
     /// subtracts that series' oscillator. A one-series arm has nothing to subtract, and this one used to hand
     /// back a plain single-series PMO under the compare indicator's name - a different indicator, served
-    /// silently. The multi-series path is the one that computes this: IndicatorCatalog's overload passes both
-    /// handles through MultiStockIndicatorOptions, and SeriesEvaluator computes it from
+    /// silently. The second-source path is the one that computes this: the typed
+    /// <see cref="Indicators.ComparePriceMomentumOscillator"/> reads a second named source and drives
     /// ComparePriceMomentumOscillatorState. Refusing here keeps the wrong series from reaching a caller if the
     /// obsolete one-series options type is ever served.
     /// </remarks>
@@ -7271,8 +7271,8 @@ internal static partial class IndicatorCompute
     {
         throw new CalculationException(
             "ComparePriceMomentumOscillator compares a stock against a market series, so it cannot be computed "
-            + "from one series. Use IndicatorCatalog.ComparePriceMomentumOscillator, which takes the market "
-            + "series as a handle.");
+            + "from one series. Use the ComparePriceMomentumOscillator indicator, which reads the "
+            + "market series as a second named source.");
     }
 
     /// <summary>

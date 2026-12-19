@@ -75,8 +75,15 @@ internal sealed class IndicatorRun : IIndicatorRun
     // of references; the dictionary the snapshots share is built only if a snapshot is asked for.
     private readonly IIndicator[]? _indicators;
     private readonly double[][][]? _outputs;
-    private readonly IndicatorRuntime? _runtime;
-    internal bool HasLegacyRuntime => _runtime is not null;
+    /// <summary>
+    /// True when the run computed its built-ins through the general batch evaluator, the route every
+    /// direct path is held to; false when a direct path produced the series.
+    /// </summary>
+    /// <remarks>
+    /// The name predates the removal of the legacy runtime; it is renamed <c>UsedEvaluator</c> in the
+    /// follow-up series that replaces <c>ConfigureBehavior</c>, which rewrites the tests that read it.
+    /// </remarks>
+    internal bool HasLegacyRuntime { get; }
     // Series already own their arrays. Transferring their dictionary retains neither
     // this run nor its runtime/history, and does not copy the output payload again.
     internal IIndicatorRun AsLatestOnly() => new LatestOnlyIndicatorRun(Series, BarCount, BarCount == 0 ? null : Latest);
@@ -104,10 +111,10 @@ internal sealed class IndicatorRun : IIndicatorRun
     private readonly IReadOnlyList<Bar> _bars;
     private readonly int _warmupBarsSeen, _warmupRequired;
 
-    internal IndicatorRun(IndicatorRuntime? runtime, Dictionary<IIndicatorOutput, double[]> series,
-        IReadOnlyList<Bar> bars, int warmupBarsSeen, int warmupRequired)
+    internal IndicatorRun(Dictionary<IIndicatorOutput, double[]> series,
+        IReadOnlyList<Bar> bars, int warmupBarsSeen, int warmupRequired, bool usedEvaluator = false)
     {
-        _runtime = runtime;
+        HasLegacyRuntime = usedEvaluator;
         _series = series;
         _bars = bars;
         _warmupBarsSeen = warmupBarsSeen; _warmupRequired = warmupRequired;
@@ -197,7 +204,10 @@ internal sealed class IndicatorRun : IIndicatorRun
     public BacktestResults Backtest => throw NoSignals.NoBacktest();
 
     /// <inheritdoc/>
-    public void Dispose() => _runtime?.Dispose();
+    public void Dispose()
+    {
+        // The run owns arrays only; nothing is pooled or held open.
+    }
 
     private bool IsWarmedUp(int index) => _warmupBarsSeen + index + 1 >= _warmupRequired
         && Series.Values.All(values => !double.IsNaN(values[index]));

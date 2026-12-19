@@ -62,9 +62,9 @@
   {
     "id": "future-batch-data",
     "module": "alignment",
-    "file": "src/Builder/Evaluation/BatchCompute.cs",
-    "before": "if (primaryDates[i] != marketDates[i] || primaryDates[i].Kind != marketDates[i].Kind)",
-    "after": "if (stockData.ChainedValues.Count < 0)",
+    "file": "src/Indicators/SecondSourceIndicators.cs",
+    "before": "RequirePairing(bars[i], i, next == 0 ? null : second[next - 1].Time, secondKey.Symbol, alignment, maximumAge);",
+    "after": "_ = secondKey;",
     "filter": "FullyQualifiedName~BatchRejectsAlignmentBeforeTouchingState"
   },
   {
@@ -199,14 +199,6 @@
     "before": "throw new ArgumentOutOfRangeException(parameter, value, \"Streaming input must be finite.\");",
     "after": "return;",
     "filter": "FullyQualifiedName~StreamingInputContractTests"
-  },
-  {
-    "id": "catalog-input-guard-bypass",
-    "module": "input-domain",
-    "file": "src/Builder/IndicatorRuntime.cs",
-    "before": "Validation.BatchInputValidation.Validate(source);",
-    "after": "_ = source;",
-    "filter": "FullyQualifiedName~CatalogInputContractTests"
   },
   {
     "id": "quote-midpoint-overflow",
@@ -86500,24 +86492,6 @@
     "before": "StreamingInputValidation.Validate(bar); var value",
     "after": "var value",
     "filter": "FullyQualifiedName~KalmanSmootherNumericalTests.InvalidCandlesDoNotAdvance"
-  },
-  {
-    "id": "upstream-747-deferred-named-source",
-    "module": "integration",
-    "file": "src/Builder/IndicatorRuntime.cs",
-    "scope": "private static IndicatorSnapshot CreateBatchSnapshot(",
-    "before": "new SeriesEvaluator(batchSources, data, nodes, context)",
-    "after": "new SeriesEvaluator(data, nodes, context)",
-    "filter": "FullyQualifiedName~SnapshotLifetimeTests.DeferredNamedSourceSurvivesRuntimeDisposal"
-  },
-  {
-    "id": "upstream-747-snapshot-pool-ownership",
-    "module": "integration",
-    "file": "src/Builder/IndicatorRuntime.cs",
-    "scope": "private void StartBatch()",
-    "before": "series[handle] = series[handle].ToArray();",
-    "after": "series[handle] = series[handle];",
-    "filter": "FullyQualifiedName~SnapshotLifetimeTests.ASnapshotKeepsItsValuesAfterTheRuntimeIsDisposed"
   },
   {
     "id": "adopted-default-input-list",

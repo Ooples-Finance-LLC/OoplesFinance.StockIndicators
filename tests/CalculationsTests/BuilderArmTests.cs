@@ -30,13 +30,12 @@ public sealed class BuilderArmTests : GlobalTestData
     /// Every typed spec a caller can still use: a spec marked obsolete stands for nothing this can hold it to.
     /// </summary>
     /// <remarks>
-    /// <c>MultiStockIndicatorOptions</c> names no single indicator - it carries the parameters of whichever
-    /// two-series indicator a caller builds with it - and the Compare Price Momentum Oscillator's own spec is
-    /// obsolete for the same reason: its batch indicator takes a market series this path cannot pass.
+    /// The Compare Price Momentum Oscillator's own spec is obsolete: its batch indicator takes a market series
+    /// this path cannot pass.
     /// </remarks>
     internal static readonly List<Type> OptionTypes = typeof(IIndicatorSpecOptions).Assembly.GetTypes()
         .Where(t => t.IsClass && !t.IsAbstract && typeof(IIndicatorSpecOptions).IsAssignableFrom(t)
-            && t != typeof(GenericIndicatorOptions) && t != typeof(MultiStockIndicatorOptions)
+            && t != typeof(GenericIndicatorOptions)
             && t.GetCustomAttribute<ObsoleteAttribute>() is null)
         .OrderBy(t => t.Name, StringComparer.Ordinal)
         .ToList();

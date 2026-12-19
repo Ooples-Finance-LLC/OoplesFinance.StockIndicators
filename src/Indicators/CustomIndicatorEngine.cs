@@ -59,6 +59,9 @@ internal sealed class CustomIndicatorEngine
 
     private readonly Func<IIndicator, double[][]?> _resolveBuiltIn;
 
+    // The bars of a second named source, for an indicator that pairs the run's bars with them by time.
+    private readonly Func<ISecondSourceIndicator, IReadOnlyList<Bar>?>? _resolveSecondSource;
+
     // A built-in the evaluator could not be asked for - because it reads another indicator's series, or
     // takes a component the evaluator has no handle for - is driven here instead, through the same
     // streaming state the live run drives it with. Component substitution needs no path of its own: a
@@ -113,9 +116,10 @@ internal sealed class CustomIndicatorEngine
         Func<IIndicator, (object? State, IReadOnlyList<IndicatorOutput>? Keys)>? createBuiltInState = null,
         Func<IIndicator, IReadOnlyList<Func<IReadOnlyList<double>, int, IReadOnlyList<double>>>,
             (double[][]? Values, int Requests)>? computeWithAverage = null,
-        bool finiteInputValidated = false)
+        bool finiteInputValidated = false, Func<ISecondSourceIndicator, IReadOnlyList<Bar>?>? resolveSecondSource = null)
     {
         _bars = bars;
+        _resolveSecondSource = resolveSecondSource;
         _finiteInputValidated = finiteInputValidated;
         _resolveBuiltIn = resolveBuiltIn;
         _createBuiltInState = createBuiltInState;
@@ -154,6 +158,13 @@ internal sealed class CustomIndicatorEngine
         if (builtIn is not null)
         {
             return Remember(indicator, builtIn);
+        }
+
+        if (indicator is SecondSourceIndicatorBase paired)
+        {
+            var second = _resolveSecondSource?.Invoke(paired) ?? throw new InvalidOperationException(
+                paired.GetType().Name + " reads the second source '" + paired.SecondSource + "', and this run has none.");
+            return Remember(indicator, paired.CalculateHistory(_bars, second));
         }
 
         if (indicator is IHistoricalIndicator historical)
