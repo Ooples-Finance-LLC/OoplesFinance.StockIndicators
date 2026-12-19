@@ -105,11 +105,20 @@ public sealed class SharedGeneratedBollingerFamilyTests
     [InlineData(double.NegativeInfinity)]
     public async Task MultiplierBoundariesRetainBitsOrFallbackErrors(double multiplier)
     {
-        foreach (IIndicator indicator in new IIndicator[] { new BollingerBands(3, multiplier), new BollingerBandsPercentB(3, multiplier), new NarrowSidewaysChannel(3) })
+        foreach (IIndicator indicator in new IIndicator[] { new BollingerBands(3, multiplier), new BollingerBandsPercentB(3, multiplier) })
         {
-            Assert.Equal(indicator is NarrowSidewaysChannel || double.IsFinite(multiplier), ValuesBarExecution.SupportsOwned([indicator]));
+            Assert.Equal(double.IsFinite(multiplier), ValuesBarExecution.SupportsOwned([indicator]));
             await CompareValueOrError(indicator);
         }
+    }
+
+    // The narrow sideways channel takes no multiplier: its percentage had no effect and was removed.
+    [Fact]
+    public async Task NarrowSidewaysChannelRetainsBits()
+    {
+        var indicator = new NarrowSidewaysChannel(3);
+        Assert.True(ValuesBarExecution.SupportsOwned([indicator]));
+        await CompareValueOrError(indicator);
     }
 
     [Fact]
