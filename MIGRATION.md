@@ -704,6 +704,68 @@ directly, so its values reached callers even while the spec named no indicator o
 
 Their batch and streaming twins are new here and never published the wrong values; these are the arms only.
 
+### Published definitions
+
+Each indicator below now computes the definition its author published. The old values were something else under
+the same name, so these change on purpose; where the old computation has a use, it stays available by a new name.
+
+#### McClellan Oscillator
+
+Sherman and Marian McClellan define the oscillator as the 10% trend less the 5% trend of the daily **net
+advances** - advancing issues less declining issues across a market. With exponential averages, 10% and 5% are
+the smoothing constants of the 19- and 39-period averages. Net advances are a count across a market, so one
+instrument's prices cannot give them.
+
+The old `McClellanOscillator` read the instrument's own closes. Over each 19-bar window it counted the bars that
+closed up and down, scaled their net by 1000, and published the 19-period average of that less the 39-period one.
+It was a McClellan-style momentum reading of a single instrument, not the McClellan Oscillator.
+
+- **`McClellanOscillator` reads net advances.** Pass them as its input: `new McClellanOscillator(19).Of(netAdvances)` (its length has no effect)
+  in the builder, or as `StockData.CustomValuesList` before `CalculateMcClellanOscillator`. Its outputs are `Value` (`Mo` in the batch),
+  `Signal` and `Histogram`, and that is now its primary output; `AdvSum` and `DecSum` were counts of one
+  instrument's bars and are gone from it.
+- **It refuses prices rather than guess.** On the instrument's own bars, `ConfigureIndicators` throws an
+  `ArgumentException` and `CalculateMcClellanOscillator` throws a `CalculationException`. Both messages name the
+  net advances input and `McClellanBreadthProxy`. Its streaming state reads each bar's close as that day's net
+  advances, so feed it bars from a breadth series.
+- **`McClellanBreadthProxy` is the old computation**, documented as a proxy: `new McClellanBreadthProxy()`,
+  `CalculateMcClellanBreadthProxy` and `McClellanBreadthProxyState`. It publishes the same five outputs as
+  before. Switch to it to keep the single-instrument reading.
+- **The proxy no longer counts an advance at the first bar.** That bar has no earlier close, but the old count
+  compared it with zero, so every series of positive prices started with one advance. It stayed in the 19-bar
+  window for the first 19 bars, and through the averages it moved every later value a little. The first bar is
+  now neither an advance nor a decline. Values differ from the old `McClellanOscillator` by that much.
+- **`mult` belonged to the proxy.** The v1.x `CalculateMcClellanOscillator(..., mult)` overload and the
+  `McClellanOscillatorState(..., mult)` constructor now fail to compile, and their messages point to the proxy.
+- The Ultimate Momentum Indicator was published from the old count and keeps it, so its values are unchanged.
+
+#### DMI Stochastic
+
+Barbara Star's DMI Stochastic (Stocks & Commodities, January 2013) is a 10, 3, 3 stochastic of Wilder's DMI
+oscillator, **+DI less -DI**. The library took -DI less +DI, and the stochastic of a negated series is 100 less
+the stochastic of the series, so every reading was mirrored: an uptrend read near 0 rather than near 100, and the
+90 and 10 extremes Star trades from were swapped. `DMIStochastic` now reads +DI less -DI on every route. A value
+`v` from earlier releases is `100 - v` now, apart from bars whose window had no range, which still read 0.
+
+#### Aroon Oscillator
+
+Chande's Aroon, as TA-Lib computes `AROON` and `AROONOSC`, looks at the current bar and the `length` bars before
+it, so a high set `length` bars ago reads 0. `AroonUp` and `AroonDown` already did; the oscillator looked at
+`length` bars only, so its legs never fell below `100 / length` and it was not their difference at the same
+length. With a length of 3 and closes 4, 3, 2, 1, Aroon Up is now 0 and the oscillator -100, where they were
+33.3 and -66.7. A length of 1 also differed between routes - the exact route kept two bars and streaming one -
+and now keeps two everywhere. The oscillator still reads closes, so it can be taken of a chained series. The
+warm-up of all three is now `length + 1` bars, the bars their window needs.
+
+#### Triangular Moving Average
+
+A triangular average of `n` bars weighs them in a triangle spanning `n` bars. TA-Lib's `TRIMA` and QuantConnect
+Lean cascade two averages of `(n + 1) / 2` bars for an odd `n`, and of `n / 2` then `n / 2 + 1` for an even one:
+a length of 3 weighs its bars 1, 2, 1 over 4. The library cascaded two averages of `n` bars, spanning `2n - 1`
+bars with weights 1, 2, 3, 2, 1 over 9 at a length of 3 - a slower, smoother average than the one named. Every
+route, and `MovingAvgType.TriangularMovingAverage` wherever an indicator takes an average type, now uses the split
+lengths; with another `MovingAvgType` the same two lengths are used. Its warm-up is `n` bars, down from `2n - 2`.
+
 ### New Dependencies (net461 only)
 
 - `System.Net.Http` 4.3.4

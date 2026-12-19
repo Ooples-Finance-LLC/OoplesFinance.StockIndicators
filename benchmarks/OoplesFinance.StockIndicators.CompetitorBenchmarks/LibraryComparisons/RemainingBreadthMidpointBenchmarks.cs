@@ -12,7 +12,8 @@ public class RemainingBreadthMidpointBenchmarks : RemainingIndicatorBenchmarkBas
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "McClellanOscillator" => new McClellanOscillator(14),
+        // The published oscillator reads net advances, never the bars; the close stands in for that series.
+        "McClellanOscillator" => new McClellanOscillator(14).Of(new Sma(1)),
         "MidpointOscillator" => new MidpointOscillator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
