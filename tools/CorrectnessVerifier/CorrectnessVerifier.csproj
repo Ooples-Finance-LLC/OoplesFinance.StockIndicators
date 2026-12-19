@@ -8,10 +8,12 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <!-- The release check restores a freshly packed candidate whose version is only known at run time, so
-       that variant cannot have a committed lock file. Its restore uses a generated config whose sources
-       are the candidate folder and nuget.org only (Build-CorrectnessPackageConsumer.ps1). -->
+       that variant cannot use the committed lock file, which pins the project-reference graph. It writes its
+       own lock under obj instead: NuGet refuses a restore that disables lock files while one exists (NU1005).
+       Its restore uses a generated config whose sources are the candidate folder and nuget.org only
+       (Build-CorrectnessPackageConsumer.ps1). -->
   <PropertyGroup Condition="'$(IndicatorPackageVersion)' != ''">
-    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/obj/package-consumer/packages.lock.json</NuGetLockFilePath>
     <RestoreLockedMode>false</RestoreLockedMode>
   </PropertyGroup>
   <ItemGroup Condition="'$(IndicatorPackageVersion)' == ''">
