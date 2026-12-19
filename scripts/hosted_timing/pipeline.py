@@ -8,6 +8,7 @@ import gzip
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import time
@@ -91,6 +92,31 @@ def methods_for(task, index):
 def phase_sources(plan, phase):
     keys = ('old', 'successor') if phase == 'successor' else ('successor', 'variants')
     return dict(zip(('old', 'new'), (plan['sources'][k] for k in keys)))
+
+
+LOCAL_GPU_EVIDENCE = 'benchmarks/results/shared-rollout/local-gpu-contracts/'
+
+
+def local_gpu_evidence_path(commit):
+    return evidence_path_from_tree(commit, git('ls-tree', commit + ':' + LOCAL_GPU_EVIDENCE))
+
+
+def evidence_path_from_tree(commit, listing):
+    # Older commits hold one flat recording; newer ones key it by source fingerprint in exactly one directory,
+    # next to files such as README.md that are not recordings. `listing` is `git ls-tree` output:
+    # "<mode> <type> <object>\t<name>" per entry.
+    entries = [(meta.split()[1], name) for meta, name in
+               (line.split('\t', 1) for line in listing.splitlines() if line.strip())]
+    # A recording directory is named for the first 16 hex digits of its source fingerprint; any other
+    # directory (notes, say) is not a recording.
+    recordings = [name for kind, name in entries if kind == 'tree' and re.fullmatch('[0-9a-f]{16}', name)]
+    if any(kind == 'blob' and name == 'receipt.json' for kind, name in entries):
+        if recordings:
+            raise ValueError(f'{commit} holds both the flat and a keyed local GPU recording; expected exactly one')
+        return LOCAL_GPU_EVIDENCE
+    if len(recordings) != 1:
+        raise ValueError(f'{commit} holds {len(recordings)} local GPU recordings; expected exactly one')
+    return LOCAL_GPU_EVIDENCE + recordings[0] + '/'
 
 
 def original_gpu_source(plan, label):
@@ -224,8 +250,9 @@ def prepare(out, reuse_from=None):
         # fixture; repaired plans pin fresh evidence for their complete source.
         gpu_source = original_gpu_source(plan, label)
         assert git('rev-parse', gpu_source + ':src') == source_trees[label]
+        evidence_path = local_gpu_evidence_path(gpu_source)
         for name in ('receipt.json', 'gpu.trx.gz'):
-            raw = subprocess.check_output(['git', 'show', gpu_source + ':benchmarks/results/shared-rollout/local-gpu-contracts/' + name], cwd=REPO)
+            raw = subprocess.check_output(['git', 'show', gpu_source + ':' + evidence_path + name], cwd=REPO)
             (evidence / (label + '-original-gpu-' + name)).write_bytes(raw)
         gpu_receipt = read(evidence / (label + '-original-gpu-receipt.json'))
         gpu_trx = gzip.decompress((evidence / (label + '-original-gpu-gpu.trx.gz')).read_bytes())
