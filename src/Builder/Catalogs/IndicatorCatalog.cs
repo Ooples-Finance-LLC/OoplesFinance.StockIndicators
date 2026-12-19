@@ -64,6 +64,13 @@ public sealed partial class IndicatorCatalog
         return _builder.AddIndicator(spec, series, _builder.ResolveSeriesKey(series), key);
     }
 
+    /// <summary>The overload that took the output as a string.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: Calculate(name, IndicatorOutput.X, parameters).", true)]
+    public SeriesHandle Calculate(IndicatorName name, string outputKey, object[]? parameters = null,
+        SeriesHandle? input = null, IndicatorKey? key = null) =>
+        Calculate(name, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)), parameters, input, key);
+
     /// <summary>
     /// Gets the parameter information for a specific indicator.
     /// </summary>
@@ -664,6 +671,14 @@ public sealed partial class IndicatorCatalog
             new MultiStockIndicatorOptions(length1, length2, MovingAvgType.ExponentialMovingAverage), output);
         return _builder.AddMultiStockIndicator(spec, stockPrice, marketPrice, _builder.ResolveSeriesKey(stockPrice), key);
     }
+
+    /// <summary>The overload that took the output as a string.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: SectorRotationModel(marketPrice, IndicatorOutput.Srm or IndicatorOutput.Signal, ...).", true)]
+    public SeriesHandle SectorRotationModel(SeriesHandle marketPrice, string outputKey, int length1 = 25, int length2 = 75,
+        SeriesHandle? input = null, IndicatorKey? key = null) =>
+        SectorRotationModel(marketPrice, IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)), length1, length2,
+            input, key);
 
     #endregion
 

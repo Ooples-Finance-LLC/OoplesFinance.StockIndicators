@@ -1,6 +1,7 @@
 using FluentAssertions;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Indicators;
+using OoplesFinance.StockIndicators.Validation;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 
@@ -32,6 +33,25 @@ public sealed class PairIndicatorTests
                     _ => bar.Close
                 };
             }
+        }
+    }
+
+    /// <summary>The close, published as NaN for its first <c>startup</c> bars, as its startup contract allows.</summary>
+    private sealed class LateClose(int startup) : IndicatorBase, IIndicatorStartupContract
+    {
+        public override int WarmupBars => startup;
+
+        public IndicatorStartupPolicy StartupPolicy(int outputSlot) => IndicatorStartupPolicy.NaN;
+
+        protected internal override object? CreateState() => new State(startup);
+
+        private sealed class State(int startup) : IIndicatorState
+        {
+            private int _seen;
+
+            public void Reset() => _seen = 0;
+
+            public double Update(in Bar bar) => _seen++ < startup ? double.NaN : bar.Close;
         }
     }
 
@@ -165,5 +185,76 @@ public sealed class PairIndicatorTests
         ((Action)(() => correlation.Of(new Sma(2), null))).Should().Throw<ArgumentNullException>();
 #pragma warning restore CS8625
         ((Action)(() => _ = new Correlation(1))).Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public async Task NothingIsWarmedUpBeforeTheFirstFullWindow()
+    {
+        // Twenty bars make the first window of Correlation(20), so the run must not call the nineteenth ready.
+        var correlation = new Correlation(20).Of(new CandleField(CandlePriceField.Close), new CandleField(CandlePriceField.Open));
+        correlation.WarmupBars.Should().Be(20);
+
+        var bars = Walk(40);
+        var feed = Bars.Live();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(feed).ConfigureIndicators(correlation).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+        var published = new List<IBarSnapshot>();
+        await foreach (var snapshot in run) published.Add(snapshot);
+
+        published.Should().HaveCount(bars.Count - 19);
+        published.Should().OnlyContain(snapshot => snapshot.IsWarmedUp);
+        published[0][correlation].Should().NotBe(0, "the first published bar is the first full window");
+    }
+
+    [Fact]
+    public void WarmupCountsTheBarOnWhichAnInputBecomesMeaningfulOnce()
+    {
+        // Sma(3) is first meaningful on the third bar, so Correlation(2) of it is first meaningful on the fourth.
+        new Correlation(2).Of(new Sma(3), new CandleField(CandlePriceField.Close)).WarmupBars.Should().Be(4);
+        new Correlation(int.MaxValue).Of(new Sma(3), new CandleField()).WarmupBars.Should().Be(int.MaxValue);
+    }
+
+    [Fact]
+    public async Task AnInputThatStartsUpWithNaNIsCorrelatedFromItsFirstValue()
+    {
+        var bars = Walk(60);
+        var history = History(new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open)), bars);
+        var live = await LiveAsync(new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open)), bars);
+        var reference = History(new Correlation(10).Of(new CandleField(CandlePriceField.Close), new CandleField(CandlePriceField.Open)),
+            bars.Skip(5).ToList());
+
+        history.Should().OnlyContain(v => double.IsFinite(v));
+        history.Take(14).Should().OnlyContain(v => v == 0, "five bars have no close and nine more fill the window");
+        history.Skip(5).Should().Equal(reference);
+        live.Should().Equal(history);
+    }
+
+    [Fact]
+    public void AnInputCannotBeMadeToReadThePairThatReadsIt()
+    {
+        var input = new Sma(3);
+        var correlation = new Correlation(5).Of(input, new CandleField());
+        var act = () => input.Of(correlation);
+        act.Should().Throw<InvalidOperationException>().WithMessage("*computed from itself*");
+    }
+
+    [Fact]
+    public void APairIndicatorRefusesASingleSourceItWouldIgnore()
+    {
+        var correlation = new Correlation(5).Of(new CandleField(), new CandleField(CandlePriceField.Open));
+        correlation.Of(new Sma(2));
+        var act = () => History(correlation, Walk(10));
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Of(first, second)*");
+    }
+
+    [Fact]
+    public void EachCandleFieldCopiesItsOwnField()
+    {
+        var bars = Walk(30);
+        History(new Spread().Of(new CandleField(CandlePriceField.High), new CandleField(CandlePriceField.Low)), bars)
+            .Should().Equal(bars.Select(b => b.High - b.Low));
+        History(new Spread().Of(new CandleField(CandlePriceField.Open), new CandleField(CandlePriceField.Close)), bars)
+            .Should().Equal(bars.Select(b => b.Open - b.Close));
     }
 }

@@ -51,6 +51,39 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    /// <summary>SI0008: two published keys would share one <c>IndicatorOutput</c> value.</summary>
+    internal static readonly DiagnosticDescriptor OutputValueCollision = new(
+        id: "SI0008",
+        title: "Published output keys collide as member values",
+        messageFormat: "Output keys '{0}' and '{1}' both hash to IndicatorOutput value {2}; rename one of them",
+        category: "IndicatorOutputs",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    /// <summary>
+    /// The stored value of the <c>IndicatorOutput</c> member for a published key: FNV-1a over the key's
+    /// UTF-16 code units, folded to 31 bits so it is never negative.
+    /// </summary>
+    /// <remarks>
+    /// The value follows the key alone. Numbering members by sort order meant a key added anywhere but the
+    /// end shifted every value after it, so a value persisted or compiled into another assembly as a
+    /// constant came back as a different output after an upgrade.
+    /// </remarks>
+    internal static int StableValue(string key)
+    {
+        unchecked
+        {
+            var hash = 2166136261u;
+            foreach (var character in key)
+            {
+                hash ^= character;
+                hash *= 16777619u;
+            }
+
+            return (int)((hash >> 31) ^ (hash & 0x7FFFFFFFu));
+        }
+    }
+
     /// <summary>
     /// The <c>IndicatorOutput</c> member a published key is written as.
     /// </summary>
@@ -307,19 +340,32 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
 
         var memberOf = new Dictionary<string, string>(StringComparer.Ordinal);
         var keyOfMember = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var key in allKeys)
+        var keyOfValue = new Dictionary<int, string>();
+        foreach (var key in allKeys.ToList())
         {
             var member = MemberName(key);
             if (keyOfMember.TryGetValue(member, out var other))
             {
                 // Two keys that only differ in characters a member name cannot hold. Suffixing one would
                 // make which key is which a matter of sort order, so the calculation has to rename instead.
+                // The second key is left out and the rest still emitted: stopping here would drop the whole
+                // enum and bury this one error under every reference to a member that no longer exists.
                 context.ReportDiagnostic(Diagnostic.Create(OutputNameCollision, Location.None, key, other, member));
-                return;
+                allKeys.Remove(key);
+                continue;
+            }
+
+            var value = StableValue(key);
+            if (keyOfValue.TryGetValue(value, out var sharing))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(OutputValueCollision, Location.None, key, sharing, value));
+                allKeys.Remove(key);
+                continue;
             }
 
             memberOf[key] = member;
             keyOfMember[member] = key;
+            keyOfValue[value] = key;
         }
 
         var sb = new StringBuilder();
@@ -344,7 +390,7 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         foreach (var key in allKeys)
         {
             sb.AppendLine($"        /// <summary>Published as <c>{Escape(key)}</c>.</summary>");
-            sb.AppendLine($"        {memberOf[key]},");
+            sb.AppendLine($"        {memberOf[key]} = {StableValue(key)},");
         }
 
         sb.AppendLine("    }");
@@ -352,11 +398,15 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine("    /// <summary>The published key behind each <see cref=\"IndicatorOutput\"/>.</summary>");
         sb.AppendLine("    public static class IndicatorOutputExtensions");
         sb.AppendLine("    {");
-        sb.AppendLine("        private static readonly string[] Keys =");
+        // Looked up by value, not indexed: the values are hashes of the keys, not positions.
+        sb.AppendLine("        private static readonly Dictionary<IndicatorOutput, string> KeyOf = new()");
         sb.AppendLine("        {");
         foreach (var key in allKeys)
         {
-            sb.AppendLine($"            \"{key}\",");
+            // The decoded key, written back as a literal: a quote, backslash or line break in it must not end
+            // the string or change which key the lookup finds.
+            sb.AppendLine("            { IndicatorOutput." + memberOf[key] + ", "
+                + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(key, quote: true) + " },");
         }
 
         sb.AppendLine("        };");
@@ -365,16 +415,10 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine();
         sb.AppendLine("        /// <summary>The key the output is published under in an indicator's output values.</summary>");
         sb.AppendLine("        /// <exception cref=\"System.ArgumentOutOfRangeException\">The value is not a member.</exception>");
-        sb.AppendLine("        public static string ToKey(this IndicatorOutput output)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            var index = (int)output;");
-        sb.AppendLine("            if (index < 0 || index >= Keys.Length)");
-        sb.AppendLine("            {");
-        sb.AppendLine("                throw new System.ArgumentOutOfRangeException(nameof(output), output, \"Not an indicator output.\");");
-        sb.AppendLine("            }");
-        sb.AppendLine();
-        sb.AppendLine("            return Keys[index];");
-        sb.AppendLine("        }");
+        sb.AppendLine("        public static string ToKey(this IndicatorOutput output) =>");
+        sb.AppendLine("            KeyOf.TryGetValue(output, out var key)");
+        sb.AppendLine("                ? key");
+        sb.AppendLine("                : throw new System.ArgumentOutOfRangeException(nameof(output), output, \"Not an indicator output.\");");
         sb.AppendLine();
         sb.AppendLine("        /// <summary>The output published under this key, if any indicator publishes one.</summary>");
         sb.AppendLine("        public static bool TryParseKey(string key, out IndicatorOutput output) =>");
@@ -382,10 +426,10 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine();
         sb.AppendLine("        private static Dictionary<string, IndicatorOutput> CreateByKey()");
         sb.AppendLine("        {");
-        sb.AppendLine("            var byKey = new Dictionary<string, IndicatorOutput>(Keys.Length, System.StringComparer.Ordinal);");
-        sb.AppendLine("            for (var i = 0; i < Keys.Length; i++)");
+        sb.AppendLine("            var byKey = new Dictionary<string, IndicatorOutput>(KeyOf.Count, System.StringComparer.Ordinal);");
+        sb.AppendLine("            foreach (var pair in KeyOf)");
         sb.AppendLine("            {");
-        sb.AppendLine("                byKey[Keys[i]] = (IndicatorOutput)i;");
+        sb.AppendLine("                byKey[pair.Value] = pair.Key;");
         sb.AppendLine("            }");
         sb.AppendLine();
         sb.AppendLine("            return byKey;");
@@ -406,14 +450,17 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine("    /// </remarks>");
         sb.AppendLine("    public static class GeneratedIndicatorOutputs");
         sb.AppendLine("    {");
-        sb.AppendLine("        private static readonly Dictionary<IndicatorName, IndicatorOutput[]> Map = new()");
+        // Handed out read-only. KeysFor used to return the array itself, which a caller could cast back and
+        // rewrite under every run and every spec check that reads it.
+        sb.AppendLine("        private static readonly Dictionary<IndicatorName, IReadOnlyList<IndicatorOutput>> Map = new()");
         sb.AppendLine("        {");
 
         var pairs = 0;
         foreach (var kvp in byIndicator)
         {
             var indicator = kvp.Key;
-            var keys = kvp.Value;
+            // A key refused above (it collided) is left out rather than written as a member that does not exist.
+            var keys = kvp.Value.Where(memberOf.ContainsKey).ToList();
             if (keys.Count == 0)
             {
                 continue;
@@ -423,7 +470,7 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
             // positional slots: a key matching a slot name claimed it, the rest filled whatever was free, and
             // anything past the sixth was dropped. That is what made the old slot UpperBand answer with Ch-2 -
             // a lower channel - for TimeAndMoneyChannel. Every key now has its own member. See #219.
-            sb.AppendLine($"            {{ IndicatorName.{indicator}, new[] {{ {string.Join(", ", keys.Select(k => "IndicatorOutput." + memberOf[k]))} }} }},");
+            sb.AppendLine($"            {{ IndicatorName.{indicator}, System.Array.AsReadOnly(new[] {{ {string.Join(", ", keys.Select(k => "IndicatorOutput." + memberOf[k]))} }}) }},");
             pairs += keys.Count;
         }
 
@@ -434,11 +481,13 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine();
         sb.AppendLine("        /// <summary>Whether this indicator publishes this output.</summary>");
         sb.AppendLine("        public static bool Publishes(IndicatorName name, IndicatorOutput output) =>");
-        sb.AppendLine("            Map.TryGetValue(name, out var outputs) && System.Array.IndexOf(outputs, output) >= 0;");
+        sb.AppendLine("            Map.TryGetValue(name, out var outputs) && System.Linq.Enumerable.Contains(outputs, output);");
         sb.AppendLine();
         sb.AppendLine("        /// <summary>Every output this indicator publishes, in publication order.</summary>");
         sb.AppendLine("        public static IReadOnlyList<IndicatorOutput> KeysFor(IndicatorName name) =>");
-        sb.AppendLine("            Map.TryGetValue(name, out var outputs) ? outputs : System.Array.Empty<IndicatorOutput>();");
+        sb.AppendLine("            Map.TryGetValue(name, out var outputs) ? outputs : None;");
+        sb.AppendLine();
+        sb.AppendLine("        private static readonly IReadOnlyList<IndicatorOutput> None = System.Array.AsReadOnly(System.Array.Empty<IndicatorOutput>());");
         sb.AppendLine("    }");
         sb.AppendLine("}");
 
