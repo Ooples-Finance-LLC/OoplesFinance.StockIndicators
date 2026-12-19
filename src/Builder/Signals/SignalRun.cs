@@ -45,6 +45,8 @@ internal sealed class SignalDispatcher : IDisposable
     private readonly TradeExecutionEngine? _engine;
     private readonly bool _trades;
 
+    private int _disposed;
+
     internal SignalDispatcher(SignalPlan plan)
     {
         _plan = plan;
@@ -54,7 +56,16 @@ internal sealed class SignalDispatcher : IDisposable
         _trades = plan.Backtest is null;
         if (_trades && plan.Trading.Broker is { } broker && plan.Trading.ExtendedRules.Count > 0)
             _engine = new TradeExecutionEngine(broker, plan.Trading.Settings, plan.Trading.ExtendedRules);
+
+        foreach (var socket in BuilderSockets(plan)) socket.Acquire();
     }
+
+    // The connections the builder opened. One builder's channel is shared by every run built from it.
+    private static IEnumerable<WebSocketNotificationChannel> BuilderSockets(SignalPlan plan) =>
+        plan.Channels.Concat(plan.Routes.SelectMany(route => route.Channels))
+            .OfType<WebSocketNotificationChannel>()
+            .Where(socket => socket.CreatedByBuilder)
+            .Distinct();
 
     /// <summary>Notifies every channel and, unless this is a backtest, places every matching order.</summary>
     /// <param name="fired">What fired.</param>
@@ -162,10 +173,10 @@ internal sealed class SignalDispatcher : IDisposable
     {
         _engine?.Dispose();
 
-        // Close the connections the builder opened for this run. A channel the caller passed in is theirs.
-        foreach (var channel in _plan.Channels.Concat(_plan.Routes.SelectMany(route => route.Channels)))
-            if (channel is WebSocketNotificationChannel { CreatedByBuilder: true } socket)
-                socket.Close();
+        // Release the connections the builder opened; the last run using one closes it, so ending one run no
+        // longer pulls the socket from under another still sending on it. A channel the caller passed in is theirs.
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        foreach (var socket in BuilderSockets(_plan)) socket.Release();
     }
 
     /// <summary>Why an order was not sent when the settings ask for a confirmation nothing here can give.</summary>
@@ -193,7 +204,7 @@ internal sealed class SignalRun : IIndicatorRun
     private readonly IIndicatorRun _inner;
     private readonly SignalPlan _plan;
     private readonly ISignalState[] _states;
-    private readonly IIndicatorOutput[][] _presence;
+    private readonly (IIndicatorOutput Input, IIndicatorOutput Flag)[][] _presence;
     private readonly bool[] _holding;
     private readonly List<SignalEvent> _events = new();
     private readonly Dictionary<int, SignalEvent[]> _byBar = new();
@@ -204,6 +215,7 @@ internal sealed class SignalRun : IIndicatorRun
     private readonly object _gate = new();
     private SignalEvent[] _latestFired = None;
     private int _latestIndex = -1;
+    private IBarSnapshot? _latestBar;
     private IReadOnlyList<SignalEvent>? _eventsView;
     private int _liveEnumerators;
 
@@ -236,23 +248,52 @@ internal sealed class SignalRun : IIndicatorRun
     }
 
     /// <summary>
-    /// Whether signal <paramref name="i"/> holds on this bar. A bar where any series it reads says its value
-    /// is not defined yet - a zero presence flag - is not evaluated at all: that zero is a placeholder, not a
-    /// reading, and an <c>IsBelow(30)</c> would otherwise fire on it.
+    /// Whether signal <paramref name="i"/> holds on this bar. A series whose presence flag reads zero is not
+    /// defined on this bar: its value there is a placeholder, and an <c>IsBelow(30)</c> would fire on it. The
+    /// signal still evaluates, with that series reading NaN: a leaf on it does not hold and keeps its memory
+    /// (a cross bridges the gap), while the other children of an <c>Any</c> or <c>AtLeast</c> still count, and
+    /// every child's memory stays current. Skipping the whole signal suppressed those composites and froze
+    /// their crosses on the previous defined bar.
     /// </summary>
     private bool Holds(int i, IBarSnapshot bar, out double value)
     {
         var flags = _presence[i];
+        HashSet<IIndicatorOutput>? undefined = null;
         for (var f = 0; f < flags.Length; f++)
         {
-            if (!(bar[flags[f]] != 0))
-            {
-                value = double.NaN;
-                return false;
-            }
+            if (!(bar[flags[f].Flag] != 0))
+                (undefined ??= new HashSet<IIndicatorOutput>(ReferenceComparer.Instance)).Add(flags[f].Input);
         }
 
-        return _states[i].Evaluate(bar, out value);
+        return _states[i].Evaluate(undefined is null ? bar : new UndefinedInputs(bar, undefined), out value);
+    }
+
+    /// <summary>A bar on which some inputs read NaN because their presence flags say they are not defined.</summary>
+    private sealed class UndefinedInputs(IBarSnapshot bar, HashSet<IIndicatorOutput> undefined) : IBarSnapshot
+    {
+        public Bar Bar => bar.Bar;
+
+        public double this[IIndicator indicator] =>
+            indicator is IIndicatorOutput output && undefined.Contains(output) ? double.NaN : bar[indicator];
+
+        public double this[IIndicatorOutput output] => undefined.Contains(output) ? double.NaN : bar[output];
+
+        public int Index => bar.Index;
+
+        public bool this[ISignal signal] => bar[signal];
+
+        public IReadOnlyList<SignalEvent> Signals => bar.Signals;
+
+        public bool IsWarmedUp => bar.IsWarmedUp;
+    }
+
+    private sealed class ReferenceComparer : IEqualityComparer<IIndicatorOutput>
+    {
+        internal static readonly ReferenceComparer Instance = new();
+
+        public bool Equals(IIndicatorOutput? x, IIndicatorOutput? y) => ReferenceEquals(x, y);
+
+        public int GetHashCode(IIndicatorOutput obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
     }
 
     /// <param name="inner">The indicators' run.</param>
@@ -309,6 +350,7 @@ internal sealed class SignalRun : IIndicatorRun
             _backtest?.OnBar(bar.Bar, bar.Index, None);
             _latestFired = None;
             _latestIndex = bar.Index;
+            _latestBar = bar;
             return None;
         }
 
@@ -334,6 +376,7 @@ internal sealed class SignalRun : IIndicatorRun
         _backtest?.OnBar(bar.Bar, bar.Index, events);
         _latestFired = events;
         _latestIndex = bar.Index;
+        _latestBar = bar;
         return events;
     }
 
@@ -354,6 +397,17 @@ internal sealed class SignalRun : IIndicatorRun
     {
         get
         {
+            // A live run's inner run moves to a bar before this node has evaluated it; answering from the inner
+            // latest bar then reported that bar with no signals even when some fired on it. The bar this node
+            // last evaluated and its events are read together, under the lock that writes them.
+            if (!_finite)
+            {
+                lock (_gate)
+                {
+                    if (_latestBar is { } evaluated) return Wrap(evaluated, _latestFired);
+                }
+            }
+
             var latest = _inner.Latest;
             return Wrap(latest, EventsAt(latest.Index));
         }
@@ -504,9 +558,9 @@ internal static class SignalInputs
     /// <c>Is{Output}Defined</c> or <c>{Output}IsDefined</c> output for that series, the one its
     /// <c>IsDefined(output)</c> method names, or else its <c>IsDefined</c> output.
     /// </summary>
-    internal static IIndicatorOutput[] PresenceFlags(ISignal signal)
+    internal static (IIndicatorOutput Input, IIndicatorOutput Flag)[] PresenceFlags(ISignal signal)
     {
-        var flags = new List<IIndicatorOutput>();
+        var flags = new List<(IIndicatorOutput Input, IIndicatorOutput Flag)>();
         foreach (var input in signal.Inputs)
         {
             var indicator = input.Indicator;
@@ -523,8 +577,8 @@ internal static class SignalInputs
                     ?? Flag(properties, indicator, named + "IsDefined"))
                 ?? FlagFor(indicator, input)
                 ?? Flag(properties, indicator, "IsDefined");
-            if (flag is not null && !ReferenceEquals(flag, input) && !flags.Exists(f => ReferenceEquals(f, flag)))
-                flags.Add(flag);
+            if (flag is not null && !ReferenceEquals(flag, input))
+                flags.Add((input, flag));
         }
 
         return flags.ToArray();
