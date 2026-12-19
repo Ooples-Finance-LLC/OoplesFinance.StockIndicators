@@ -6540,7 +6540,7 @@
     "module": "numerical",
     "file": "src/Helpers/StandardizedScoreWindow.cs",
     "before": "|| variance.IsZero ? 0",
-    "after": "|| variance.IsZero || (_window.Count >= _window.Capacity - 1 && ExactPopulationDeviation.RootRatio(variance, n * n) == 0) ? 0",
+    "after": "|| variance.IsZero || (Count >= _length - 1 && ExactPopulationDeviation.RootRatio(variance, n * n) == 0) ? 0",
     "filter": "FullyQualifiedName~ZScoreNumericalTests.DirectRoutesPreserveExactNormalizationPeriodsAndSelectedInputs"
   },
   {
@@ -6548,7 +6548,7 @@
     "module": "numerical",
     "file": "src/Helpers/StandardizedScoreWindow.cs",
     "before": "var numerator = exactSimpleMean ?",
-    "after": "var numerator = exactSimpleMean && _window.Capacity < 0 ?",
+    "after": "var numerator = exactSimpleMean && _length < 0 ?",
     "filter": "FullyQualifiedName~ZScoreNumericalTests.DirectRoutesPreserveExactNormalizationPeriodsAndSelectedInputs"
   },
   {
@@ -75272,21 +75272,21 @@
     "filter": "FullyQualifiedName~RsingNumericalTests.HandVolumeRangeAndLagProduct"
   },
   {
-    "id": "rsing-wide-simple-ready",
+    "id": "rsing-wide-simple-late",
     "module": "numerical",
     "file": "src/Helpers/RsingWindow.cs",
     "scope": "internal sealed class RsingWindow : IDisposable",
     "before": "_count + 1 < _length ? default",
-    "after": "_count + 1 <= _length ? default",
+    "after": "_count < _length + 1 ? default",
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
-    "id": "rsing-wide-ema-start",
+    "id": "rsing-wide-ema-seed",
     "module": "numerical",
     "file": "src/Helpers/RsingWindow.cs",
     "scope": "internal sealed class RsingWindow : IDisposable",
     "before": "sum.Divide(_count + 1)",
-    "after": "sum.Divide(_length)",
+    "after": "sum.Divide(_count + 2)",
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
@@ -84497,13 +84497,13 @@
     "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.NumericalClassesAreEnrolled"
   },
   {
-    "id": "volatility-average-wide-zero-root-bound",
+    "id": "volatility-average-wide-zero-root-floor",
     "module": "numerical",
     "file": "src/Helpers/VolatilityAverageWindow.cs",
     "scope": "internal sealed class Radical",
     "before": "var lower = quotient.IsZero ? BigInteger.Zero : ExactPopulationDeviation.IntegerRoot(quotient);",
-    "after": "var lower = ExactPopulationDeviation.IntegerRoot(quotient);",
-    "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.SquareClassCancellationAndSubnormalPerturbationsResolveHalfEvenTies"
+    "after": "var lower = quotient.IsZero ? BigInteger.One : ExactPopulationDeviation.IntegerRoot(quotient);",
+    "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.SquareClassCancellationAndSubnormalPerturbationsResolveHalfEvenTies|FullyQualifiedName~RadicalZeroQuotientTests"
   },
   {
     "id": "wilson-wide-zero-loss",
@@ -85176,7 +85176,7 @@
     "file": "src/Helpers/VolumePositiveNegativeWindow.cs",
     "scope": "internal sealed class VolumePositiveNegativeWindow",
     "before": "_started ? _previousClose : price",
-    "after": "_previousClose",
+    "after": "(_started || true) ? _previousClose : price",
     "filter": "FullyQualifiedName~VolumePositiveNegativeNumericalTests.DirectSelectedPricesAndRejectedCandlesPreserveState"
   },
   {
@@ -85383,7 +85383,7 @@
     "file": "src/Streaming/StatefulIndicators.Batch27.cs",
     "scope": "public sealed class VolumePositiveNegativeIndicatorState",
     "before": "bar.Volume, isFinal, _selected",
-    "after": "bar.Volume, isFinal, false",
+    "after": "bar.Volume, isFinal, _selected && false",
     "filter": "FullyQualifiedName~VolumePositiveNegativeNumericalTests.SelectedPricesRetainVolumesAndRangePolicy"
   },
   {
@@ -86761,7 +86761,7 @@
     "scope": "internal sealed class KarobeinWindow",
     "before": "weighted = weighted - sum + value.Times(_length);",
     "after": "weighted = weighted + value.Times(_length);",
-    "filter": "FullyQualifiedName~KarobeinNumericalTests.EveryRouteMatchesIndependentRationalReference"
+    "filter": "FullyQualifiedName~KarobeinNumericalTests.IndependentRatioAndSmoothingHands"
   },
   {
     "id": "karobein-wide-finite-expiry",
@@ -86770,7 +86770,7 @@
     "scope": "internal sealed class KarobeinWindow",
     "before": "if (_history.Count == _length) sum -= _history.Peek();",
     "after": "if (_history.Count > _length) sum -= _history.Peek();",
-    "filter": "FullyQualifiedName~KarobeinNumericalTests.EveryRouteMatchesIndependentRationalReference"
+    "filter": "FullyQualifiedName~KarobeinNumericalTests.IndependentRatioAndSmoothingHands"
   },
   {
     "id": "karobein-wide-sma-startup",

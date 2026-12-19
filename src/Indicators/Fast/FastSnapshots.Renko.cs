@@ -9,16 +9,54 @@ internal static partial class FastSnapshots
     /// position is kept as that whole number and never accumulates rounding. A price within rounding of a
     /// brick edge is counted exactly, since on prices quoted to a few decimals that is an everyday event.
     /// The bricks are built at once, so an unrepresentable one fails the call rather than its enumeration.
+    /// The bricks are counted before any is built: a chart with more than
+    /// <see cref="RenkoSnapshot.MaxMaterializedBricks"/> bricks cannot be held in one list and fails with an
+    /// <see cref="OverflowException"/> instead of exhausting memory.
     /// </summary>
+    internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow) =>
+        Renko(bars, brickSize, highLow, RenkoSnapshot.MaxMaterializedBricks);
+
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
-    internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow)
+    internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow, long maxBricks)
     {
-        var bricks = new List<RenkoBrick>(bars.Count);
-        if (bars.Count == 0) return bricks;
+        // The bricks are held in one list, so the budget can never exceed the largest list the runtime allocates. Bounding it
+        // here also keeps maxBricks - total below overflow for every total the loop can reach.
+        if (maxBricks < 0 || maxBricks > RenkoSnapshot.MaxMaterializedBricks) throw new ArgumentOutOfRangeException(nameof(maxBricks));
+        if (bars.Count == 0) return new List<RenkoBrick>();
         var rows = Rows(bars);
         var grid = RenkoSnapshot.Grid(rows[0].Close, brickSize);
         double scale = (double)grid.Scale, origin = (double)grid.Origin, step = brickSize * scale;
-        long open = 0, close = 0;
+        // The counts depend only on the lattice position, so they are all found first.
+        var counts = new long[rows.Length];
+        long total = 0, open = 0, close = 0;
+        // The volume shares are checked here too, so a chart with an unrepresentable one fails before the
+        // list is allocated rather than after.
+        double pending = 0;
+        var fresh = true;
+        for (var i = 1; i < rows.Length; i++)
+        {
+            ref readonly var bar = ref rows[i];
+            pending = fresh ? bar.Volume : pending + bar.Volume;
+            long upper = Math.Max(open, close), lower = Math.Min(open, close);
+            var count = highLow
+                ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
+                : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            counts[i] = count;
+            fresh = count != 0;
+            if (count == 0) continue;
+            // long.MinValue has no positive magnitude; it exceeds every budget, so it fails before Math.Abs.
+            if (count == long.MinValue || Math.Abs(count) > maxBricks - total)
+                throw new OverflowException("Renko brick count is not representable.");
+            var pendingShare = pending / Math.Abs(count);
+            if (double.IsNaN(pendingShare) || double.IsInfinity(pendingShare)) throw new OverflowException("Renko volume is not representable.");
+            total += Math.Abs(count);
+            var direction = Math.Sign(count);
+            close = (direction > 0 ? Math.Max(open, close) : Math.Min(open, close)) + count;
+            open = close - direction;
+        }
+        var bricks = new List<RenkoBrick>((int)total);
+        open = 0;
+        close = 0;
         double high = 0, low = 0, volume = 0;
         var reset = true;
         for (var i = 1; i < rows.Length; i++)
@@ -27,15 +65,12 @@ internal static partial class FastSnapshots
             high = reset ? bar.High : Math.Max(high, bar.High);
             low = reset ? bar.Low : Math.Min(low, bar.Low);
             volume = reset ? bar.Volume : volume + bar.Volume;
-            long upper = Math.Max(open, close), lower = Math.Min(open, close);
-            var count = highLow
-                ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
-                : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            var count = counts[i];
             reset = count != 0;
             if (count == 0) continue;
             var quantity = Math.Abs(count);
+            // Checked finite in the counting pass, from the same sums.
             var share = volume / quantity;
-            if (double.IsNaN(share) || double.IsInfinity(share)) throw new OverflowException("Renko volume is not representable.");
             var direction = Math.Sign(count);
             var up = direction > 0;
             open = up ? Math.Max(open, close) : Math.Min(open, close);

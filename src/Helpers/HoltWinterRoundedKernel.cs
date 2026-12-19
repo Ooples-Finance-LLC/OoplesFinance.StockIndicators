@@ -3,6 +3,11 @@ namespace OoplesFinance.StockIndicators.Helpers;
 
 internal static class HoltWinterRoundedKernel
 {
+    // Not written as [1, 1, 1] at the call: a constant double collection expression is lowered to
+    // RuntimeHelpers.CreateSpan, which on this path allocated 72 bytes per update and broke the
+    // allocation-free contract CompactHoltWinterTests holds the state to.
+    private static readonly double[] Ones = { 1, 1, 1 };
+
     private static double SumError(double a, double b, double sum)
     {
         double virtualB = sum - a;
@@ -60,7 +65,7 @@ internal static class HoltWinterRoundedKernel
             [1, -c, c, -c], out acceleration)) return false;
         half = acceleration * .5;
         if (half * 2 != acceleration) return false; // NOSONAR: S1244 - The certificate requires halving to round-trip exactly, including subnormals.
-        return TrySum([level, velocity, half], [1, 1, 1], out output);
+        return TrySum([level, velocity, half], Ones, out output);
     }
 }
 #endif

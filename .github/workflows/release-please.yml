@@ -38,6 +38,13 @@ concurrency:
   group: release-please-${{ github.ref }}
   cancel-in-progress: false
 
+# Apply before checkout. Benchmark evidence paths exceed Windows' legacy path limit, so the
+# windows-latest jobs below fail checkout with "Filename too long" without it.
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: 'true'
+
 jobs:
   release-please:
     name: Maintain Release PR / cut release

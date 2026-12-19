@@ -55,19 +55,23 @@ public sealed class WaveTrendNumericalTests
             Assert.Equal(expected.Outputs[key ?? "Wto"], output.ToArray());
         }
         using var native = new WaveTrendOscillatorState(kind, channel, average, signal); using var kernel = new WaveTrendWindow(kind, channel, average, signal);
+        // The certified kernel handles these bars itself, so only an exact-only kernel exercises the wide averages.
+        using var exact = new WaveTrendWindow(kind, channel, average, signal, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
-            native.Reset(); kernel.Reset();
+            native.Reset(); kernel.Reset(); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
-                _ = native.Update(Native(B(-17)), false, false); _ = kernel.Next(MacZWindow.Number.Of(-17), false);
+                _ = native.Update(Native(B(-17)), false, false); _ = kernel.Next(MacZWindow.Number.Of(-17), false); _ = exact.Next(MacZWindow.Number.Of(-17), false);
                 foreach (var final in new[] { false, false, true })
                 {
                     var point = native.Update(Native(bars[i]), final, true);
                     var b = bars[i]; var raw = kernel.Next(WaveTrendWindow.Price(b.Open, b.High, b.Low, b.Close), final);
+                    var wide = exact.Next(WaveTrendWindow.Price(b.Open, b.High, b.Low, b.Close), final);
                     Assert.Equal(expected.Outputs["Wto"][i], point.Value); Assert.Equal(point.Value, raw.Line);
                     foreach (var key in Keys) { Assert.False(double.IsNaN(point.Outputs![key])); Assert.Equal(expected.Outputs[key][i], point.Outputs[key]); }
                     Assert.Equal(expected.Outputs["Signal"][i], raw.SignalLine); Assert.Equal(expected.Signals[i], raw.Trade);
+                    Assert.Equal(expected.Outputs["Wto"][i], wide.Line); Assert.Equal(expected.Outputs["Signal"][i], wide.SignalLine); Assert.Equal(expected.Signals[i], wide.Trade);
                 }
             }
         }
@@ -84,6 +88,9 @@ public sealed class WaveTrendNumericalTests
         Assert.Equal(new[] { 0d, (one / c).ToDouble(), line2.ToDouble() }, result.Outputs["Wto"]);
         Assert.Equal(new[] { 0d, (one / (new ReferenceFraction(2) * c)).ToDouble(), signal2.ToDouble() }, result.Outputs["Signal"]);
         Assert.Equal(new[] { Signal.None, Signal.StrongBuy, Signal.StrongSell }, result.Signals);
+        // EMA is certified, so the uncertified batch means (and their exact signal input) need a finite-window kind.
+        foreach (var kind in new[] { MovingAvgType.SimpleMovingAverage, MovingAvgType.WeightedMovingAverage })
+            Check(new[] { B(0), B(1), B(0), B(3), B(-2), B(1, 5) }, kind);
     }
     [Fact]
     public void EqualLineAndSignalHaveNoDirectionalMargin()
@@ -159,6 +166,10 @@ public sealed class WaveTrendNumericalTests
         {
             var batch = Data(bars).CalculateWaveTrendOscillator(length1: 2, length2: 2, smoothLength: 2);
             foreach (var key in Keys) Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); Assert.Equal(0, ComponentAverage.Requests);
+            // SMA skips the certified route, so this batch reaches the uncertified means and must still ignore the hooks.
+            var simple = BuiltInFormulaReferences.WaveTrendValues(bars, MovingAvgType.SimpleMovingAverage, 2, 2, 2);
+            var uncertified = Data(bars).CalculateWaveTrendOscillator(MovingAvgType.SimpleMovingAverage, 2, 2, 2);
+            foreach (var key in Keys) Assert.Equal(simple.Outputs[key], uncertified.OutputValues[key]); Assert.Equal(0, ComponentAverage.Requests);
         }
         foreach (var signal in new[] { false, true })
         {
