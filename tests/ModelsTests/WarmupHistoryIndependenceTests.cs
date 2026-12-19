@@ -48,7 +48,11 @@ public sealed class WarmupHistoryIndependenceTests
             .Where(c => c.GetCustomAttributes(typeof(ObsoleteAttribute), false).Length == 0)
             .OrderBy(c => c.GetParameters().Length).First();
         var arguments = ctor.GetParameters().Select(p => p.HasDefaultValue ? p.DefaultValue : null).ToArray();
-        return (IIndicator)ctor.Invoke(arguments);
+        var indicator = (IIndicator)ctor.Invoke(arguments);
+
+        // The McClellan Oscillator reads net advances, never the bars, and refuses an instrument's own prices;
+        // the close stands in for that series, as in the validation and benchmark fixtures.
+        return indicator is McClellanOscillator oscillator ? oscillator.Of(new Sma(1)) : indicator;
     }
 
     // The 1-based bar from which the run over the second half matches the full run on every output.

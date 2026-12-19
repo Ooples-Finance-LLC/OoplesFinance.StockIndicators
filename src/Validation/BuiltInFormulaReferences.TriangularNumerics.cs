@@ -46,7 +46,9 @@ internal static partial class BuiltInFormulaReferences
 
     internal static double[] RoundedTriangularMean(IReadOnlyList<Bar> bars, int length, int kind)
     {
-        double[] Stage(IReadOnlyList<double> values) => RoundedBoundedStage(values, length, kind);
-        return Stage(Stage(Closes(bars)));
+        // TA-Lib TRIMA: (n + 1) / 2 twice for an odd n, n / 2 then n / 2 + 1 for an even one.
+        var odd = length % 2 == 1;
+        return RoundedBoundedStage(RoundedBoundedStage(Closes(bars), odd ? length / 2 + 1 : length / 2, kind),
+            length / 2 + 1, kind);
     }
 }

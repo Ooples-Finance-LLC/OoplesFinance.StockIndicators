@@ -195,11 +195,12 @@ public sealed class TriangularMovingAverageState : IStreamingIndicatorState, IDi
 
     public TriangularMovingAverageState(MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length = 20)
     {
-        var resolved = Math.Max(1, length);
+        // Two averages whose weights convolve to a triangle spanning length bars.
+        var (firstLength, secondLength) = Core.MovingAverageCore.TriangularLengths(length);
         _primary = maType == MovingAvgType.SimpleMovingAverage
-            ? new RoundedSimpleMovingAverageSmoother(resolved) : MovingAverageSmootherFactory.Create(maType, resolved);
+            ? new RoundedSimpleMovingAverageSmoother(firstLength) : MovingAverageSmootherFactory.Create(maType, firstLength);
         _secondary = maType == MovingAvgType.SimpleMovingAverage
-            ? new RoundedSimpleMovingAverageSmoother(resolved) : MovingAverageSmootherFactory.Create(maType, resolved);
+            ? new RoundedSimpleMovingAverageSmoother(secondLength) : MovingAverageSmootherFactory.Create(maType, secondLength);
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 
@@ -3964,8 +3965,8 @@ public sealed class AroonOscillatorState : IStreamingIndicatorState, IDisposable
     public AroonOscillatorState(int length = 25)
     {
         _length = Math.Max(1, length);
-        // The batch keeps at least two closes, so a one-bar Aroon still compares this bar with the last.
-        _window = new PooledRingBuffer<double>(Math.Max(2, _length));
+        // The current bar and the length bars before it, as in CalculateAroonOscillator.
+        _window = new PooledRingBuffer<double>(_length < int.MaxValue ? _length + 1 : _length);
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 

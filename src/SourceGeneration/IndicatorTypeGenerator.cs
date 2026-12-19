@@ -55,7 +55,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // Keys are IndicatorName members, not type names: a key naming no indicator is a silent no-op, and
     // WarmupBarsCoversTheWarmup is what catches the gap it leaves.
     //
-    // Finite-window rules are arithmetic bounds: triangular averages compose two windows,
+    // Finite-window rules are arithmetic bounds:
     // Farey taps are bounded by the count of all positive fractions with denominator <= length,
     // and Hull averages compose a length window with a sqrt(length) window.
     //
@@ -121,7 +121,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["DemandOscillator"] = 187,
         ["DoubleSmoothedRelativeStrengthIndex"] = 207,
         ["CCTStochRelativeStrengthIndex"] = 216,
-        ["McClellanOscillator"] = 396,
+        // Measured on the published oscillator of net advances (#320), the close standing in for them.
+        ["McClellanOscillator"] = 319,
         ["KurtosisIndicator"] = 431,
         ["FastandSlowRelativeStrengthIndexOscillator"] = 517,
         ["FastandSlowStochasticOscillator"] = 517,
@@ -162,8 +163,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
     private static readonly Dictionary<string, string> WarmupRule = new(StringComparer.Ordinal)
     {
-        // Exact.
-        ["TriangularMovingAverage"] = "(2 * $) - 2",
+        // Exact. A triangular average spans exactly its length, which the default already says.
+        // Aroon looks at the current bar and the length bars before it.
+        ["AroonOscillator"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
+        ["AroonUp"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
+        ["AroonDown"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
         ["FareySequenceWeightedMovingAverage"] = "(int)System.Math.Min(int.MaxValue, System.Math.Max(1L, $) * (System.Math.Max(1L, $) + 1) / 2 - 1)",
         ["HullMovingAverage"] = "$ + (int)System.Math.Ceiling(System.Math.Sqrt($))",
 

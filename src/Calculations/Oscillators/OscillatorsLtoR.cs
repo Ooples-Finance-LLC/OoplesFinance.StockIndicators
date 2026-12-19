@@ -267,49 +267,30 @@ public static partial class Calculations
     }
 
     /// <summary>
-    /// Calculates the McClellan Oscillator
+    /// Calculates the McClellan Oscillator, as Sherman and Marian McClellan define it: the 10% trend less the 5%
+    /// trend of the daily net advances - advancing less declining issues - which with the default lengths is the
+    /// 19-period exponential average less the 39-period one.
     /// </summary>
-    /// <param name="stockData"></param>
-    /// <param name="maType"></param>
-    /// <param name="fastLength"></param>
-    /// <param name="slowLength"></param>
-    /// <param name="signalLength"></param>
-    /// <param name="mult"></param>
-    /// <returns></returns>
+    /// <remarks>
+    /// Net advances are a count across a market, which one instrument's prices cannot give. Pass that series as the
+    /// input by setting <see cref="StockData.CustomValuesList"/> or by chaining it; on prices alone this throws rather than
+    /// return something else under this name. <see cref="CalculateMcClellanBreadthProxy"/> is the single-instrument
+    /// computation this method used to do.
+    /// </remarks>
+    /// <param name="stockData">Data whose custom or chained values are the daily net advances.</param>
+    /// <param name="maType">The average, exponential as published.</param>
+    /// <param name="fastLength">The fast average's length; 19 is the published 10% trend.</param>
+    /// <param name="slowLength">The slow average's length; 39 is the published 5% trend.</param>
+    /// <param name="signalLength">The length of the signal line's average of the oscillator.</param>
+    /// <exception cref="CalculationException">Thrown when no net advances series was given.</exception>
     [Obsolete("Use the v2.0 Builder API (StockIndicatorBuilder) instead. See MIGRATION.md for details.")]
     public static StockData CalculateMcClellanOscillator(this StockData stockData, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
-        int fastLength = 19, int slowLength = 39, int signalLength = 9, double mult = 1000)
+        int fastLength = 19, int slowLength = 39, int signalLength = 9)
     {
-        List<double> advancesSumList = new(stockData.Count);
-        List<double> declinesSumList = new(stockData.Count);
-        List<double> ranaList = new(stockData.Count);
+        if (stockData.ChainedValues.Count == 0)
+            throw new CalculationException(McClellanBreadth.NeedsNetAdvances);
+
         List<Signal>? signalsList = CreateSignalsList(stockData);
-        var (inputList, _, _, _, _) = GetInputValuesList(stockData);
-        var advancesSumWindow = new RollingSum();
-        var declinesSumWindow = new RollingSum();
-
-        for (var i = 0; i < stockData.Count; i++)
-        {
-            var currentValue = inputList[i];
-            var prevValue = i >= 1 ? inputList[i - 1] : 0;
-
-            double advance = currentValue > prevValue ? 1 : 0;
-            advancesSumWindow.Add(advance);
-
-            double decline = currentValue < prevValue ? 1 : 0;
-            declinesSumWindow.Add(decline);
-
-            var advanceSum = advancesSumWindow.Sum(fastLength);
-            advancesSumList.Add(advanceSum);
-
-            var declineSum = declinesSumWindow.Sum(fastLength);
-            declinesSumList.Add(declineSum);
-
-            var rana = advanceSum + declineSum != 0 ? mult * (advanceSum - declineSum) / (advanceSum + declineSum) : 0;
-            ranaList.Add(rana);
-        }
-
-        stockData.SetCustomValues(ranaList);
         var moList = CalculateMovingAverageConvergenceDivergence(stockData, maType, fastLength, slowLength, signalLength);
         var mcclellanOscillatorList = moList.ChainedOutputs["Macd"];
         var mcclellanSignalLineList = moList.ChainedOutputs["Signal"];
@@ -318,14 +299,10 @@ public static partial class Calculations
         {
             var mcclellanHistogram = mcclellanHistogramList[i];
             var prevMcclellanHistogram = i >= 1 ? mcclellanHistogramList[i - 1] : 0;
-
-            var signal = GetCompareSignal(mcclellanHistogram, prevMcclellanHistogram);
-            signalsList?.Add(signal);
+            signalsList?.Add(GetCompareSignal(mcclellanHistogram, prevMcclellanHistogram));
         }
 
         stockData.SetOutputValues(() => new Dictionary<string, List<double>>{
-            { "AdvSum", advancesSumList },
-            { "DecSum", declinesSumList },
             { "Mo", mcclellanOscillatorList },
             { "Signal", mcclellanSignalLineList },
             { "Histogram", mcclellanHistogramList }
@@ -333,6 +310,91 @@ public static partial class Calculations
         stockData.SetSignals(signalsList);
         stockData.SetCustomValues(mcclellanOscillatorList);
         stockData.IndicatorName = IndicatorName.McClellanOscillator;
+
+        return stockData;
+    }
+
+    /// <summary>
+    /// Counts the closes that rose and fell over each fast window and scales their net by <paramref name="mult"/>.
+    /// </summary>
+    /// <param name="firstBarAgainstZero">
+    /// Whether the first close is compared with zero. The breadth proxy does not, since the first bar has nothing to
+    /// have risen from; the Ultimate Momentum Indicator was published from the older count that did, and keeps it.
+    /// </param>
+    internal static (List<double> Advances, List<double> Declines, List<double> NetRatio) McClellanBreadthCounts(
+        List<double> inputList, int fastLength, double mult, bool firstBarAgainstZero)
+    {
+        List<double> advancesSumList = new(inputList.Count);
+        List<double> declinesSumList = new(inputList.Count);
+        List<double> ranaList = new(inputList.Count);
+        var advancesSumWindow = new RollingSum();
+        var declinesSumWindow = new RollingSum();
+
+        for (var i = 0; i < inputList.Count; i++)
+        {
+            var currentValue = inputList[i];
+            var compared = i >= 1 || firstBarAgainstZero;
+            var prevValue = i >= 1 ? inputList[i - 1] : 0;
+
+            advancesSumWindow.Add(compared && currentValue > prevValue ? 1 : 0);
+            declinesSumWindow.Add(compared && currentValue < prevValue ? 1 : 0);
+
+            var advanceSum = advancesSumWindow.Sum(fastLength);
+            advancesSumList.Add(advanceSum);
+
+            var declineSum = declinesSumWindow.Sum(fastLength);
+            declinesSumList.Add(declineSum);
+
+            ranaList.Add(advanceSum + declineSum != 0 ? mult * (advanceSum - declineSum) / (advanceSum + declineSum) : 0);
+        }
+
+        return (advancesSumList, declinesSumList, ranaList);
+    }
+
+    /// <summary>The v1.x signature, whose <c>mult</c> belonged to the single-instrument computation.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(McClellanBreadth.MultMoved, true)]
+    public static StockData CalculateMcClellanOscillator(this StockData stockData, MovingAvgType maType,
+        int fastLength, int slowLength, int signalLength, double mult) =>
+        throw new NotSupportedException(McClellanBreadth.MultMoved);
+
+    /// <summary>
+    /// Calculates a McClellan-style oscillator from one instrument alone: over each fast window it counts the bars
+    /// that closed up and down, scales their net by <paramref name="mult"/> as a ratio-adjusted net advance, and
+    /// publishes the fast average of that less the slow one. It is a proxy for market breadth, not the McClellan
+    /// Oscillator, which needs advancing and declining issues across a market.
+    /// </summary>
+    /// <remarks>The first bar has no earlier close, so it is neither an advance nor a decline.</remarks>
+    [Obsolete("Use the v2.0 Builder API (StockIndicatorBuilder) instead. See MIGRATION.md for details.")]
+    public static StockData CalculateMcClellanBreadthProxy(this StockData stockData, MovingAvgType maType = MovingAvgType.ExponentialMovingAverage,
+        int fastLength = 19, int slowLength = 39, int signalLength = 9, double mult = 1000)
+    {
+        List<Signal>? signalsList = CreateSignalsList(stockData);
+        var (inputList, _, _, _, _) = GetInputValuesList(stockData);
+        var (advancesSumList, declinesSumList, ranaList) = McClellanBreadthCounts(inputList, fastLength, mult, firstBarAgainstZero: false);
+
+        stockData.SetCustomValues(ranaList);
+        var moList = CalculateMovingAverageConvergenceDivergence(stockData, maType, fastLength, slowLength, signalLength);
+        var oscillatorList = moList.ChainedOutputs["Macd"];
+        var signalLineList = moList.ChainedOutputs["Signal"];
+        var histogramList = moList.ChainedOutputs["Histogram"];
+        for (var i = 0; i < stockData.Count; i++)
+        {
+            var histogram = histogramList[i];
+            var prevHistogram = i >= 1 ? histogramList[i - 1] : 0;
+            signalsList?.Add(GetCompareSignal(histogram, prevHistogram));
+        }
+
+        stockData.SetOutputValues(() => new Dictionary<string, List<double>>{
+            { "AdvSum", advancesSumList },
+            { "DecSum", declinesSumList },
+            { "Mo", oscillatorList },
+            { "Signal", signalLineList },
+            { "Histogram", histogramList }
+        });
+        stockData.SetSignals(signalsList);
+        stockData.SetCustomValues(oscillatorList);
+        stockData.IndicatorName = IndicatorName.McClellanBreadthProxy;
 
         return stockData;
     }

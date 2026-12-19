@@ -187,8 +187,10 @@ public sealed class ComponentAverageParityTests
     {
         var bars = Walk(120);
         var builtIn = new Tma(3, new Wma());
-        var custom = new Tma(3, new MirrorWma(3), new MirrorWma(3));
-        var expanded = new TriangularMovingAverage(3, new MirrorWma(3), new MirrorWma(3));
+        // A triangular average of 3 bars cascades two 2-bar stages (TA-Lib TRIMA), so customer stages that match
+        // the built-in ones are 2-bar averages.
+        var custom = new Tma(3, new MirrorWma(2), new MirrorWma(2));
+        var expanded = new TriangularMovingAverage(3, new MirrorWma(2), new MirrorWma(2));
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators(builtIn, custom, expanded).BuildAsync();
         Assert.Equal(run[builtIn].ToArray(), run[custom].ToArray());
