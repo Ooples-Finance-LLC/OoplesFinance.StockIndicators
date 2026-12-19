@@ -47,6 +47,7 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
     {
         var current = new CurrentBar();
         var components = new List<ComponentSmoother>(indicator.Components.Count);
+        IStreamingIndicatorState? parent = null;
         try
         {
             // Every component state exists before the parent is armed: a component built while armed would
@@ -62,10 +63,12 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
                     return null;
                 }
 
+                // The value to smooth arrives as the bar's close; a state that reads another series by default
+                // (a typical or median price, say) must read the close instead, as the finite path feeds it.
+                if (state is ICustomInputConsumer consumer) consumer.ReadCloseAsInput();
                 components.Add(new ComponentSmoother(component, state, current));
             }
 
-            IStreamingIndicatorState? parent;
             int unused;
             int unanswered;
             using (var scope = MovingAverageSmootherFactory.Override(components))
@@ -104,13 +107,15 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
         }
         catch (NotSupportedException ex)
         {
+            (parent as IDisposable)?.Dispose();
             DisposeAll(components);
             refusal = ex.Message;
             return null;
         }
         catch
         {
-            // Any other failure still owns the component states built so far.
+            // Any other failure still owns the parent and the component states built so far.
+            (parent as IDisposable)?.Dispose();
             DisposeAll(components);
             throw;
         }

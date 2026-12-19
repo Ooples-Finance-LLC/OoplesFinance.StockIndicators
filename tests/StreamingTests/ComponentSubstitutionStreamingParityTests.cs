@@ -229,6 +229,81 @@ public sealed class ComponentSubstitutionStreamingParityTests
         return await DrainAsync(live, indicator);
     }
 
+    /// <summary>A parent that smooths twice each close through the one average it is handed.</summary>
+    private sealed class DoublingParent : OoplesFinance.StockIndicators.Streaming.IStreamingIndicatorState, IDisposable
+    {
+        private readonly OoplesFinance.StockIndicators.Streaming.IMovingAverageSmoother _average =
+            OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Create(MovingAvgType.SimpleMovingAverage, 2);
+        public IndicatorName Name => IndicatorName.SimpleMovingAverage;
+        public void Reset() => _average.Reset();
+        public OoplesFinance.StockIndicators.Streaming.StreamingIndicatorStateResult Update(OoplesFinance.StockIndicators.Streaming.OhlcvBar bar,
+            bool isFinal, bool includeOutputs) => new(_average.Next(2 * bar.Close, isFinal), null);
+        public void Dispose() => _average.Dispose();
+    }
+
+    /// <summary>
+    /// VWAP's state reads the typical price by default. As a component it must average the value it is handed,
+    /// which arrives as the bar's close, as the finite route runs it over that series: here twice the close, so
+    /// on equal volumes the component is the running mean of 2, 4, 6, not of the bars' typical prices.
+    /// </summary>
+    [Fact]
+    public void AComponentThatReadsAnotherSeriesByDefaultAveragesTheValueItIsHanded()
+    {
+        using var state = OoplesFinance.StockIndicators.Builder.ComponentSubstitutionState.TryCreate(new Rsi(14, new CallerEma(3)),
+            _ => new OoplesFinance.StockIndicators.Streaming.VolumeWeightedAveragePriceState(), () => new DoublingParent(), out var refusal)
+            ?? throw new InvalidOperationException(refusal);
+        var start = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var values = new[] { 1d, 2, 3 }.Select((close, i) => state.Update(new OoplesFinance.StockIndicators.Streaming.OhlcvBar("T",
+            OoplesFinance.StockIndicators.Streaming.BarTimeframe.Minutes(1), start.AddMinutes(i), start.AddMinutes(i + 1),
+            close, 50, -50, close, 1, true), true, false).Value).ToArray();
+        values.Should().Equal(2, 3, 4);
+    }
+
+    /// <summary>
+    /// A component with stages of its own would be rebuilt from its options, which hold one average, so a live
+    /// run refuses it by name rather than quietly computing something else.
+    /// </summary>
+    [Fact]
+    public async Task AComponentWithItsOwnComponentsIsRefusedLiveByName()
+    {
+        var indicator = new AwesomeOscillator(5, new Sma(3), new Tma(11, new Sma(4), new CallerEma(6)));
+        var build = async () =>
+        {
+            using var live = await new StockIndicatorBuilder().ConfigureSource(Bars.Live()).ConfigureIndicators(indicator).BuildAsync();
+        };
+        (await build.Should().ThrowAsync<NotSupportedException>()).WithMessage("*Tma has components of its own*");
+    }
+
+    /// <summary>A parent that takes one supplied average and records whether it was disposed.</summary>
+    private sealed class TrackedParent : OoplesFinance.StockIndicators.Streaming.IStreamingIndicatorState, IDisposable
+    {
+        internal TrackedParent() => OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Create(MovingAvgType.SimpleMovingAverage, 2);
+        internal bool Disposed { get; private set; }
+        public IndicatorName Name => IndicatorName.SimpleMovingAverage;
+        public void Reset() { }
+        public OoplesFinance.StockIndicators.Streaming.StreamingIndicatorStateResult Update(OoplesFinance.StockIndicators.Streaming.OhlcvBar bar,
+            bool isFinal, bool includeOutputs) => new(0, null);
+        public void Dispose() => Disposed = true;
+    }
+
+    /// <summary>The parent built before the one-bar probe belongs to the attempt; a probe that throws must not leak it.</summary>
+    [Fact]
+    public void AParentBuiltBeforeAFailingProbeIsDisposed()
+    {
+        var built = new List<TrackedParent>();
+        var indicator = new Rsi(14, new CallerEma(3));
+        var attempt = () => OoplesFinance.StockIndicators.Builder.ComponentSubstitutionState.TryCreate(indicator,
+            component => ((IndicatorBase)component).CreateState(),
+            () =>
+            {
+                if (built.Count == 1) throw new InvalidOperationException("probe failed");
+                var parent = new TrackedParent(); built.Add(parent); return parent;
+            }, out _);
+
+        attempt.Should().Throw<InvalidOperationException>().WithMessage("probe failed");
+        built.Should().ContainSingle().Which.Disposed.Should().BeTrue();
+    }
+
     [Fact]
     public async Task WarmUpWaitsForTheLongestSubstitutedComponent()
     {

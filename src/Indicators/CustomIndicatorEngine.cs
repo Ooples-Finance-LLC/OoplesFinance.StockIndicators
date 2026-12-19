@@ -90,6 +90,9 @@ internal sealed class CustomIndicatorEngine
             (state, _) = _createBuiltInState(indicator);
         if (state is not IIndicatorState && state is not IStreamingIndicatorState)
             throw new NotSupportedException(indicator.GetType().Name + " cannot supply a scalar average state.");
+        // The series arrives as each bar's close; a state that reads another series by default must read it.
+        // The live route's ComponentSmoother does the same, so the two agree.
+        if (state is Streaming.ICustomInputConsumer consumer) consumer.ReadCloseAsInput();
 
         var values = new double[series.Count];
         try

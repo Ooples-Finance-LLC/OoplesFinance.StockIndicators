@@ -820,7 +820,12 @@ public sealed class StockIndicatorBuilder
 
                     var spec = IndicatorSpecs.Create(substituted.BatchName, substituted.CreateOptions());
                     states[indicator] = ComponentSubstitutionState.TryCreate(indicator,
-                            component => OwnState(component) ?? CreateBuiltInStreamingState(component).State,
+                            component => OwnState(component)
+                                ?? (Indicators.CustomIndicatorEngine.NeedsComponentSubstitution(component)
+                                    // Its own components would be replaced by its options' single average.
+                                    ? throw new NotSupportedException(component.GetType().Name + " has components of its own, "
+                                        + "which a live run cannot substitute inside another indicator's components.")
+                                    : CreateBuiltInStreamingState(component).State),
                             () => StreamingIndicatorFactory.CreateState(spec), out var refusal)
                         ?? throw new NotSupportedException(indicator.GetType().Name + " cannot take its components "
                             + "against a live source: " + refusal + " Use a finite source.");
