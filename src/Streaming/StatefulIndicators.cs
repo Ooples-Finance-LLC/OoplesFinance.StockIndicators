@@ -7580,14 +7580,27 @@ internal static class MovingAverageSmootherFactory
     /// </summary>
     internal static OverrideScope Override(IEnumerable<IMovingAverageSmoother> smoothers)
     {
+        // A scope opened inside another (a state built while an outer one is armed) answers its own requests
+        // and hands the outer supply back when it closes.
+        var scope = new OverrideScope(_overrides, _unanswered);
         _overrides = new Queue<IMovingAverageSmoother>(smoothers);
         _unanswered = 0;
-        return new OverrideScope();
+        return scope;
     }
 
     /// <summary>The span of one <see cref="Override"/>, reporting how the requests matched the supply.</summary>
     internal sealed class OverrideScope : IDisposable
     {
+        private readonly Queue<IMovingAverageSmoother>? _outer;
+        private readonly int _outerUnanswered;
+        private bool _disposed;
+
+        internal OverrideScope(Queue<IMovingAverageSmoother>? outer, int outerUnanswered)
+        {
+            _outer = outer;
+            _outerUnanswered = outerUnanswered;
+        }
+
         /// <summary>Supplied smoothers nobody asked for.</summary>
         internal int Unused => _overrides?.Count ?? 0;
 
@@ -7596,8 +7609,10 @@ internal static class MovingAverageSmootherFactory
 
         public void Dispose()
         {
-            _overrides = null;
-            _unanswered = 0;
+            if (_disposed) return;
+            _disposed = true;
+            _overrides = _outer;
+            _unanswered = _outerUnanswered;
         }
     }
 

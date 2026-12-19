@@ -214,6 +214,12 @@ internal sealed class CustomIndicatorEngine
             var substitutes = needsSubstitution ? indicator.Components.ToList() : new List<IIndicator>();
 
             var substitute = substitutes.Count > 0 ? substitutes[0] : null;
+            // A substituted component smooths the series it is handed, so a source given to it with Of() would
+            // be silently ignored. Refuse it by name instead.
+            var sourced = substitutes.FirstOrDefault(component => component.Source is not null);
+            if (sourced is not null)
+                throw new NotSupportedException(sourced.GetType().Name + " is a component and smooths the series "
+                    + indicator.GetType().Name + " hands it; it cannot also read the source given with Of().");
 
             if (substitute is not null && _computeWithAverage is not null)
             {

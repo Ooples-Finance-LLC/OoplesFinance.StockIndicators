@@ -304,6 +304,51 @@ public sealed class ComponentSubstitutionStreamingParityTests
         built.Should().ContainSingle().Which.Disposed.Should().BeTrue();
     }
 
+    /// <summary>A component smooths what its parent hands it, so a source given to it with Of() is refused on both routes.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AComponentWithItsOwnSourceIsRefusedByName(bool live)
+    {
+        var sourced = new CallerEma(6); sourced.Of(new Sma(2));
+        var indicator = new AwesomeOscillator(5, new Sma(3), sourced);
+        var build = async () =>
+        {
+            using var run = await new StockIndicatorBuilder().ConfigureSource(live ? Bars.Live() : Bars.From(Walk(40)))
+                .ConfigureIndicators(indicator).BuildAsync();
+        };
+        (await build.Should().ThrowAsync<NotSupportedException>()).WithMessage("*cannot also read the source given with Of()*");
+    }
+
+    /// <summary>A state built while another override is armed answers its own requests and leaves the outer supply intact.</summary>
+    [Fact]
+    public void ANestedOverrideScopeRestoresTheOuterSupply()
+    {
+        var outer = new OoplesFinance.StockIndicators.Streaming.IMovingAverageSmoother[]
+        {
+            OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Create(MovingAvgType.SimpleMovingAverage, 2),
+        };
+        var inner = new OoplesFinance.StockIndicators.Streaming.IMovingAverageSmoother[]
+        {
+            OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Create(MovingAvgType.ExponentialMovingAverage, 2),
+        };
+        using (var outerScope = OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Override(outer))
+        {
+            using (var innerScope = OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Override(inner))
+            {
+                OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Create(MovingAvgType.SimpleMovingAverage, 9)
+                    .Should().BeSameAs(inner[0]);
+                innerScope.Unused.Should().Be(0);
+            }
+
+            outerScope.Unused.Should().Be(1, "the outer supply is back once the inner scope closes");
+            OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.Create(MovingAvgType.SimpleMovingAverage, 9)
+                .Should().BeSameAs(outer[0]);
+        }
+
+        OoplesFinance.StockIndicators.Streaming.MovingAverageSmootherFactory.HasOverrides.Should().BeFalse();
+    }
+
     [Fact]
     public async Task WarmUpWaitsForTheLongestSubstitutedComponent()
     {

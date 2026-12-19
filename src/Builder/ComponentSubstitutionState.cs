@@ -141,7 +141,17 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
         }
 
         _current.Bar = bar;
-        var result = _parent.Update(bar, isFinal, includeOutputs);
+        StreamingIndicatorStateResult result;
+        try
+        {
+            result = _parent.Update(bar, isFinal, includeOutputs);
+        }
+        finally
+        {
+            // Only the parent's update may ask a component for an average.
+            _current.Bar = null;
+        }
+
         _bars++;
 
         // A state that asked for its averages but smooths some other way - a specialised window kept for
@@ -232,7 +242,7 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
         private readonly IIndicator _component;
         private readonly object _state;
         private readonly CurrentBar _current;
-        private int _seen;
+        private long _seen;
         private bool _disposed;
 
         /// <summary>Values this component has taken since the last reset.</summary>
@@ -268,7 +278,8 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
                     isFinal: true, includeOutputs: false).Value,
                 _ => throw new InvalidOperationException(_component.GetType().Name + " has no scalar state."),
             };
-            Validation.IndicatorOutputPolicy.Validate(_component, 0, _seen++, result);
+            Validation.IndicatorOutputPolicy.Validate(_component, 0, (int)Math.Min(_seen, int.MaxValue), result);
+            _seen++;
             return result;
         }
 

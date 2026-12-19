@@ -717,6 +717,7 @@ public sealed class StockIndicatorBuilder
         using var context = new ComputeContext();
         var outputs = new double[indicator.Outputs.Count][];
         var requestedAverage = false;
+        var requests = 0;
         for (var slot = 0; slot < outputs.Length; slot++)
         {
             var key = outputs.Length > 1 ? OutputKeyFor(indicator, slot) : builtIn.BatchOutputKey;
@@ -742,14 +743,15 @@ public sealed class StockIndicatorBuilder
                     if (ComponentAverage.Requests > 0)
                     {
                         requestedAverage = true;
+                        requests = ComponentAverage.Requests;
                         LastAverageLength = ComponentAverage.LengthAsked;
-                        LastAverageRequests = ComponentAverage.Requests;
+                        LastAverageRequests = requests;
                     }
                     outputs[slot] = buffer.Value.Span.ToArray();
                 }
             }
         }
-        return requestedAverage ? (outputs, LastAverageRequests) : (null, 0);
+        return requestedAverage ? (outputs, requests) : (null, 0);
     }
 
     private static bool CanExecuteWithoutLegacyRuntime(Indicators.IIndicator indicator) =>
@@ -820,7 +822,10 @@ public sealed class StockIndicatorBuilder
 
                     var spec = IndicatorSpecs.Create(substituted.BatchName, substituted.CreateOptions());
                     states[indicator] = ComponentSubstitutionState.TryCreate(indicator,
-                            component => OwnState(component)
+                            component => component.Source is not null
+                                ? throw new NotSupportedException(component.GetType().Name + " is a component and "
+                                    + "smooths the series it is handed; it cannot also read the source given with Of().")
+                                : OwnState(component)
                                 ?? (Indicators.CustomIndicatorEngine.NeedsComponentSubstitution(component)
                                     // Its own components would be replaced by its options' single average.
                                     ? throw new NotSupportedException(component.GetType().Name + " has components of its own, "
@@ -891,9 +896,8 @@ public sealed class StockIndicatorBuilder
         var longest = 0;
         foreach (var component in indicator.Components)
         {
+            // A substituted component never reads a source of its own (one given with Of() is refused).
             longest = Math.Max(longest, Math.Max(component.WarmupBars, ComponentWarmup(component)));
-            if (component.Source is not null)
-                longest = Math.Max(longest, Math.Max(component.Source.WarmupBars, ComponentWarmup(component.Source)));
         }
 
         return longest;
@@ -906,14 +910,21 @@ public sealed class StockIndicatorBuilder
         _ => null
     };
 
-    /// <summary>The period the last substituted average was asked for, so a test can mirror it exactly.</summary>
-    internal static int LastAverageLength { get; set; }
+    [ThreadStatic] private static int _lastAverageLength;
+    [ThreadStatic] private static int _lastAverageRequests;
 
     /// <summary>
-    /// How many averages the last substitution answered, so a test can tell whether comparing against the
-    /// named form is a fair question: one MovingAvgType applies to all of them, one IMovingAverage does not.
+    /// The period the last substituted average on this thread was asked for, so a test can mirror it exactly.
+    /// Per thread, so concurrent runs never read each other's.
     /// </summary>
-    internal static int LastAverageRequests { get; set; }
+    internal static int LastAverageLength { get => _lastAverageLength; set => _lastAverageLength = value; }
+
+    /// <summary>
+    /// How many averages the last substitution on this thread answered, so a test can tell whether comparing
+    /// against the named form is a fair question: one MovingAvgType applies to all of them, one IMovingAverage
+    /// does not.
+    /// </summary>
+    internal static int LastAverageRequests { get => _lastAverageRequests; set => _lastAverageRequests = value; }
 
     /// <summary>Whether a built-in asked for something the evaluator has no way to give it.</summary>
     private static bool NeedsGraph(Indicators.IIndicator indicator)
@@ -960,6 +971,15 @@ public sealed class StockIndicatorBuilder
             foreach (var component in indicator.Components)
             {
                 CollectReachable(component, seen, ordered, ownsComponents);
+            }
+        }
+        else
+        {
+            // Not a node of their own, but still configured by the caller: refuse an uncomputable one here,
+            // as a node would be refused, rather than inside the parent on its first bar.
+            foreach (var component in indicator.Components)
+            {
+                Indicators.IndicatorContract.RequireComputable(component);
             }
         }
 
