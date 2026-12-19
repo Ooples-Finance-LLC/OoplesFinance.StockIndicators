@@ -25,11 +25,11 @@ public sealed class OutputEnumReviewTests
     [Fact]
     public void ThePublishedOutputsCannotBeRewrittenByACaller()
     {
-        var outputs = GeneratedIndicatorOutputs.KeysFor(IndicatorName.BollingerBands);
+        var outputs = GeneratedIndicatorOutputs.OutputsFor(IndicatorName.BollingerBands);
         outputs.Should().NotBeEmpty();
         (outputs is IndicatorOutput[]).Should().BeFalse("a caller could cast it back and rewrite every run's map");
         ((ICollection<IndicatorOutput>)outputs).IsReadOnly.Should().BeTrue();
-        GeneratedIndicatorOutputs.KeysFor((IndicatorName)int.MaxValue).Should().BeEmpty();
+        GeneratedIndicatorOutputs.OutputsFor((IndicatorName)int.MaxValue).Should().BeEmpty();
     }
 
     [Fact]
@@ -106,6 +106,10 @@ public sealed class OutputEnumReviewTests
         new object[] { typeof(IndicatorSpec), "get_OutputKey", Type.EmptyTypes },
         new object[] { typeof(IndicatorKey), "get_OutputKey", Type.EmptyTypes },
         new object[] { typeof(PrimaryOutputAttribute), "get_OutputKey", Type.EmptyTypes },
+        new object[] { typeof(IndicatorKey), ".ctor", new[] { typeof(IndicatorName), typeof(string) } },
+        new object[] { typeof(IndicatorKey), nameof(IndicatorKey.From), new[] { typeof(IndicatorName), typeof(string) } },
+        new object[] { typeof(GeneratedIndicatorOutputs), "Publishes", new[] { typeof(IndicatorName), typeof(string) } },
+        new object[] { typeof(GeneratedIndicatorOutputs), "KeysFor", new[] { typeof(IndicatorName) } },
     };
 
     [Theory]
@@ -186,5 +190,106 @@ public sealed class OutputEnumReviewTests
         var generated = string.Join("\n", result.GeneratedTrees.Select(t => t.GetText().ToString()));
         generated.Should().Contain("\"K459e\"").And.Contain("\"Other\"", "the keys that did not collide are still emitted");
         generated.Should().NotContain("K9458", "the second key is refused, not written as a member sharing a value");
+    }
+
+    [Fact]
+    public void ABinaryCallingTheStringKeyLabelStillGetsTheSameLabel()
+    {
+        var ctor = typeof(IndicatorKey).GetConstructor(new[] { typeof(IndicatorName), typeof(string) });
+        var from = typeof(IndicatorKey).GetMethod(nameof(IndicatorKey.From), new[] { typeof(IndicatorName), typeof(string) });
+        var macd = IndicatorName.MovingAverageConvergenceDivergence;
+
+        // An old caller that omitted the key passed the default, null: the indicator's own series.
+        var primary = (IndicatorKey?)ctor?.Invoke(new object?[] { macd, null });
+        primary.Should().Be(new IndicatorKey(macd));
+        var signal = (IndicatorKey?)from?.Invoke(null, new object?[] { macd, IndicatorOutput.Signal.ToKey() });
+        signal.Should().Be(IndicatorKey.MacdSignal);
+
+        var unpublished = () => ctor?.Invoke(new object?[] { macd, IndicatorOutput.UpperBand.ToKey() });
+        unpublished.Should().Throw<TargetInvocationException>().WithInnerException<ArgumentException>();
+        var unknown = () => from?.Invoke(null, new object?[] { macd, "NoSuchOutput" });
+        unknown.Should().Throw<TargetInvocationException>().WithInnerException<ArgumentException>();
+    }
+
+    [Fact]
+    public void ABinaryReadingTheStringMapGetsTheSameKeysInTheSameOrder()
+    {
+        var keysFor = typeof(GeneratedIndicatorOutputs).GetMethod("KeysFor", new[] { typeof(IndicatorName) });
+        var publishes = typeof(GeneratedIndicatorOutputs).GetMethod("Publishes", new[] { typeof(IndicatorName), typeof(string) });
+        var name = IndicatorName.BollingerBands;
+
+        var keys = (IReadOnlyList<string>?)keysFor?.Invoke(null, new object[] { name });
+        keys.Should().Equal(GeneratedIndicatorOutputs.OutputsFor(name).Select(o => o.ToKey()));
+        (keys is string[]).Should().BeFalse("the legacy list must be as read-only as the enum one");
+        publishes?.Invoke(null, new object?[] { name, IndicatorOutput.UpperBand.ToKey() }).Should().Be(true);
+        publishes?.Invoke(null, new object?[] { name, IndicatorOutput.Signal.ToKey() }).Should().Be(false);
+        publishes?.Invoke(null, new object?[] { name, "NoSuchOutput" }).Should().Be(false);
+        publishes?.Invoke(null, new object?[] { name, null }).Should().Be(false);
+    }
+
+    [Fact]
+    public void ANullKeyIsNotParsedAndDoesNotThrow()
+    {
+        IndicatorOutputExtensions.TryParseKey(null, out var output).Should().BeFalse();
+        output.Should().Be(default(IndicatorOutput));
+    }
+
+    [Fact]
+    public void ZeroIsNotAnOutput()
+    {
+        // Values are hashes of the keys, so default(IndicatorOutput) must not silently name one.
+        Enum.IsDefined(typeof(IndicatorOutput), default(IndicatorOutput)).Should().BeFalse();
+        var toKey = () => default(IndicatorOutput).ToKey();
+        toKey.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void TheStringSpecConstructorStillReportsMissingOptionsFirst()
+    {
+        var ctor = typeof(IndicatorSpec).GetConstructor(new[] { typeof(IndicatorName), typeof(IIndicatorSpecOptions), typeof(string) });
+        var call = () => ctor?.Invoke(new object?[] { IndicatorName.BollingerBands, null, "NoSuchOutput" });
+        call.Should().Throw<TargetInvocationException>().WithInnerException<ArgumentNullException>()
+            .Which.ParamName.Should().Be("options");
+    }
+
+    [Fact]
+    public void TwoKeysWithOneMemberNameAreOneErrorAndTheRestIsStillEmitted()
+    {
+        // "A+" and "APlus" both become IndicatorOutput.APlus.
+        const string source = """
+            using System.Collections.Generic;
+            namespace Probe
+            {
+                public enum IndicatorName { None, First }
+                public class StockData
+                {
+                    public IndicatorName IndicatorName { get; set; }
+                    public void SetOutputValues(System.Func<Dictionary<string, List<double>>> outputs) { }
+                }
+                public static class Calculations
+                {
+                    public static StockData CalculateFirst(this StockData data)
+                    {
+                        var a = new List<double>(); var b = new List<double>(); var c = new List<double>();
+                        data.SetOutputValues(() => new Dictionary<string, List<double>> { { "A+", a }, { "APlus", b }, { "Other", c } });
+                        data.IndicatorName = IndicatorName.First;
+                        return data;
+                    }
+                }
+            }
+            """;
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("OoplesFinance.StockIndicators",
+            new[] { Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source) },
+            new[] { Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+        var result = Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver
+            .Create(new OoplesFinance.StockIndicators.SourceGeneration.IndicatorOutputMapGenerator())
+            .RunGenerators(compilation)
+            .GetRunResult();
+
+        result.Diagnostics.Select(d => d.Id).Should().Equal(new[] { "SI0007" }, "one collision is one error");
+        var generated = string.Join("\n", result.GeneratedTrees.Select(t => t.GetText().ToString()));
+        generated.Should().Contain("\"Other\"", "the keys that did not collide are still emitted");
+        (generated.Contains("\"A+\"") ^ generated.Contains("\"APlus\"")).Should().BeTrue("exactly one of the two keys is kept");
     }
 }

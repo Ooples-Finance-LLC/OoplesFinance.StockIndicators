@@ -74,7 +74,7 @@ public sealed class IndicatorRouteParityTests
                 }
 
                 builtIn = instance;
-                var key = builtIn.BatchOutput ?? GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName)[0];
+                var key = builtIn.BatchOutput ?? GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName)[0];
                 spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), key);
             }
             catch (Exception ex)

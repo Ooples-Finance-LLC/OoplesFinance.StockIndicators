@@ -421,8 +421,17 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine("                : throw new System.ArgumentOutOfRangeException(nameof(output), output, \"Not an indicator output.\");");
         sb.AppendLine();
         sb.AppendLine("        /// <summary>The output published under this key, if any indicator publishes one.</summary>");
-        sb.AppendLine("        public static bool TryParseKey(string key, out IndicatorOutput output) =>");
-        sb.AppendLine("            ByKey.TryGetValue(key, out output);");
+        sb.AppendLine("        public static bool TryParseKey(string? key, out IndicatorOutput output)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            // A Try method answers false for a null key rather than throwing.");
+        sb.AppendLine("            if (key is null)");
+        sb.AppendLine("            {");
+        sb.AppendLine("                output = default;");
+        sb.AppendLine("                return false;");
+        sb.AppendLine("            }");
+        sb.AppendLine();
+        sb.AppendLine("            return ByKey.TryGetValue(key, out output);");
+        sb.AppendLine("        }");
         sb.AppendLine();
         sb.AppendLine("        private static Dictionary<string, IndicatorOutput> CreateByKey()");
         sb.AppendLine("        {");
@@ -483,9 +492,23 @@ public class IndicatorOutputMapGenerator : IIncrementalGenerator
         sb.AppendLine("        public static bool Publishes(IndicatorName name, IndicatorOutput output) =>");
         sb.AppendLine("            Map.TryGetValue(name, out var outputs) && System.Linq.Enumerable.Contains(outputs, output);");
         sb.AppendLine();
+        // The string signatures callers compiled against before the enum. A return type cannot be overloaded,
+        // so the enum list has its own name and KeysFor keeps answering strings for existing binaries.
+        sb.AppendLine("        /// <summary>Whether this indicator publishes an output under this key.</summary>");
+        sb.AppendLine("        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+        sb.AppendLine("        [System.Obsolete(\"Pass an IndicatorOutput: Publishes(name, IndicatorOutput.X).\", true)]");
+        sb.AppendLine("        public static bool Publishes(IndicatorName name, string outputKey) =>");
+        sb.AppendLine("            IndicatorOutputExtensions.TryParseKey(outputKey, out var output) && Publishes(name, output);");
+        sb.AppendLine();
         sb.AppendLine("        /// <summary>Every output this indicator publishes, in publication order.</summary>");
-        sb.AppendLine("        public static IReadOnlyList<IndicatorOutput> KeysFor(IndicatorName name) =>");
+        sb.AppendLine("        public static IReadOnlyList<IndicatorOutput> OutputsFor(IndicatorName name) =>");
         sb.AppendLine("            Map.TryGetValue(name, out var outputs) ? outputs : None;");
+        sb.AppendLine();
+        sb.AppendLine("        /// <summary>Every key this indicator publishes, in publication order.</summary>");
+        sb.AppendLine("        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+        sb.AppendLine("        [System.Obsolete(\"Call OutputsFor(name), which lists IndicatorOutput members; ToKey() gives each key.\", true)]");
+        sb.AppendLine("        public static IReadOnlyList<string> KeysFor(IndicatorName name) =>");
+        sb.AppendLine("            System.Array.AsReadOnly(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(OutputsFor(name), output => output.ToKey())));");
         sb.AppendLine();
         sb.AppendLine("        private static readonly IReadOnlyList<IndicatorOutput> None = System.Array.AsReadOnly(System.Array.Empty<IndicatorOutput>());");
         sb.AppendLine("    }");
