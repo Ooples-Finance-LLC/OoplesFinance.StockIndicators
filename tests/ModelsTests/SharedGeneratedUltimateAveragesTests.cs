@@ -27,14 +27,6 @@ public sealed class SharedGeneratedUltimateAveragesTests
     }
 
     [Fact]
-    public async Task ScalarObsoleteLengthKeepsFixedDefaults()
-    {
-        var bars = ToBars([1, 3, 2, 0]); var shortRoot = new UltimateMovingAverage(); var longRoot = new UltimateMovingAverage();
-        await Compare([shortRoot, longRoot], bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        Bits(run[shortRoot.Value].ToArray(), run[longRoot.Value].ToArray());
-    }
-    [Fact]
     public async Task ExactPowerWeightsAndBandsKeepHandValues()
     {
         Bar[] bars = [new(default, 1, 1, 1, 1, 1), new(default, 3, 3, 3, 3, 1), new(default, 5, 5, 5, 5, 1)];

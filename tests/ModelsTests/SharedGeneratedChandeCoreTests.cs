@@ -32,15 +32,6 @@ public sealed class SharedGeneratedChandeCoreTests
             await Compare([root], ToBars(prices));
     }
 
-    [Fact]
-    public async Task CompositeIgnoresBothObsoletePeriods()
-    {
-        var first = new ChandeCompositeMomentumIndex(); var second = new ChandeCompositeMomentumIndex();
-        var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
-        await Compare([first, second], bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first, second).BuildAsync();
-        for (var i = 0; i < 2; i++) Bits(run[first.Outputs[i]].ToArray(), run[second.Outputs[i]].ToArray());
-    }
 
     [Fact]
     public void OutputShapesRemainStable()

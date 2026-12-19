@@ -51,15 +51,6 @@ public sealed class SharedGeneratedPivotDetectorTests
         Assert.False(ValuesBarExecution.SupportsOwned([root]));
         await Compare([root], BarsOf([1, 3, 3, 1, 2]));
     }
-    [Fact]
-    public async Task LegacyLengthRemainsIgnored()
-    {
-        var bars = BarsOf(Enumerable.Range(0, 65).Select(i => 5 + Math.Sin(i * .7)).ToArray());
-        var first = new PivotDetectorOscillator(); var second = new PivotDetectorOscillator();
-        await Compare([first, second], bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first, second).BuildAsync();
-        Bits(run[first.Value].ToArray(), run[second.Value].ToArray());
-    }
     private static Bar[] BarsOf(double[] prices) => prices.Select(v => new Bar(default, v / 2, Math.Abs(v) + 1, -Math.Abs(v) - 2, v, 1)).ToArray();
     private static async Task Compare(IIndicator[] roots, Bar[] bars)
     {

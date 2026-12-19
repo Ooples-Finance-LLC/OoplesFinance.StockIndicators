@@ -30,14 +30,6 @@ public sealed class SharedGeneratedNormalizationTests
             await Compare([root], ToBars(prices));
     }
 
-    [Fact]
-    public async Task BelkhayateObsoletePeriodRemainsIgnored()
-    {
-        var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        var shortRoot = new BelkhayateTiming(); var longRoot = new BelkhayateTiming();
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        Bits(run[shortRoot.Outputs[0]].ToArray(), run[longRoot.Outputs[0]].ToArray());
-    }
 
     [Fact]
     public async Task ExplicitSourcesRetainFallback()

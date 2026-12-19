@@ -55,13 +55,6 @@ public sealed class SharedGeneratedDoubleSmoothedTests
         Assert.Same(strength.Outputs[0], strength.Value); Assert.Same(strength.Outputs[1], strength.Signal);
     }
 
-    [Fact]
-    public async Task StrengthAliasIgnoresObsoletePeriod()
-    {
-        var first = new DoubleSmoothedRelativeStrengthIndex(); var second = new DoubleSmoothedRelativeStrengthIndex();
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(ToBars([1, 3, -2, 4, 0]))).ConfigureIndicators(first, second).BuildAsync();
-        for (var i = 0; i < 2; i++) Bits(run[first.Outputs[i]].ToArray(), run[second.Outputs[i]].ToArray());
-    }
 
     [Fact]
     public async Task HugeMomentaLookbackKeepsObservedExtremaWithoutPeriodAllocation()

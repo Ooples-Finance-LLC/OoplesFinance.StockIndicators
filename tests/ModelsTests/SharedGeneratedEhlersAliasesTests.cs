@@ -30,14 +30,6 @@ public sealed class SharedGeneratedEhlersAliasesTests
             await Compare([root], ToBars(prices));
     }
 
-    [Fact]
-    public async Task InverseFisherObsoletePeriodRemainsIgnored()
-    {
-        var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        var shortRoot = new InverseFisherTransformCore(); var longRoot = new InverseFisherTransformCore();
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        Bits(run[shortRoot.Outputs[0]].ToArray(), run[longRoot.Outputs[0]].ToArray());
-    }
 
     [Fact]
     public async Task ExplicitSourcesRetainFallback()

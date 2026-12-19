@@ -33,12 +33,6 @@ public sealed class SharedGeneratedModifiedMotionTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray());
     }
     [Fact]
-    public async Task ObsoleteTrackerLengthKeepsBothValuesUnchanged()
-    {
-        var roots = new[] { int.MinValue, 1, 7, int.MaxValue }.Select(p => new MoveTracker()).ToArray(); var bars = ToBars([1, 3, -2, 4, 0, 2, -1]); await Compare(roots, bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync(); foreach (var root in roots) { Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray()); Bits(run[roots[0].Signal].ToArray(), run[root.Signal].ToArray()); }
-    }
-    [Fact]
     public async Task GannCustomAverageKeepsFallback()
     { var root = new ModifiedGannHiloActivator(2, new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([root])); await Compare([root], ToBars([1, 3, -2, 4, 0, 2, -1])); }
     [Fact]

@@ -32,14 +32,13 @@ public sealed class SharedGeneratedAdaptiveRangesTests
     }
 
     [Fact]
-    public async Task ObsoleteLengthsRetainTheirFixedInterpretation()
+    public async Task AliasesMatchTheirNamedIndicators()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
-        IIndicator[] roots = [new AdaptiveRsi(), new AdaptiveRsi(),
-            new AdaptiveRelativeStrengthIndex(14), new AsymmetricalRsi(14), new AsymmetricalRsi(14), new AsymmetricalRelativeStrengthIndex(14)];
+        IIndicator[] roots = [new AdaptiveRsi(), new AdaptiveRelativeStrengthIndex(14), new AsymmetricalRsi(14), new AsymmetricalRelativeStrengthIndex(14)];
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync();
-        foreach (var i in new[] { 1, 2 }) Bits(run[roots[0].Outputs[0]].ToArray(), run[roots[i].Outputs[0]].ToArray());
-        foreach (var i in new[] { 4, 5 }) Bits(run[roots[3].Outputs[0]].ToArray(), run[roots[i].Outputs[0]].ToArray());
+        Bits(run[roots[0].Outputs[0]].ToArray(), run[roots[1].Outputs[0]].ToArray());
+        Bits(run[roots[2].Outputs[0]].ToArray(), run[roots[3].Outputs[0]].ToArray());
     }
 
     [Fact]

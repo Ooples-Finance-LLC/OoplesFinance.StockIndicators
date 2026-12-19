@@ -62,14 +62,6 @@ public sealed class SharedGeneratedDiNapoliTests
         }
     }
 
-    [Fact]
-    public async Task PercentageAliasIgnoresObsoleteLength()
-    {
-        var bars = ToBars(Enumerable.Range(0, 25).Select(i => Math.Sin(i * .7)).ToArray());
-        var first = new DiNapoliPercentagePriceOscillator(); var second = new DiNapoliPercentagePriceOscillator();
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first, second).BuildAsync();
-        for (var i = 0; i < 3; i++) Bits(run[first.Outputs[i]].ToArray(), run[second.Outputs[i]].ToArray());
-    }
 
     [Fact]
     public async Task PublishedMacdOverflowKeepsStickySignalInvalidity()

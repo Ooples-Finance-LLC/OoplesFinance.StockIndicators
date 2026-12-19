@@ -33,14 +33,6 @@ public sealed class SharedGeneratedKurtosisTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();
         Bits([0, 0, 0, .75], run[root.Value].ToArray()); Bits([0, 0, 0, .375], run[root.Signal].ToArray());
     }
-    [Fact]
-    public async Task ObsoleteLengthDoesNotChangeEitherOutput()
-    {
-        var roots = new[] { int.MinValue, 1, 7, 65, int.MaxValue }.Select(p => new KurtosisIndicator()).ToArray();
-        var bars = ToBars(Enumerable.Range(0, 70).Select(i => Math.Sin(i * .7)).ToArray()); await Compare(roots, bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).BuildAsync();
-        foreach (var root in roots) { Bits(run[roots[0].Value].ToArray(), run[root.Value].ToArray()); Bits(run[roots[0].Signal].ToArray(), run[root.Signal].ToArray()); }
-    }
     [Theory] [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
     public async Task CountBoundedSignalStorageKeepsShortRuns(int count)
     { await Compare([new KurtosisIndicator()], ToBars(Enumerable.Range(1, count).Select(i => (double)i).ToArray())); }
@@ -50,7 +42,7 @@ public sealed class SharedGeneratedKurtosisTests
     [Fact]
     public async Task LongHistoryCrossesSeveralExpirationsWithoutChangingRounding()
     {
-        await Compare([new KurtosisIndicator(), new KurtosisIndicator()], ToBars(Enumerable.Range(0, 257).Select(i => Math.Sin(i * .7)).ToArray()));
+        await Compare([new KurtosisIndicator()], ToBars(Enumerable.Range(0, 257).Select(i => Math.Sin(i * .7)).ToArray()));
     }
 
     [Fact]

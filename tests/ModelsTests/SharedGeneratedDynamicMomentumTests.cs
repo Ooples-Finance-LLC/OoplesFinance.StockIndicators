@@ -29,13 +29,11 @@ public sealed class SharedGeneratedDynamicMomentumTests
     }
 
     [Fact]
-    public async Task IndexIgnoresObsoleteLengthAndKeepsThreeSlots()
+    public void IndexKeepsThreeSlots()
     {
-        var first = new DynamicMomentumIndex(); var second = new DynamicMomentumIndex();
+        var first = new DynamicMomentumIndex();
         Assert.Equal(3, first.Outputs.Count); Assert.Same(first.Outputs[0], first.Value);
         Assert.Same(first.Outputs[1], first.Signal); Assert.Same(first.Outputs[2], first.Histogram);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(ToBars([1, 3, -2, 4, 0]))).ConfigureIndicators(first, second).BuildAsync();
-        for (var i = 0; i < 3; i++) Bits(run[first.Outputs[i]].ToArray(), run[second.Outputs[i]].ToArray());
     }
 
     [Fact]

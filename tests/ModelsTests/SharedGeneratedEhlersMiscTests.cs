@@ -62,15 +62,6 @@ public sealed class SharedGeneratedEhlersMiscTests
         Bits(run[capped.Outputs[0]].ToArray(), run[huge.Outputs[0]].ToArray());
     }
 
-    [Fact]
-    public async Task VidyaObsoleteLengthKeepsFixedCalculationPeriods()
-    {
-        var shortRoot = new EhlersVariableIndexDynamicAverage(); var longRoot = new EhlersVariableIndexDynamicAverage();
-        var bars = ToBars(Enumerable.Range(0, 65).Select(i => Math.Sin(i * .7)).ToArray());
-        await Compare([shortRoot, longRoot], bars);
-        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(shortRoot, longRoot).BuildAsync();
-        Bits(run[shortRoot.Outputs[0]].ToArray(), run[longRoot.Outputs[0]].ToArray());
-    }
 
     [Fact]
     public async Task VidyaExplicitAveragesRetainBothComponentPaths()

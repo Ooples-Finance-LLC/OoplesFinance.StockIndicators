@@ -14,8 +14,9 @@ public sealed class SharedGeneratedCctRsiTests
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
     private static IIndicator Create(int kind, int length) => kind == 0 ? new CCTStochRelativeStrengthIndex()
         : new CCTStochRSI(length, length, length, length, length, length, length, MovingAvgType.ExponentialMovingAverage);
-    public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 2)
-        from length in new[] { int.MinValue, 1, 2, 20, 65, 1024 } select new object[] { kind, length };
+    // The alias takes no length, so it is one case; the full indicator is varied over its lengths.
+    public static IEnumerable<object[]> Cases => new[] { new object[] { 0, 0 } }
+        .Concat(from length in new[] { int.MinValue, 1, 2, 20, 65, 1024 } select new object[] { 1, length });
 
     [Theory, MemberData(nameof(Cases))]
     public async Task AliasPeriodsRetainAllOutputBits(int kind, int length)
@@ -55,7 +56,7 @@ public sealed class SharedGeneratedCctRsiTests
     }
 
     [Fact]
-    public async Task AliasIgnoresObsoleteLengthAndMatchesDefaults()
+    public async Task AliasMatchesTheFullIndicatorAtItsDefaults()
     {
         var bars = ToBars(Enumerable.Range(0, 65).Select(i => 10 + Math.Sin(i * .7)).ToArray());
         var alias = new CCTStochRelativeStrengthIndex();

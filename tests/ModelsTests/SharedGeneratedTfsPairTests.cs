@@ -78,14 +78,6 @@ public sealed class SharedGeneratedTfsPairTests
         }
         finally { ((IDisposable)state).Dispose(); }
     }
-    [Fact]
-    public async Task PercentageFacadeLengthKeepsFixedPeriods()
-    {
-        var first=new TFSMboPercentagePriceOscillator();var second=new TFSMboPercentagePriceOscillator();
-        var bars=ToBars(Enumerable.Range(1,220).Select(i=>(double)i).ToArray());await Compare([first,second],bars);
-        using var run=await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(first,second).BuildAsync();
-        for(var slot=0;slot<3;slot++)Bits(run[first.Outputs[slot]].ToArray(),run[second.Outputs[slot]].ToArray());
-    }
     [Theory] [InlineData(0)] [InlineData(1)]
     public void OutputOrderAndPrimaryStayStable(int kind)
     {
