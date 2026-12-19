@@ -11,9 +11,16 @@ internal sealed class VolumeWeightedRsiWindow : IDisposable
     internal VolumeWeightedRsiWindow(MovingAvgType kind, int length, int smoothLength)
     { _up = new(kind, length); _down = new(kind, length); _smooth = new(kind, smoothLength); }
 
+    // Gains and losses average to non-negative values with price-scale averages, but an oscillator average such as
+    // Ehlers' noise elimination technology can return a negative mean, and then the two can cancel. No direction
+    // dominates there, so the reading is the midpoint rather than a division by zero.
     private static Number Center(Number up, Number down)
-        => down.Sign == 0 ? Number.Integer(100) : up.Sign == 0 ? Number.Integer(-100)
-            : (up - down).Times(100).Divide(up + down);
+    {
+        if (down.Sign == 0) return Number.Integer(100);
+        if (up.Sign == 0) return Number.Integer(-100);
+        var total = up + down;
+        return total.Sign == 0 ? Number.Integer(0) : (up - down).Times(100).Divide(total);
+    }
 
     internal double Next(double price, double volume, bool final)
     {
