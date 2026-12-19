@@ -131,6 +131,51 @@ public sealed class SeededAdaptiveBatchTests
         Assert.Equal(1, run[indicator.Average].ToArray()[^1]);
     }
 
+    /// <summary>
+    /// Cancellation that arrives while the batch is filling, not before it starts, still surfaces as an
+    /// OperationCanceledException: the parallel rates' AggregateException is unwrapped, and no later stage runs
+    /// on a half-filled column.
+    /// </summary>
+    [Fact]
+    public void CancellationDuringTheFillSurfacesAsCancellation()
+    {
+        var bars = BarsOf(Enumerable.Range(0, 1 << 22).Select(i => 100 + (i % 29 - 14) / 4d));
+        var canceled = 0;
+        for (var attempt = 0; attempt < 5 && canceled == 0; attempt++)
+        {
+            var state = new ValuesBarExecution.SeededAdaptiveValueState(new SeededAdaptiveAverage(10), bars.Length);
+            var values = Enumerable.Range(0, 4).Select(_ => new double[bars.Length]).ToArray();
+            using var source = new CancellationTokenSource();
+            source.CancelAfter(TimeSpan.FromMilliseconds(5 << attempt));
+            var failures = new List<Exception>();
+            try
+            {
+                state.FillBatch(bars, values, source.Token, null, failures.Add);
+            }
+            catch (OperationCanceledException)
+            {
+                canceled++;
+            }
+
+            Assert.Empty(failures);
+        }
+
+        Assert.Equal(1, canceled);
+    }
+
+    [Fact]
+    public void AStateSpentByABatchFillRefusesUpdatesUntilReset()
+    {
+        var bars = BarsOf(Enumerable.Range(0, 64).Select(i => 100 + (i % 7) / 4d));
+        var state = new ValuesBarExecution.SeededAdaptiveValueState(new SeededAdaptiveAverage(3), bars.Length);
+        var values = Enumerable.Range(0, 4).Select(_ => new double[bars.Length]).ToArray();
+        state.FillBatch(bars, values, CancellationToken.None, null, _ => { });
+        var output = new double[4];
+        Assert.Throws<InvalidOperationException>(() => state.Update(in bars[0], output));
+        state.Reset();
+        state.Update(in bars[0], output);
+    }
+
     [Fact]
     public async Task ConcurrentBatchesEachMatchTheReference()
     {

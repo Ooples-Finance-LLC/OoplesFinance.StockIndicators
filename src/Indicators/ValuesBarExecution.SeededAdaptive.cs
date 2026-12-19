@@ -13,6 +13,7 @@ internal static partial class ValuesBarExecution
         private JurikDyadic _volatility, _average;
         private double _previous;
         private long _index = -1;
+        private bool _filledByBatch;
 
         private static (JurikDyadic, JurikDyadic) RateCoefficients(SeededAdaptiveAverage owner)
         {
@@ -32,10 +33,13 @@ internal static partial class ValuesBarExecution
             _volatility = _average = default;
             _previous = 0;
             _index = -1;
+            _filledByBatch = false;
         }
 
         public void Update(in Bar bar, Span<double> output)
         {
+            if (_filledByBatch)
+                throw new InvalidOperationException("This state was spent by a batch fill; reset it before updating.");
             output.Clear();
             _index++;
             var price = JurikDyadic.FromDouble(bar.Close);

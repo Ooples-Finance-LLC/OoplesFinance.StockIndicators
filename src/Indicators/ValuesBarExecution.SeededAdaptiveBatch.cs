@@ -13,7 +13,10 @@ internal static partial class ValuesBarExecution
         private const long BatchChangeLimit = 1L << 24;
 
         // Finite single-owner batch only. Execute disposes the node after it has
-        // published arrays/history; streaming and mixed graphs retain Update.
+        // published arrays/history; streaming and mixed graphs retain Update. The
+        // streaming fields are never advanced on the integer path, so a completed
+        // fill marks the state spent: an Update after it would read a window that
+        // was never built. The replay fallback advances them through Update.
         internal Bar FillBatch(Bar[] source, double[][] values, CancellationToken cancellation,
             OwnedBarBuffer? owned, Action<Exception> captureFailure)
         {
@@ -77,11 +80,18 @@ internal static partial class ValuesBarExecution
                     long distance = Math.Abs(units[i] - units[i - owner.Period]);
                     double er = volatility == 0 ? owner.FastFlat ? 1 : 0
                         : (double)distance / volatility;
+                    efficiency[i] = er;
+                    if (volatility == 0 && owner.ResetFlat)
+                    {
+                        // The recurrence resets to the price on an exactly flat window and never reads this rate.
+                        average[i] = 0;
+                        continue;
+                    }
+
                     var rate = JurikDyadic.SumProduct(_rates.Slow, _rates.Difference, er).Mean(1);
                     // No coefficient/rate reassociation: retain its original
                     // exact interpolation and separately rounded square.
                     average[i] = rate * rate;
-                    efficiency[i] = er;
                 }
             }
             // One chunk, or another batch already holding the shared workers: compute the rates here, as the
@@ -130,6 +140,7 @@ internal static partial class ValuesBarExecution
                 averageDefined[i] = present ? 1 : 0;
                 efficiencyDefined[i] = i >= owner.Period ? 1 : 0;
             }
+            _filledByBatch = true;
             return latest;
         }
 
