@@ -89,7 +89,7 @@ internal static class StreamingIndicatorFactory
             IndicatorName.PercentagePriceOscillatorLeader when spec.Options is PercentagePriceOscillatorLeaderSpecOptions leader => new PercentagePriceOscillatorLeaderState(signalLength: leader.Length),
             IndicatorName.TFSMboIndicator when spec.Options is TFSMboIndicatorSpecOptions tfs => new TFSMboIndicatorState(tfs.MaType, tfs.FastLength, tfs.SlowLength, tfs.SignalLength),
             IndicatorName.TFSMboPercentagePriceOscillator when spec.Options is TFSMboPercentagePriceOscillatorSpecOptions tfs => new TFSMboPercentagePriceOscillatorState(tfs.MaType),
-            IndicatorName.StochasticMovingAverageConvergenceDivergenceOscillator when spec.Options is StochasticMacdOscillatorSpecOptions stochastic => new StochasticMovingAverageConvergenceDivergenceOscillatorState(length: stochastic.Length),
+            IndicatorName.StochasticMovingAverageConvergenceDivergenceOscillator when spec.Options is StochasticMacdOscillatorSpecOptions stochastic => new StochasticMovingAverageConvergenceDivergenceOscillatorState(length: stochastic.Length, fastLength: stochastic.FastLength, slowLength: stochastic.SlowLength, signalLength: stochastic.SignalLength),
             IndicatorName.ImpulseMovingAverageConvergenceDivergence when spec.Options is ImpulseMovingAverageConvergenceDivergenceSpecOptions impulse => new ImpulseMovingAverageConvergenceDivergenceState(impulse.MaType, impulse.Length, impulse.SignalLength),
             IndicatorName.ImpulsePercentagePriceOscillator when spec.Options is ImpulsePercentagePriceOscillatorSpecOptions impulse => new ImpulsePercentagePriceOscillatorState(length: impulse.Length),
             IndicatorName.AwesomeOscillator when spec.Options is AwesomeOscillatorSpecOptions awesome => new AwesomeOscillatorState(fastLength: awesome.Length, maType: awesome.MaType),
@@ -133,14 +133,14 @@ internal static class StreamingIndicatorFactory
             IndicatorName.VolumeMomentumOscillator when spec.Options is VolumeMomentumOscillatorSpecOptions volumeMomentum => new VolumeMomentumOscillatorState(volumeMomentum.ShortLength, volumeMomentum.LongLength),
             IndicatorName.ElliottWaveOscillator when spec.Options is ElliottWaveOscillatorSpecOptions elliott => new ElliottWaveOscillatorState(elliott.MaType, elliott.FastLength, elliott.SlowLength),
             IndicatorName.ErgodicMovingAverageConvergenceDivergence when spec.Options is ErgodicMovingAverageConvergenceDivergenceSpecOptions ergodic => new ErgodicMovingAverageConvergenceDivergenceState(ergodic.MaType, ergodic.Length1, ergodic.Length2, ergodic.Length3),
-            IndicatorName.ErgodicPercentagePriceOscillator when spec.Options is ErgodicPercentagePriceOscillatorSpecOptions ergodicPpo => new ErgodicPercentagePriceOscillatorState(ergodicPpo.MaType, length2: ergodicPpo.Length),
+            IndicatorName.ErgodicPercentagePriceOscillator when spec.Options is ErgodicPercentagePriceOscillatorSpecOptions ergodicPpo => new ErgodicPercentagePriceOscillatorState(ergodicPpo.MaType, ergodicPpo.Length1, ergodicPpo.Length, ergodicPpo.Length3),
             IndicatorName.MirroredMovingAverageConvergenceDivergence when spec.Options is MirroredMovingAverageConvergenceDivergenceSpecOptions mirrorMacd => new MirroredMovingAverageConvergenceDivergenceState(mirrorMacd.MaType, mirrorMacd.Length, mirrorMacd.SignalLength),
             IndicatorName.MirroredPercentagePriceOscillator when spec.Options is MirroredPercentagePriceOscillatorSpecOptions mirrorPpo => new MirroredPercentagePriceOscillatorState(mirrorPpo.MaType, mirrorPpo.Length, mirrorPpo.SignalLength),
             IndicatorName.LindaRaschke3_10Oscillator when spec.Options is LindaRaschke310OscillatorSpecOptions linda => new LindaRaschke3_10OscillatorState(linda.MaType, linda.FastLength, linda.SlowLength, linda.SmoothLength),
             IndicatorName._4MovingAverageConvergenceDivergence when spec.Options is _4MovingAverageConvergenceDivergenceSpecOptions four_4MovingAverageConvergenceDivergence => new _4MovingAverageConvergenceDivergenceState(four_4MovingAverageConvergenceDivergence.MaType, four_4MovingAverageConvergenceDivergence.Length1, four_4MovingAverageConvergenceDivergence.Length2, four_4MovingAverageConvergenceDivergence.Length3, four_4MovingAverageConvergenceDivergence.Length4, four_4MovingAverageConvergenceDivergence.Length5, four_4MovingAverageConvergenceDivergence.Length6, four_4MovingAverageConvergenceDivergence.BlueMult, four_4MovingAverageConvergenceDivergence.YellowMult),
             IndicatorName._4PercentagePriceOscillator when spec.Options is _4PercentagePriceOscillatorSpecOptions four_4PercentagePriceOscillator => new _4PercentagePriceOscillatorState(four_4PercentagePriceOscillator.MaType, four_4PercentagePriceOscillator.Length1, four_4PercentagePriceOscillator.Length2, four_4PercentagePriceOscillator.Length3, four_4PercentagePriceOscillator.Length4, four_4PercentagePriceOscillator.Length5, four_4PercentagePriceOscillator.Length6, four_4PercentagePriceOscillator.BlueMult, four_4PercentagePriceOscillator.YellowMult),
             IndicatorName.DiNapoliMovingAverageConvergenceDivergence when spec.Options is DiNapoliMovingAverageConvergenceDivergenceSpecOptions diNapoliMacd => new DiNapoliMovingAverageConvergenceDivergenceState(diNapoliMacd.Lc, diNapoliMacd.Sc, diNapoliMacd.Sp),
-            IndicatorName.DiNapoliPercentagePriceOscillator when spec.Options is DiNapoliPercentagePriceOscillatorSpecOptions => new DiNapoliPercentagePriceOscillatorState(),
+            IndicatorName.DiNapoliPercentagePriceOscillator when spec.Options is DiNapoliPercentagePriceOscillatorSpecOptions diNapoliPpo => new DiNapoliPercentagePriceOscillatorState(diNapoliPpo.Lc, diNapoliPpo.Sc, diNapoliPpo.Sp),
             IndicatorName.DidiIndex when spec.Options is DidiIndexSpecOptions didi => new DidiIndexState(didi.MaType, didi.ShortLength, didi.MediumLength, didi.LongLength),
             IndicatorName.CumulativeSum => new CumulativeSumState(),
             IndicatorName.PercentageVolumeOscillator when spec.Options is PvoSpecOptions pvo => new PercentageVolumeOscillatorState(pvo.MaType, pvo.Length, 26, pvo.SignalLength),
@@ -225,10 +225,10 @@ internal static class StreamingIndicatorFactory
                 => new StochasticOscillatorState(stochasticFull.MaType, stochasticFull.Length, stochasticFull.SmoothLength1, stochasticFull.SmoothLength2),
             IndicatorName.StochasticOscillator when spec.Options is StochasticDSpecOptions stochasticD
                 => new StochasticOscillatorState(length: stochasticD.Length),
-            IndicatorName.ChandeMomentumOscillatorAverage when spec.Options is ChandeMomentumOscillatorAverageSpecOptions
-                => new ChandeMomentumOscillatorAverageState(),
-            IndicatorName.ChandeMomentumOscillatorAbsoluteAverage when spec.Options is ChandeMomentumOscillatorAbsoluteAverageSpecOptions
-                => new ChandeMomentumOscillatorAbsoluteAverageState(),
+            IndicatorName.ChandeMomentumOscillatorAverage when spec.Options is ChandeMomentumOscillatorAverageSpecOptions cmoAvg
+                => new ChandeMomentumOscillatorAverageState(cmoAvg.Length1, cmoAvg.Length2, cmoAvg.Length3),
+            IndicatorName.ChandeMomentumOscillatorAbsoluteAverage when spec.Options is ChandeMomentumOscillatorAbsoluteAverageSpecOptions cmoAbs
+                => new ChandeMomentumOscillatorAbsoluteAverageState(cmoAbs.Length1, cmoAbs.Length2, cmoAbs.Length3),
             IndicatorName.ChandeMomentumOscillatorFilter when spec.Options is ChandeMomentumOscillatorFilterSpecOptions filteredChande
                 => new ChandeMomentumOscillatorFilterState(filteredChande.MaType, filteredChande.Length),
             IndicatorName.ChandeMomentumOscillatorAbsolute when spec.Options is ChandeMomentumOscillatorAbsoluteSpecOptions absoluteChande
@@ -329,7 +329,7 @@ internal static class StreamingIndicatorFactory
             IndicatorName.BollingerBands when spec.Options is BollingerBandsSpecOptions bb => new BollingerBandsState(bb.Length, bb.StdDevMult, bb.MaType),
             IndicatorName.BollingerBands when spec.Options is BollingerBandsMiddleSpecOptions bbMiddle => new BollingerBandsState(bbMiddle.Length),
             IndicatorName.BollingerBandsPercentB when spec.Options is BollingerBandsPercentBSpecOptions bbPercent => new BollingerBandsPercentBState(bbPercent.Multiplier, length: bbPercent.Length),
-            IndicatorName.BollingerBandsWidth when spec.Options is BollingerBandsWidthSpecOptions bbWidth => new BollingerBandsWidthState(length: bbWidth.Length),
+            IndicatorName.BollingerBandsWidth when spec.Options is BollingerBandsWidthSpecOptions bbWidth => new BollingerBandsWidthState(bbWidth.StdDevMult, length: bbWidth.Length),
             IndicatorName.AverageTrueRange => new AverageTrueRangeState(((AtrSpecOptions)spec.Options).Length),
             _ => null
         };

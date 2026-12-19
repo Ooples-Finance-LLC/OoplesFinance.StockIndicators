@@ -434,7 +434,8 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.ChandeMomentumOscillatorAbsoluteAverage:
                 var chandeKey = name == IndicatorName.ChandeMomentumOscillatorAverage ? "Cmoa" : "Cmoaa";
                 return new(chandeKey, new[] { chandeKey }, bars => Outputs((chandeKey,
-                    RoundedChandeAverage(bars, absolute: name == IndicatorName.ChandeMomentumOscillatorAbsoluteAverage))));
+                    RoundedChandeAverage(bars, Integer(options, "Length1", 5), Integer(options, "Length2", 10), Integer(options, "Length3", 20),
+                        absolute: name == IndicatorName.ChandeMomentumOscillatorAbsoluteAverage))));
             case IndicatorName.CenterOfLinearity:
                 return new("Col", new[] { "Col" }, bars => Outputs(("Col", bars.Select((_, i) =>
                 {

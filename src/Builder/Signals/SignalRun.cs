@@ -205,6 +205,9 @@ internal sealed class SignalRun : IIndicatorRun
     private readonly SignalPlan _plan;
     private readonly ISignalState[] _states;
     private readonly (IIndicatorOutput Input, IIndicatorOutput Flag)[][] _presence;
+
+    /// <summary>The indicators' run the signal node sits over.</summary>
+    internal IIndicatorRun Inner => _inner;
     private readonly bool[] _holding;
     private readonly List<SignalEvent> _events = new();
     private readonly Dictionary<int, SignalEvent[]> _byBar = new();

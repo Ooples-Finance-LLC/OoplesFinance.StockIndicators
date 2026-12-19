@@ -165,6 +165,10 @@ internal static partial class IndicatorCompute
     /// </summary>
     internal static ComputeBuffer? ComputeArm(StockData data, IndicatorSpec spec, ComputeContext context)
     {
+        // The arms implement batch-only parameters at their defaults (see IBatchKnobs); once one moves, the batch
+        // reads it and these arms would not.
+        if (BatchKnobs.AwayFromDefaults(spec.Options)) return BuilderArmBinding.TryCompute(data, spec, context);
+
         return spec.Options switch
         {
             // Multi-output indicators, dispatched on the key the caller named. A spec that names none wants the
@@ -273,8 +277,8 @@ internal static partial class IndicatorCompute
             TrixSpecOptions trix => ComputeTrixFast(data, context, trix.Length, trix.MaType),
             MassIndexSpecOptions mi => spec.Output switch
             {
-                IndicatorOutput.Signal => ComputeMassIndexFast(data, context, mi.EmaLength, mi.EmaLength, mi.SumLength, mi.MaType, IndicatorOutput.Signal),
-                _ => ComputeMassIndexFast(data, context, mi.EmaLength, mi.EmaLength, mi.SumLength, mi.MaType)
+                IndicatorOutput.Signal => ComputeMassIndexFast(data, context, mi.EmaLength, mi.SecondEmaLength, mi.SumLength, mi.MaType, IndicatorOutput.Signal, mi.SignalLength),
+                _ => ComputeMassIndexFast(data, context, mi.EmaLength, mi.SecondEmaLength, mi.SumLength, mi.MaType, signalLength: mi.SignalLength)
             },
             AtrSpecOptions atr => ComputeAtrFast(data, context, atr.Length, atr.MaType),
             AdxSpecOptions adx => spec.Output switch
@@ -373,8 +377,8 @@ internal static partial class IndicatorCompute
             AlmaSpecOptions alma => ComputeAlmaFast(data, context, alma.Length),
             LsmaSpecOptions lsma => ComputeLsmaFast(data, context, lsma.Length),
             FramaSpecOptions frama => ComputeFramaFast(data, context, frama.Length),
-            AmaSpecOptions ama => ComputeAmaFast(data, context, length: ama.Length),
-            JmaSpecOptions jma => ComputeJmaFast(data, context, jma.Length),
+            AmaSpecOptions ama => ComputeAmaFast(data, context, ama.FastLength, ama.SlowLength, ama.Length),
+            JmaSpecOptions jma => ComputeJmaFast(data, context, jma.Length, jma.Phase, jma.Power),
             EhlersSwissArmyKnifeSpecOptions swiss => ComputeSwissArmyFast(data, context, swiss.Length, swiss.Delta, spec.Output),
             SuperSmootherSpecOptions ss => ComputeSuperSmootherFast(data, context, ss.Length),
             ButterworthFilterSpecOptions bw => ComputeButterworthFilterFast(data, context, bw.Length),
@@ -469,8 +473,10 @@ internal static partial class IndicatorCompute
             },
             GatorOscillatorSpecOptions gator => spec.Output switch
             {
-                null or IndicatorOutput.Top => ComputeGatorOscillatorFast(data, context, gator.Length),
-                IndicatorOutput.Bottom => ComputeGatorOscillatorFast(data, context, gator.Length, jaw: GatorJaw.Bottom),
+                null or IndicatorOutput.Top => ComputeGatorOscillatorFast(data, context, gator.Length, gator.JawOffset,
+                    gator.TeethLength, gator.TeethOffset, gator.LipsLength, gator.LipsOffset),
+                IndicatorOutput.Bottom => ComputeGatorOscillatorFast(data, context, gator.Length, gator.JawOffset,
+                    gator.TeethLength, gator.TeethOffset, gator.LipsLength, gator.LipsOffset, jaw: GatorJaw.Bottom),
                 _ => null
             },
 
@@ -511,7 +517,7 @@ internal static partial class IndicatorCompute
             DemarkerSpecOptions dmk => ComputeDemarkerFast(data, context, dmk.Length, dmk.MaType),
             SmoothedRocSpecOptions sroc => ComputeSmoothedRateOfChangeFast(data, context, sroc.Length, maType: sroc.MaType),
             DerivativeOscillatorSpecOptions dro => ComputeDerivativeOscillatorFast(data, context, dro.Length,
-                dro.MaType),
+                dro.MaType, dro.Length2, dro.Length3, dro.Length4),
             FractalChaosOscillatorSpecOptions fco => ComputeFractalChaosOscillatorFast(data, context, fco.Length),
             DisparityIndexSpecOptions di => ComputeDisparityIndexFast(data, context, di.Length, di.MaType),
             // Length is marked as having no effect: CalculateDynamicMomentumIndex chooses its own
@@ -543,7 +549,7 @@ internal static partial class IndicatorCompute
 
             // Batch 4 - Stochastic variants
             StochasticDSpecOptions sd => ComputeStochasticDFast(data, context, sd.Length),
-            DoubleSmoothedStochasticSpecOptions dss => ComputeDoubleSmoothedStochasticFast(data, context, dss.Length, dss.MaType, outputKey: spec.Output),
+            DoubleSmoothedStochasticSpecOptions dss => ComputeDoubleSmoothedStochasticFast(data, context, dss.Length, dss.MaType, dss.Length2, dss.Length3, outputKey: spec.Output, length4: dss.Length4),
             PremierStochasticSpecOptions ps => ComputePremierStochasticFast(data, context, ps.Length),
 
             // Batch 4 - Volatility indicators
@@ -560,8 +566,8 @@ internal static partial class IndicatorCompute
             BollingerBandsMiddleSpecOptions bbm => ComputeBollingerBandsFast(data, context, bbm.Length),
             VpciSpecOptions vpci => spec.Output switch
             {
-                null or IndicatorOutput.Vpci => ComputeVpciFast(data, context),
-                IndicatorOutput.Signal => ComputeVpciSignalFast(data, context, vpci.Length),
+                null or IndicatorOutput.Vpci => ComputeVpciFast(data, context, vpci.FastLength, vpci.SlowLength),
+                IndicatorOutput.Signal => ComputeVpciSignalFast(data, context, vpci.Length, vpci.FastLength, vpci.SlowLength),
                 _ => throw new ArgumentOutOfRangeException(nameof(spec.Output))
             },
             KeltnerChannelMiddleSpecOptions kcm => ComputeKeltnerChannelMiddleFast(data, context, kcm.Length, kcm.MaType),
@@ -623,17 +629,19 @@ internal static partial class IndicatorCompute
             VolatilityIndexDynamicAverageIndicatorSpecOptions vida => spec.Output is null or IndicatorOutput.Vida1 or IndicatorOutput.Vida2 ? ComputeVolatilityIndexDynamicAverageFast(data, context, vida.MaType, vida.Length, vida.Alpha1, vida.Alpha2, spec.Output == IndicatorOutput.Vida2) : null,
             // Both lengths are declared obsolete because ChandeCompositeMomentumIndex has no parameter
             // they could set, so this spec asks for the same series the defaults give.
-            ChandeCompositeMomentumIndexSpecOptions => ComputeChandeCompositeMomentumIndexFast(data, context, signal: spec.Output == IndicatorOutput.Signal),
+            ChandeCompositeMomentumIndexSpecOptions ccmi => ComputeChandeCompositeMomentumIndexFast(data, context, ccmi.Length1, ccmi.Length2,
+                ccmi.Length3, smoothLength: ccmi.SmoothLength, signal: spec.Output == IndicatorOutput.Signal),
             ChandeKrollRSquaredIndexSpecOptions ckrsi => ComputeChandeKrollRSquaredIndexFast(data, context, ckrsi.Length,
                 ckrsi.MaType),
-            ChandeTrendScoreSpecOptions cts => ComputeChandeTrendScoreFast(data, context, endLength: cts.Length),
+            ChandeTrendScoreSpecOptions cts => ComputeChandeTrendScoreFast(data, context, cts.StartLength, cts.Length),
             ChandeMomentumOscillatorAbsoluteSpecOptions cmoa => ComputeChandeMomentumOscillatorAbsoluteFast(data, context, cmoa.Length),
 
             // Batch 5 - Oscillators
-            ErgodicCandlestickOscillatorSpecOptions eco => ComputeErgodicCandlestickOscillatorFast(data, context, length2: eco.Length, maType: eco.MaType, key: spec.Output),
+            ErgodicCandlestickOscillatorSpecOptions eco => ComputeErgodicCandlestickOscillatorFast(data, context, eco.Length1, eco.Length, eco.MaType, key: spec.Output),
             BetterVolumeIndicatorSpecOptions betterVolume => ComputeBetterVolumeFast(data, context, betterVolume.Length, betterVolume.LbLength),
-            BayesianOscillatorSpecOptions bayes => ComputeBayesianOscillatorFast(data, context, bayes.Length, bayes.MaType, key: spec.Output),
-            AnchoredMomentumSpecOptions amom => ComputeAnchoredMomentumFast(data, context, amom.Length, amom.MaType, signal: spec.Output == IndicatorOutput.Signal),
+            BayesianOscillatorSpecOptions bayes when bayes.LowerThreshold != 15 => BuilderArmBinding.TryCompute(data, spec, context), // NOSONAR: S1244 - Only the exact default literal keeps the fast arm; any other value was set and goes to the batch.
+            BayesianOscillatorSpecOptions bayes => ComputeBayesianOscillatorFast(data, context, bayes.Length, bayes.MaType, bayes.StdDevMult, key: spec.Output),
+            AnchoredMomentumSpecOptions amom => ComputeAnchoredMomentumFast(data, context, amom.Length, amom.MaType, amom.SmoothLength, signal: spec.Output == IndicatorOutput.Signal, signalLength: amom.SignalLength),
             ChartmillValueIndicatorSpecOptions cmvi => ComputeChartmillValueIndicatorFast(data, context, cmvi.Length,
                 cmvi.MaType, spec.Output),
             CenterOfLinearitySpecOptions col => ComputeCenterOfLinearityFast(data, context, col.Length),
@@ -645,7 +653,7 @@ internal static partial class IndicatorCompute
 
             // Batch 5 - Adaptive indicators
             AsymmetricalRsiSpecOptions arsi => ComputeAsymmetricalRsiFast(data, context, arsi.UpLength),
-            AdaptiveStochasticSpecOptions adstoch => ComputeAdaptiveStochasticFast(data, context, adstoch.MinLength, adstoch.MaxLength),
+            AdaptiveStochasticSpecOptions adstoch => ComputeAdaptiveStochasticFast(data, context, adstoch.MinLength, adstoch.MaxLength, adstoch.Length),
             // Both min and max length are declared obsolete because AdaptiveRelativeStrengthIndex has no
             // parameter they could set, so this spec asks for the same series the defaults give.
             AdaptiveRsiSpecOptions => ComputeAdaptiveRsiFast(data, context),
@@ -688,6 +696,7 @@ internal static partial class IndicatorCompute
             VolatilityRatioSpecOptions vr => ComputeVolatilityRatioFast(data, context, vr.Length),
 
             // Batch 5 - Bands/Channels
+            AtrTrailingStopsSpecOptions ats when ats.Length1 != 63 => BuilderArmBinding.TryCompute(data, spec, context),
             AtrTrailingStopsSpecOptions ats => ComputeAtrTrailingStopsFast(data, context, ats.Length, ats.Multiplier,
                 ats.MaType),
             AtrChannelWidthSpecOptions acw => ComputeAtrChannelWidthFast(data, context, acw.Length, acw.Multiplier),
@@ -706,7 +715,7 @@ internal static partial class IndicatorCompute
             WellesWilderVolatilitySystemSpecOptions wilder => ComputeWellesWilderVolatilitySystemFast(data, context, wilder.MaType, wilder.Length1, wilder.Length2, wilder.Factor),
             CalmarRatioSpecOptions cr => ComputeCalmarRatioFast(data, context, cr.Length),
             CommoditySelectionIndexSpecOptions csi => ComputeCommoditySelectionIndexFast(data, context, csi.Length,
-                csi.MaType, signal: spec.Output == IndicatorOutput.Signal),
+                csi.MaType, csi.PointValue, csi.Margin, csi.Commission, signal: spec.Output == IndicatorOutput.Signal),
 
             // Batch 5 - Smoothed oscillators
             SmoothedWilliamsRSpecOptions swillr => ComputeSmoothedWilliamsRFast(data, context, swillr.Length, swillr.SmoothLength),
@@ -742,7 +751,7 @@ internal static partial class IndicatorCompute
             // Batch 5 - Statistical indicators
             HighLowIndexSpecOptions hli => ComputeHighLowIndexFast(data, context, hli.Length, hli.MaType),
             MarketFacilitationIndexSpecOptions mfidx => ComputeMarketFacilitationIndexFast(data, context, mfidx.Length),
-            TrendScoreSpecOptions ts => ComputeChandeTrendScoreFast(data, context, endLength: ts.Length),
+            TrendScoreSpecOptions ts => ComputeChandeTrendScoreFast(data, context, ts.StartLength, ts.Length),
             MedianValueSpecOptions mv => ComputeMedianValueFast(data, context, mv.Length),
             LogReturnsSpecOptions lr => ComputeLogReturnsFast(data, context, lr.Length),
             SimpleReturnsSpecOptions sr => ComputeSimpleReturnsFast(data, context, sr.Length),
@@ -784,18 +793,18 @@ internal static partial class IndicatorCompute
             // Batch 6 - Stochastic variants
             DoubleStochasticOscillatorSpecOptions dso => ComputeDoubleStochasticOscillatorFast(data, context, dso.MaType, dso.Length, outputKey: spec.Output),
             BilateralStochasticOscillatorSpecOptions bso => ComputeBilateralStochasticOscillatorFast(data, context, bso.Length,
-                bso.MaType, spec.Output),
+                bso.MaType, spec.Output, bso.SignalLength),
             FisherTransformStochasticOscillatorSpecOptions ftso => ComputeFisherTransformStochasticOscillatorFast(data, context, ftso.Length),
             StochasticCustomOscillatorSpecOptions sco => ComputeStochasticCustomOscillatorFast(data, context, sco.Length, maType: sco.MaType, outputKey: spec.Output),
             FastSlowStochasticOscillatorSpecOptions => ComputeFastSlowStochasticOscillatorFast(data, context, outputKey: spec.Output),
             DiNapoliPreferredStochasticOscillatorSpecOptions dnpso => ComputeDiNapoliPreferredStochasticOscillatorFast(data, context, dnpso.Length, outputKey: spec.Output),
-            DMIStochasticSpecOptions dmis => ComputeDMIStochasticFast(data, context, dmis.Length, dmis.MaType),
+            DMIStochasticSpecOptions dmis => ComputeDMIStochasticFast(data, context, dmis.Length, dmis.MaType, dmis.Length2, dmis.Length3, dmis.Length4),
             // Length is declared obsolete because CCTStochRelativeStrengthIndex has no parameter it could
             // set, so this spec asks for the same series the defaults give.
             CCTStochRelativeStrengthIndexSpecOptions => ComputeCCTStochRelativeStrengthIndexFast(data, context, outputKey: spec.Output),
 
             // Batch 6 - DT/Dynamic oscillators
-            DTOscillatorSpecOptions dto => ComputeDTOscillatorFast(data, context, dto.Length, dto.MaType, outputKey: spec.Output),
+            DTOscillatorSpecOptions dto => ComputeDTOscillatorFast(data, context, dto.Length, dto.MaType, dto.Length2, dto.Length3, dto.Length4, outputKey: spec.Output),
             DynamicMomentumOscillatorSpecOptions dmo => ComputeDynamicMomentumOscillatorFast(data, context, dmo.Length, dmo.MaType),
 
             // Batch 6 - Price/Momentum oscillators
@@ -806,14 +815,14 @@ internal static partial class IndicatorCompute
             PriceVolumeOscillatorSpecOptions pvo2 => spec.Output switch
             {
                 null or IndicatorOutput.Po => ComputePriceVolumeOscillatorFast(data, context, pvo2.Length),
-                IndicatorOutput.Vo => ComputePriceVolumeOscillatorFast(data, context, 14, volume: true),
+                IndicatorOutput.Vo => ComputePriceVolumeOscillatorFast(data, context, pvo2.Length2, volume: true),
                 _ => null
             },
             PercentChangeOscillatorSpecOptions pcco => spec.Output == IndicatorOutput.Signal
                 ? ComputePercentChangeOscillatorFast(data, context, pcco.Length, pcco.MaType, signal: true)
                 : ComputePercentChangeOscillatorFast(data, context),
             DecisionPointPriceMomentumOscillatorSpecOptions dppmo => ComputeDecisionPointPriceMomentumOscillatorFast(data, context,
-                (dppmo.Length * 2) + 7, dppmo.Length + 6, spec.Output),
+                dppmo.Length1, dppmo.Length2, spec.Output),
 
             // Batch 6 - Demand/Volume oscillators
             // Length is declared obsolete because CalculateDemandOscillator has no parameter it could
@@ -839,10 +848,10 @@ internal static partial class IndicatorCompute
             ErgodicPercentagePriceOscillatorSpecOptions eppo => spec.Output switch
             {
                 IndicatorOutput.Signal => SmoothFinitePublished(data, context,
-                    ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType), 5, eppo.MaType),
+                    ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType, eppo.Length1), eppo.Length3, eppo.MaType),
                 IndicatorOutput.Histogram => DifferenceFromFiniteSmoothing(data, context,
-                    ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType), 5, eppo.MaType),
-                _ => ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType)
+                    ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType, eppo.Length1), eppo.Length3, eppo.MaType),
+                _ => ComputeErgodicPercentagePriceOscillatorFast(data, context, eppo.Length, eppo.MaType, eppo.Length1)
             },
             ImpulseMovingAverageConvergenceDivergenceSpecOptions impulse => ComputeImpulseOscillatorFast(data, context,
                 impulse.Length, impulse.SignalLength, impulse.MaType, false, spec.Output ?? IndicatorOutput.Macd),
@@ -909,8 +918,8 @@ internal static partial class IndicatorCompute
                 : ComputeMidpointOscillatorFast(data, context, mpo.Length),
             MobilityOscillatorSpecOptions mobo => spec.Output switch
             {
-                null or IndicatorOutput.Mo => ComputeMobilityOscillatorFast(data, context, length2: mobo.Length, maType: mobo.MaType),
-                IndicatorOutput.Signal => ComputeMobilityOscillatorFast(data, context, length2: mobo.Length, maType: mobo.MaType,
+                null or IndicatorOutput.Mo => ComputeMobilityOscillatorFast(data, context, mobo.Length1, mobo.Length, mobo.SignalLength, mobo.MaType),
+                IndicatorOutput.Signal => ComputeMobilityOscillatorFast(data, context, mobo.Length1, mobo.Length, mobo.SignalLength, mobo.MaType,
                     series: MacdSeries.Signal),
                 _ => null
             },
@@ -933,7 +942,8 @@ internal static partial class IndicatorCompute
             // Batch 6 - Kase oscillators
             KasePeakOscillatorV1SpecOptions kpo1 => ComputeKasePeakOscillatorV1Fast(data, context, kpo1.Length, kpo1.SmoothLength,
                 spec.Output == IndicatorOutput.Pk ? KasePeakSeries.Pk : KasePeakSeries.Kpo),
-            KasePeakOscillatorV2SpecOptions kpo2 => ComputeKasePeakOscillatorV2Fast(data, context, kpo2.Length, kpo2.MaType),
+            KasePeakOscillatorV2SpecOptions kpo2 => ComputeKasePeakOscillatorV2Fast(data, context, kpo2.Length, kpo2.MaType,
+                kpo2.FastLength, kpo2.SlowLength, kpo2.Length1, kpo2.SmoothLength, kpo2.Sensitivity),
 
             // Batch 6 - Mathematical oscillators
             VaradiOscillatorSpecOptions varosc => ComputeVaradiOscillatorFast(data, context, varosc.Length, varosc.MaType),
@@ -955,7 +965,7 @@ internal static partial class IndicatorCompute
             SupportAndResistanceOscillatorSpecOptions saro => ComputeSupportAndResistanceOscillatorFast(data, context, saro.Length),
             TradingMadeMoreSimplerOscillatorSpecOptions tmmso => ComputeTradingMadeMoreSimplerOscillatorFast(data, context, tmmso.Length),
             NthOrderDifferencingOscillatorSpecOptions nodo => ComputeNthOrderDifferencingOscillatorFast(data, context, nodo.Length),
-            OscOscillatorSpecOptions osco => ComputeOscOscillatorFast(data, context, osco.Length, osco.MaType),
+            OscOscillatorSpecOptions osco => ComputeOscOscillatorFast(data, context, osco.Length, osco.MaType, osco.FastLength),
 
             // Batch 6 - Ehlers oscillators
             EhlersCenterOfGravityOscillatorSpecOptions ecogo => ComputeEhlersCenterOfGravityOscillatorFast(data, context, ecogo.Length),
@@ -1015,7 +1025,10 @@ internal static partial class IndicatorCompute
                     MovingAvgType.KaufmanAdaptiveMovingAverage, KaufmanCorrelationSeries.SourceStandardised),
                 _ => null
             },
-            StochasticMacdOscillatorSpecOptions smo => ComputeStochasticMacdOscillatorFast(data, context, smo.Length, outputKey: spec.Output),
+            StochasticMacdOscillatorSpecOptions smo when smo.SignalLength != 9 && spec.Output is IndicatorOutput.Signal or IndicatorOutput.Histogram
+                => BuilderArmBinding.TryCompute(data, spec, context),
+            StochasticMacdOscillatorSpecOptions smo => ComputeStochasticMacdOscillatorFast(data, context, smo.Length, smo.FastLength,
+                smo.SlowLength, outputKey: spec.Output),
             McClellanOscillatorSpecOptions mcco => ComputeMcClellanOscillatorFast(data, context, maType: mcco.MaType, outputKey: spec.Output),
             McClellanBreadthProxySpecOptions proxy => ComputeMcClellanBreadthProxyFast(data, context, proxy.FastLength, proxy.SlowLength,
                 proxy.SignalLength, proxy.Mult, proxy.MaType, spec.Output),
@@ -1041,7 +1054,8 @@ internal static partial class IndicatorCompute
 
             // Batch 7 - Ehlers MAs
             EhlersBetterExponentialMovingAverageSpecOptions ebema => ComputeEhlersBetterExponentialMovingAverageFast(data, context, ebema.Length),
-            EhlersDeviationScaledMovingAverageSpecOptions edsma => ComputeEhlersDeviationScaledMovingAverageFast(data, context, edsma.Length),
+            EhlersDeviationScaledMovingAverageSpecOptions edsma => ComputeEhlersDeviationScaledMovingAverageFast(data, context, edsma.Length,
+                slowLength: edsma.SlowLength),
             EhlersHannMovingAverageSpecOptions ehma => ComputeEhlersHannMovingAverageFast(data, context, ehma.Length),
             EhlersTriangleMovingAverageSpecOptions etma => ComputeEhlersTriangleMovingAverageFast(data, context, etma.Length),
 
@@ -1049,7 +1063,7 @@ internal static partial class IndicatorCompute
             ElasticVolumeWeightedMovingAverageV1SpecOptions evwma => ComputeElasticVolumeWeightedMovingAverageV1Fast(data, context,
                 evwma.Length, evwma.MaType),
             HoltExponentialMovingAverageSpecOptions hema => ComputeHoltExponentialMovingAverageFast(data, context, hema.Length,
-                hema.Length),
+                hema.GammaLength),
             PentupleExponentialMovingAverageSpecOptions pema => ComputePentupleExponentialMovingAverageFast(data, context, pema.Length),
             QuadrupleExponentialMovingAverageSpecOptions qema => ComputeQuadrupleExponentialMovingAverageFast(data, context, qema.Length),
 
@@ -1085,7 +1099,7 @@ internal static partial class IndicatorCompute
                 _ => null
             },
             EhlersCyberCycleSpecOptions ecc => ComputeEhlersCyberCycleFast(data, context, ecc.Length),
-            EhlersStochasticSpecOptions esto => ComputeEhlersStochasticFast(data, context, length2: esto.Length,
+            EhlersStochasticSpecOptions esto => ComputeEhlersStochasticFast(data, context, esto.Length1, esto.Length, esto.Length3,
                 maType: esto.MaType),
             EhlersAdaptiveLaguerreFilterSpecOptions ealf => ComputeEhlersAdaptiveLaguerreFilterFast(data, context, ealf.Length),
 
@@ -1118,7 +1132,8 @@ internal static partial class IndicatorCompute
             EhlersFilterSpecOptions efilter => ComputeEhlersFilterFast(data, context, efilter.Length),
             // The finite impulse response filter is a fixed seven-tap weighted average; it has no length
             // parameter, which is why both specs mark Length as having no effect.
-            EhlersFirFilterSpecOptions => ComputeEhlersFirFilterFast(data, context),
+            EhlersFirFilterSpecOptions firFilter => ComputeEhlersFiniteImpulseResponseFilterFast(data, context, firFilter.Coef1, firFilter.Coef2,
+                firFilter.Coef3, firFilter.Coef4, firFilter.Coef5, firFilter.Coef6, firFilter.Coef7),
             EhlersIirFilterSpecOptions eiir => ComputeEhlersIirFilterFast(data, context, eiir.Length),
 
             // Batch 7 - Cycle indicators
@@ -1153,7 +1168,7 @@ internal static partial class IndicatorCompute
             DemarkReversalPointsSpecOptions dmkrp => ComputeDemarkReversalPointsFast(data, context, dmkrp.Length1, dmkrp.Length2),
 
             // Batch 8 - Final (Channel widths, Core methods, RMO)
-            BollingerBandsWidthSpecOptions bbw => ComputeBollingerBandsWidthFast(data, context, bbw.Length),
+            BollingerBandsWidthSpecOptions bbw => ComputeBollingerBandsWidthFast(data, context, bbw.Length, bbw.StdDevMult),
             DonchianChannelWidthSpecOptions dcw => spec.Output switch
             {
                 IndicatorOutput.Signal => ComputeDonchianChannelWidthFast(data, context, dcw.Length, dcw.MaType, signalOutput: true),
@@ -1166,7 +1181,7 @@ internal static partial class IndicatorCompute
                 _ => ComputeMassIndexCoreFast(data, context, mic.Length)
             },
             RahulMohindarOscillatorSpecOptions rmo => ComputeRahulMohindarOscillatorFast(data, context, rmo.Length,
-                length1: 2, length3: 30, length4: 81, series: spec.Output switch
+                length1: rmo.Length1, length3: rmo.Length3, length4: rmo.Length4, series: spec.Output switch
                 {
                     IndicatorOutput.SwingTrade1 => RahulMohindarSeries.SwingTrade1,
                     IndicatorOutput.SwingTrade2 => RahulMohindarSeries.SwingTrade2,
@@ -1396,7 +1411,8 @@ internal static partial class IndicatorCompute
 
             // Batch 30 - Additional Missing Core Methods
             GeneralizedDoubleExponentialMovingAverageSpecOptions gdema => ComputeGeneralizedDoubleExponentialMovingAverageFast(data, context, gdema.Length, gdema.VolumeFactor),
-            EhlersFiniteImpulseResponseFilterSpecOptions => ComputeEhlersFiniteImpulseResponseFilterFast(data, context),
+            EhlersFiniteImpulseResponseFilterSpecOptions fir => ComputeEhlersFiniteImpulseResponseFilterFast(data, context, fir.Coef1, fir.Coef2,
+                fir.Coef3, fir.Coef4, fir.Coef5, fir.Coef6, fir.Coef7),
             EhlersInfiniteImpulseResponseFilterSpecOptions eiirf => ComputeEhlersInfiniteImpulseResponseFilterFast(data, context, eiirf.Length),
             VolumeAdjustedMovingAverageSpecOptions vama => ComputeVolumeAdjustedMovingAverageFast(data, context, vama.Length,
                 vama.Factor, vama.MaType),
@@ -1620,7 +1636,7 @@ internal static partial class IndicatorCompute
             AdaptiveAutonomousRecursiveTrailingStopSpecOptions aarts => ComputeAdaptiveAutonomousRecursiveTrailingStopFast(data, context, aarts.Length, aarts.Lambda),
             AdaptiveTrailingStopSpecOptions ats => ComputeAdaptiveTrailingStopFast(data, context, ats.Length, ats.Multiplier),
             AverageTrueRangeTrailingStopsSpecOptions atrts => ComputeAverageTrueRangeTrailingStopsFast(data, context,
-                atrts.Length, atrts.Multiplier, atrts.MaType),
+                atrts.Length, atrts.Multiplier, atrts.MaType, atrts.Length1),
             WellesWilderSummationSpecOptions wws => ComputeWellesWilderSummationFast(data, context, wws.Length),
             DampingIndexSpecOptions di => ComputeDampingIndexFast(data, context, di.Length, di.MaType),
             DidiIndexSpecOptions didi => ComputeDidiIndexFast(data, context, didi.ShortLength,
@@ -2046,8 +2062,8 @@ internal static partial class IndicatorCompute
                 _ => null
             },
             ApirineSlowRelativeStrengthIndexSpecOptions asrsi => ComputeApirineSlowRsiFast(data, context, asrsi.Length, asrsi.SmoothLength, asrsi.MaType),
-            ElderSafeZoneStopsSpecOptions eszs => ComputeElderSafeZoneStopsFast(data, context, length2: eszs.Length,
-                factor: eszs.Mult, maType: eszs.MaType),
+            ElderSafeZoneStopsSpecOptions eszs => ComputeElderSafeZoneStopsFast(data, context, eszs.Length1, eszs.Length, eszs.Length3,
+                eszs.Mult, maType: eszs.MaType),
             EnhancedIndexSpecOptions ei => ComputeEnhancedIndexFast(data, context, ei.Length, ei.MaType, ei.SignalLength, spec.Output == IndicatorOutput.Signal),
             FastandSlowKurtosisOscillatorSpecOptions fsko => ComputeFastAndSlowKurtosisFast(data, context, fsko.Length, fsko.Ratio, fsko.MaType, spec.Output ?? IndicatorOutput.Fsk),
             FearAndGreedIndicatorSpecOptions fgi => ComputeFearAndGreedFast(data, context, fgi.FastLength, fgi.SlowLength, fgi.MaType, fgi.SmoothLength, spec.Output == IndicatorOutput.Signal),
@@ -4058,9 +4074,10 @@ internal static partial class IndicatorCompute
     /// <summary>
     /// Computes Volume Price Confirmation Indicator using zero-allocation fast path.
     /// </summary>
-    internal static ComputeBuffer ComputeVpciSignalFast(StockData data, ComputeContext context, int length)
+    internal static ComputeBuffer ComputeVpciSignalFast(StockData data, ComputeContext context, int length, int fastLength = 5,
+        int slowLength = 20)
     {
-        var values = VpciWindow.Calculate(data, MovingAvgType.SimpleMovingAverage, 5, 20, length, true).SignalLine;
+        var values = VpciWindow.Calculate(data, MovingAvgType.SimpleMovingAverage, fastLength, slowLength, length, true).SignalLine;
         var result = context.Rent(values.Length);
         try { values.AsSpan().CopyTo(result.WritableSpan); return result; } catch { result.Dispose(); throw; }
     }
@@ -8791,17 +8808,18 @@ internal static partial class IndicatorCompute
     /// Computes Osc Oscillator using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeOscOscillatorFast(StockData data, ComputeContext context, int length = 14,
-        MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
+        MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int fastLength = 7)
     {
+        var fastWindow = Math.Max(1, fastLength);
         // CalculateOscOscillator subtracts the fast average from the slow one - that way round - over the
-        // chained series, the fast length being half the slow. OscillatorCore.OscOscillator read the close.
+        // chained series, with a fast length of its own (7 by default). OscillatorCore.OscOscillator read the close.
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var count = inputList.Count;
         var input = SpanCompat.AsReadOnlySpan(inputList);
 
         if (StrengthWindow.Supports(maType) && !ComponentAverage.HasOverrides)
         {
-            using var shortMean = new StrengthAverage(maType, Math.Max(1, length / 2), count);
+            using var shortMean = new StrengthAverage(maType, fastWindow, count);
             using var longMean = new StrengthAverage(maType, length, count);
             var stable = context.Rent(count);
             for (var i = 0; i < count; i++) stable.WritableSpan[i] =
@@ -8811,7 +8829,7 @@ internal static partial class IndicatorCompute
 
         using var fastAverages = context.Rent(count);
         using var slowAverages = context.Rent(count);
-        MovingAverage(data, maType, Math.Max(1, length / 2), input, fastAverages.WritableSpan);
+        MovingAverage(data, maType, fastWindow, input, fastAverages.WritableSpan);
         MovingAverage(data, maType, length, input, slowAverages.WritableSpan);
 
         var buffer = context.Rent(count);
@@ -9989,18 +10007,18 @@ internal static partial class IndicatorCompute
     /// Computes Ehlers Deviation Scaled Moving Average using zero-allocation fast path.
     /// </summary>
     internal static ComputeBuffer ComputeEhlersDeviationScaledMovingAverageFast(StockData data, ComputeContext context, int length = 20,
-        MovingAvgType maType = MovingAvgType.Ehlers2PoleSuperSmootherFilterV2)
+        MovingAvgType maType = MovingAvgType.Ehlers2PoleSuperSmootherFilterV2, int? slowLength = null)
     {
-        // The spec binds its single length to fastLength and twice that to slowLength, which is what the
-        // helper below is given. Reading the close rather than the chained series, as this arm used to, made
+        // The spec binds its length to fastLength and its own slowLength to the deviation window, twice the
+        // length unless set, which is what the helper below is given. Reading the close rather than the chained series, as this arm used to, made
         // the average ignore whatever it was chained onto.
         var inputList = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var count = inputList.Count;
         length = Math.Max(length, 1);
 
-        var slowLength = DeviationScaledWindow.ResolveSlow(length);
+        var slow = slowLength.HasValue ? Math.Max(1, slowLength.Value) : DeviationScaledWindow.ResolveSlow(length);
         var buffer = context.Rent(count);
-        EhlersDeviationScaledMovingAverage(data, context, SpanCompat.AsReadOnlySpan(inputList), length, slowLength, maType,
+        EhlersDeviationScaledMovingAverage(data, context, SpanCompat.AsReadOnlySpan(inputList), length, slow, maType,
             buffer.WritableSpan);
         return buffer;
     }
