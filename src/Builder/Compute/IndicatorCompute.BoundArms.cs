@@ -143,7 +143,8 @@ internal static partial class IndicatorCompute
     /// </summary>
     private static void SteppedChannel(List<double> input, int length, double mult, Span<double> line, Span<double> upper, Span<double> lower)
     {
-        var s = (double)1 / length;
+        // The options never pass less than 1; the step stays finite if a caller inside the library does.
+        var s = (double)1 / Math.Max(1, length);
         for (var i = 0; i < input.Count; i++)
         {
             var currentValue = input[i];
@@ -170,17 +171,14 @@ internal static partial class IndicatorCompute
 
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
         using var line = context.Rent(input.Count);
-        var upper = context.Rent(input.Count);
-        var lower = context.Rent(input.Count);
+        using var upper = context.Rent(input.Count);
+        using var lower = context.Rent(input.Count);
         SteppedChannel(input, length, mult, line.WritableSpan, upper.WritableSpan, lower.WritableSpan);
-        if (key == "LowerBand")
-        {
-            upper.Dispose();
-            return lower;
-        }
-
-        lower.Dispose();
-        return upper;
+        // The band asked for is copied out, so every rented buffer goes back to the pool on every path.
+        var band = key == "LowerBand" ? lower : upper;
+        var result = context.Rent(input.Count);
+        band.Span.CopyTo(result.WritableSpan);
+        return result;
     }
 
     internal static ComputeBuffer? ComputeLinearTrailingStopFast(StockData data, ComputeContext context, int length, double mult, string? key)
@@ -210,11 +208,20 @@ internal static partial class IndicatorCompute
         return buffer;
     }
 
+    /// <summary>
+    /// A moving average of <paramref name="input"/> over the same bars, computed on a scratch copy. An average with
+    /// no span path runs its indicator on the StockData it is given and puts the caller's state back afterwards;
+    /// on a copy the caller's object is never written, so arms sharing one StockData across threads cannot see
+    /// each other's average mid-flight.
+    /// </summary>
+    private static List<double> IsolatedAverage(StockData data, MovingAvgType maType, int length, List<double> input)
+        => CalculationsHelper.GetMovingAverageList(data.CloneBarsForScratch(), maType, length, input);
+
     /// <summary>The middle band the error-band family centres on: the exact SMA, or the caller's average.</summary>
     private static List<double> BandMiddle(StockData data, MovingAvgType maType, int length, List<double> input)
         => maType == MovingAvgType.SimpleMovingAverage
             ? BollingerArithmetic.Mean(input, length)
-            : CalculationsHelper.GetMovingAverageList(data, maType, length, input);
+            : IsolatedAverage(data, maType, length, input);
 
     internal static ComputeBuffer? ComputeMeanAbsoluteDeviationBandsFast(StockData data, ComputeContext context, int length, double stdDevFactor, MovingAvgType maType, string? key)
     {
@@ -297,7 +304,7 @@ internal static partial class IndicatorCompute
         length1 = Math.Max(1, length1);
         length2 = Math.Max(1, length2);
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
-        var average = CalculationsHelper.GetMovingAverageList(data, maType, length1, input);
+        var average = IsolatedAverage(data, maType, length1, input);
         var buffer = context.Rent(input.Count);
         var span = buffer.WritableSpan;
         for (var i = 0; i < input.Count; i++)
@@ -320,6 +327,9 @@ internal static partial class IndicatorCompute
         {
             return null;
         }
+
+        // The options clamp to 1, as the batch does; an arm reached another way must not divide by or log 0.
+        length = Math.Max(1, length);
 
         var (input, _, _, _, _) = CalculationsHelper.GetInputValuesList(data);
         using var logs = context.Rent(input.Count);
@@ -548,6 +558,9 @@ internal static partial class IndicatorCompute
             return null;
         }
 
+        // The options clamp to 1, as the batch does; an arm reached another way must not divide by or log 0.
+        length = Math.Max(1, length);
+
         var (_, high, low, _, _) = CalculationsHelper.GetInputValuesList(data);
         var (highest, lowest) = CalculationsHelper.GetMaxAndMinValuesList(high, low, length);
         var buffer = context.Rent(high.Count);
@@ -661,7 +674,7 @@ internal static partial class IndicatorCompute
             ratio.Add(advSum + decSum != 0 ? advSum / (advSum + decSum) : 0);
         }
 
-        return Publish(context, CalculationsHelper.GetMovingAverageList(data, maType, length, ratio));
+        return Publish(context, IsolatedAverage(data, maType, length, ratio));
     }
 
     internal static ComputeBuffer? ComputeVolumePositiveNegativeFast(StockData data, ComputeContext context, MovingAvgType maType, int length, int smoothLength, string? key)

@@ -636,4 +636,41 @@ public sealed class BuilderArmTests : GlobalTestData
         served.Should().NotBeNull();
         served.GetValueOrDefault().Span.ToArray().Should().Equal(expected);
     }
+
+    /// <summary>
+    /// The band and breadth arms take an average with no span path by running its indicator. They do it on a scratch
+    /// copy, so several threads computing on one StockData each get the serial answer and leave it as it was.
+    /// </summary>
+    [Fact]
+    public void ArmsWithAnIndicatorAverageDoNotWriteTheSharedStockData()
+    {
+        var closes = Enumerable.Range(0, 300).Select(i => 100 + 10 * Math.Sin(i * .21) + 3 * Math.Sin(i * 1.7)).ToArray();
+        var data = new StockData(closes, closes.Select(c => c + 1), closes.Select(c => c - 1), closes,
+            Enumerable.Repeat(1000d, closes.Length), Enumerable.Range(0, closes.Length).Select(i => new DateTime(2021, 1, 4).AddDays(i)));
+        const MovingAvgType average = MovingAvgType.ArnaudLegouxMovingAverage;
+        Func<ComputeContext, ComputeBuffer?>[] arms =
+        [
+            c => IndicatorCompute.ComputeMeanAbsoluteDeviationBandsFast(data, c, 20, 2, average, null),
+            c => IndicatorCompute.ComputeMeanAbsoluteErrorBandsFast(data, c, 20, 2, average, null),
+            c => IndicatorCompute.ComputeMovingAverageDisplacedEnvelopeFast(data, c, 9, 13, .5, average, null),
+            c => IndicatorCompute.ComputeRangeBandsFast(data, c, 20, 1, average, null),
+            c => IndicatorCompute.ComputeZweigMarketBreadthFast(data, c, 10, average, null),
+        ];
+        double[] Run(Func<ComputeContext, ComputeBuffer?> arm)
+        {
+            using var context = new ComputeContext();
+            var buffer = arm(context) ?? throw new InvalidOperationException("arm declined");
+            using (buffer) return buffer.Span.ToArray();
+        }
+
+        var published = data.CustomValuesList; var name = data.IndicatorName; var outputs = data.OutputValues;
+        var serial = arms.Select(Run).ToArray();
+        var parallel = new double[arms.Length * 16][];
+        Parallel.For(0, parallel.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i => parallel[i] = Run(arms[i % arms.Length]));
+
+        for (var i = 0; i < parallel.Length; i++) parallel[i].Should().Equal(serial[i % arms.Length]);
+        data.CustomValuesList.Should().BeSameAs(published);
+        data.IndicatorName.Should().Be(name);
+        data.OutputValues.Should().BeSameAs(outputs);
+    }
 }
