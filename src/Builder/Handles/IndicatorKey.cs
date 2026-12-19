@@ -40,6 +40,11 @@ public readonly struct IndicatorKey : IEquatable<IndicatorKey>
     /// <summary>The published output this label stands for, or null for the indicator's own series.</summary>
     public IndicatorOutput? Output { get; }
 
+    /// <summary>The published key, as the string it used to be.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete("Read Output, an IndicatorOutput; Output?.ToKey() gives the published key.", true)]
+    public string? OutputKey => Output?.ToKey();
+
     /// <inheritdoc cref="IndicatorKey(IndicatorName, IndicatorOutput?)"/>
     public static IndicatorKey From(IndicatorName name, IndicatorOutput? output = null)
     {

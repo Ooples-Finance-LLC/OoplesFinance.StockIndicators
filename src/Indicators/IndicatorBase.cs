@@ -136,6 +136,12 @@ public abstract class IndicatorBase : IIndicator
     protected Component Use(IIndicator component)
     {
         if (component is null) throw new ArgumentNullException(nameof(component));
+        if (IndicatorGraph.Reads(component, this))
+        {
+            throw new InvalidOperationException(
+                "An indicator cannot use a series that is computed from itself.");
+        }
+
         var index = _components.Length;
         _components = [.. _components, component];
         return Track(() => new Component(index));
@@ -152,13 +158,11 @@ public abstract class IndicatorBase : IIndicator
 
         // Caught here rather than as a stack overflow inside the evaluator, or a cycle error naming handles
         // the caller never saw.
-        for (var link = source; link is not null; link = link.Source)
+        // Components close loops too, through Use or a pair's inputs.
+        if (IndicatorGraph.Reads(source, this))
         {
-            if (ReferenceEquals(link, this))
-            {
-                throw new InvalidOperationException(
-                    "An indicator cannot read a series that is computed from itself.");
-            }
+            throw new InvalidOperationException(
+                "An indicator cannot read a series that is computed from itself.");
         }
 
         Source = source;
@@ -223,20 +227,33 @@ public abstract class IndicatorBase : IIndicator
         return value;
     }
 
-    private sealed class AuthoredState(IndicatorBase owner) : IIndicatorState
+    // Each run's tracked primitives are its own, so the state disposes them when it is reset or disposed.
+    private sealed class AuthoredState(IndicatorBase owner) : IIndicatorState, IDisposable
     {
         private IndicatorBase _run = owner.ForRun();
 
-        public void Reset() => _run = owner.ForRun();
+        public void Reset()
+        {
+            _run._authoring.Dispose();
+            _run = owner.ForRun();
+        }
 
         public double Update(in Bar bar) => _run.Step(in bar);
+
+        public void Dispose() => _run._authoring.Dispose();
     }
 
-    private sealed class AuthoredComposedState(IndicatorBase owner) : IComposedIndicatorState
+    private sealed class AuthoredComposedState(IndicatorBase owner) : IComposedIndicatorState, IDisposable
     {
         private IndicatorBase _run = owner.ForRun();
 
-        public void Reset() => _run = owner.ForRun();
+        public void Reset()
+        {
+            _run._authoring.Dispose();
+            _run = owner.ForRun();
+        }
+
+        public void Dispose() => _run._authoring.Dispose();
 
         public double Update(in Bar bar, ReadOnlySpan<double> components)
         {
@@ -312,6 +329,12 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
     protected Component Use(IIndicator component)
     {
         if (component is null) throw new ArgumentNullException(nameof(component));
+        if (IndicatorGraph.Reads(component, this))
+        {
+            throw new InvalidOperationException(
+                "An indicator cannot use a series that is computed from itself.");
+        }
+
         var index = _components.Length;
         _components = [.. _components, component];
         return Track(() => new Component(index));
@@ -334,13 +357,11 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
 
-        for (var link = source; link is not null; link = link.Source)
+        // Components close loops too, through Use or a pair's inputs.
+        if (IndicatorGraph.Reads(source, this))
         {
-            if (ReferenceEquals(link, this))
-            {
-                throw new InvalidOperationException(
-                    "An indicator cannot read a series that is computed from itself.");
-            }
+            throw new InvalidOperationException(
+                "An indicator cannot read a series that is computed from itself.");
         }
 
         Source = source;
@@ -390,20 +411,32 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
         _authoring.Remember(in bar);
     }
 
-    private sealed class AuthoredState(MultiOutputIndicatorBase owner) : IMultiOutputState
+    private sealed class AuthoredState(MultiOutputIndicatorBase owner) : IMultiOutputState, IDisposable
     {
         private MultiOutputIndicatorBase _run = owner.ForRun();
 
-        public void Reset() => _run = owner.ForRun();
+        public void Reset()
+        {
+            _run._authoring.Dispose();
+            _run = owner.ForRun();
+        }
 
         public void Update(in Bar bar, Span<double> outputs) => _run.Step(in bar, outputs);
+
+        public void Dispose() => _run._authoring.Dispose();
     }
 
-    private sealed class AuthoredComposedState(MultiOutputIndicatorBase owner) : IComposedMultiOutputState
+    private sealed class AuthoredComposedState(MultiOutputIndicatorBase owner) : IComposedMultiOutputState, IDisposable
     {
         private MultiOutputIndicatorBase _run = owner.ForRun();
 
-        public void Reset() => _run = owner.ForRun();
+        public void Reset()
+        {
+            _run._authoring.Dispose();
+            _run = owner.ForRun();
+        }
+
+        public void Dispose() => _run._authoring.Dispose();
 
         public void Update(in Bar bar, ReadOnlySpan<double> components, Span<double> outputs)
         {
@@ -479,5 +512,28 @@ public readonly struct OutputSet
             throw new InvalidOperationException(
                 "This indicator declared " + declared + " outputs but is assigning " + count + ".");
         }
+    }
+}
+
+/// <summary>Walks what an indicator reads.</summary>
+internal static class IndicatorGraph
+{
+    /// <summary>Whether <paramref name="candidate"/> is <paramref name="target"/> or is computed from it.</summary>
+    /// <remarks>Walks both the Source chain and the components, since either can close a loop.</remarks>
+    internal static bool Reads(IIndicator candidate, IIndicator target)
+    {
+        var pending = new Stack<IIndicator>();
+        var seen = new HashSet<IIndicator>(IndicatorIdentity.Comparer);
+        pending.Push(candidate);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            if (ReferenceEquals(next, target)) return true;
+            if (!seen.Add(next)) continue;
+            if (next.Source is { } source) pending.Push(source);
+            foreach (var component in next.Components) pending.Push(component);
+        }
+
+        return false;
     }
 }
