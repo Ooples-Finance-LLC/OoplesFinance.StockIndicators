@@ -460,8 +460,12 @@ internal sealed class AuthoringCore : IDisposable
     /// <remarks>
     /// A tracked primitive is found in a field, or as an element of an array held in a field, and every place
     /// that held one original gets the same fresh instance, so fields that shared a primitive still share it.
-    /// A primitive kept anywhere else, such as inside a list, is not found and is shared between runs.
+    /// A primitive kept anywhere else, such as inside a list, would be shared between runs, so the run is refused
+    /// with an <see cref="InvalidOperationException"/> instead.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the lookback is less than one, or a tracked primitive is not held in a field or an array in one.
+    /// </exception>
     /// <returns>The copy's core.</returns>
     internal AuthoringCore ForRun(object copy, int lookback, int componentCount, Type stopAt)
     {
