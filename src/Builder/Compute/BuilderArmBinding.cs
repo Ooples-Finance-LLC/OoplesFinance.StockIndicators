@@ -168,7 +168,7 @@ internal static class BuilderArmBinding
 
     private static string Available(IndicatorName name)
     {
-        var available = GeneratedIndicatorOutputs.KeysFor(name);
+        var available = GeneratedIndicatorOutputs.OutputsFor(name);
         return available.Count == 0 ? "none" : string.Join(", ", available);
     }
 

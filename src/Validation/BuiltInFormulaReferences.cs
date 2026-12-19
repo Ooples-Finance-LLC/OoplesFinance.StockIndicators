@@ -15,7 +15,7 @@ internal static partial class BuiltInFormulaReferences
     /// so they are compared key for key with the published output values, which are keyed by these strings.
     /// </remarks>
     private static string[] PublishedKeys(IndicatorName name) =>
-        GeneratedIndicatorOutputs.KeysFor(name).Select(output => output.ToKey()).ToArray();
+        GeneratedIndicatorOutputs.OutputsFor(name).Select(output => output.ToKey()).ToArray();
 
     private static double ExactPriceMean(params double[] values)
     {

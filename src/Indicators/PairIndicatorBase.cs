@@ -160,6 +160,14 @@ public sealed class Correlation : PairIndicatorBase, IMomentumIndicator
     /// <inheritdoc/>
     protected override int OwnWarmupBars => Length;
 
+    /// <inheritdoc cref="PairIndicatorBase.Of(IIndicator, IIndicator)"/>
+    /// <remarks>Returns the correlation itself, so a fluent chain keeps <see cref="Length"/>.</remarks>
+    public new Correlation Of(IIndicator first, IIndicator second)
+    {
+        base.Of(first, second);
+        return this;
+    }
+
     /// <inheritdoc/>
     protected override IPairIndicatorState CreatePairState() => new State(Length);
 
@@ -171,9 +179,10 @@ public sealed class Correlation : PairIndicatorBase, IMomentumIndicator
 
         public double Update(double first, double second)
         {
-            // An input may publish NaN while it starts up. That bar has no pair to measure, so the window
-            // starts again from the next bar that has both values, as it would on the input's first bar.
-            if (double.IsNaN(first) || double.IsNaN(second))
+            // An input may publish NaN while it starts up, and an input's own arithmetic can overflow to an
+            // infinity. Neither bar has a pair to measure, so the window starts again from the next bar that
+            // has both values, as it would on the input's first bar.
+            if (double.IsNaN(first) || double.IsNaN(second) || double.IsInfinity(first) || double.IsInfinity(second))
             {
                 _window.Reset();
                 return 0;

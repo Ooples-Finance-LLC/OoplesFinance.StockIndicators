@@ -57,7 +57,9 @@ public sealed class IndicatorSpec
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     [Obsolete("Name the output with IndicatorOutput: new IndicatorSpec(name, options, IndicatorOutput.X).", true)]
     public IndicatorSpec(IndicatorName name, IIndicatorSpecOptions options, string outputKey)
-        : this(name, options, ParseLegacyKey(outputKey, nameof(outputKey)))
+        : this(name, options, ParseLegacyKey(
+            // Missing options are reported as they always were, before the key is looked at.
+            options is null ? throw new ArgumentNullException(nameof(options)) : outputKey, nameof(outputKey)))
     {
     }
 
@@ -83,7 +85,7 @@ public sealed class IndicatorSpec
             return;
         }
 
-        var published = GeneratedIndicatorOutputs.KeysFor(name);
+        var published = GeneratedIndicatorOutputs.OutputsFor(name);
         throw new ArgumentException(
             $"{name} does not publish an output named '{output}'. Available outputs: "
             + (published.Count == 0 ? "none" : string.Join(", ", published)) + ".",

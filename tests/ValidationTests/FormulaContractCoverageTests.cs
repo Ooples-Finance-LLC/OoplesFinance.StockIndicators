@@ -3279,7 +3279,7 @@ public sealed class FormulaContractCoverageTests
     public void CctReferencesDistinguishRawAndSmoothedOutputs()
     {
         var bars = new[] { 1d, 2, 1, 2 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 1)).ToArray();
-        var keys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.KeysFor(IndicatorName.CCTStochRelativeStrengthIndex);
+        var keys = OoplesFinance.StockIndicators.Builder.GeneratedIndicatorOutputs.OutputsFor(IndicatorName.CCTStochRelativeStrengthIndex);
         // RSI rounds 200/3 before stochastic normalization over the [50,100] range.
         var reversal = 2 * (200d / 3 - 50);
         var expected = keys.Select(key => new[] { 0d, 0, 0, key switch
