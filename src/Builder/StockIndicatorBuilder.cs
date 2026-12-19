@@ -369,6 +369,7 @@ public sealed class StockIndicatorBuilder
                 throw new ArgumentNullException(nameof(indicators), "An indicator cannot be null.");
             }
 
+            McClellanBreadth.RequireNetAdvances(indicator, nameof(indicators));
             _configuredIndicators.Add(indicator);
         }
 

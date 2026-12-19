@@ -144,7 +144,9 @@ public static class IndicatorInvoker
             var methods = calculationsType.GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .Where(m => m.Name.StartsWith("Calculate", StringComparison.Ordinal))
                 .Where(m => m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType == typeof(StockData))
-                .Where(m => m.ReturnType == typeof(StockData));
+                .Where(m => m.ReturnType == typeof(StockData))
+                // A retired signature kept only to fail old callers at compile time throws if it is invoked.
+                .Where(m => m.GetCustomAttribute<ObsoleteAttribute>() is not { IsError: true });
 
             foreach (var method in methods)
             {
