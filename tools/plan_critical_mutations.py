@@ -31,9 +31,9 @@ FULL_SWEEP_PATHS = frozenset({
     "tests/OoplesFinance.StockIndicators.Tests.Unit.csproj",
     "examples/OoplesFinance.StockIndicators.FXMacroData/OoplesFinance.StockIndicators.FXMacroData.csproj",
     "global.json",
-    "NuGet.config",
-    "nuget.config",
 })
+# NuGet reads its configuration file whatever the spelling's case, and so does every restore on Windows.
+NUGET_CONFIG = "nuget.config"
 # Build inputs shared by every fault: the library's project files and repository-wide MSBuild imports.
 FULL_SWEEP_NAMES = frozenset({"Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props"})
 FULL_SWEEP_SUFFIXES = (".csproj", ".props", ".targets")
@@ -64,7 +64,7 @@ def full_sweep_triggers(paths):
     triggers = []
     for path in paths:
         name = PurePosixPath(path).name
-        if path in FULL_SWEEP_PATHS or name in FULL_SWEEP_NAMES or (
+        if path in FULL_SWEEP_PATHS or name in FULL_SWEEP_NAMES or path.lower() == NUGET_CONFIG or (
                 path.startswith("src/") and name.endswith(FULL_SWEEP_SUFFIXES)):
             triggers.append(path)
     return triggers

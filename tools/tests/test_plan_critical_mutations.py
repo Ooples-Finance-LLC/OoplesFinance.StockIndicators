@@ -52,8 +52,8 @@ class FilterTests(unittest.TestCase):
         forcing = ["tools/critical-mutations.json", "tools/run_critical_mutations.py", "tools/plan_critical_mutations.py",
                    ".github/workflows/critical-correctness.yml", "tests/critical-mutations.runsettings",
                    "tests/OoplesFinance.StockIndicators.Tests.Unit.csproj", "src/OoplesFinance.StockIndicators.csproj",
-                   "Directory.Build.props", "global.json"]
-        ordinary = ["src/Indicators/Qqe.cs", "tests/ValidationTests/QqeNumericalTests.cs", ".github/workflows/ci.yml",
+                   "Directory.Build.props", "global.json", "NuGet.config", "nuget.config", "NuGet.Config", "NUGET.CONFIG"]
+        ordinary = ["src/nuget.config", "src/Indicators/Qqe.cs", "tests/ValidationTests/QqeNumericalTests.cs", ".github/workflows/ci.yml",
                     "tests/ExactIntegerFrameworks/ExactIntegerFrameworks.csproj", "README.md"]
         self.assertEqual(forcing, full_sweep_triggers(forcing))
         self.assertEqual([], full_sweep_triggers(ordinary))

@@ -21,9 +21,10 @@ def summarise(root, expected_shards, gate_result):
     lone = Path(root) / "evidence.json"
     if lone.exists():
         try:
-            index = json.loads(lone.read_text(encoding="utf-8")).get("shardIndex", 0)
+            lone_evidence = json.loads(lone.read_text(encoding="utf-8"))
         except ValueError:
-            index = 0
+            lone_evidence = None
+        index = lone_evidence.get("shardIndex", 0) if isinstance(lone_evidence, dict) else 0
         found[index if isinstance(index, int) else 0] = Path(root)
     for directory in sorted(Path(root).glob("critical-mutation-shard-*")):
         match = SHARD.search(directory.name)
@@ -35,7 +36,15 @@ def summarise(root, expected_shards, gate_result):
         if evidence_path is None or not evidence_path.exists():
             problems.append(f"Shard {index} produced no evidence.")
             continue
-        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        try:
+            evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            # A shard stopped while writing its evidence: report it, and still report every other shard.
+            problems.append(f"Shard {index} left evidence that is not valid JSON ({error.msg}).")
+            continue
+        if not isinstance(evidence, dict):
+            problems.append(f"Shard {index} left evidence that is not a JSON object.")
+            continue
         baseline = evidence.get("baseline") or {}
         if baseline.get("outcome") != "passed":
             problems.append(f"Shard {index}: the unchanged source did not build and pass "

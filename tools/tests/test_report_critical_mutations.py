@@ -47,6 +47,18 @@ class ReportTests(unittest.TestCase):
         self.assertEqual([], faults)
         self.assertEqual(["Shard 0 produced no evidence."], problems)
 
+    def test_truncated_shard_evidence_is_reported_and_the_other_shards_still_are(self):
+        self.shard(0, [{"id": "a", "disposition": "killed"}])
+        (self.root / "critical-mutation-shard-0" / "evidence.json").write_text('{"baseline": {"outc', encoding="utf-8")
+        self.shard(1, [{"id": "b", "disposition": "survived", "reason": "tests passed"}])
+        (self.root / "critical-mutation-shard-2").mkdir()
+        (self.root / "critical-mutation-shard-2" / "evidence.json").write_text("[]", encoding="utf-8")
+        problems, faults = summarise(self.root, 3, "failure")
+        self.assertEqual(2, len(problems))
+        self.assertTrue(problems[0].startswith("Shard 0 left evidence that is not valid JSON"), problems[0])
+        self.assertEqual("Shard 2 left evidence that is not a JSON object.", problems[1])
+        self.assertEqual([("b", "survived", "tests passed")], faults)
+
     def test_an_issue_body_stays_under_the_github_limit(self):
         faults = [(f"fault-{i:05d}", "inconclusive", "no complete test result " * 3) for i in range(5000)]
         body = render([], faults, "https://example.invalid/run")
