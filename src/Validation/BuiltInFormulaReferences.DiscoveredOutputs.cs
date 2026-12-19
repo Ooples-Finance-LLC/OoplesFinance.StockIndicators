@@ -112,7 +112,9 @@ internal static partial class BuiltInFormulaReferences
                     return Outputs(("Mo", line), ("Signal", signal), ("Histogram", line.Select((v, i) => v - signal[i]).ToArray()));
                 });
             case IndicatorName.McClellanBreadthProxy:
-                if (kind == 0) return null;
+                // The reference counts the closes' directions, which a chained source would change; only the bars
+                // themselves, or an unchained Sma(1) of them, are checked against it.
+                if (kind == 0 || (indicator as IIndicator)?.Source is not (null or Sma { Length: 1, Source: null })) return null;
                 return new("Mo", new[] { "AdvSum", "DecSum", "Mo", "Signal", "Histogram" }, bars =>
                 {
                     var fastLength = Integer(options, "FastLength");
