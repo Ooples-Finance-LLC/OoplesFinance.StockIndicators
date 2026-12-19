@@ -44,7 +44,7 @@ public sealed class ImpulseOscillatorNumericalTests
             var expected = BuiltInFormulaReferences.RoundedImpulseReference(bars, options, percentage);
             foreach (var key in expected.Keys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key], BuilderArmBinding.Compute(Data(bars), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(bars), outputSpec, context);
@@ -98,7 +98,7 @@ public sealed class ImpulseOscillatorNumericalTests
             var data = Data(bars);
             data.CustomValuesList = selected.ToList();
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(legacyExpected[key], buffer.Value.ToArray());
         }

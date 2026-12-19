@@ -30,7 +30,7 @@ public sealed class TironeNumericalTests
         var expected=BuiltInFormulaReferences.TironeOutputs(bars,length);var batch=Data(bars).CalculateTironeLevels(length);
         foreach(var key in expected.Keys)
         {
-            Assert.Equal(expected[key],batch.OutputValues[key]);using var context=new ComputeContext();using var result=IndicatorCompute.ComputeArm(Data(bars),new IndicatorSpec(IndicatorName.TironeLevels,new TironeLevelsSpecOptions(length),key),context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
+            Assert.Equal(expected[key],batch.OutputValues[key]);using var context=new ComputeContext();using var result=IndicatorCompute.ComputeArm(Data(bars),new IndicatorSpec(IndicatorName.TironeLevels,new TironeLevelsSpecOptions(length),Output(key)),context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
         }
         using var state=new TironeLevelsState(length);
         for(var replay=0;replay<2;replay++){state.Reset();for(var i=0;i<bars.Length;i++)
@@ -46,7 +46,7 @@ public sealed class TironeNumericalTests
         foreach(var key in expected.Keys)foreach(var route in new[]{"batch","fast","arm"})
         {
             var data=Data(bars);data.SetCustomValues(selected.ToList());if(route=="batch"){Assert.Equal(expected[key],data.CalculateTironeLevels(3).OutputValues[key]);continue;}
-            using var context=new ComputeContext();var spec=new IndicatorSpec(IndicatorName.TironeLevels,new TironeLevelsSpecOptions(3),key);using var result=route=="arm"?IndicatorCompute.ComputeArm(data,spec,context):IndicatorCompute.TryComputeFast(data,spec,context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
+            using var context=new ComputeContext();var spec=new IndicatorSpec(IndicatorName.TironeLevels,new TironeLevelsSpecOptions(3),Output(key));using var result=route=="arm"?IndicatorCompute.ComputeArm(data,spec,context):IndicatorCompute.TryComputeFast(data,spec,context);Assert.NotNull(result);Assert.Equal(expected[key],result.Value.ToArray());
         }
     }
     [Fact]

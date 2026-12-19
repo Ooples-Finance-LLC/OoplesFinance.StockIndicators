@@ -526,6 +526,17 @@ rather than hidden.
 
 - `IndicatorBuffer<T>` is now the primary container for indicator values (replaces raw lists)
 - Results are accessed via `runtime.GetSeries(handle)` instead of `OutputValues*` properties
+- **Output keys are `IndicatorOutput` members, not strings.** `IndicatorOutput` is generated from the keys the
+  calculations publish, so `IndicatorKey`, `IndicatorSpec`, `IndicatorSpecs.Create`/`Macd`/`BollingerBands`/
+  `Stochastic`/`Aroon`, `IndicatorCatalog.Calculate`, `SectorRotationModel` and `PrimaryOutputAttribute` take
+  one: `catalog.Calculate(IndicatorName.CamarillaPivotPoints, IndicatorOutput.R4)` rather than `"R4"`. A key no
+  indicator publishes does not compile, and one the named indicator does not publish throws
+  `ArgumentException` when the key or spec is constructed. Keys that are not identifiers spell out their signs:
+  `Ch+1` is `IndicatorOutput.ChPlus1`, `Williams%R` is `IndicatorOutput.WilliamsPercentR`.
+  `GeneratedIndicatorOutputs.KeysFor(name)` is now `OutputsFor(name)`, which lists `IndicatorOutput` members
+  (`ToKey()` gives each key). The old string signatures are kept, hidden, so compiled binaries still run, and
+  marked obsolete as errors, so recompiling an old call fails with a message naming the new one. Note
+  `new IndicatorKey(name, null)` is now ambiguous between the two overloads: write `new IndicatorKey(name)`.
 - **A typed Builder spec computes its batch indicator.** Each spec ran a fast arm written apart from the
   indicator it names and never compared with it; over half of the comparable arms disagreed. The Builder now
   serves an arm only where `BuilderArmTests` shows it matches, and computes every other spec with its batch

@@ -43,7 +43,7 @@ public sealed class BuilderStreamingArmTests : GlobalTestData
                     break;
                 }
 
-                var outputKey = target.OutputKey ?? OoplesFinance.StockIndicators.Indicators.GeneratedExpandedPrimary.KeyFor(type);
+                var outputKey = (target.Output ?? OoplesFinance.StockIndicators.Indicators.GeneratedExpandedPrimary.KeyFor(type))?.ToKey();
                 var spec = new IndicatorSpec(target.Name, options);
                 IStreamingIndicatorState state;
                 try

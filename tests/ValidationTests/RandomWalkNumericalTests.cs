@@ -27,7 +27,7 @@ public sealed class RandomWalkNumericalTests
         Assert.Equal(expected.Signals, batch.SignalsList); Assert.Empty(batch.CustomValuesList);
         foreach (var key in expected.Outputs.Keys)
         {
-            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeRandomWalkIndexFast(Data(bars), context, length, kind, key);
+            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeRandomWalkIndexFast(Data(bars), context, length, kind, Output(key));
             Assert.Equal(expected.Outputs[key], actual.ToArray());
         }
         using var state = new RandomWalkIndexState(kind, length);
@@ -106,7 +106,7 @@ public sealed class RandomWalkNumericalTests
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { requests.Add((values.ToArray(), period)); return Enumerable.Repeat(3d, values.Count).ToArray(); };
             var data = Data(Bars(0, 2, -1)); var prior = data.ChainedValues.ToArray();
             using var armed = ComponentAverage.Arm(callback); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeRandomWalkIndexFast(data, context, 4, outputKey: key);
+            using var actual = IndicatorCompute.ComputeRandomWalkIndexFast(data, context, 4, outputKey: Output(key));
             Assert.Equal(1, ComponentAverage.Substitutions); Assert.Single(requests); Assert.Equal(4, requests[0].Period); Assert.Equal(new[] { 0d, 2, 3 }, requests[0].Values);
             Assert.Equal(key == "RwiHigh" ? new[] { 0d, 1d / 3, -1d / 6 } : new[] { 0d, -1d / 3, 1d / 6 }, actual.ToArray());
             Assert.Equal(prior, data.ChainedValues);
@@ -119,7 +119,7 @@ public sealed class RandomWalkNumericalTests
         {
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, _) => Enumerable.Repeat(double.MaxValue, values.Count).ToArray();
             using var armed = ComponentAverage.Arm(callback); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeRandomWalkIndexFast(Data(Bars(-double.MaxValue, double.MaxValue)), context, 1, outputKey: key);
+            using var actual = IndicatorCompute.ComputeRandomWalkIndexFast(Data(Bars(-double.MaxValue, double.MaxValue)), context, 1, outputKey: Output(key));
             Assert.Equal(key == "RwiHigh" ? new[] { -1d, 2 } : new[] { 1d, -2 }, actual.ToArray()); Assert.Equal(1, ComponentAverage.Substitutions);
         }
     }

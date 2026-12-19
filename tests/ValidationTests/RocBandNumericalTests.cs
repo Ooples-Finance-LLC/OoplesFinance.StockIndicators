@@ -24,7 +24,7 @@ public sealed class RocBandNumericalTests
     {
         var code=kind==MovingAvgType.SimpleMovingAverage?1:kind==MovingAvgType.WeightedMovingAverage?2:kind==MovingAvgType.ExponentialMovingAverage?3:6;
         var expected=BuiltInFormulaReferences.RocBandOutputs(bars,length,smooth,code);var batch=Data(bars).CalculateRateOfChangeBands(kind,length,smooth);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(Data(bars),context,length,smooth,kind,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(Data(bars),context,length,smooth,kind,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new RateOfChangeBandsState(kind,length,smooth);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);Assert.Equal(expected["Roc"][i],actual.Value);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]
@@ -36,9 +36,9 @@ public sealed class RocBandNumericalTests
             var data=Data(bars);data.SetCustomValues(prices.ToList());using var armed=ComponentAverage.Arm(new Func<IReadOnlyList<double>,int,IReadOnlyList<double>>[] {
                 (values,period)=>{Assert.Equal(3,period);Assert.Equal(new[] {0d,0,300,300},values);return new[] {7d,7,7,7};}});
             if(batch)Assert.Equal(new[] {7d,7,7,7},data.CalculateRateOfChangeBands(length:2,smoothLength:3).OutputValues["Roc"]);
-            else {using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(data,context,2,3,outputKey:"Roc");Assert.Equal(new[] {7d,7,7,7},raw.Span.ToArray());}Assert.Equal(1,ComponentAverage.Substitutions);
+            else {using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(data,context,2,3,outputKey:IndicatorOutput.Roc);Assert.Equal(new[] {7d,7,7,7},raw.Span.ToArray());}Assert.Equal(1,ComponentAverage.Substitutions);
         }
-        var selected=Data(bars);selected.SetCustomValues(prices.ToList());using var result=IndicatorCompute.ComputeRateOfChangeBandsFast(selected,context,2,3,outputKey:"UpperBand");Assert.Equal(BuiltInFormulaReferences.RocBandOutputs(Bars(prices),2,3,3)["UpperBand"],result.Span.ToArray());
+        var selected=Data(bars);selected.SetCustomValues(prices.ToList());using var result=IndicatorCompute.ComputeRateOfChangeBandsFast(selected,context,2,3,outputKey:IndicatorOutput.UpperBand);Assert.Equal(BuiltInFormulaReferences.RocBandOutputs(Bars(prices),2,3,3)["UpperBand"],result.Span.ToArray());
     }
     [Fact]
     public void InvalidInputsNeverAdvanceNativeState()
@@ -53,7 +53,7 @@ public sealed class RocBandNumericalTests
     public void LegacyBatchOnlyAveragesStillSmoothReturns()
     {
         var prices=Enumerable.Range(0,12).Select(i=>Math.Pow(2,i)).ToArray();var bars=Bars(prices);var kind=MovingAvgType.HullMovingAverage;
-        var expected=CalculationsHelper.GetMovingAverageList(Data(bars),kind,3,Enumerable.Range(0,12).Select(i=>i<2?0d:300).ToList());var batch=Data(bars).CalculateRateOfChangeBands(kind,2,3);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(Data(bars),context,2,3,kind,"Roc");Assert.Equal(expected,batch.OutputValues["Roc"]);Assert.Equal(expected,raw.Span.ToArray());
+        var expected=CalculationsHelper.GetMovingAverageList(Data(bars),kind,3,Enumerable.Range(0,12).Select(i=>i<2?0d:300).ToList());var batch=Data(bars).CalculateRateOfChangeBands(kind,2,3);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(Data(bars),context,2,3,kind,IndicatorOutput.Roc);Assert.Equal(expected,batch.OutputValues["Roc"]);Assert.Equal(expected,raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(RateOfChangeBands)).Select(c=>new object[] {c});
     public static IEnumerable<object[]> Routes=>Cases.SelectMany(c=>new[] {"batch","fast","arm","native","streaming"}.Select(route=>new object[] {c[0],route}));

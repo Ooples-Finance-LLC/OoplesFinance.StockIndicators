@@ -67,7 +67,7 @@ public sealed class PeriodicChannelNumericalTests
     public void EveryOutputRejectsInjectedFaults(IndicatorValidationCase c)
     {
         Assert.Equal(8, c.Factory().Outputs.Count);
-        Assert.Equal(new[] { "K", "Os", "Ap", "Bp", "Cp", "Al", "Bl", "Cl" }, GeneratedIndicatorOutputs.KeysFor(IndicatorName.PeriodicChannel));
+        Assert.Equal(new[] { "K", "Os", "Ap", "Bp", "Cp", "Al", "Bl", "Cl" }, PublishedKeys(IndicatorName.PeriodicChannel));
         new OrdinalFamilyNumericalTests().EveryPublishedOutputRejectsAnInjectedValueFault(c);
         var indicator = (PeriodicChannel)c.Factory();
         var bars = Bars(new[] { 0d, 0, 1, 2, 1, 0, double.Epsilon, -3, 2 });

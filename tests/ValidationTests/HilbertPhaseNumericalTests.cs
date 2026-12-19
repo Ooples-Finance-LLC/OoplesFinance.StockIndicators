@@ -37,7 +37,7 @@ public sealed class HilbertPhaseNumericalTests
     {
         var expected = BuiltInFormulaReferences.HilbertPhaseValues(bars, length, realGain, imaginaryGain, horizon, phase); var batch = Batch(Data(bars), phase, length, horizon, realGain, imaginaryGain); var primary = phase ? "Eipi" : "Quad";
         if (phase) Assert.Equal(expected.Outputs[primary], batch.CustomValuesList); else Assert.Empty(batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var result = IndicatorCompute.ComputeHilbertPhaseFast(Data(bars), context, length, realGain, imaginaryGain, horizon, phase, key); Assert.Equal(expected.Outputs[key], result.ToArray()); Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var result = IndicatorCompute.ComputeHilbertPhaseFast(Data(bars), context, length, realGain, imaginaryGain, horizon, phase, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); }
         var state = State(phase, length, horizon, realGain, imaginaryGain); using var lifetime = (IDisposable)state;
         for (var replay = 0; replay < 2; replay++)
         {
@@ -91,7 +91,7 @@ public sealed class HilbertPhaseNumericalTests
         foreach (var phase in new[] { false, true })
         {
             var expected = BuiltInFormulaReferences.HilbertPhaseValues(selected.Select(v => Candle(v)).ToArray(), 3, .635, .338, 40, phase); var data = Data(bars); data.SetCustomValues(selected); Batch(data, phase, 3, 40, .635, .338); Assert.Equal(expected.Signals, data.SignalsList);
-            foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeHilbertPhaseFast(source, context, 3, .635, .338, 40, phase, key); Assert.Equal(expected.Outputs[key], result.ToArray()); }
+            foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeHilbertPhaseFast(source, context, 3, .635, .338, 40, phase, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); }
         }
     }
     [Fact]

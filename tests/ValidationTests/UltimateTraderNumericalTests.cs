@@ -172,7 +172,7 @@ public sealed class UltimateTraderNumericalTests
                 (input, length) => { Assert.Equal(4, length); Assert.Equal(Pad(second), input); return third; }
             });
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.UltimateTraderOscillator, new UltimateTraderOscillatorSpecOptions(10), key), context);
+            using var actual = IndicatorCompute.TryComputeFast(Data(bars), new IndicatorSpec(IndicatorName.UltimateTraderOscillator, new UltimateTraderOscillatorSpecOptions(10), Output(key)), context);
             Assert.NotNull(actual); Assert.Equal(Pad(key == "Uto" ? second : third), actual.Value.ToArray());
             Assert.Equal(key == "Uto" ? 2 : 3, ComponentAverage.Requests);
         }

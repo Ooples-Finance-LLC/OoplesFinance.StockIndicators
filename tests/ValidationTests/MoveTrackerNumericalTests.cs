@@ -100,7 +100,7 @@ public sealed class MoveTrackerNumericalTests
         data.InputValues = new() { 1, 3, 2, 5, 4 };
         using var context = new ComputeContext();
         using var primary = IndicatorCompute.ComputePriceChangeFast(data, context);
-        using var signal = IndicatorCompute.ComputePriceChangeFast(data, context, "Signal");
+        using var signal = IndicatorCompute.ComputePriceChangeFast(data, context, IndicatorOutput.Signal);
         Assert.Equal(new[] { 0d, 2, -1, 3, -1 }, primary.ToArray());
         Assert.Equal(new[] { 0d, 2, -3, 4, -4 }, signal.ToArray());
     }

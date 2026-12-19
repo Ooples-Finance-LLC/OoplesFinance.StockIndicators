@@ -31,7 +31,7 @@ public sealed class EmpiricalDecompositionNumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, int length = 8, int extrema = 5, double delta = .5, double fraction = .1, MovingAvgType kind = MovingAvgType.SimpleMovingAverage)
     {
         var expected = BuiltInFormulaReferences.EmpiricalDecompositionValues(bars, length, extrema, delta, fraction, kind); var batch = Data(bars).CalculateEhlersEmpiricalModeDecomposition(kind, length, extrema, delta, fraction); Assert.Empty(batch.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Keys) { using var result = IndicatorCompute.ComputeEhlersEmpiricalModeDecompositionFast(Data(bars), context, length, extrema, delta, fraction, kind, key); Assert.Equal(expected[key], result.ToArray()); Assert.Equal(expected[key], batch.OutputValues[key]); }
+        using var context = new ComputeContext(); foreach (var key in expected.Keys) { using var result = IndicatorCompute.ComputeEhlersEmpiricalModeDecompositionFast(Data(bars), context, length, extrema, delta, fraction, kind, Output(key)); Assert.Equal(expected[key], result.ToArray()); Assert.Equal(expected[key], batch.OutputValues[key]); }
         using var state = new EhlersEmpiricalModeDecompositionState(kind, length, extrema, delta, fraction);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -89,7 +89,7 @@ public sealed class EmpiricalDecompositionNumericalTests
         foreach (var kind in Kinds)
         {
             var expected = BuiltInFormulaReferences.EmpiricalDecompositionValues(selected.Select(v => Candle(v)).ToArray(), 3, 2, .5, .1, kind); var data = Data(bars); data.SetCustomValues(selected); data.CalculateEhlersEmpiricalModeDecomposition(kind, 3, 2);
-            foreach (var key in expected.Keys) { Assert.Equal(expected[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeEhlersEmpiricalModeDecompositionFast(source, context, 3, 2, .5, .1, kind, key); Assert.Equal(expected[key], result.ToArray()); }
+            foreach (var key in expected.Keys) { Assert.Equal(expected[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeEhlersEmpiricalModeDecompositionFast(source, context, 3, 2, .5, .1, kind, Output(key)); Assert.Equal(expected[key], result.ToArray()); }
         }
     }
     [Fact]
@@ -112,7 +112,7 @@ public sealed class EmpiricalDecompositionNumericalTests
         {
             var stage = 0; var expectedInputs = new[] { band, peaks, valleys }; var callbacks = Enumerable.Range(0, 3).Select(slot => new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>((input, period) => { Assert.Equal(slot, stage++); Assert.Equal(slot == 0 ? 6 : 2, period); Assert.Equal(expectedInputs[slot], input); return Enumerable.Repeat(10d * (slot + 1), bars.Length).ToArray(); })).ToArray();
             using var armed = ComponentAverage.Arm(callbacks); double[] actual;
-            if (fast) { using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeEhlersEmpiricalModeDecompositionFast(Data(bars), context, 3, 2, .5, .1, Kinds[0], key); actual = result.ToArray(); }
+            if (fast) { using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeEhlersEmpiricalModeDecompositionFast(Data(bars), context, 3, 2, .5, .1, Kinds[0], Output(key)); actual = result.ToArray(); }
             else actual = Data(bars).CalculateEhlersEmpiricalModeDecomposition(Kinds[0], 3, 2).OutputValues[key].ToArray();
             Assert.Equal(3, stage); Assert.All(actual, v => Assert.Equal(key == "Trend" ? 10 : key == "Peak" ? 2 : 3, v));
         }

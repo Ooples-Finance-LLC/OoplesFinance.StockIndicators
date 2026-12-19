@@ -597,11 +597,11 @@ public sealed class StockIndicatorBuilder
             {
                 var outputKey = indicator.Outputs.Count > 1
                     ? OutputKeyFor(indicator, slot)
-                    : builtIn.BatchOutputKey;
+                    : builtIn.BatchOutput;
 
-                var spec = outputKey is null
-                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions())
-                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), outputKey);
+                var spec = outputKey is { } output
+                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), output)
+                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
 
                 slots[slot] = AddIndicator(spec, series, seriesKey, null);
             }
@@ -659,7 +659,7 @@ public sealed class StockIndicatorBuilder
 
             var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
             return (StreamingIndicatorFactory.CreateState(spec),
-                GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName));
+                GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName));
         },
         computeWithAverage: (indicator, averages) =>
         {
@@ -675,13 +675,13 @@ public sealed class StockIndicatorBuilder
             var requestedAverage = false;
             for (var slot = 0; slot < outputs.Length; slot++)
             {
-                var key = outputs.Length > 1 ? OutputKeyFor(indicator, slot) : builtIn.BatchOutputKey;
+                var key = outputs.Length > 1 ? OutputKeyFor(indicator, slot) : builtIn.BatchOutput;
                 if (outputs.Length > 1 && key is null)
                     throw new NotSupportedException(indicator.GetType().Name
                         + " has no batch output mapping for slot " + slot + ".");
-                var spec = key is null
-                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions())
-                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), key);
+                var spec = key is { } output
+                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), output)
+                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
                 // Each output evaluates the same component graph. Restart its substitution cursor,
                 // so the first average receives the first component for every published output.
                 using (ComponentAverage.Arm(averages))
@@ -783,7 +783,7 @@ public sealed class StockIndicatorBuilder
                 + " has separately configured average stages. Use a finite source for component substitution.");
 
         var states = new Dictionary<Indicators.IIndicator, object>(Indicators.IndicatorIdentity.Comparer);
-        var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<string>>(
+        var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<IndicatorOutput>>(
             Indicators.IndicatorIdentity.Comparer);
 
         foreach (var indicator in reachable)
@@ -799,7 +799,7 @@ public sealed class StockIndicatorBuilder
                         + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
 
                 states[indicator] = streaming;
-                outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+                outputKeys[indicator] = GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName);
                 continue;
             }
 
@@ -886,9 +886,9 @@ public sealed class StockIndicatorBuilder
 
         ordered.Add(indicator);
     }
-    /// <summary>The published key a multi-output indicator''s slot stands for.</summary>
-    private static string? OutputKeyFor(Indicators.IIndicator indicator, int slot) =>
-        GeneratedIndicatorOutputs.KeysFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
+    /// <summary>The published output a multi-output indicator''s slot stands for.</summary>
+    private static IndicatorOutput? OutputKeyFor(Indicators.IIndicator indicator, int slot) =>
+        GeneratedIndicatorOutputs.OutputsFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
         && slot < keys.Count
             ? keys[slot]
             : null;

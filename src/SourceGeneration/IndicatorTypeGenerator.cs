@@ -45,6 +45,18 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // statistic in [-1, 1] whatever the input is worth. It belongs on an oscillator or another bounded
     // series. IMovingAverage is what a caller hands to anything asking for a price average, so it stays
     // out of that surface and keeps its MovingAvgType member, which is how the batch still reaches it.
+    /// <summary>
+    /// Whether an expression names the IndicatorOutput enum, bare or qualified (Enums.IndicatorOutput,
+    /// global::...IndicatorOutput); a qualified name must not drop the output and leave the arm on the primary.
+    /// </summary>
+    private static bool IsIndicatorOutputType(ExpressionSyntax expression) => expression switch
+    {
+        IdentifierNameSyntax identifier => identifier.Identifier.Text == "IndicatorOutput",
+        MemberAccessExpressionSyntax member => member.Name.Identifier.Text == "IndicatorOutput",
+        AliasQualifiedNameSyntax alias => alias.Name.Identifier.Text == "IndicatorOutput",
+        _ => false,
+    };
+
     private static readonly HashSet<string> NotAnAverage = new(StringComparer.Ordinal)
     {
         "EhlersNoiseEliminationTechnology",
@@ -528,11 +540,13 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     indicatorName = first.Substring(prefix.Length);
                 }
 
+                // The output is named as an IndicatorOutput member; Emit turns it back into the published key
+                // the member stands for, since that is what the published-output readings are keyed by.
                 if (creation.ArgumentList.Arguments.Count > 1
-                    && creation.ArgumentList.Arguments[1].Expression is LiteralExpressionSyntax literal
-                    && literal.IsKind(SyntaxKind.StringLiteralExpression))
+                    && creation.ArgumentList.Arguments[1].Expression is MemberAccessExpressionSyntax outputMember
+                    && IsIndicatorOutputType(outputMember.Expression))
                 {
-                    outputKey = literal.Token.ValueText;
+                    outputKey = outputMember.Name.Identifier.Text;
                 }
             }
 
@@ -633,6 +647,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
         }
 
+        // An arm target names its output as an IndicatorOutput member; everything below compares published
+        // keys, so read each member back to the key it was generated from.
+        var keyOfMember = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var reading in publishedOutputs)
+        {
+            if (reading is null)
+            {
+                continue;
+            }
+
+            foreach (var key in reading.Keys)
+            {
+                keyOfMember[IndicatorOutputMapGenerator.MemberName(key)] = key;
+            }
+        }
+
         var targets = new Dictionary<string, ArmTargetReading>(StringComparer.Ordinal);
         foreach (var batch in armTargets)
         {
@@ -643,7 +673,14 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
             foreach (var reading in batch)
             {
-                targets[reading.OptionsType] = reading;
+                var resolvedReading = reading;
+                if (reading.OutputKey is { } member && keyOfMember.TryGetValue(member, out var publishedKey))
+                {
+                    resolvedReading = new ArmTargetReading(reading.OptionsType, reading.IndicatorName, publishedKey,
+                        reading.Renames);
+                }
+
+                targets[reading.OptionsType] = resolvedReading;
             }
         }
 
@@ -800,7 +837,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             primaryOf.TryGetValue(target.IndicatorName, out var primaryKey);
             if (ExpandedPrimary.TryGetValue(typeName, out var preservedPrimary)) primaryKey = preservedPrimary;
             if (ExpandedPrimary.TryGetValue(typeName, out var bindingPrimary))
-                primaryBindings.Add("        typeof(" + options.Name + ") == optionsType ? \"" + bindingPrimary + "\" :");
+                primaryBindings.Add("        typeof(" + options.Name + ") == optionsType ? IndicatorOutput."
+                    + IndicatorOutputMapGenerator.MemberName(bindingPrimary) + " :");
             for (var i = 0; i < memberNames.Count; i++)
             {
                 var isPrimary = primaryKey is { Length: > 0 }
@@ -1045,8 +1083,9 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             builder.AppendLine("    IndicatorName IBuiltInIndicator.BatchName => IndicatorName."
                 + target.IndicatorName + ";");
             builder.AppendLine();
-            builder.AppendLine("    string? IBuiltInIndicator.BatchOutputKey => "
-                + (target.OutputKey is null ? "null" : "\"" + target.OutputKey + "\"") + ";");
+            builder.AppendLine("    IndicatorOutput? IBuiltInIndicator.BatchOutput => "
+                + (target.OutputKey is null ? "null"
+                    : "IndicatorOutput." + IndicatorOutputMapGenerator.MemberName(target.OutputKey)) + ";");
             builder.AppendLine();
             var arguments = string.Join(", ", options.Parameters.Select((p, i) => asComponent[i]
                 ? Capitalise(p.Name) + " is IBuiltInMovingAverage __" + p.Name + " ? __" + p.Name
@@ -1072,7 +1111,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         builder.AppendLine("// emitted=" + emitted + " multiOutput=" + multi + " nameCollisions=" + collided);
         builder.AppendLine("internal static class GeneratedExpandedPrimary");
         builder.AppendLine("{");
-        builder.AppendLine("    internal static string? KeyFor(System.Type optionsType) =>");
+        builder.AppendLine("    internal static IndicatorOutput? KeyFor(System.Type optionsType) =>");
         foreach (var binding in primaryBindings) builder.AppendLine(binding);
         builder.AppendLine("        null;");
         builder.AppendLine("}");

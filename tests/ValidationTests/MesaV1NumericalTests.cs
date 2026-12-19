@@ -30,7 +30,7 @@ public sealed class MesaV1NumericalTests
         foreach(var p in expected)
         {
             Assert.Equal(p.Value,batch.OutputValues[p.Key]);
-            using var context=new ComputeContext();using var fast=IndicatorCompute.ComputeMesaPredictV1Fast(Data(bars),context,options,p.Key);Assert.Equal(p.Value,fast.ToArray());
+            using var context=new ComputeContext();using var fast=IndicatorCompute.ComputeMesaPredictV1Fast(Data(bars),context,options,Output(p.Key));Assert.Equal(p.Value,fast.ToArray());
         }
         using var state=new EhlersMesaPredictIndicatorV1State(horizon,order,1,smooth,window);
         for(var pass=0;pass<2;pass++)
@@ -91,7 +91,7 @@ public sealed class MesaV1NumericalTests
         foreach(var p in expected)
         {
             Assert.Equal(p.Value,data.OutputValues[p.Key]);using var context=new ComputeContext();var source=Data(original);source.SetCustomValues(selected.Select(b=>b.Close).ToList());
-            using var fast=IndicatorCompute.ComputeMesaPredictV1Fast(source,context,new(3,2,4,7),p.Key);Assert.Equal(p.Value,fast.ToArray());
+            using var fast=IndicatorCompute.ComputeMesaPredictV1Fast(source,context,new(3,2,4,7),Output(p.Key));Assert.Equal(p.Value,fast.ToArray());
         }
         var previous=new ReferenceFraction(0);
         for(var i=0;i<selected.Length;i++)

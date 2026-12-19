@@ -28,7 +28,7 @@ public sealed class GrandForecastNumericalTests
         var expected = BuiltInFormulaReferences.GrandForecastValues(bars, length, horizon, mult); var batch = Data(bars).CalculateGrandTrendForecasting(length, horizon, mult);
         Assert.Equal(expected.Outputs["Gtf"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         foreach (var key in Keys)
-        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeGrandTrendForecastingFast(Data(bars), context, length, horizon, mult, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeGrandTrendForecastingFast(Data(bars), context, length, horizon, mult, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var state = new GrandTrendForecastingState(length, horizon, mult); var window = new GrandForecastWindow(length, horizon, mult);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -85,7 +85,7 @@ public sealed class GrandForecastNumericalTests
         using var armed = ComponentAverage.Arm((v, n) => throw new InvalidOperationException("No component-average slots"));
         var data = Data(bars); data.SetCustomValues(selected.ToList()); data.CalculateGrandTrendForecasting(2, 3, 2); Assert.Equal(expected.Signals, data.SignalsList);
         foreach (var key in Keys)
-        { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var fastData = Data(bars); fastData.SetCustomValues(selected.ToList()); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeGrandTrendForecastingFast(fastData, context, 2, 3, 2, key); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(selected, fastData.ChainedValues); Assert.Equal(bars.Select(b => b.Close), fastData.ClosePrices); }
+        { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var fastData = Data(bars); fastData.SetCustomValues(selected.ToList()); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeGrandTrendForecastingFast(fastData, context, 2, 3, 2, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(selected, fastData.ChainedValues); Assert.Equal(bars.Select(b => b.Close), fastData.ClosePrices); }
         Assert.Equal(0, ComponentAverage.Requests);
     }
     [Fact]

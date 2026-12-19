@@ -84,7 +84,7 @@ public sealed class PrimaryOutputTests : GlobalTestData
                     continue;
                 }
 
-                Check((IStreamingIndicatorState)state, type, declared.OutputKey, arguments.Name, bars,
+                Check((IStreamingIndicatorState)state, type, declared.Output.ToKey(), arguments.Name, bars,
                     unpublished, mismatched);
             }
         }
