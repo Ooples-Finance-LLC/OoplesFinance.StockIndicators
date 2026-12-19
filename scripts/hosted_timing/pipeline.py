@@ -8,6 +8,7 @@ import gzip
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import time
@@ -106,7 +107,9 @@ def evidence_path_from_tree(commit, listing):
     # "<mode> <type> <object>\t<name>" per entry.
     entries = [(meta.split()[1], name) for meta, name in
                (line.split('\t', 1) for line in listing.splitlines() if line.strip())]
-    recordings = [name for kind, name in entries if kind == 'tree']
+    # A recording directory is named for the first 16 hex digits of its source fingerprint; any other
+    # directory (notes, say) is not a recording.
+    recordings = [name for kind, name in entries if kind == 'tree' and re.fullmatch('[0-9a-f]{16}', name)]
     if any(kind == 'blob' and name == 'receipt.json' for kind, name in entries):
         if recordings:
             raise ValueError(f'{commit} holds both the flat and a keyed local GPU recording; expected exactly one')

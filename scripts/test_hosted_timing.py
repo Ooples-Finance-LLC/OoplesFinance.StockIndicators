@@ -88,6 +88,7 @@ class HostedTimingTests(unittest.TestCase):
             evidence_path_from_tree('c', keyed + tree + '0123456789abcdef\n')
         with self.assertRaisesRegex(ValueError, 'holds 0 local GPU recordings'):
             evidence_path_from_tree('c', blob + 'README.md\n')
+        self.assertEqual(LOCAL_GPU_EVIDENCE + 'ef026a3d0b2ca222/', evidence_path_from_tree('c', keyed + tree + 'notes\n'))
         with self.assertRaisesRegex(ValueError, 'both the flat and a keyed'):
             evidence_path_from_tree('c', flat + tree + 'ef026a3d0b2ca222\n')
 
