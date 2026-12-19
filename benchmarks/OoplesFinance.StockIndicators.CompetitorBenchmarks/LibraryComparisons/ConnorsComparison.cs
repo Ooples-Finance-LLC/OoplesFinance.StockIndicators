@@ -132,7 +132,9 @@ internal static class ConnorsComparison
                     )
                         lower++;
                 }
-                rows[2][i] = 100L * lower / rank;
+                // This library truncates the rank to a whole percent. Skender truncated too until 2.7.4,
+                // which divides in floating point (ConnorsRsi.Series.cs: 100d * qty / rankPeriods).
+                rows[2][i] = native ? 100d * lower / rank : 100L * lower / rank;
             }
             if (
                 i >= (long)Math.Max(rsi, Math.Max(streak, rank)) + 1
