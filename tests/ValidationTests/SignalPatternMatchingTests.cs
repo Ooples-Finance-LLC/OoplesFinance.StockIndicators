@@ -16,7 +16,7 @@ public class SignalPatternMatchingTests
 
     private static bool RouteMatches(string pattern, string signalName) =>
         new NotificationRoute { SignalPattern = pattern }
-            .Matches(new NotificationEvent(new SignalHandle(0), signalName, 0, DateTime.UtcNow));
+            .Matches(new NotificationEvent(null, signalName, 0, DateTime.UtcNow));
 
     [Theory]
     // Exact matches, case-insensitive.
