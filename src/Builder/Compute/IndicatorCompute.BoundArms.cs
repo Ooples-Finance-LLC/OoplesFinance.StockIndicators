@@ -1,4 +1,4 @@
-﻿using OoplesFinance.StockIndicators.Enums;
+using OoplesFinance.StockIndicators.Enums;
 using OoplesFinance.StockIndicators.Helpers;
 using OoplesFinance.StockIndicators.Streaming;
 using OoplesFinance.StockIndicators.Core;
