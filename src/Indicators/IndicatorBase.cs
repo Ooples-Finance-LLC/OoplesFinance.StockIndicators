@@ -337,7 +337,12 @@ internal static class IndicatorGraph
             if (ReferenceEquals(next, target)) return true;
             if (!seen.Add(next)) continue;
             if (next.Source is { } source) pending.Push(source);
-            foreach (var component in next.Components) pending.Push(component);
+            // A caller's own IIndicator may hand back no component list, or a null entry in one.
+            if (next.Components is not { } components) continue;
+            foreach (var component in components)
+            {
+                if (component is not null) pending.Push(component);
+            }
         }
 
         return false;
