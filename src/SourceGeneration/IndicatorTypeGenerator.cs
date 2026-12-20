@@ -1378,6 +1378,14 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     warmup = rule.Replace("$", warmup);
                 }
 
+                // A measured warm-up still holds once the indicator's stage lengths are parameters (#306): the
+                // recursion it measured outlasts the longest stage at the defaults, and a longer stage a caller
+                // asks for can only need more, so neither figure is allowed to understate the other.
+                if (FixedWarmup.TryGetValue(target.IndicatorName, out var measured))
+                {
+                    warmup = "System.Math.Max(" + measured + ", " + warmup + ")";
+                }
+
                 builder.AppendLine("    public override int WarmupBars => " + warmup + ";");
             }
             else if (FixedWarmup.TryGetValue(target.IndicatorName, out var bars))
