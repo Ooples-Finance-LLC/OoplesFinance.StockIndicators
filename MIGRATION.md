@@ -542,6 +542,11 @@ rather than hidden.
   moved far enough past it, and recognising it rewrites the bars back to the previous turning point. A
   streaming engine has already published those bars. `CalculateZigZag` computes it, and the Builder serves
   it from there; there is no `ZigZagState`.
+- **Indicators that read later bars are marked.** `IndicatorName.ZigZag` carries `[NonCausal]`, and
+  `IndicatorCausality.IsNonCausal(name)` and `NonCausalReason(name)` tell a caller which indicators and moving
+  averages are revised as later bars arrive and so must not drive a backtest decision at the bar they report
+  on. Every other indicator and average is held to prefix stability: run on 400 bars and on their first 300,
+  every published series and signal agrees on those 300 bars bit for bit.
 - **Eight more spec options are `[Obsolete]`** as having no effect, for the same reason as the 66 before
   them - their indicator has no parameter to set: the true range, the range, net volume, the cumulative
   volume index, the demand index and the Ichimoku lagging span read one bar or two and take no length; the
