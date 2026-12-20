@@ -145,13 +145,13 @@ internal sealed class MacZWindow : IDisposable
         }
         // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one to that
         // many significant bits, ties to even: a recurrence keeps exact values until its denominator would outgrow them.
-        // The precision a non-dyadic recursive state keeps once its exact form outgrows it. Each step's slope is taken
-        // from the unbounded step, so its sign is exact; the stored state then loses at most 2^-1280 of its residual
-        // from the input, which can change a published value or a signal only when two consecutive slopes, or a value
-        // and a binary64 rounding boundary, agree to 1280 bits. 1280 keeps the increment of a gain as small as the
-        // smallest subnormal (the extreme-multiplier references), and keeps each step a small constant: at 10k bars
-        // a 4096-bit cap cost about 10 s on the exact path and this costs about 1 s.
-        internal const int StateBits = 1280;
+        // The precision a non-dyadic recursive state keeps once its exact form outgrows it. Finite binary64 inputs span
+        // 2098 bits (2^1024 down to 2^-1074), so a state built from them, such as A + b/3 from A = 2^1000 and b = 2^-1070,
+        // can carry a correction 2098 bits below its leading bit that a later input cancels down to (A - A + b/3). Keeping
+        // 78 bits more than that span leaves any such correction above the rounding error, while each step still costs
+        // a bounded amount: at 10k bars a 4096-bit cap cost about 10 s on the exact path. Each step's slope is taken from
+        // the unbounded step, so its sign is exact.
+        internal const int StateBits = 2176;
         // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
         // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
         // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.

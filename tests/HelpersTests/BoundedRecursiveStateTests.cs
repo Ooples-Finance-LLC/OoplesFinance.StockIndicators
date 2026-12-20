@@ -118,4 +118,20 @@ public sealed class BoundedRecursiveStateTests
             if (n > 3) score.Should().BeApproximately(1 / Math.Sqrt(7), 1e-15, ".5 bar {0}", n);
         }
     }
+
+    [Theory]
+    [InlineData(700, -700)]
+    [InlineData(1000, -1070)]
+    public void AnEmaSeedKeepsACorrectionTheNextInputCancelsDownTo(int high, int low)
+    {
+        // Review on #324: EMA length 3 over 3A, b, 0, -A, 0, 0 with A = 2^high and b = 2^low. The seed is the mean of the
+        // first three inputs, A + b/3, whose denominator 3 is not dyadic. From bar 4 on ema_n = (2 ema_{n-1} + 2 x_n) / 4,
+        // so bar 4 is (A + b/3 - A) / 2 = b/6, then b/12 and b/24. Bounding the seed below the 2098-bit binary64 span
+        // rounded A + b/3 to A and bar 4 to 0. b is a power of two, so each expected double is one correctly rounded division.
+        var a = Math.Pow(2, high); var b = Math.Pow(2, low);
+        var average = new UnroundedMovingAverage(MovingAvgType.ExponentialMovingAverage, 3);
+        var published = new[] { 3 * a, b, 0, -a, 0, 0 }.Select(x => average.Next(Number.Of(x), true).Publish()).ToArray();
+
+        published.Skip(3).Should().Equal(b / 6, b / 12, b / 24);
+    }
 }

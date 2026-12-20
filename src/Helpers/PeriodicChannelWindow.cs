@@ -47,7 +47,7 @@ internal sealed class PeriodicChannelWindow : IDisposable
         }
         // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one.
         // The precision a non-dyadic recursive state keeps once its exact form outgrows it; see MacZWindow.Number.StateBits.
-        internal const int StateBits = 1280;
+        internal const int StateBits = 2176;
         // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
         // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
         // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
