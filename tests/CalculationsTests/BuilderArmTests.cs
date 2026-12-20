@@ -448,7 +448,7 @@ public sealed class BuilderArmTests : GlobalTestData
     /// refuses an instrument's own prices, so it is handed a breadth series as its input: the close stands in for
     /// net advances, as in the validation and benchmark fixtures.
     /// </summary>
-    private static StockData DataFor(List<TickerData> tickers, IndicatorSpec spec)
+    internal static StockData DataFor(List<TickerData> tickers, IndicatorSpec spec)
     {
         var data = new StockData(tickers);
         if (spec.Name == IndicatorName.McClellanOscillator)
