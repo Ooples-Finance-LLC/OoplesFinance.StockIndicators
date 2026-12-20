@@ -130,6 +130,37 @@ class PlanTests(unittest.TestCase):
         selection = plan(self.repo, self.entries, "pull-request", self.base)
         self.assertEqual([], self.ids(selection))
 
+    def test_a_library_helper_with_no_fault_of_its_own_forces_the_full_sweep(self):
+        self.write("src/ExactInteger.cs", "class ExactInteger { int changed; }")
+        self.commit("helper")
+        selection = plan(self.repo, self.entries, "pull-request", self.base)
+        self.assertEqual("full", selection["mode"])
+        self.assertEqual(["src/ExactInteger.cs"], selection["fullSweepTriggers"])
+        self.assertEqual(["qqe-source", "qqe-test", "rmo"], self.ids(selection))
+
+    def test_a_test_file_whose_types_another_test_file_uses_forces_the_full_sweep(self):
+        self.write("tests/OrdinalFamilyNumericalTests.cs",
+                   "namespace Root.Tests;\nclass OrdinalFamilyNumericalTests { [Fact] void T() { } "
+                   "internal static void CheckRoutes() { } }")
+        self.write("tests/QqeNumericalTests.cs",
+                   "namespace Root.Tests;\nclass QqeNumericalTests { [Fact] void Base() { OrdinalFamilyNumericalTests.CheckRoutes(); } }")
+        self.commit("helper user")
+        middle = self.git("rev-parse", "HEAD").strip()
+        self.write("tests/OrdinalFamilyNumericalTests.cs",
+                   "namespace Root.Tests;\nclass OrdinalFamilyNumericalTests { [Fact] void T() { } "
+                   "internal static void CheckRoutes() { int changed; } }")
+        self.commit("helper change")
+        selection = plan(self.repo, self.entries, "pull-request", middle)
+        self.assertEqual("full", selection["mode"])
+        self.assertEqual(["tests/OrdinalFamilyNumericalTests.cs"], selection["fullSweepTriggers"])
+
+    def test_a_test_file_no_other_test_file_names_stays_scoped(self):
+        self.write("tests/RmoNumericalTests.cs", "namespace Root.Tests;\nclass RmoNumericalTests { [Fact] void T() { } }")
+        self.commit("rmo tests")
+        selection = plan(self.repo, self.entries, "pull-request", self.base)
+        self.assertEqual("pull-request", selection["mode"])
+        self.assertEqual(["rmo"], self.ids(selection))
+
     def test_manifest_change_forces_the_full_sweep(self):
         self.write("tools/critical-mutations.json", json.dumps(self.entries, indent=1))
         self.commit("manifest")

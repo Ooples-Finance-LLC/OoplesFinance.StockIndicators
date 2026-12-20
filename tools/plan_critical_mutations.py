@@ -182,15 +182,50 @@ def shared_test_inputs(repo, merge_base, paths):
             shared.append(path)
             continue
         declares_tests = False
+        names = set()
         for revision in (merge_base, "HEAD"):
             try:
                 source = git(repo, "show", f"{revision}:{path}")
             except subprocess.CalledProcessError:
                 continue
             declares_tests = declares_tests or TEST_ATTRIBUTE.search(source) is not None
-        if not declares_tests:
+            names.update(name.replace("+", ".").split(".")[-1] for name in declared_test_types(source))
+        if not declares_tests or referenced_elsewhere(repo, path, names):
             shared.append(path)
     return shared
+
+
+def referenced_elsewhere(repo, path, names):
+    """Whether another test file names a type this one declares, and so may call a helper it defines.
+
+    A file that declares tests can still hold helpers other test classes call, such as a route check a
+    sibling suite reuses; a change there reaches tests no filter on this file's types would name.
+    """
+    if not names:
+        return False
+    pattern = re.compile(r"\b(?:" + "|".join(re.escape(name) for name in sorted(names)) + r")\b")
+    for other in git(repo, "ls-files", "-z", "--", "tests/*.cs").split("\0"):
+        if not other or other == path:
+            continue
+        try:
+            text = (Path(repo) / other).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if pattern.search(NOISE.sub(" ", text)):
+            return True
+    return False
+
+
+def shared_production_inputs(entries, paths):
+    """Changed library sources that no fault lives in.
+
+    A helper such as ExactInteger carries no fault of its own, yet every fault in a file that uses it can be
+    killed or survive differently once it changes, and no file or filter attributes those faults to it. Such a
+    change forces the full sweep; a change to a file that holds faults selects those faults.
+    """
+    fault_files = {entry["file"] for entry in entries}
+    return [path for path in paths
+            if path.startswith("src/") and path.endswith(".cs") and path not in fault_files]
 
 
 def plan(repo, entries, scope, base=None):
@@ -202,11 +237,13 @@ def plan(repo, entries, scope, base=None):
     if scope != "pull-request" or not base:
         raise ValueError("A pull-request plan needs the base commit it is measured against.")
     merge_base, paths = changed_files(repo, base)
-    triggers = full_sweep_triggers(paths) + shared_test_inputs(repo, merge_base, paths)
+    triggers = (full_sweep_triggers(paths) + shared_test_inputs(repo, merge_base, paths)
+                + shared_production_inputs(entries, paths))
     selection.update(base=merge_base, changedFiles=paths, fullSweepTriggers=triggers)
     if triggers:
         selection.update(mode="full", reason="The change touches the mutation manifest, its tooling or workflow, "
-                                             "shared build configuration, or shared test helpers or data, "
+                                             "shared build configuration, shared test helpers or data, or a library "
+                                             "source with no fault of its own that faults elsewhere may depend on, "
                                              "so every fault runs.",
                          mutationIds=[entry["id"] for entry in entries])
         return selection
