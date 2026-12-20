@@ -59,7 +59,8 @@ internal sealed class SwamiWindow : IDisposable
         var numerator = (Number.Of(price) - lowest + _numerator).Divide(2);
         var denominator = (highest - lowest + _denominator).Divide(2);
         // The fixed smoothing coefficients are exactly one fifth and four fifths.
-        var line = denominator.Sign == 0 ? default : (numerator.Divide(denominator) + _previous.Times(4)).Divide(5);
+        var ratio = denominator.Sign == 0 ? default : numerator.Divide(denominator);
+        var line = denominator.Sign == 0 ? default : (ratio + _previous.Times(4)).Divide(5);
         if (line.Sign < 0) line = default;
         if ((line - Number.Of(1)).Sign > 0) line = Number.Of(1);
         var slope = line - _previous; var acceleration = slope - _previousSlope;
@@ -70,7 +71,7 @@ internal sealed class SwamiWindow : IDisposable
         // every bar and the cost per bar without bound. The recursive line and slope stay exact until they outgrow
         // Number.StateBits bits and are then rounded to that many, far wider than the 2098-bit binary64 span, so
         // published values and signal signs are unchanged.
-        if (final) { _numerator = numerator; _denominator = denominator; _previous = line.Bounded(Number.StateBits); _previousSlope = slope.Bounded(Number.StateBits); _index++; }
+        if (final) { _numerator = numerator; _denominator = denominator; _previous = line.BoundedAround(ratio); _previousSlope = slope.Bounded(Number.StateBits); _index++; }
         return (line.Publish(), trade);
     }
     internal static (double[] Line, Signal[] Trades) Calculate(StockData data, int fastLength, int slowLength, bool allowCertified = true)

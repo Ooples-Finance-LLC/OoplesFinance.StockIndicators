@@ -76,7 +76,7 @@ internal sealed class WaddahWindow
             var sum = _sum; Number result;
             if (_count < _length) { sum += value; result = sum.Divide(_count + 1); }
             else result = (_previous.Times(_length - 1L) + value.Times(2)).Divide(_length + 1L);
-            if (final) { _sum = sum; _previous = result.Bounded(Number.StateBits); _count++; }
+            if (final) { _sum = sum; _previous = result.BoundedAround(value); _count++; }
             return result;
         }
         internal void Reset() { _count = 0; _sum = _previous = default; }

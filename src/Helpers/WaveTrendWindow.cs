@@ -165,7 +165,7 @@ internal sealed class WaveTrendWindow : IDisposable
                     if (_history.Count == _length) _history.Dequeue();
                     _history.Enqueue(value);
                 }
-                _sum = sum; _weighted = weighted; _previous = result.Bounded(Number.StateBits); _count++;
+                _sum = sum; _weighted = weighted; _previous = result.BoundedAround(value); _count++;
             }
             return result;
         }

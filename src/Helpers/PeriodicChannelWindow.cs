@@ -50,6 +50,11 @@ internal sealed class PeriodicChannelWindow : IDisposable
         // the largest and smallest binary64 magnitudes, so every increment a double input can make is kept and published
         // values and signal signs match the exact recurrence, while each step costs O(1).
         internal const int StateBits = 4096;
+        // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
+        // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
+        // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
+        internal Number BoundedAround(Number anchor) =>
+            BigInteger.Abs(Numerator).GetBitLength() + Denominator.GetBitLength() <= StateBits ? this : anchor + (this - anchor).Bounded(StateBits);
         internal Number Bounded(int precision) =>
             BigInteger.Abs(Numerator).GetBitLength() + Denominator.GetBitLength() <= precision ? this : Round(precision);
         // Rounds to the nearest value with the given number of significant bits, ties to even.

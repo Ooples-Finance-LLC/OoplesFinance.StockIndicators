@@ -55,7 +55,7 @@ internal sealed class TrueRangeAdjustedWindow
         // The gain divides by a range average that is not a dyadic rational, so carrying the exact line forward grew its
         // denominator every bar and the cost per bar without bound. The recursive state keeps its exact value until it
         // outgrows Number.StateBits bits and is then rounded to that many, which keeps each bar O(1).
-        if (final) { _count++; _sum = sum.Bounded(Number.StateBits); _average = average.Bounded(Number.StateBits); _previousPrice = current; _line = line.Bounded(Number.StateBits); _previousSlope = slope.Bounded(Number.StateBits); }
+        if (final) { _count++; _sum = sum; _average = average.BoundedAround(range); _previousPrice = current; _line = line.BoundedAround(current); _previousSlope = slope.Bounded(Number.StateBits); }
         return (line.Publish(), trade);
     }
     internal void Reset()

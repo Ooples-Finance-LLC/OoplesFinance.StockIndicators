@@ -149,6 +149,11 @@ internal sealed class MacZWindow : IDisposable
         // the largest and smallest binary64 magnitudes, so every increment a double input can make is kept and published
         // values and signal signs match the exact recurrence, while each step costs O(1).
         internal const int StateBits = 4096;
+        // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
+        // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
+        // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
+        internal Number BoundedAround(Number anchor) =>
+            Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= StateBits ? this : anchor + (this - anchor).Bounded(StateBits);
         internal Number Bounded(int precision) => Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= precision ? this : Round(precision);
         internal Number Round(int precision)
         {
@@ -213,7 +218,7 @@ internal sealed class MacZWindow : IDisposable
             { sum += value; result = sum.Divide(_count + 1); }
             else
             { var ema = _kind == MovingAvgType.ExponentialMovingAverage; result = (_previous.Times(_length - 1L) + value.Times(ema ? 2 : 1)).Divide(ema ? _length + 1L : _length).Round(); }
-            if (final) { if (window) { if (_history.Count == _length) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result.Bounded(Number.StateBits); _count++; }
+            if (final) { if (window) { if (_history.Count == _length) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result.BoundedAround(value); _count++; }
             return result;
         }
         internal void Reset() { _history.Clear(); _sum = _weighted = _previous = default; _count = 0; _fallback?.Reset(); }
