@@ -767,8 +767,11 @@ loss are both 0.5 there, so the RSI is 50.
 With `MovingAvgType.WildersSmoothingMethod`, the default, the RSI now seeds with that mean on every route. So
 does every indicator that builds on it: Stochastic RSI, Connors RSI, the Constance Brown composite, QQE,
 function candles, the fast and slow RSI oscillator and the other RSI composites. `Rsi.WarmupBars` is now
-`length + 1`. The difference fades as the seed decays, and after a few times `length` bars it is below a
-rounding error. Other average types are unchanged.
+`length + 1`. The difference fades only as later price changes move the averages, each with weight
+`1 / length`. Over flat prices both averages shrink by the same factor, so the RSI, and any difference from
+the old values, holds for as long as prices stay flat. For example, RSI(2) on `-1, 1, 0` followed by flat
+prices stays at 50 under the old seed and at 66.67 under the new one, however many bars follow. Other average
+types are unchanged.
 
 ### New Dependencies (net461 only)
 
