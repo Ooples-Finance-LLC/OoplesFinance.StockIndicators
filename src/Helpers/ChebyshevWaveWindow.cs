@@ -13,6 +13,24 @@ internal sealed class ChebyshevWaveWindow
         { EhlersChebyshevGains.Five, -1.226, 1.8, .811, -1.842, 1.91, .922 },
         { EhlersChebyshevGains.Six, -1.659, 1.873, .878, -1.957, 1.946, .951 }
     };
+    internal static int Waves => Coefficients.GetLength(0);
+
+    // The recursion Next computes, in plain arithmetic, for LinearWarmup: state is the previous and older
+    // input, the last two sections and the last two outputs.
+    internal static double Step(int wave, double[] x, double u)
+    {
+        var c = Coefficients;
+        var section = c[wave, 0] * (u + c[wave, 1] * x[0] + x[1]) + c[wave, 2] * x[2] - c[wave, 3] * x[3];
+        var output = section + c[wave, 4] * x[2] + x[3] + c[wave, 5] * x[4] - c[wave, 6] * x[5];
+        x[1] = x[0]; x[0] = u; x[3] = x[2]; x[2] = section; x[5] = x[4]; x[4] = output;
+        return output;
+    }
+
+    // The slowest pole of the wave's two sections, z^2 - p1 z + p2 and z^2 - f1 z + f2.
+    internal static double Radius(int wave) => System.Math.Max(
+        LinearWarmup.QuadraticRadius(Coefficients[wave, 2], Coefficients[wave, 3]),
+        LinearWarmup.QuadraticRadius(Coefficients[wave, 5], Coefficients[wave, 6]));
+
     private readonly int _wave;
     private RocBankValue _section1, _section2, _output1, _output2;
     private double _previous, _older;

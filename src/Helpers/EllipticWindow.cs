@@ -2,6 +2,7 @@ namespace OoplesFinance.StockIndicators.Helpers;
 
 internal sealed class EllipticWindow
 {
+    internal const double Tap0 = .13785, Tap1 = .0007, Tap2 = .13785, Feedback1 = 1.2103, Feedback2 = .4867;
     private readonly bool _modified;
     private double _input1, _input2, _input3;
     private RocBankValue _output1, _output2;
@@ -25,10 +26,10 @@ internal sealed class EllipticWindow
         var previous = _modified && _count < 1 ? new RocBankValue(price) : _output1;
         var older = _modified && _count < 2 ? previous : _output2;
         var sum = new ExactMeanAccumulator();
-        Product(ref sum, _modified ? Lead(price, first) : new RocBankValue(price), .13785);
-        Product(ref sum, _modified ? Lead(first, second) : new RocBankValue(first), .0007);
-        Product(ref sum, _modified ? Lead(second, third) : new RocBankValue(second), .13785);
-        Product(ref sum, previous, 1.2103); Product(ref sum, older, -.4867);
+        Product(ref sum, _modified ? Lead(price, first) : new RocBankValue(price), Tap0);
+        Product(ref sum, _modified ? Lead(first, second) : new RocBankValue(first), Tap1);
+        Product(ref sum, _modified ? Lead(second, third) : new RocBankValue(second), Tap2);
+        Product(ref sum, previous, Feedback1); Product(ref sum, older, -Feedback2);
         var result = RocBankValue.Round(sum);
         if (commit)
         {

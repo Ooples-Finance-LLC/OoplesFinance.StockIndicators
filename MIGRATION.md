@@ -602,6 +602,23 @@ rather than hidden.
   new call, instead of binding its later arguments to the parameters that moved up. Remove the argument the
   message names. Code compiled against the previous version still runs: the hidden constructors forward and
   ignore the value, as before. The spec options keep the property, marked obsolete, so specs are unchanged.
+- **Five linear filters now derive their `WarmupBars` instead of sampling it.** A run and the same run
+  started later differ only by the filter's free response from its state at the cut. That response is bounded
+  by the l1 norm of each state's impulse response and decays with the poles. The warm-up is the bar after which
+  the bound stays within 1e-6 of the output, for prices within a factor of two over the filter's memory. The
+  leading filter and double smoothing also keep their zero-seed settling counts where those are later, and both
+  now follow a caller's alphas again: a slower smoother remembers for longer, and an alpha of zero, which never
+  forgets, gives `int.MaxValue`. Old to new, at defaults:
+  - `EhlersChebyshevLowPassFilter`: its length, which had no effect, to 730. On moving prices its slowest wave
+    still carried earlier history at bar 611; a constant series settles by 46, which understated it.
+  - `DoubleExponentialSmoothing`: 1761 to 1906.
+  - `EhlersModifiedOptimumEllipticFilter`: its length, which had no effect, to 45.
+  - `EhlersOptimumEllipticFilter`: 50 to 45. The bound is proven, and no sampled series needed more than 41.
+  - `EhlersLeadingIndicator`: 71, unchanged from the previous release.
+- **`AlphaDecreasingEma` never stops depending on earlier history.** Its alpha falls
+  as 2 / (bar count + 1), so every bar since the start keeps a weight. Like ZigZag and the cumulative
+  indicators, its `WarmupBars` (2, unchanged) counts the bars its first meaningful value reads. It is not a
+  point after which a later start agrees.
 - **`ZigZag` has no streaming twin, and cannot have one.** A turning point is only known once the price has
   moved far enough past it, and recognising it rewrites the bars back to the previous turning point. A
   streaming engine has already published those bars. `CalculateZigZag` computes it, and the Builder serves

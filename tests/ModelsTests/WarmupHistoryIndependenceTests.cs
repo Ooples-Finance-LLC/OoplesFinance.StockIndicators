@@ -13,7 +13,7 @@ public sealed class WarmupHistoryIndependenceTests
 {
     private const int Prefix = 1500;
     private const int Total = 3000;
-    private static readonly int[] Seeds = { 3, 101, 977, 5003 };
+    internal static readonly int[] Seeds = { 3, 101, 977, 5003 };
 
     public static TheoryData<string> Fixed() => new()
     {
@@ -25,12 +25,12 @@ public sealed class WarmupHistoryIndependenceTests
         "ChandeMomentumOscillatorAverageDisparityIndex", "DiNapoliPercentagePriceOscillator", "FastSlowRsiOscillator",
         "FastSlowStochasticOscillator", "PivotDetectorOscillator", "SupportAndResistanceOscillator",
         "McClellanOscillator", "TFSMboPercentagePriceOscillator", "IchimokuChikouSpan", "BelkhayateTiming",
-        "MoveTracker", "FullTypicalPrice", "KurtosisIndicator", "EhlersModifiedOptimumEllipticFilter",
+        "MoveTracker", "FullTypicalPrice", "KurtosisIndicator",
         "EhlersVariableIndexDynamicAverage", "InverseFisherTransformCore", "FollowingAdaptiveMovingAverage",
         "EhlersMesaAdaptiveMovingAverage",
     };
 
-    private static Bar[] Series(int seed) => Enumerable.Range(0, Total).Select(i =>
+    internal static Bar[] Series(int seed) => Enumerable.Range(0, Total).Select(i =>
     {
         var c = 100 + 10 * Math.Sin((i + seed) * 0.21 * (1 + seed % 7 / 10.0)) + 4 * Math.Sin((i + seed) * 1.7)
             + 0.05 * i * (seed % 2 == 0 ? 1 : -1) + 3 * Math.Sin(i * i * 0.0001 * (seed % 5 + 1));
@@ -58,7 +58,7 @@ public sealed class WarmupHistoryIndependenceTests
     // The 1-based bar from which the run over the second half matches the full run on every output.
     private static Task<int> FirstIndependentBar(string name, Bar[] bars) => FirstIndependentBar(() => Create(name), bars);
 
-    private static async Task<int> FirstIndependentBar(Func<IIndicator> create, Bar[] bars)
+    internal static async Task<int> FirstIndependentBar(Func<IIndicator> create, Bar[] bars)
     {
         var full = create();
         var tail = create();

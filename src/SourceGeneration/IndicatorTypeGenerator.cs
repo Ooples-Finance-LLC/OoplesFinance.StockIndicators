@@ -123,7 +123,6 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["PringSpecialK"] = 734,
 
         // Path-dependent or recursive: the latest bar over the four series.
-        ["EhlersModifiedOptimumEllipticFilter"] = 38,
         ["ChandeCompositeMomentumIndex"] = 48,
         ["DynamicMomentumIndex"] = 48,
         ["ParabolicSAR"] = 77,
@@ -161,16 +160,32 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["ZigZag"] = 1,
 
         // Alpha is 2 / (count + 1): 2 on the first bar, which doubles the input, and 1 on the second, so the
-        // average is the input from the second bar.
+        // average is the input from the second bar. From there alpha keeps falling with the bar count, so every
+        // bar since the start keeps a weight: like the cumulative ones, it never stops depending on earlier
+        // history (WarmupHistoryIndependenceTests), and its warm-up is the bars its first value reads.
         ["AlphaDecreasingExponentialMovingAverage"] = 2,
 
         // Recursions at their fixed coefficients, measured as WarmupRule's are: the bar each first stays
         // within tolerance of a constant series.
-        ["EhlersChebyshevLowPassFilter"] = 46,
         ["UltimateMovingAverage"] = 47,
-        ["EhlersOptimumEllipticFilter"] = 50,
-        ["EhlersLeadingIndicator"] = 66,
-        ["DoubleExponentialSmoothing"] = 1761,
+    };
+
+    // Linear recursions at fixed coefficients, whose warm-up is derived rather than sampled (Helpers/LinearWarmup).
+    // The difference between a run and the same run started later is the filter's free response from its state
+    // at the cut, which no later input changes. Each state is at most the l1 norm of its impulse response times
+    // the largest input, and the free response decays with the poles. The warm-up is the bar after which that
+    // bound stays within 1e-6 of the output, for inputs within a factor of two of the output over the filter's
+    // memory. Each is an expression in the type's own coefficients, so a caller's alpha moves it too.
+    // They replace figures measured on a constant series or a few sampled ones, which understated two of them:
+    // Chebyshev claimed 46 and its slowest wave still carried history at bar 611; smoothing claimed 1761 at
+    // the default alpha of 0.01, and a smaller alpha remembers for longer still.
+    private static readonly Dictionary<string, string> DerivedWarmup = new(StringComparer.Ordinal)
+    {
+        ["EhlersChebyshevLowPassFilter"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Chebyshev()",
+        ["EhlersOptimumEllipticFilter"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Elliptic(false)",
+        ["EhlersModifiedOptimumEllipticFilter"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Elliptic(true)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Leading(Alpha1, Alpha2)",
+        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.DoubleSmoothing(Alpha, Gamma)",
     };
 
     // The same measurement with every stage length doubled, for the FixedWarmup entries whose stage lengths are
@@ -259,14 +274,6 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["CompoundRatioMovingAverage"] = "$ * 2",
         ["VolatilityMovingAverage"] = "$ * 2",
 
-        // Their length has no effect, so the warm-up cannot scale with it. The fixed-weight and fixed-pole
-        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest mode
-        // (|1 - alpha| for the leading filter, the companion matrix's spectral radius for double smoothing,
-        // where gamma matters too), measured to settle within 17.7 and 19 time constants at their defaults.
-        ["Spencer21PointMovingAverage"] = "21",
-        ["EhlersOptimumEllipticFilter"] = "50",
-        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.DoubleSmoothing(17.7, Alpha, Gamma)",
-        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Leading(19, Alpha1, Alpha2)",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
@@ -1463,6 +1470,12 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 }
 
                 builder.AppendLine("    public override int WarmupBars => " + warmup + ";");
+            }
+            else if (DerivedWarmup.TryGetValue(target.IndicatorName, out var derived))
+            {
+                builder.AppendLine();
+                builder.AppendLine("    /// <inheritdoc/>");
+                builder.AppendLine("    public override int WarmupBars => " + derived + ";");
             }
             else if (FixedWarmup.TryGetValue(target.IndicatorName, out var bars))
             {
