@@ -33,7 +33,7 @@ public sealed class LaguerreFilterNumericalTests
             if (alpha == .2) Assert.Equal(expected, CalculationsHelper.GetMovingAverageList(Data(bars), MovingAvgType.EhlersLaguerreFilter, 14, prices.ToList()));
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Elf"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Elf), context);
             Assert.NotNull(actual); if (alpha == .2) Assert.Equal(expected, actual.Value.ToArray());
             IStreamingIndicatorState state = new EhlersLaguerreFilterState(alpha);
             using var lifetime = (IDisposable)state;
@@ -86,7 +86,7 @@ public sealed class LaguerreFilterNumericalTests
         var bars = BarsOf(new[] { 0d, double.MaxValue, 0, -double.MaxValue, 0 });
         IBuiltInIndicator indicator = new EhlersLaguerreFilter(int.MaxValue);
         var expected = BuiltInFormulaReferences.LaguerreFilterOutputs(bars, 2d / (int.MaxValue + 1d)).Values.Single();
-        var spec = new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Elf");
+        var spec = new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Elf);
         Assert.True(BuilderArmBinding.TryGetTarget(spec.Options.GetType(), out var target));
         Assert.Equal(expected, BuilderArmBinding.Compute(Data(bars), spec, target).ToArray());
         using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeArm(Data(bars), spec, context);

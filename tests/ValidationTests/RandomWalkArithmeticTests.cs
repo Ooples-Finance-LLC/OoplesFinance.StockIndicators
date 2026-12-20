@@ -8,12 +8,13 @@ public sealed class RandomWalkArithmeticTests
 {
     private static readonly Type Fraction = typeof(RandomWalkWindow).GetNestedType("Fraction", BindingFlags.NonPublic)!;
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
+    // The window keeps its fractions in ExactInteger (#288); the test's reference arithmetic stays on BigInteger.
     private static object Create(BigInteger n, BigInteger d) => Fraction.GetConstructor(Instance, null,
-        new[] { typeof(BigInteger), typeof(BigInteger) }, null)!.Invoke(new object[] { n, d });
+        new[] { typeof(ExactInteger), typeof(ExactInteger) }, null)!.Invoke(new object[] { (ExactInteger)n, (ExactInteger)d });
     private static (BigInteger N, BigInteger D) Parts(object value)
     {
-        var n = (BigInteger)Fraction.GetField("_numerator", Instance)!.GetValue(value)!;
-        var d = (BigInteger)Fraction.GetField("_denominator", Instance)!.GetValue(value)!;
+        BigInteger n = (ExactInteger)Fraction.GetField("_numerator", Instance)!.GetValue(value)!;
+        BigInteger d = (ExactInteger)Fraction.GetField("_denominator", Instance)!.GetValue(value)!;
         return (n, d.IsZero ? BigInteger.One : d);
     }
     private static (BigInteger N, BigInteger D) Reduce(BigInteger n, BigInteger d)

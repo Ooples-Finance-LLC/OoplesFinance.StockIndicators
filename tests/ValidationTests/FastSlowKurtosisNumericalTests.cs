@@ -40,7 +40,7 @@ public sealed class FastSlowKurtosisNumericalTests
         var expected = BuiltInFormulaReferences.FastSlowKurtosisOutputs(bars, length, ratio, Kind(kind)); var batch = Data(bars).CalculateFastandSlowKurtosisOscillator(kind, length, ratio);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
-        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeFastAndSlowKurtosisFast(Data(bars), context, length, ratio, kind, key); Assert.Equal(expected[key], raw.ToArray()); }
+        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeFastAndSlowKurtosisFast(Data(bars), context, length, ratio, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
         using var state = new FastandSlowKurtosisOscillatorState(kind, length, ratio);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -81,8 +81,8 @@ public sealed class FastSlowKurtosisNumericalTests
         {
             Assert.Contains(expected[key], value => value != 0);
             foreach (var options in new IIndicatorSpecOptions[] { new FastSlowKurtosisOscillatorSpecOptions(3), new FastandSlowKurtosisOscillatorSpecOptions() })
-            { var data = Data(bars); data.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.FastandSlowKurtosisOscillator, options, key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray()); }
-            var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var directRaw = IndicatorCompute.ComputeFastAndSlowKurtosisFast(direct, context, outputKey: key); Assert.Equal(expected[key], directRaw.ToArray());
+            { var data = Data(bars); data.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.FastandSlowKurtosisOscillator, options, Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray()); }
+            var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var directRaw = IndicatorCompute.ComputeFastAndSlowKurtosisFast(direct, context, outputKey: Output(key)); Assert.Equal(expected[key], directRaw.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); var result = batch.CalculateFastandSlowKurtosisOscillator(); foreach (var key in expected.Keys) Assert.Equal(expected[key], result.OutputValues[key]);
     }
@@ -96,7 +96,7 @@ public sealed class FastSlowKurtosisNumericalTests
                 (input, period) => { Assert.Equal(3, period); Assert.Equal(expected, input); return Enumerable.Repeat(42d, input.Count).ToArray(); } });
             using var context = new ComputeContext(); var output = key == "Fsk" ? expected : Enumerable.Repeat(42d, bars.Length).ToArray();
             if (batch) Assert.Equal(output, Data(bars).CalculateFastandSlowKurtosisOscillator().OutputValues[key]);
-            else { using var raw = IndicatorCompute.ComputeFastAndSlowKurtosisFast(Data(bars), context, outputKey: key); Assert.Equal(output, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeFastAndSlowKurtosisFast(Data(bars), context, outputKey: Output(key)); Assert.Equal(output, raw.ToArray()); }
             Assert.Equal(1, ComponentAverage.Substitutions);
         }
         using (var armed = ComponentAverage.Arm(new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>[] { (_, _) => throw new InvalidOperationException("Component consumed a callback") }))

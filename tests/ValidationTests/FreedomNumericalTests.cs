@@ -28,7 +28,7 @@ public sealed class FreedomNumericalTests
         var expected = BuiltInFormulaReferences.FreedomValues(bars, length, reference); var batch = Data(bars).CalculateFreedomOfMovement(kind, length);
         Assert.Equal(expected.Outputs["Fom"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         foreach (var key in new[] { "Fom", "Dpl" })
-        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(Data(bars), context, length, kind, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        { Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(Data(bars), context, length, kind, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var state = new FreedomOfMovementState(kind, length); using var window = new FreedomWindow(kind, length);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -111,14 +111,14 @@ public sealed class FreedomNumericalTests
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); var calls = 0;
             using var binding = ComponentAverage.Arm((values, n) => { Assert.Equal(3, n); Assert.Equal(bars.Select(b => b.Volume), values); calls++; return supplied; });
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(data, context, 3, outputKey: key); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(1, ComponentAverage.Requests); Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.Close), data.ClosePrices);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(data, context, 3, outputKey: Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(1, ComponentAverage.Requests); Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.Close), data.ClosePrices);
         }
         using (ComponentAverage.Arm((v, _) => throw new InvalidOperationException("Batch must consume no callback")))
         { var data = Data(bars); data.SetCustomValues(selected.ToList()); data.CalculateFreedomOfMovement(length: 3); Assert.Equal(BuiltInFormulaReferences.FreedomValues(projected, 3, 1).Outputs["Fom"], data.CustomValuesList); Assert.Equal(0, ComponentAverage.Requests); }
         foreach (var key in new[] { "Fom", "Dpl" })
         {
             var calls = 0; using var binding = ComponentAverage.Arm((v, _) => { calls++; return v; }); Assert.NotNull(ComponentAverage.Take(new[] { 1d }, 1));
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(Data(bars), context, 3, outputKey: key); Assert.Equal(BuiltInFormulaReferences.FreedomValues(bars, 3, 1).Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(2, ComponentAverage.Requests);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(Data(bars), context, 3, outputKey: Output(key)); Assert.Equal(BuiltInFormulaReferences.FreedomValues(bars, 3, 1).Outputs[key], output.ToArray()); Assert.Equal(1, calls); Assert.Equal(2, ComponentAverage.Requests);
         }
     }
     [Fact]
@@ -126,7 +126,7 @@ public sealed class FreedomNumericalTests
     {
         var bars = Bars(new[] { 4d, -2, 7, 0, 3, 1 }, new[] { 1d, 2, 4, 3, 2, 1 }); var kind = MovingAvgType.TripleExponentialMovingAverage;
         var batch = Data(bars).CalculateFreedomOfMovement(kind, 3); using var state = new FreedomOfMovementState(kind, 3);
-        foreach (var key in new[] { "Fom", "Dpl" }) { using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(Data(bars), context, 3, kind, key); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
+        foreach (var key in new[] { "Fom", "Dpl" }) { using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeFreedomOfMovementFast(Data(bars), context, 3, kind, Output(key)); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
         for (var i = 0; i < bars.Length; i++) { var point = state.Update(Native(bars[i]), true, true); foreach (var key in batch.OutputValues.Keys) Assert.Equal(batch.OutputValues[key][i], point.Outputs![key]); }
     }
     [Fact]

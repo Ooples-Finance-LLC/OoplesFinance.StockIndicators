@@ -22,7 +22,6 @@ public sealed class BuilderStorageTests
         Action<StockIndicatorBuilder, Action<object>>[] configure =
         [
             (b, capture) => b.ConfigureIndicators(c => capture(c)),
-            (b, capture) => b.ConfigureSignals(c => capture(c)),
             (b, capture) => b.ConfigureNotifications(c => capture(c)),
             (b, capture) => b.ConfigureAutoTrading(c => capture(c)),
             (b, capture) => b.ConfigureBehavior(c => capture(c))

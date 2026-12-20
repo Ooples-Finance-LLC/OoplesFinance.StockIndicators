@@ -38,9 +38,9 @@ public sealed class WilliamsAccumulationNumericalTests
             using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(arm); Assert.Equal(pair.Value, arm.Value.ToArray());
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(pair.Value, selectedArm.Value.ToArray());
             }
             if (smoothed) selected.CalculateSmoothedWilliamsAccumulationDistribution(kind, period); else selected.CalculateWilliamsAccumulationDistribution();
@@ -88,7 +88,7 @@ public sealed class WilliamsAccumulationNumericalTests
             Assert.Equal(pair.Value, run[indicator.Outputs[slot++]].ToArray());
             using var armed = ComponentAverage.Arm((input, _) => input.Select(_ => 42d).ToArray());
             using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), pair.Key), context);
+            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(pair.Key)), context);
             Assert.NotNull(raw); Assert.Equal(1, ComponentAverage.Substitutions); Assert.Equal(pair.Value, raw.Value.ToArray());
         }
     }

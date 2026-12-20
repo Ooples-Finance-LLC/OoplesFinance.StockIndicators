@@ -36,7 +36,7 @@ public sealed class NormalizedVigorNumericalTests
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.ChainedOutputs[key]);
         using var context = new ComputeContext();
         using var raw = IndicatorCompute.ComputeNormalizedVigorFast(Data(bars), context, length, kind);
-        using var signal = IndicatorCompute.ComputeNormalizedVigorFast(Data(bars), context, length, kind, "Signal");
+        using var signal = IndicatorCompute.ComputeNormalizedVigorFast(Data(bars), context, length, kind, IndicatorOutput.Signal);
         Assert.Equal(expected["Nrvi"], raw.Span.ToArray()); Assert.Equal(expected["Signal"], signal.Span.ToArray());
         using var state = new NormalizedRelativeVigorIndexState(kind, length);
         for (var replay = 0; replay < 2; replay++)
@@ -84,7 +84,7 @@ public sealed class NormalizedVigorNumericalTests
                 (v,p) => { Assert.Equal(2,p); Assert.Equal(new[] {6d,6,6,6},v); return supplied[1]; },
                 (v,p) => { Assert.Equal(2,p); Assert.Equal(expected["Nrvi"],v); return supplied[2]; } }) : null;
             if (route == "batch") { var output=data.CalculateNormalizedRelativeVigorIndex(MovingAvgType.SimpleMovingAverage,2).ChainedOutputs; foreach(var key in expected.Keys) Assert.Equal(expected[key],output[key]); }
-            else { using var result=IndicatorCompute.ComputeNormalizedVigorFast(data,context,2,MovingAvgType.SimpleMovingAverage,route=="signal"?"Signal":null); Assert.Equal(expected[route=="raw"?"Nrvi":"Signal"],result.Span.ToArray()); }
+            else { using var result=IndicatorCompute.ComputeNormalizedVigorFast(data,context,2,MovingAvgType.SimpleMovingAverage,route=="signal"?IndicatorOutput.Signal:null); Assert.Equal(expected[route=="raw"?"Nrvi":"Signal"],result.Span.ToArray()); }
             if(external) Assert.Equal(route=="raw"?2:3,ComponentAverage.Substitutions);
         }
     }

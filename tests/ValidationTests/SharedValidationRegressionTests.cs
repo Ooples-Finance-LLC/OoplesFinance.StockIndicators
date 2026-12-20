@@ -3363,7 +3363,7 @@ public sealed class SharedValidationRegressionTests
                     _ => throw new InvalidOperationException()
                 };
                 handles.Add(testCase.OutputKeys[0], handle);
-                if (name == IndicatorName.SectorRotationModel) handles.Add("Signal", catalog.SectorRotationModel(marketPrice, "Signal"));
+                if (name == IndicatorName.SectorRotationModel) handles.Add("Signal", catalog.SectorRotationModel(marketPrice, IndicatorOutput.Signal));
             });
             using var runtime = builder.Build(); runtime.Start();
             foreach (var pair in handles)

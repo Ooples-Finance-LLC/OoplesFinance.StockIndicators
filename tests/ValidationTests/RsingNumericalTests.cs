@@ -49,7 +49,7 @@ public sealed class RsingNumericalTests
         Assert.Equal(expected.Outputs["Rsing"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         foreach (var key in expected.Outputs.Keys)
         {
-            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeRSINGIndicatorFast(Data(bars), context, length, kind, key);
+            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeRSINGIndicatorFast(Data(bars), context, length, kind, Output(key));
             Assert.Equal(expected.Outputs[key], actual.ToArray());
         }
         using var state = new RSINGIndicatorState(kind, length);
@@ -132,7 +132,7 @@ public sealed class RsingNumericalTests
             { Assert.Equal(2, period); calls.Add(values.ToArray()); return calls.Count == 1 ? Enumerable.Repeat(2d, values.Count).ToArray() : values.Select(v => v + 1).ToArray(); };
             using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 2).ToArray()); using var context = new ComputeContext();
             var data = Data(HandBars()); var prior = data.ChainedValues.ToArray();
-            using var output = IndicatorCompute.ComputeRSINGIndicatorFast(data, context, 2, outputKey: key);
+            using var output = IndicatorCompute.ComputeRSINGIndicatorFast(data, context, 2, outputKey: Output(key));
             Assert.Equal(2, ComponentAverage.Substitutions); Assert.Equal(new[] { 1d, 2, 1, 3 }, calls[0]); Assert.Equal(new[] { 0d, 0, 6, 3 }, calls[1]);
             Assert.Equal(key == "Signal" ? new[] { 1d, 1, 7, 4 } : calls[1], output.ToArray()); Assert.Equal(prior, data.ChainedValues);
         }
@@ -153,7 +153,7 @@ public sealed class RsingNumericalTests
         foreach (var key in expected.Outputs.Keys)
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeRSINGIndicatorFast(data, context, 3, outputKey: key);
+            using var actual = IndicatorCompute.ComputeRSINGIndicatorFast(data, context, 3, outputKey: Output(key));
             Assert.Equal(expected.Outputs[key], actual.ToArray()); Assert.Equal(selected, data.ChainedValues); Assert.Equal(bars.Select(b => b.High), data.HighPrices); Assert.Equal(bars.Select(b => b.Low), data.LowPrices);
         }
     }

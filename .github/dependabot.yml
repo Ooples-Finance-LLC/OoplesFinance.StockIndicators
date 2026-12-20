@@ -79,3 +79,35 @@ updates:
     commit-message:
       prefix: "ci"
       include: "scope"
+
+  # The commitlint tool the commitlint workflow installs with `npm ci` from a committed lock file.
+  - package-ecosystem: "npm"
+    directory: "/.github/commitlint"
+    groups:
+      commitlint-updates:
+        patterns:
+          - "*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    labels:
+      - "dependencies"
+      - "npm"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+
+  # The hash-pinned Python requirement of the CPU kernel timing jobs (.github/requirements-ci.txt).
+  - package-ecosystem: "pip"
+    directory: "/.github"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "ci"
+      include: "scope"

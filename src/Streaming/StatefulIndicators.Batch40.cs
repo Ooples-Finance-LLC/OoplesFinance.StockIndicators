@@ -11,7 +11,7 @@ namespace OoplesFinance.StockIndicators.Streaming;
 /// The streaming twin of <c>Calculations.CalculateDemandIndex</c>. It reads one bar at a time, so a preview
 /// bar costs it nothing beyond the count of bars it has seen.
 /// </remarks>
-[PrimaryOutput("Di")]
+[PrimaryOutput(IndicatorOutput.Di)]
 public sealed class DemandIndexState : IStreamingIndicatorState
 {
     private readonly DemandIndexWindow _window = new();
@@ -34,7 +34,7 @@ public sealed class DemandIndexState : IStreamingIndicatorState
 /// make up the convergence and divergence histogram all come from the same <c>EmaState</c> the batch path's
 /// exponential average is built on, so the verdict cannot differ between the engines.
 /// </remarks>
-[PrimaryOutput("Eis")]
+[PrimaryOutput(IndicatorOutput.Eis)]
 public sealed class ElderImpulseSystemState : IStreamingIndicatorState
 {
     private readonly EmaState _trendEma;
@@ -108,7 +108,7 @@ public sealed class ElderImpulseSystemState : IStreamingIndicatorState
 /// The streaming twin of <c>Calculations.CalculateSimplePriceZone</c>. The window keeps one value more than
 /// its length, because the change that leaves the window is measured against the value before it.
 /// </remarks>
-[PrimaryOutput("Spz")]
+[PrimaryOutput(IndicatorOutput.Spz)]
 public sealed class SimplePriceZoneState : IStreamingIndicatorState, IDisposable
 {
     private readonly SimplePriceZoneWindow _window;
@@ -130,7 +130,7 @@ public sealed class SimplePriceZoneState : IStreamingIndicatorState, IDisposable
 /// The streaming twin of <c>Calculations.CalculateSwingIndex</c>, computing the index with the same
 /// <c>WilderSwingIndex</c> the batch engine uses.
 /// </remarks>
-[PrimaryOutput("Si")]
+[PrimaryOutput(IndicatorOutput.Si)]
 public sealed class SwingIndexState : IStreamingIndicatorState
 {
     private readonly double _limitMove;
@@ -187,7 +187,7 @@ public sealed class SwingIndexState : IStreamingIndicatorState
 /// <see cref="AverageTrueRangeState"/> so the range it trails by is the one the batch engine averages, and
 /// it keeps the trend it is following between bars.
 /// </remarks>
-[PrimaryOutput("Vs")]
+[PrimaryOutput(IndicatorOutput.Vs)]
 public sealed class VolatilityStopState : IStreamingIndicatorState, IDisposable
 {
     private readonly VolatilityStopWindow _window;
@@ -210,7 +210,7 @@ public sealed class VolatilityStopState : IStreamingIndicatorState, IDisposable
 /// first bar's volume and smooth from there, which is not how <c>EmaState</c> warms up, so the smoothing is
 /// kept here rather than borrowed.
 /// </remarks>
-[PrimaryOutput("Vmo")]
+[PrimaryOutput(IndicatorOutput.Vmo)]
 public sealed class VolumeMomentumOscillatorState : IStreamingIndicatorState, ICustomInputConsumer
 {
     private readonly int _shortLength;
@@ -274,7 +274,7 @@ public sealed class VolumeMomentumOscillatorState : IStreamingIndicatorState, IC
 /// The streaming twin of <c>Calculations.CalculateVolumeZoneOscillator</c>. The first bar has no bar before
 /// it to have risen against, so it contributes no signed volume, as the batch engine gives it none.
 /// </remarks>
-[PrimaryOutput("Vzo")]
+[PrimaryOutput(IndicatorOutput.Vzo)]
 public sealed class VolumeZoneOscillatorState : IStreamingIndicatorState
 {
     private readonly EmaState _signedVolume;
@@ -333,7 +333,7 @@ public sealed class VolumeZoneOscillatorState : IStreamingIndicatorState
 /// of the true range comes from the same <c>EmaState</c> the batch path uses, and the first bar starts the
 /// average at its own price.
 /// </remarks>
-[PrimaryOutput("Trema")]
+[PrimaryOutput(IndicatorOutput.Trema)]
 public sealed class TrueRangeAdjustedExponentialMovingAverageState : IStreamingIndicatorState, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;

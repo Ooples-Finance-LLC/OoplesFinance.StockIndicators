@@ -102,7 +102,7 @@ public sealed class ParameterisedParityTests
                         .ToArray();
                     if (method.Invoke(null, arguments) is not StockData result) { continue; }
 
-                    var key = builtIn.BatchOutputKey;
+                    var key = builtIn.BatchOutput?.ToKey();
                     theirs = key is not null && result.OutputValues.TryGetValue(key, out var named)
                         ? named
                         : result.CustomValuesList;

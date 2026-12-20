@@ -34,7 +34,7 @@ public sealed class GopalakrishnanNumericalTests
         var expected = BuiltInFormulaReferences.GopalakrishnanOutputs(bars, length, k); var batch = Data(bars).CalculateGopalakrishnanRangeIndex(kind, length);
         using var context = new ComputeContext();
         foreach (var key in new[] { "Gapo", "Signal" })
-        { Equal(expected[key], batch.OutputValues[key].ToArray()); using var raw = IndicatorCompute.ComputeGopalakrishnanRangeIndexFast(Data(bars), context, length, kind, key); Equal(expected[key], raw.ToArray()); }
+        { Equal(expected[key], batch.OutputValues[key].ToArray()); using var raw = IndicatorCompute.ComputeGopalakrishnanRangeIndexFast(Data(bars), context, length, kind, Output(key)); Equal(expected[key], raw.ToArray()); }
         using var state = new GopalakrishnanRangeIndexState(kind, length);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -83,7 +83,7 @@ public sealed class GopalakrishnanNumericalTests
         foreach (var key in expected.Keys)
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList());
-            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.GopalakrishnanRangeIndex, new GopalakrishnanRangeIndexSpecOptions(2), key), context); Assert.NotNull(raw); Equal(expected[key], raw.Value.ToArray());
+            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.GopalakrishnanRangeIndex, new GopalakrishnanRangeIndexSpecOptions(2), Output(key)), context); Assert.NotNull(raw); Equal(expected[key], raw.Value.ToArray());
             var batch = Data(bars); batch.SetCustomValues(selected.ToList()); Equal(expected[key], batch.CalculateGopalakrishnanRangeIndex(length: 2).OutputValues[key].ToArray());
         }
     }
@@ -110,7 +110,7 @@ public sealed class GopalakrishnanNumericalTests
                 (input, period) => { Assert.Equal(2, period); Equal(expected["Gapo"], input.ToArray()); return Enumerable.Repeat(42d, input.Count).ToArray(); } });
             using var context = new ComputeContext(); var target = key == "Gapo" ? expected[key] : Enumerable.Repeat(42d, bars.Length).ToArray();
             if (batch) Equal(target, Data(bars).CalculateGopalakrishnanRangeIndex(length: 1).OutputValues[key].ToArray());
-            else { using var raw = IndicatorCompute.ComputeGopalakrishnanRangeIndexFast(Data(bars), context, 1, outputKey: key); Equal(target, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeGopalakrishnanRangeIndexFast(Data(bars), context, 1, outputKey: Output(key)); Equal(target, raw.ToArray()); }
             Assert.Equal(2, ComponentAverage.Substitutions);
         }
     }

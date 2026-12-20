@@ -35,7 +35,7 @@ public sealed class ThreeHullNumericalTests
             Assert.Equal(expected, CalculationsHelper.GetMovingAverageList(Data(bars), MovingAvgType._3HMA, length, prices.ToList()));
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "3hma"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Output3hma), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             IStreamingIndicatorState state = new _3HMAState(length: length);
             using var lifetime = (IDisposable)state;

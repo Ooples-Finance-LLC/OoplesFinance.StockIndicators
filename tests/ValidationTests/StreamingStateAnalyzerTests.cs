@@ -55,7 +55,7 @@ public sealed class StreamingStateAnalyzerTests
 
     /// <summary>A state with nothing wrong with it: the baseline every other case is a single edit away from.</summary>
     private const string WellFormed = """
-        [PrimaryOutput("Value")]
+        [PrimaryOutput(IndicatorOutput.Sma)]
         public sealed class ProbeState : IStreamingIndicatorState
         {
             private readonly StreamingInputResolver _input = new(InputName.Close, null);
@@ -81,8 +81,8 @@ public sealed class StreamingStateAnalyzerTests
     [Fact]
     public void AStateWithoutAPrimaryOutputReportsSI0005()
     {
-        var source = WellFormed.Replace("[PrimaryOutput(\"Value\")]\n", string.Empty)
-            .Replace("[PrimaryOutput(\"Value\")]\r\n", string.Empty);
+        var source = WellFormed.Replace("[PrimaryOutput(IndicatorOutput.Sma)]\n", string.Empty)
+            .Replace("[PrimaryOutput(IndicatorOutput.Sma)]\r\n", string.Empty);
 
         Ids(source).Should().Equal(new[] { "SI0005" }, "the attribute is the only thing removed");
     }

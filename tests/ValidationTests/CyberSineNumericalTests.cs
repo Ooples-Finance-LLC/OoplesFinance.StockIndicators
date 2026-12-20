@@ -32,7 +32,7 @@ public sealed class CyberSineNumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, int length = 5, double alpha = .07)
     {
         var expected = BuiltInFormulaReferences.CyberSineValues(bars, length, alpha); var batch = Data(bars).CalculateEhlersSineWaveIndicatorV2(length, alpha); Assert.Equal(expected.Outputs["Sine"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var result = IndicatorCompute.ComputeCyberSineFast(Data(bars), context, length, alpha, key); Assert.Equal(expected.Outputs[key], result.ToArray()); Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { using var result = IndicatorCompute.ComputeCyberSineFast(Data(bars), context, length, alpha, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); }
         using var state = new EhlersSineWaveIndicatorV2State(length, alpha);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -72,7 +72,7 @@ public sealed class CyberSineNumericalTests
     public void SelectedPricesReachBatchAndBothFastOutputs()
     {
         var selected = Enumerable.Range(0, 80).Select(i => Math.Sin(i * .3)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray(); var expected = BuiltInFormulaReferences.CyberSineValues(selected.Select(v => Candle(v)).ToArray(), 5, .07); var data = Data(bars); data.SetCustomValues(selected); data.CalculateEhlersSineWaveIndicatorV2(); Assert.Equal(expected.Signals, data.SignalsList);
-        foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeCyberSineFast(source, context, 5, .07, key); Assert.Equal(expected.Outputs[key], result.ToArray()); }
+        foreach (var key in expected.Outputs.Keys) { Assert.Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(bars); source.SetCustomValues(selected); using var context = new ComputeContext(); using var result = IndicatorCompute.ComputeCyberSineFast(source, context, 5, .07, Output(key)); Assert.Equal(expected.Outputs[key], result.ToArray()); }
     }
     [Fact]
     public void InvalidFieldsCannotAdvancePeriodOrProjectionHistory()

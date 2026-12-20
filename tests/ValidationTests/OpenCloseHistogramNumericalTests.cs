@@ -30,7 +30,7 @@ public sealed class OpenCloseHistogramNumericalTests
             Assert.Equal(expected, Data(bars).CalculateOCHistogram(kind, period).CustomValuesList);
             var selected = Data(bars.Select(b => Candle(b.Open, 42)).ToArray()); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "OcHistogram"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.OcHistogram), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             Assert.Equal(expected, selected.CalculateOCHistogram(kind, period).CustomValuesList);
             using var state = new OCHistogramState(kind, period);
@@ -66,7 +66,7 @@ public sealed class OpenCloseHistogramNumericalTests
             (values, period) => { Assert.Equal(2, period); Assert.Equal(bars.Select(b => b.Open), values); return values.Select(_ => 5d).ToArray(); },
             (values, period) => { Assert.Equal(2, period); Assert.Equal(bars.Select(b => b.Close), values); return values.Select(_ => 9d).ToArray(); } };
         using var armed = ComponentAverage.Arm(callbacks); using var context = new ComputeContext(); var builtIn = (IBuiltInIndicator)indicator;
-        using var actual = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), "OcHistogram"), context);
+        using var actual = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), IndicatorOutput.OcHistogram), context);
         Assert.NotNull(actual); Assert.Equal(2, ComponentAverage.Substitutions); Assert.All(actual.Value.ToArray(), value => Assert.Equal(4, value));
     }
 

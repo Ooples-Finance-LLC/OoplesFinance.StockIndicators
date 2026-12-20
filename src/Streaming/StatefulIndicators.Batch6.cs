@@ -341,7 +341,7 @@ internal sealed class LegacyConfluenceIndicatorState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Dswwf")]
+[PrimaryOutput(IndicatorOutput.Dswwf)]
 public sealed class DampedSineWaveWeightedFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly DampedSineWindow _window;
@@ -357,7 +357,7 @@ public sealed class DampedSineWaveWeightedFilterState : IStreamingIndicatorState
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Dpbsto")]
+[PrimaryOutput(IndicatorOutput.Dpbsto)]
 public sealed class DecisionPointBreadthSwenlinTradingOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _firstSmoother;
@@ -427,7 +427,7 @@ public sealed class DecisionPointBreadthSwenlinTradingOscillatorState : IStreami
     }
 }
 
-[PrimaryOutput("DctRsi")]
+[PrimaryOutput(IndicatorOutput.DctRsi)]
 public sealed class DominantCycleTunedRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly CycleTunedRsiWindow _window;
@@ -442,7 +442,7 @@ public sealed class DominantCycleTunedRelativeStrengthIndexState : IStreamingInd
     public void Dispose() { }
 }
 
-[PrimaryOutput("UpWalk")]
+[PrimaryOutput(IndicatorOutput.UpWalk)]
 public sealed class DrunkardWalkState : IStreamingIndicatorState, IDisposable
 {
     private readonly DrunkardWalkWindow _window;
@@ -457,7 +457,7 @@ public sealed class DrunkardWalkState : IStreamingIndicatorState, IDisposable
     public void Dispose() { }
 }
 
-[PrimaryOutput("Daf")]
+[PrimaryOutput(IndicatorOutput.Daf)]
 public sealed class DynamicallyAdjustableFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly DynamicFilterWindow _window;
@@ -472,7 +472,7 @@ public sealed class DynamicallyAdjustableFilterState : IStreamingIndicatorState,
     public void Dispose() => _window.Reset();
 }
 
-[PrimaryOutput("Dama")]
+[PrimaryOutput(IndicatorOutput.Dama)]
 public sealed class DynamicallyAdjustableMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly DynamicAverageWindow _window;
@@ -488,7 +488,7 @@ public sealed class DynamicallyAdjustableMovingAverageState : IStreamingIndicato
     public void Dispose() { }
 }
 
-[PrimaryOutput("Dmi")]
+[PrimaryOutput(IndicatorOutput.Dmi)]
 public sealed class DynamicMomentumIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly DynamicMomentumWindow _window;
@@ -504,7 +504,7 @@ public sealed class DynamicMomentumIndexState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Dmo")]
+[PrimaryOutput(IndicatorOutput.Dmo)]
 public sealed class DynamicMomentumOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _highWindow;
@@ -590,7 +590,7 @@ public sealed class DynamicMomentumOscillatorState : IStreamingIndicatorState, I
     }
 }
 
-[PrimaryOutput("Pivot")]
+[PrimaryOutput(IndicatorOutput.Pivot)]
 public sealed class DynamicPivotPointsState : IStreamingIndicatorState, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -614,7 +614,7 @@ public sealed class DynamicPivotPointsState : IStreamingIndicatorState, ICustomI
     }
 }
 
-[PrimaryOutput("Esr")]
+[PrimaryOutput(IndicatorOutput.Esr)]
 public sealed class EarningSupportResistanceLevelsState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -685,7 +685,7 @@ public sealed class EarningSupportResistanceLevelsState : IStreamingIndicatorSta
     }
 }
 
-[PrimaryOutput("Epf")]
+[PrimaryOutput(IndicatorOutput.Epf)]
 public sealed class EdgePreservingFilterState : IStreamingIndicatorState, IDisposable
 {
     private readonly EdgePreservingWindow _window;
@@ -701,7 +701,7 @@ public sealed class EdgePreservingFilterState : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Eal")]
+[PrimaryOutput(IndicatorOutput.Eal)]
 public sealed class EfficientAutoLineState : IStreamingIndicatorState, IDisposable
 {
     private readonly EfficiencyOutputWindow _window;
@@ -716,7 +716,7 @@ public sealed class EfficientAutoLineState : IStreamingIndicatorState, IDisposab
     }
 }
 
-[PrimaryOutput("Ep")]
+[PrimaryOutput(IndicatorOutput.Ep)]
 public sealed class EfficientPriceState : IStreamingIndicatorState, IDisposable
 {
     private readonly EfficiencyOutputWindow _window;
@@ -731,7 +731,7 @@ public sealed class EfficientPriceState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class EfficientTrendStepChannelState : IStreamingIndicatorState, IDisposable
 {
     private readonly EfficientTrendStepWindow _window;
@@ -746,7 +746,7 @@ public sealed class EfficientTrendStepChannelState : IStreamingIndicatorState, I
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("E2bf")]
+[PrimaryOutput(IndicatorOutput.E2bf)]
 public sealed class Ehlers2PoleButterworthFilterV1State : IStreamingIndicatorState
 {
     private readonly TwoPoleWindow _window;
@@ -762,7 +762,7 @@ public sealed class Ehlers2PoleButterworthFilterV1State : IStreamingIndicatorSta
     public void Dispose() { }
 }
 
-[PrimaryOutput("E2bf")]
+[PrimaryOutput(IndicatorOutput.E2bf)]
 public sealed class Ehlers2PoleButterworthFilterV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly TwoPoleWindow _window;
@@ -778,7 +778,7 @@ public sealed class Ehlers2PoleButterworthFilterV2State : IStreamingIndicatorSta
     public void Dispose() { }
 }
 
-[PrimaryOutput("Essf")]
+[PrimaryOutput(IndicatorOutput.Essf)]
 public sealed class Ehlers2PoleSuperSmootherFilterV1State : IStreamingIndicatorState
 {
     private readonly TwoPoleWindow _window;
@@ -794,7 +794,7 @@ public sealed class Ehlers2PoleSuperSmootherFilterV1State : IStreamingIndicatorS
     public void Dispose() { }
 }
 
-[PrimaryOutput("E2ssf")]
+[PrimaryOutput(IndicatorOutput.E2ssf)]
 public sealed class Ehlers2PoleSuperSmootherFilterV2State : IStreamingIndicatorState
 {
     private readonly TwoPoleWindow _window;

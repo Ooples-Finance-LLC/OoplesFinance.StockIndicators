@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Ppo")]
+[PrimaryOutput(IndicatorOutput.Ppo)]
 public sealed class ImpulsePercentagePriceOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly int _signalLength;
@@ -77,7 +77,7 @@ public sealed class ImpulsePercentagePriceOscillatorState : IStreamingIndicatorS
     }
 }
 
-[PrimaryOutput("Inertia")]
+[PrimaryOutput(IndicatorOutput.Inertia)]
 public sealed class InertiaIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RelativeVolatilityIndexEngine _rviHigh;
@@ -134,7 +134,7 @@ public sealed class InertiaIndicatorState : IStreamingIndicatorState, IDisposabl
     }
 }
 
-[PrimaryOutput("Ir")]
+[PrimaryOutput(IndicatorOutput.Ir)]
 public sealed class InformationRatioState : IStreamingIndicatorState, IDisposable
 {
     private readonly ReturnScoreWindow _window;
@@ -152,7 +152,7 @@ public sealed class InformationRatioState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Iidx")]
+[PrimaryOutput(IndicatorOutput.Iidx)]
 public sealed class InsyncIndexState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -178,7 +178,7 @@ public sealed class InsyncIndexState : IStreamingIndicatorState, IDisposable, IC
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ibs")]
+[PrimaryOutput(IndicatorOutput.Ibs)]
 public sealed class InternalBarStrengthIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -196,7 +196,7 @@ public sealed class InternalBarStrengthIndicatorState : IStreamingIndicatorState
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class InterquartileRangeBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -254,7 +254,7 @@ public sealed class InterquartileRangeBandsState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Idwma")]
+[PrimaryOutput(IndicatorOutput.Idwma)]
 public sealed class InverseDistanceWeightedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly DistanceMassWindowMean _mean;
@@ -296,7 +296,7 @@ public sealed class InverseDistanceWeightedMovingAverageState : IStreamingIndica
     }
 }
 
-[PrimaryOutput("Iffzs")]
+[PrimaryOutput(IndicatorOutput.Iffzs)]
 public sealed class InverseFisherFastZScoreState : IStreamingIndicatorState, IDisposable
 {
     private readonly FastZScoreState _score;
@@ -313,7 +313,7 @@ public sealed class InverseFisherFastZScoreState : IStreamingIndicatorState, IDi
     public void Dispose() => _score.Dispose();
 }
 
-[PrimaryOutput("Ifzs")]
+[PrimaryOutput(IndicatorOutput.Ifzs)]
 public sealed class InverseFisherZScoreState : IStreamingIndicatorState, IDisposable
 {
     private readonly ZScoreState _score;
@@ -330,7 +330,7 @@ public sealed class InverseFisherZScoreState : IStreamingIndicatorState, IDispos
     public void Dispose() => _score.Dispose();
 }
 
-[PrimaryOutput("Jo")]
+[PrimaryOutput(IndicatorOutput.Jo)]
 public sealed class JapaneseCorrelationCoefficientState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -408,7 +408,7 @@ public sealed class JapaneseCorrelationCoefficientState : IStreamingIndicatorSta
     }
 }
 
-[PrimaryOutput("Rsx")]
+[PrimaryOutput(IndicatorOutput.Rsx)]
 public sealed class JmaRsxCloneState : IStreamingIndicatorState
 {
     private readonly RsxWindow _window;
@@ -424,7 +424,7 @@ public sealed class JmaRsxCloneState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Jrcfd")]
+[PrimaryOutput(IndicatorOutput.Jrcfd)]
 public sealed class JrcFractalDimensionState : IStreamingIndicatorState, IDisposable
 {
     private readonly JrcWindow _window;
@@ -442,7 +442,7 @@ public sealed class JrcFractalDimensionState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Jma")]
+[PrimaryOutput(IndicatorOutput.Jma)]
 public sealed class JsaMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -492,7 +492,7 @@ public sealed class JsaMovingAverageState : IStreamingIndicatorState, IDisposabl
     }
 }
 
-[PrimaryOutput("Jma")]
+[PrimaryOutput(IndicatorOutput.Jma)]
 public sealed class JurikMovingAverageState : IStreamingIndicatorState
 {
     private readonly JmaWindow _window;
@@ -509,7 +509,7 @@ public sealed class JurikMovingAverageState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Ks")]
+[PrimaryOutput(IndicatorOutput.Ks)]
 public sealed class KalmanSmootherState : IStreamingIndicatorState
 {
     private readonly KalmanSmootherWindow _window;
@@ -523,7 +523,7 @@ public sealed class KalmanSmootherState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Ko")]
+[PrimaryOutput(IndicatorOutput.Ko)]
 public sealed class KarobeinOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly KarobeinWindow _window;
@@ -538,7 +538,7 @@ public sealed class KarobeinOscillatorState : IStreamingIndicatorState, IDisposa
     }
 }
 
-[PrimaryOutput("Kcd")]
+[PrimaryOutput(IndicatorOutput.Kcd)]
 public sealed class KaseConvergenceDivergenceState : IStreamingIndicatorState, IDisposable
 {
     private readonly KaseConvergenceWindow _window;
@@ -554,7 +554,7 @@ public sealed class KaseConvergenceDivergenceState : IStreamingIndicatorState, I
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Dev1")]
+[PrimaryOutput(IndicatorOutput.Dev1)]
 public sealed class KaseDevStopV1State : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly KaseStopV1Window _window;
@@ -571,7 +571,7 @@ public sealed class KaseDevStopV1State : IStreamingIndicatorState, IDisposable, 
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Dev1")]
+[PrimaryOutput(IndicatorOutput.Dev1)]
 public sealed class KaseDevStopV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly KaseStopV2Window _window;
@@ -586,7 +586,7 @@ public sealed class KaseDevStopV2State : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("KaseUp")]
+[PrimaryOutput(IndicatorOutput.KaseUp)]
 public sealed class KaseIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly KaseRatioWindow _window;
@@ -601,7 +601,7 @@ public sealed class KaseIndicatorState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Kpo")]
+[PrimaryOutput(IndicatorOutput.Kpo)]
 public sealed class KasePeakOscillatorV1State : IStreamingIndicatorState, IDisposable
 {
     private readonly KasePeakV1Window _window;
@@ -617,7 +617,7 @@ public sealed class KasePeakOscillatorV1State : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Kpo")]
+[PrimaryOutput(IndicatorOutput.Kpo)]
 public sealed class KasePeakOscillatorV2State : IStreamingIndicatorState, IDisposable
 {
     private readonly KasePeakV2Window _window;
@@ -634,7 +634,7 @@ public sealed class KasePeakOscillatorV2State : IStreamingIndicatorState, IDispo
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("KsdiUp")]
+[PrimaryOutput(IndicatorOutput.KsdiUp)]
 public sealed class KaseSerialDependencyIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -710,7 +710,7 @@ public sealed class KaseSerialDependencyIndexState : IStreamingIndicatorState, I
     }
 }
 
-[PrimaryOutput("MiddleBand")]
+[PrimaryOutput(IndicatorOutput.MiddleBand)]
 public sealed class KaufmanAdaptiveBandsState : IStreamingIndicatorState, IDisposable
 {
     private readonly KaufmanAdaptiveBandWindow _window;
@@ -727,7 +727,7 @@ public sealed class KaufmanAdaptiveBandsState : IStreamingIndicatorState, IDispo
     public void Dispose() => Reset();
 }
 
-[PrimaryOutput("Kaco")]
+[PrimaryOutput(IndicatorOutput.Kaco)]
 public sealed class KaufmanAdaptiveCorrelationOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _srcMa = null!;
