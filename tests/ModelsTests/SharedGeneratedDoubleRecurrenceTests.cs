@@ -10,7 +10,7 @@ public sealed class SharedGeneratedDoubleRecurrenceTests
         from period in new[] { int.MinValue, -3, 1, 2, 3, 20, int.MaxValue }
         select new object[] { family, period };
 
-    private static IIndicator Create(int family, int period) => family switch { 0 => new GeneralizedDoubleEma(period), 1 => new GeneralizedDoubleExponentialMovingAverage(period), _ => new DoubleExponentialSmoothing(period) };
+    private static IIndicator Create(int family, int period) => family switch { 0 => new GeneralizedDoubleEma(period), 1 => new GeneralizedDoubleExponentialMovingAverage(period), _ => new DoubleExponentialSmoothing() };
 
     [Theory, MemberData(nameof(Cases))]
     public async Task StagedRoundingOwnershipAndExceptionalValuesMatchLegacy(int family, int period)
@@ -60,7 +60,7 @@ public sealed class SharedGeneratedDoubleRecurrenceTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new GeneralizedDoubleEma(3), new GeneralizedDoubleExponentialMovingAverage(7), new DoubleExponentialSmoothing(5), new Wwma(3)];
+        IIndicator[] roots = [new GeneralizedDoubleEma(3), new GeneralizedDoubleExponentialMovingAverage(7), new DoubleExponentialSmoothing(), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);

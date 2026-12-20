@@ -48,7 +48,7 @@ public sealed class BarRangeNumericalTests
                 bars.Select(b => b.Close).ToArray(), core);
             else TrendCore.Range(bars.Select(b => b.High).ToArray(), bars.Select(b => b.Low).ToArray(), core);
             Assert.Equal(expected, core);
-            IIndicator indicator = trueRange ? new TrueRange(14) : new OoplesFinance.StockIndicators.Indicators.Range(14);
+            IIndicator indicator = trueRange ? new TrueRange() : new OoplesFinance.StockIndicators.Indicators.Range();
             if (expected.Any(double.IsInfinity))
                 await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder()
                     .ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync());
@@ -83,7 +83,7 @@ public sealed class BarRangeNumericalTests
     {
         var bars = Enumerable.Range(0, 4).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 100, 104, 98, 102, 1)).ToArray();
         var source = new Sma(2);
-        var indicator = new TrueRange(14).Of(source);
+        var indicator = new TrueRange().Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(source, indicator).BuildAsync();
         var projected = run[source].ToArray().Select((v, i) => new Bar(bars[i].Time, 100, 104, 98, v, 1)).ToArray();
         Assert.Equal(BuiltInFormulaReferences.RoundedBarRange(projected, true), run[indicator].ToArray());

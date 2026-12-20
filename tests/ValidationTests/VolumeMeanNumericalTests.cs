@@ -159,7 +159,7 @@ public sealed class VolumeMeanNumericalTests
             MovingAverageCore.VolumeWeightedMovingAverage(close, volume, actual, period);
             Assert.Equal(rolling, actual);
             var vwma = new VolumeWeightedMovingAverage(period);
-            var vwap = new Vwap(period); var window = new WindowedVolumeWeightedMovingAverage(period);
+            var vwap = new Vwap(); var window = new WindowedVolumeWeightedMovingAverage(period);
             using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(vwap, window, vwma).BuildAsync();
             Assert.Equal(expected, run[vwap].ToArray());
             Assert.Equal(windowed, run[window].ToArray());

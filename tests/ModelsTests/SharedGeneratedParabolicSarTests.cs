@@ -4,7 +4,7 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 
 public sealed class SharedGeneratedParabolicSarTests
 {
-    private static IndicatorBase Create(int length) => new ParabolicSar(length);
+    private static IndicatorBase Create(int length) => new ParabolicSar();
     public static IEnumerable<object[]> Cases => new[] { int.MinValue, 0, 1, 2, 14, 32, int.MaxValue }
         .Select(length => new object[] { length });
     [Theory, MemberData(nameof(Cases))]
@@ -48,7 +48,7 @@ public sealed class SharedGeneratedParabolicSarTests
     [Theory, MemberData(nameof(AccelerationCases))]
     public async Task AccelerationLimitsKeepReversalsAndOutputBits(double start, double increment, double maximum)
     {
-        var root = new ParabolicSar(14, start, increment, maximum);
+        var root = new ParabolicSar(start, increment, maximum);
         Assert.True(ValuesBarExecution.SupportsOwned([root]));
         await Compare([root], BarsOf([1, 3, 5, 7, 9, 11, -2, -4, 8, -8, 1]));
         await Compare([root], BarsOf([-double.MaxValue, double.MaxValue, 0, -double.MaxValue, 0, double.MaxValue]));
@@ -59,7 +59,7 @@ public sealed class SharedGeneratedParabolicSarTests
         foreach (var values in new double[][] { [double.NaN, .02, .2], [.02, double.PositiveInfinity, .2],
             [.02, .02, double.NegativeInfinity], [-1, .02, .2], [.02, -1, .2], [.3, .02, .2] })
         {
-            var root = new ParabolicSar(14, values[0], values[1], values[2]);
+            var root = new ParabolicSar(values[0], values[1], values[2]);
             Assert.False(ValuesBarExecution.SupportsOwned([root]));
             await Compare([root], BarsOf([1, 2, 3]));
         }

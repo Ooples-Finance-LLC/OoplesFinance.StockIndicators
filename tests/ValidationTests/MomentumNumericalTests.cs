@@ -59,7 +59,7 @@ public sealed class MomentumNumericalTests
             var expected = new Dictionary<string, double[]> {
                 ["Mo"] = BuiltInFormulaReferences.RoundedMomentum(bars, length),
                 ["Signal"] = BuiltInFormulaReferences.RoundedMomentumSignal(bars, length, kind) };
-            var indicator = new MomentumOscillator(length, 3, average);
+            var indicator = new MomentumOscillator(length, average);
             using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
             Assert.Equal(expected["Mo"], run[indicator].ToArray());
             Assert.Equal(expected["Signal"], run[indicator.Signal].ToArray());
@@ -98,7 +98,7 @@ public sealed class MomentumNumericalTests
         var bars = new[] { 100d, 120, 110, 150 }.Select((v, i) =>
             new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v + 2, v - 3, v, 1)).ToArray();
         var source = new Sma(2);
-        var indicator = new MomentumOscillator(3, 3, new Sma());
+        var indicator = new MomentumOscillator(3, new Sma());
         indicator.Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators(source, indicator).BuildAsync();

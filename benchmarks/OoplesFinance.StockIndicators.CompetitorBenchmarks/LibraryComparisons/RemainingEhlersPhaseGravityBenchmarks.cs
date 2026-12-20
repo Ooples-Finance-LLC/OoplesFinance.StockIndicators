@@ -18,7 +18,7 @@ public class RemainingEhlersPhaseGravityBenchmarks : RemainingIndicatorBenchmark
         "EhlersAllPassPhaseShifter" => new EhlersAllPassPhaseShifter(),
         "EhlersCenterOfGravityOscillator" => new EhlersCenterOfGravityOscillator(),
         "EhlersCenterofGravityOscillator" => new EhlersCenterofGravityOscillator(),
-        "EhlersChebyshevLowPassFilter" => new EhlersChebyshevLowPassFilter(14),
+        "EhlersChebyshevLowPassFilter" => new EhlersChebyshevLowPassFilter(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

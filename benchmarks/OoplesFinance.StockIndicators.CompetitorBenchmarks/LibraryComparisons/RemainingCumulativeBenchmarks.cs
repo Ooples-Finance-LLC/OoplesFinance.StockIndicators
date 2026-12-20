@@ -16,7 +16,7 @@ public class RemainingCumulativeBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "CumulativeSum" => new CumulativeSum(),
-        "CumulativeVolumeIndex" => new CumulativeVolumeIndex(14),
+        "CumulativeVolumeIndex" => new CumulativeVolumeIndex(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

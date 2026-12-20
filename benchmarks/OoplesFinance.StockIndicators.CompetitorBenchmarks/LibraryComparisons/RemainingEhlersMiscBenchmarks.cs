@@ -13,7 +13,7 @@ public class RemainingEhlersMiscBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "SuperSmoother" => new SuperSmoother(10),
-        "EhlersVariableIndexDynamicAverage" => new EhlersVariableIndexDynamicAverage(9),
+        "EhlersVariableIndexDynamicAverage" => new EhlersVariableIndexDynamicAverage(),
         "EhlersSquelchIndicator" => new EhlersSquelchIndicator(),
         "EhlersSwissArmyKnife" => new EhlersSwissArmyKnife(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")

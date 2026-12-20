@@ -13,7 +13,7 @@ public class RemainingCoreAliasesBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "AverageDirectionalIndex" => new AverageDirectionalIndex(20),
-        "MomentumOscillator" => new MomentumOscillator(20, 3),
+        "MomentumOscillator" => new MomentumOscillator(20),
         "VolumePriceTrend" => new VolumePriceTrend(20),
         "StandardDevation" => new StandardDevation(20, OoplesFinance.StockIndicators.Enums.MovingAvgType.SimpleMovingAverage),
         "Vhf" => new Vhf(20),

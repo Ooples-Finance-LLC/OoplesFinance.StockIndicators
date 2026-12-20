@@ -648,6 +648,62 @@ rather than hidden.
   average is the median value, the ATR percent is the normalized average true range, and both average day
   range specs name the one indicator. Each new indicator has a streaming twin held to it bar by bar, with
   one exception below.
+- **`BayesianOscillatorState`'s value is now SigmaProbsDown**, the series every other route answers for a
+  keyless Bayesian Oscillator request (the indicator's `Value`, `run[bayesian]`, the fast path and the batch's
+  first output). It answered ProbPrime, so a live run read a different series from a finite one. ProbPrime is
+  still published under its own key: read the `ProbPrime` output for the old live value.
+- **Typed indicator constructors no longer take options that have no effect.** 69 generated types dropped a
+  parameter their calculation never read, among them the length of `TrueRange`, `TypicalPrice`, `Vwap`,
+  `ParabolicSar`, `ZigZag` and `KurtosisIndicator`; both lengths of `AdaptiveRsi` and
+  `ChandeCompositeMomentumIndex`; `EhlersDeviationScaledSuperSmoother`'s poles;
+  `EhlersRecursiveMedianFilter`'s alpha; `StandardDeviationVolatility`'s annualization factor; and the average
+  type of `KeltnerChannelWidth` and `EhlersSignalToNoiseRatioV2`. The old signatures are kept, hidden and marked
+  `[Obsolete(error: true)]`, so a call written against them fails to compile (CS0619) with a message naming the
+  new call, instead of binding its later arguments to the parameters that moved up. Remove the argument the
+  message names. Code compiled against the previous version still runs: the hidden constructors forward and
+  ignore the value, as before. The spec options keep the property, marked obsolete, so specs are unchanged.
+- **Five linear filters now derive their `WarmupBars` instead of sampling it.** A run and the same run
+  started later differ only by the filter's free response from its state at the cut. That response is bounded
+  by the l1 norm of each state's impulse response and decays with the poles. The warm-up is the bar after which
+  the bound stays within 1e-6 of the output, for prices within a factor of two over the filter's memory. Each
+  also keeps its zero-seed settling count where that is later. The leading filter and double smoothing now
+  follow a caller's alphas again: a slower smoother remembers for longer, and an alpha of zero, which never
+  forgets, gives `int.MaxValue`. Old to new, at defaults:
+  - `EhlersChebyshevLowPassFilter`: its length, which had no effect, to 730. On moving prices its slowest wave
+    still carried earlier history at bar 611; a constant series settles by 46, which understated it.
+  - `DoubleExponentialSmoothing`: 1761 to 1906.
+  - `EhlersModifiedOptimumEllipticFilter`: its length, which had no effect, to 45.
+  - `EhlersOptimumEllipticFilter`: 50, unchanged. Its history bound is 45, but it still has to settle from
+    its zero seed, which takes 50.
+  - `EhlersLeadingIndicator`: 71, unchanged from the previous release.
+- **`McClellanOscillator.WarmupBars` is derived at its exponential averages: 507, up from 319 at the defaults.**
+  319 was the latest bar sampled series still depended on earlier history. 507 is a bound: from it, a run started
+  later agrees to an absolute 1e-6 on every output for net advances up to 1e4 in magnitude. Above that, add about
+  ln(P / 1e4) / -ln(r) bars, where r = 1 - 2 / (slow length + 1). The bound follows the caller's lengths (1013 at
+  38/78/18). With an average type other than exponential, the measured figure is unchanged.
+- **Sampled warm-ups now cover many cut points, and several rise.** The warm-ups of the nonlinear recursions and
+  adaptive filters are empirical. Each is the latest bar at which a run started later still differed from the full
+  run, by more than 1e-6 relative, over eight series cut at sixteen points each (bars 1000 to 4750) plus the four
+  series they were first measured on. One cut per series understated them. They cover that sample, not every
+  series; proven bounds for them are planned. Old to new, at defaults (at twice the default stage lengths in
+  brackets):
+  - `ParabolicSar`: 77 to 95.
+  - `EhlersMesaAdaptiveMovingAverage`: 161 to 230. `FollowingAdaptiveMovingAverage`: 161 to 168.
+  - `EhlersVariableIndexDynamicAverage`: 112 to 127 (151, unchanged).
+  - `DynamicMomentumIndex`: 48 to 56 (60, unchanged).
+  - `DemandOscillator`: 187 to 218 (401 to 428).
+  - `DoubleSmoothedRelativeStrengthIndex`: 207 to 218 (403 to 423).
+  - `KurtosisIndicator`: 431 to 472 (941 to 966).
+  - `FastSlowRsiOscillator`: 517 to 628 (529 to 662).
+  - `FastSlowStochasticOscillator`: 517 to 556 (561 to 585).
+  - `ChandeMomentumOscillatorAverageDisparityIndex`: 1428 to 1578 (2317 to 3386).
+  - `ChandeCompositeMomentumIndex`: 48, unchanged (96 to 98).
+  - `AdaptiveRelativeStrengthIndex`: 185, unchanged (351 to 459).
+  Between and beyond the two points, the warm-up is carried linearly in the longest stage, as before.
+- **`AlphaDecreasingEma` never stops depending on earlier history.** Its alpha falls
+  as 2 / (bar count + 1), so every bar since the start keeps a weight. Like ZigZag and the cumulative
+  indicators, its `WarmupBars` (2, unchanged) counts the bars its first meaningful value reads. It is not a
+  point after which a later start agrees.
 - **`ZigZag` has no streaming twin, and cannot have one.** A turning point is only known once the price has
   moved far enough past it, and recognising it rewrites the bars back to the previous turning point. A
   streaming engine has already published those bars. `CalculateZigZag` computes it, and the Builder serves

@@ -10,7 +10,7 @@ public sealed class SharedGeneratedFloorAliasesTests
     {
         0 => new FloorPivotPointS1(),
         1 => new FloorPivotPointR1(),
-        2 => new PivotPoint(14),
+        2 => new PivotPoint(),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
     [Theory, InlineData(0), InlineData(1), InlineData(2)]
@@ -65,7 +65,7 @@ public sealed class SharedGeneratedFloorAliasesTests
         {
             var root = Create(kind); IIndicator selected = root is IndicatorBase scalar ? scalar.Of(new Sma(2)) : ((MultiOutputIndicatorBase)root).Of(new Sma(2)); Assert.False(ValuesBarExecution.SupportsOwned([selected])); await Compare([selected], bars);
         }
-        var repeated = new FloorPivotPointS1(); IIndicator[] roots = [repeated, new FloorPivotPointR1(), new PivotPoint(int.MaxValue), repeated];
+        var repeated = new FloorPivotPointS1(); IIndicator[] roots = [repeated, new FloorPivotPointR1(), new PivotPoint(), repeated];
         await Compare(roots, bars);
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => builder.BuildAsync(new CancellationToken(true))); Assert.Null(builder.LastExecution);
