@@ -75,6 +75,11 @@ public sealed class IndicatorPrefixStabilityTests
         }
     }
 
+    /// <summary>
+    /// Each average over the close and over an oscillator-scale series, at a short, a middle and a long length.
+    /// An indicator hands an average its own series - an RSI, a band - while an average that also reads the bars'
+    /// high, low, open or volume reads them from the bars, so it is checked on a series that is not the close too.
+    /// </summary>
     [Theory]
     [MemberData(nameof(AllAverages))]
     public void EveryMovingAverageReadsOnlyThePast(MovingAvgType kind)
@@ -84,14 +89,57 @@ public sealed class IndicatorPrefixStabilityTests
             return;
         }
 
-        List<double> Run(int bars)
+        List<double> Run(int bars, int length, bool oscillator)
         {
             var data = Market(bars);
-            return CalculationsHelper.GetMovingAverageList(data, kind, 14, data.ClosePrices.ToList());
+            var input = oscillator
+                ? data.ClosePrices.Select((close, i) => 50 + (20 * Math.Sin(i / 5.0)) + ((close - 100) / 3)).ToList()
+                : data.ClosePrices.ToList();
+            return CalculationsHelper.GetMovingAverageList(data, kind, length, input);
         }
 
         var failures = new List<string>();
-        Compare(kind.ToString(), "<average>", Run(ShortRun), Run(LongRun), failures);
+        foreach (var length in new[] { 14, 50, 200 })
+        {
+            foreach (var oscillator in new[] { false, true })
+            {
+                Compare($"{kind}({length}) over {(oscillator ? "an oscillator" : "the close")}", "<average>",
+                    Run(ShortRun, length, oscillator), Run(LongRun, length, oscillator), failures);
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>
+    /// Averages that read the bars' high, low, open or volume besides the series they are given.
+    /// </summary>
+    /// <remarks>
+    /// The truncation screen of v1.1 found these reading later bars through the indicators below. The current
+    /// averages are causal on their own (above) and each pairing must stay so or refuse the average outright.
+    /// The true range adjusted average is checked on its own above; through these indicators its exact fallback
+    /// does not yet finish on an oscillator's series, so it is left out here until that fallback is bounded.
+    /// </remarks>
+    private static readonly MovingAvgType[] BarReadingAverages =
+    {
+        MovingAvgType.AtrFilteredExponentialMovingAverage, MovingAvgType.MiddleHighLowMovingAverage,
+        MovingAvgType.VolumeWeightedAveragePrice, MovingAvgType.RatioOCHLAverager
+    };
+
+    public static TheoryData<IndicatorName> ScreenedIndicators => new()
+    {
+        IndicatorName.CCTStochRelativeStrengthIndex, IndicatorName.RainbowOscillator, IndicatorName.TrendTraderBands,
+        IndicatorName.UltimateMovingAverageBands, IndicatorName.BollingerBandsAverageTrueRange,
+        IndicatorName.VervoortModifiedBollingerBandIndicator, IndicatorName.HurstCycleChannel, IndicatorName.AutoFilter,
+        IndicatorName.TStepLeastSquaresMovingAverage, IndicatorName.FisherTransformStochasticOscillator
+    };
+
+    [Theory]
+    [MemberData(nameof(ScreenedIndicators))]
+    public void ScreenedIndicatorsReadOnlyThePastThroughBarReadingAverages(IndicatorName name)
+    {
+        var failures = new List<string>();
+        CheckIndicator(name, BarReadingAverages, failures);
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
@@ -104,12 +152,22 @@ public sealed class IndicatorPrefixStabilityTests
             return;
         }
 
+        var failures = new List<string>();
+        CheckIndicator(name, IndicatorAverages, failures);
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>
+    /// Checks the indicator with its defaults and, where its batch method takes an average, with each of
+    /// <paramref name="averages"/>; an average it refuses is refused for every length of history alike.
+    /// </summary>
+    private static void CheckIndicator(IndicatorName name, IEnumerable<MovingAvgType> averages, List<string> failures)
+    {
         var parameters = IndicatorInvoker.GetParameters(name) ?? Array.Empty<ParameterInfo>();
         var averageSlot = Array.FindIndex(parameters, p => p.ParameterType == typeof(MovingAvgType));
         var kinds = averageSlot < 0
             ? new MovingAvgType?[] { null }
-            : new MovingAvgType?[] { null }.Concat(IndicatorAverages.Select(k => (MovingAvgType?)k)).ToArray();
-        var failures = new List<string>();
+            : new MovingAvgType?[] { null }.Concat(averages.Select(k => (MovingAvgType?)k)).ToArray();
 
         foreach (var kind in kinds)
         {
@@ -148,8 +206,6 @@ public sealed class IndicatorPrefixStabilityTests
                 Compare(label, series.Key, series.Value, longer, failures);
             }
         }
-
-        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     private static void Compare(string label, string key, IReadOnlyList<double> prefix, IReadOnlyList<double> full, List<string> failures)
