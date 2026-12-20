@@ -25,7 +25,7 @@ public sealed class ScalperChannelNumericalTests
     {
         var code=kind==MovingAvgType.SimpleMovingAverage?1:kind==MovingAvgType.WeightedMovingAverage?2:kind==MovingAvgType.ExponentialMovingAverage?3:6;
         var expected=BuiltInFormulaReferences.ScalperChannelOutputs(bars,rangeLength,averageLength,code);var batch=Data(bars).CalculateScalpersChannel(kind,rangeLength,averageLength);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {using var raw=IndicatorCompute.ComputeScalpersChannelFast(Data(bars),context,averageLength,kind,rangeLength,key);for(var i=0;i<bars.Length;i++) {Equal(key,expected[key][i],batch.OutputValues[key][i]);Equal(key,expected[key][i],raw.Span[i]);}}
+        foreach(var key in expected.Keys) {using var raw=IndicatorCompute.ComputeScalpersChannelFast(Data(bars),context,averageLength,kind,rangeLength,Output(key));for(var i=0;i<bars.Length;i++) {Equal(key,expected[key][i],batch.OutputValues[key][i]);Equal(key,expected[key][i],raw.Span[i]);}}
         using var state=new ScalpersChannelState(kind,rangeLength,averageLength);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Equal(key,expected[key][i],actual.Outputs![key]);Assert.Equal(actual.Value,actual.Outputs!["Scalper"]);}}}
     }
     [Fact]

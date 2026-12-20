@@ -162,7 +162,7 @@ public sealed class GainLossNumericalTests
         [ (v, _) => v.Select(_ => 2d).ToArray(), (v, _) => v.Select(_ => 6d).ToArray(), (v, _) => v.Select(p => p / 2).ToArray() ];
         using var scope = ComponentAverage.Arm(stages);
         using var context = new ComputeContext();
-        using var result = IndicatorCompute.ComputeRelativeMomentumIndexFast(Data(bars), context, 2, 1, outputKey: "Histogram");
+        using var result = IndicatorCompute.ComputeRelativeMomentumIndexFast(Data(bars), context, 2, 1, outputKey: IndicatorOutput.Histogram);
         Assert.Equal(Enumerable.Repeat(12.5, 4), result.Span.ToArray());
         Assert.Equal(3, ComponentAverage.Substitutions);
     }

@@ -84,7 +84,7 @@ public sealed class VervoortModifiedNumericalTests
     {
         var bars=Enumerable.Range(0,13).Select(i=>B(i%7,i)).ToArray();var data=Data(bars);var values=data.CustomValuesList;var outputs=data.OutputValues;var signals=data.SignalsList;var name=data.IndicatorName;
         var expected=BuiltInFormulaReferences.VervoortModifiedOutputs(bars,1,3,5,2,1.6);
-        foreach(var key in expected.Keys){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeVervoortModifiedBandsFast(data,context,MovingAvgType.SimpleMovingAverage,3,5,2,1.6,key);Assert.Equal(expected[key],result.ToArray());}
+        foreach(var key in expected.Keys){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeVervoortModifiedBandsFast(data,context,MovingAvgType.SimpleMovingAverage,3,5,2,1.6,Output(key));Assert.Equal(expected[key],result.ToArray());}
         Assert.Same(values,data.CustomValuesList);Assert.Same(outputs,data.OutputValues);Assert.Same(signals,data.SignalsList);Assert.Equal(name,data.IndicatorName);
     }
 

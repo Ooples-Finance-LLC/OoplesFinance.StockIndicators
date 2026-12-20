@@ -12,7 +12,7 @@ namespace OoplesFinance.StockIndicators.Streaming;
 /// exact centered moments as the batch path, without rounding fitted coefficients
 /// before measuring the residuals.
 /// </remarks>
-[PrimaryOutput("StandardError")]
+[PrimaryOutput(IndicatorOutput.StandardError)]
 public sealed class StandardErrorState : IStreamingIndicatorState, IDisposable
 {
     private readonly ExactStandardErrorWindow _window;
@@ -46,7 +46,7 @@ public sealed class StandardErrorState : IStreamingIndicatorState, IDisposable
 /// The streaming twin of <c>Calculations.CalculateStandardErrorOfTheMean</c>: the window's standard
 /// deviation over the root of its length.
 /// </remarks>
-[PrimaryOutput("Sem")]
+[PrimaryOutput(IndicatorOutput.Sem)]
 public sealed class StandardErrorOfTheMeanState : IStreamingIndicatorState, IDisposable
 {
     private readonly ExactStandardErrorWindow _window;
@@ -80,7 +80,7 @@ public sealed class StandardErrorOfTheMeanState : IStreamingIndicatorState, IDis
 /// The streaming twin of <c>Calculations.CalculateNetVolume</c>. The direction is taken from the series
 /// being streamed, so a caller's own values decide the sign as they do in the batch engine.
 /// </remarks>
-[PrimaryOutput("NetVolume")]
+[PrimaryOutput(IndicatorOutput.NetVolume)]
 public sealed class NetVolumeState : IStreamingIndicatorState
 {
     private readonly StreamingInputResolver _input;
@@ -132,7 +132,7 @@ public sealed class NetVolumeState : IStreamingIndicatorState
 /// The streaming twin of <c>Calculations.CalculateCumulativeVolumeIndex</c>. It accumulates a change rather
 /// than a level, so a market that stops moving leaves the total where it stands.
 /// </remarks>
-[PrimaryOutput("Cvi")]
+[PrimaryOutput(IndicatorOutput.Cvi)]
 public sealed class CumulativeVolumeIndexState : IStreamingIndicatorState
 {
     private readonly StreamingInputResolver _input;
@@ -195,7 +195,7 @@ public sealed class CumulativeVolumeIndexState : IStreamingIndicatorState
 /// The streaming twin of <c>Calculations.CalculateNormalizedVolume</c>. It retains the exact window
 /// sum and rounds only the final volume-to-average ratio, without rounding an intermediate mean.
 /// </remarks>
-[PrimaryOutput("NormalizedVolume")]
+[PrimaryOutput(IndicatorOutput.NormalizedVolume)]
 public sealed class NormalizedVolumeState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -255,7 +255,7 @@ public sealed class NormalizedVolumeState : IStreamingIndicatorState, IDisposabl
 /// <remarks>
 /// The streaming twin of <c>Calculations.CalculateVolumeOscillator</c>, as a percentage of the long average.
 /// </remarks>
-[PrimaryOutput("Vo")]
+[PrimaryOutput(IndicatorOutput.Vo)]
 public sealed class VolumeOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly RoundedSimpleMovingAverageSmoother _fast;
@@ -308,7 +308,7 @@ public sealed class VolumeOscillatorState : IStreamingIndicatorState, IDisposabl
 /// <remarks>
 /// The streaming twin of <c>Calculations.CalculateVolumeMomentum</c>.
 /// </remarks>
-[PrimaryOutput("VolumeMomentum")]
+[PrimaryOutput(IndicatorOutput.VolumeMomentum)]
 public sealed class VolumeMomentumState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -362,7 +362,7 @@ public sealed class VolumeMomentumState : IStreamingIndicatorState, IDisposable
 /// The streaming twin of <c>Calculations.CalculateVolumeRateOfChange</c>. A bar whose earlier volume was
 /// zero has no proportion to take and publishes zero.
 /// </remarks>
-[PrimaryOutput("Vroc")]
+[PrimaryOutput(IndicatorOutput.Vroc)]
 public sealed class VolumeRateOfChangeState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;

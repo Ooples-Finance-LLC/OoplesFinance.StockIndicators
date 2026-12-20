@@ -1,4 +1,5 @@
 ﻿using OoplesFinance.StockIndicators.Builder.Catalogs;
+using OoplesFinance.StockIndicators.Builder.Signals;
 
 namespace OoplesFinance.StockIndicators.Builder.Trading;
 
@@ -18,12 +19,18 @@ public interface IAutoTradeAdapter
 /// </summary>
 public sealed class TradeRequest
 {
+    /// <summary>The v1.1.0 constructor that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public TradeRequest(OoplesFinance.StockIndicators.Builder.SignalHandle signal, TradeAction action, DateTime timestamp) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a new trade request.
     /// </summary>
-    public TradeRequest(SignalHandle signal, TradeAction action, DateTime timestamp)
+    /// <exception cref="ArgumentNullException">Thrown when signal is null.</exception>
+    public TradeRequest(ISignal signal, TradeAction action, DateTime timestamp)
     {
-        Signal = signal;
+        Signal = signal ?? throw new ArgumentNullException(nameof(signal));
         Action = action;
         Timestamp = timestamp;
     }
@@ -31,7 +38,7 @@ public sealed class TradeRequest
     /// <summary>
     /// Gets the signal handle.
     /// </summary>
-    public SignalHandle Signal { get; }
+    public ISignal Signal { get; }
 
     /// <summary>
     /// Gets the trade action.
@@ -49,13 +56,19 @@ public sealed class TradeRequest
 /// </summary>
 public sealed class AutoTradeRule
 {
+    /// <summary>The v1.1.0 constructor that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public AutoTradeRule(IAutoTradeAdapter adapter, OoplesFinance.StockIndicators.Builder.SignalHandle signal, TradeAction action) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a new auto-trade rule.
     /// </summary>
-    public AutoTradeRule(IAutoTradeAdapter adapter, SignalHandle signal, TradeAction action)
+    /// <exception cref="ArgumentNullException">Thrown when adapter or signal is null.</exception>
+    public AutoTradeRule(IAutoTradeAdapter adapter, ISignal signal, TradeAction action)
     {
-        Adapter = adapter;
-        Signal = signal;
+        Adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        Signal = signal ?? throw new ArgumentNullException(nameof(signal));
         Action = action;
     }
 
@@ -67,7 +80,7 @@ public sealed class AutoTradeRule
     /// <summary>
     /// Gets the signal handle.
     /// </summary>
-    public SignalHandle Signal { get; }
+    public ISignal Signal { get; }
 
     /// <summary>
     /// Gets the trade action.
@@ -191,11 +204,17 @@ public readonly struct AutoTradeAdapterBuilder
         _adapter = adapter;
     }
 
+    /// <summary>The v1.1.0 overload that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public AutoTradeRuleBuilder OnSignal(OoplesFinance.StockIndicators.Builder.SignalHandle signal) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a rule for a signal.
     /// </summary>
-    public AutoTradeRuleBuilder OnSignal(SignalHandle signal)
+    public AutoTradeRuleBuilder OnSignal(ISignal signal)
     {
+        if (signal is null) throw new ArgumentNullException(nameof(signal));
         return new AutoTradeRuleBuilder(_catalog, _adapter, signal);
     }
 }
@@ -207,9 +226,9 @@ public readonly struct AutoTradeRuleBuilder
 {
     private readonly AutoTradingCatalog _catalog;
     private readonly IAutoTradeAdapter _adapter;
-    private readonly SignalHandle _signal;
+    private readonly ISignal _signal;
 
-    internal AutoTradeRuleBuilder(AutoTradingCatalog catalog, IAutoTradeAdapter adapter, SignalHandle signal)
+    internal AutoTradeRuleBuilder(AutoTradingCatalog catalog, IAutoTradeAdapter adapter, ISignal signal)
     {
         _catalog = catalog;
         _adapter = adapter;
@@ -375,7 +394,7 @@ public sealed class ExtendedTradeRequest
     /// <summary>
     /// Gets or sets the signal that triggered the trade.
     /// </summary>
-    public SignalHandle Signal { get; set; }
+    public ISignal? Signal { get; set; }
 
     /// <summary>
     /// Gets or sets the trade action.
@@ -932,6 +951,15 @@ public sealed class TakeProfit
 /// </summary>
 public sealed class ExtendedAutoTradeRule
 {
+    /// <summary>The v1.1.0 signal handle to match, replaced by <see cref="Signal"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public OoplesFinance.StockIndicators.Builder.SignalHandle? SignalHandle
+    {
+        get => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+        set => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+    }
+
     /// <summary>
     /// Gets or sets the signal name pattern to match.
     /// </summary>
@@ -940,7 +968,7 @@ public sealed class ExtendedAutoTradeRule
     /// <summary>
     /// Gets or sets the signal handle (if matching by handle).
     /// </summary>
-    public SignalHandle? SignalHandle { get; set; }
+    public ISignal? Signal { get; set; }
 
     /// <summary>
     /// Gets or sets the trade action.
@@ -993,10 +1021,10 @@ public sealed class SignalTradeRuleBuilder
         _rule = new ExtendedAutoTradeRule { SignalPattern = signalPattern };
     }
 
-    internal SignalTradeRuleBuilder(SignalHandle handle, Action<ExtendedAutoTradeRule> addRule)
+    internal SignalTradeRuleBuilder(ISignal signal, Action<ExtendedAutoTradeRule> addRule)
     {
         _addRule = addRule;
-        _rule = new ExtendedAutoTradeRule { SignalHandle = handle };
+        _rule = new ExtendedAutoTradeRule { Signal = signal };
     }
 
     /// <summary>
@@ -1103,7 +1131,7 @@ public sealed class ConsoleTradeAdapter : IAutoTradeAdapter
     /// <inheritdoc />
     public void Execute(TradeRequest request)
     {
-        Console.WriteLine($"[Trade] Signal: {request.Signal}, Action: {request.Action} at {request.Timestamp:yyyy-MM-dd HH:mm:ss}");
+        Console.WriteLine($"[Trade] Signal: {request.Signal.Name}, Action: {request.Action} at {request.Timestamp:yyyy-MM-dd HH:mm:ss}");
     }
 }
 
@@ -1187,7 +1215,7 @@ public sealed class AlpacaTradeAdapter : IAutoTradeAdapter
 
             if (response.IsSuccessStatusCode)
             {
-                Console.WriteLine($"[Alpaca {mode}] Order submitted: {side} {qty} {symbol} - Signal: {request.Signal}");
+                Console.WriteLine($"[Alpaca {mode}] Order submitted: {side} {qty} {symbol} - Signal: {request.Signal.Name}");
             }
             else
             {

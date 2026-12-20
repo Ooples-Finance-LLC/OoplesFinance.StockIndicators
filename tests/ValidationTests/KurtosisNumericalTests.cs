@@ -31,7 +31,7 @@ public sealed class KurtosisNumericalTests
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
         if (first == 3 && second == 1 && fast == 3 && slow == 65)
-            foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeKurtosisIndicatorFast(Data(bars), context, key); Assert.Equal(expected[key], raw.ToArray()); }
+            foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeKurtosisIndicatorFast(Data(bars), context, Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
         using var state = new KurtosisIndicatorState(first, second, fast, slow);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -69,8 +69,8 @@ public sealed class KurtosisNumericalTests
         using var context = new ComputeContext();
         foreach (var length in new[] { 0, 1, 7, int.MaxValue }) foreach (var key in expected.Keys)
         {
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.KurtosisIndicator, new KurtosisIndicatorSpecOptions(length), key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
-            Assert.Contains(expected[key], value => value != 0); var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var directRaw = IndicatorCompute.ComputeKurtosisIndicatorFast(direct, context, key); Assert.Equal(expected[key], directRaw.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.KurtosisIndicator, new KurtosisIndicatorSpecOptions(length), Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
+            Assert.Contains(expected[key], value => value != 0); var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var directRaw = IndicatorCompute.ComputeKurtosisIndicatorFast(direct, context, Output(key)); Assert.Equal(expected[key], directRaw.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); var result = batch.CalculateKurtosisIndicator(); foreach (var key in expected.Keys) Assert.Equal(expected[key], result.OutputValues[key]);
     }
@@ -85,7 +85,7 @@ public sealed class KurtosisNumericalTests
                 (input, period) => { Assert.Equal(3, period); Assert.All(input, value => Assert.Equal(17, value)); return Enumerable.Repeat(42d, input.Count).ToArray(); } });
             using var context = new ComputeContext(); var expected = Enumerable.Repeat(key == "Fk" ? 17d : 42d, bars.Length).ToArray();
             if (batch) Assert.Equal(expected, Data(bars).CalculateKurtosisIndicator().OutputValues[key]);
-            else { using var raw = IndicatorCompute.ComputeKurtosisIndicatorFast(Data(bars), context, key); Assert.Equal(expected, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeKurtosisIndicatorFast(Data(bars), context, Output(key)); Assert.Equal(expected, raw.ToArray()); }
             Assert.Equal(2, ComponentAverage.Substitutions);
         }
     }

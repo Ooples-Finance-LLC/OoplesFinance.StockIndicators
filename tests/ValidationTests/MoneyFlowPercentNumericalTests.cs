@@ -44,9 +44,9 @@ public sealed class MoneyFlowPercentNumericalTests
             using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(arm); Assert.Equal(pair.Value, arm.Value.ToArray());
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(pair.Value, selectedArm.Value.ToArray());
             }
             if (oscillator) selected.CalculateTwiggsMoneyFlow(kind, period); else selected.CalculateVolumeAccumulationPercent(period);

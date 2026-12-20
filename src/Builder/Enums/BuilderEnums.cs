@@ -123,6 +123,30 @@ public enum FeeModel
 }
 
 /// <summary>
+/// Which of a stop and a target a backtest fills when one bar reaches both, since a bar's high and low do not
+/// say which came first.
+/// </summary>
+public enum IntrabarFillOrder
+{
+    /// <summary>
+    /// The stop fills first. Conservative: a backtest never books a target the market may not have given it.
+    /// </summary>
+    WorstCase,
+
+    /// <summary>
+    /// The target fills first. Optimistic; useful only as the other bound of what the bar allows.
+    /// </summary>
+    BestCase,
+
+    /// <summary>
+    /// The bar is assumed to travel open, nearer extreme, farther extreme, close - the assumption TradingView's
+    /// broker emulator makes without finer bars: when the high is no farther from the open than the low, the high
+    /// came first. Still an assumption about one bar, not a reading of finer data.
+    /// </summary>
+    OhlcPath
+}
+
+/// <summary>
 /// Slippage model types for backtesting.
 /// </summary>
 public enum SlippageModel
@@ -142,82 +166,6 @@ public enum SlippageModel
     /// </summary>
     Percent
 }
-
-/// <summary>
-/// Signal trigger types.
-/// </summary>
-public enum SignalTrigger
-{
-    /// <summary>
-    /// Triggers when value is above threshold.
-    /// </summary>
-    Above,
-
-    /// <summary>
-    /// Triggers when value is below threshold.
-    /// </summary>
-    Below,
-
-    /// <summary>
-    /// Triggers when value crosses above threshold.
-    /// </summary>
-    CrossesAbove,
-
-    /// <summary>
-    /// Triggers when value crosses below threshold.
-    /// </summary>
-    CrossesBelow,
-
-    /// <summary>
-    /// Triggers when value is between low and high thresholds.
-    /// </summary>
-    Between,
-
-    /// <summary>
-    /// Triggers when value is outside low and high thresholds.
-    /// </summary>
-    Outside,
-
-    /// <summary>
-    /// Triggers when value is rising (current &gt; previous).
-    /// </summary>
-    Rising,
-
-    /// <summary>
-    /// Triggers when value is falling (current &lt; previous).
-    /// </summary>
-    Falling
-}
-
-/// <summary>
-/// Signal group aggregation modes.
-/// </summary>
-public enum SignalGroupMode
-{
-    /// <summary>
-    /// All conditions must be met.
-    /// </summary>
-    All,
-
-    /// <summary>
-    /// Any condition must be met.
-    /// </summary>
-    Any,
-
-    /// <summary>
-    /// At least N conditions must be met.
-    /// </summary>
-    AtLeast,
-
-    /// <summary>
-    /// A percentage of conditions must be met.
-    /// </summary>
-    Percent
-}
-
-/// <summary>
-/// Indicator output types.
-/// </summary>
 
 /// <summary>
 /// Formula operations for computed series.

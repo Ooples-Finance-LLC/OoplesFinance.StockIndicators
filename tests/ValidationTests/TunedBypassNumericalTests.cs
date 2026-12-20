@@ -69,7 +69,7 @@ public sealed class TunedBypassNumericalTests
     {
         var bars=Enumerable.Range(0,11).Select(i=>B(i%7,i)).ToArray();var data=Data(bars);var values=data.CustomValuesList;var outputs=data.OutputValues;var signals=data.SignalsList;var name=data.IndicatorName;
         var expected=BuiltInFormulaReferences.TunedBypassOutputs(bars,int.MaxValue-1,int.MaxValue,int.MaxValue,int.MaxValue);
-        foreach(var key in expected.Keys){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeTunedBypassFast(data,context,int.MaxValue-1,int.MaxValue,int.MaxValue,int.MaxValue,key);Assert.Equal(expected[key],result.ToArray());}
+        foreach(var key in expected.Keys){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeTunedBypassFast(data,context,int.MaxValue-1,int.MaxValue,int.MaxValue,int.MaxValue,Output(key));Assert.Equal(expected[key],result.ToArray());}
         Assert.Same(values,data.CustomValuesList);Assert.Same(outputs,data.OutputValues);Assert.Same(signals,data.SignalsList);Assert.Equal(name,data.IndicatorName);
         data.ClosePrices[2]=double.NaN;Assert.Throws<ArgumentOutOfRangeException>(()=>data.CalculateEhlersDominantCycleTunedBypassFilter());Assert.Same(outputs,data.OutputValues);
     }
