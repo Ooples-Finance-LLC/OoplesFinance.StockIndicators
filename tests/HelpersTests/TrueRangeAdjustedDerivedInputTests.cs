@@ -9,6 +9,8 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.HelpersTests;
 // A derived (non-price) series fails certification, so the true range adjusted EMA falls back to its exact path. That
 // path used to carry an unbounded rational line whose denominator grew every bar: CCTStochRSI with this average on
 // 1000 bars ran for over nine minutes at full CPU. The state is now rounded to double once per step.
+// The wall-time bounds measure the exact path, not contention, so these run alone (see PerformanceCollection).
+[Collection(OoplesFinance.StockIndicators.Tests.PerformanceTests.PerformanceCollection.Name)]
 public sealed class TrueRangeAdjustedDerivedInputTests
 {
     private const int Bars = 1000;

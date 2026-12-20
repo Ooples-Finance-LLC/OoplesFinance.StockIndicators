@@ -53,10 +53,11 @@ internal sealed class PeriodicChannelWindow : IDisposable
         // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
         // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
         // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
-        internal Number BoundedAround(Number anchor) =>
-            BigInteger.Abs(Numerator).GetBitLength() + Denominator.GetBitLength() <= StateBits ? this : anchor + (this - anchor).Bounded(StateBits);
-        internal Number Bounded(int precision) =>
-            BigInteger.Abs(Numerator).GetBitLength() + Denominator.GetBitLength() <= precision ? this : Round(precision);
+        internal Number BoundedAround(Number anchor) => Keeps(StateBits) ? this : anchor + (this - anchor).Bounded(StateBits);
+        internal Number Bounded(int precision) => Keeps(precision) ? this : Round(precision);
+        // A dyadic value is kept exact at any size (see MacZWindow.Number.Keeps); only a non-dyadic one past the cap rounds.
+        private bool Keeps(int precision) =>
+            Denominator.IsPowerOfTwo || BigInteger.Abs(Numerator).GetBitLength() + Denominator.GetBitLength() <= precision;
         // Rounds to the nearest value with the given number of significant bits, ties to even.
         internal Number Round(int precision)
         {

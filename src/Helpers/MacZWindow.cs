@@ -152,9 +152,12 @@ internal sealed class MacZWindow : IDisposable
         // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
         // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
         // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
-        internal Number BoundedAround(Number anchor) =>
-            Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= StateBits ? this : anchor + (this - anchor).Bounded(StateBits);
-        internal Number Bounded(int precision) => Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= precision ? this : Round(precision);
+        internal Number BoundedAround(Number anchor) => Keeps(StateBits) ? this : anchor + (this - anchor).Bounded(StateBits);
+        internal Number Bounded(int precision) => Keeps(precision) ? this : Round(precision);
+        // A dyadic value is kept exact at any size: its exact form grows by at most a few bits a step, so it cannot
+        // compound the way a non-dyadic denominator does, and a correction such as 2^-5000 survives later changes of
+        // input. Only a non-dyadic value larger than the cap is rounded.
+        private bool Keeps(int precision) => Denominator.IsPowerOfTwo || Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= precision;
         internal Number Round(int precision)
         {
             if (Sign == 0) return default;
