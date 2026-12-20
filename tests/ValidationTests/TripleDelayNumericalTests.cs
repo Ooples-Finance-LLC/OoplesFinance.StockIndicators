@@ -73,7 +73,7 @@ public sealed class TripleDelayNumericalTests
         foreach(var key in expected.Keys)
         {
             var data=Data(bars);data.SetCustomValues(selected.ToList());using var fast=IndicatorCompute.ComputeEhlersTripleDelayLineDetrenderFast(data,context,signal:key=="Signal");Assert.Equal(expected[key],fast.ToArray());
-            var dispatched=Data(bars);dispatched.SetCustomValues(selected.ToList());using var arm=IndicatorCompute.TryComputeFast(dispatched,new IndicatorSpec(IndicatorName.EhlersTripleDelayLineDetrender,new EhlersTripleDelayLineDetrenderSpecOptions(14),key),context);Assert.NotNull(arm);Assert.Equal(expected[key],arm.Value.ToArray());
+            var dispatched=Data(bars);dispatched.SetCustomValues(selected.ToList());using var arm=IndicatorCompute.TryComputeFast(dispatched,new IndicatorSpec(IndicatorName.EhlersTripleDelayLineDetrender,new EhlersTripleDelayLineDetrenderSpecOptions(14),Output(key)),context);Assert.NotNull(arm);Assert.Equal(expected[key],arm.Value.ToArray());
         }
         var batch=Data(bars);batch.SetCustomValues(selected.ToList());batch.CalculateEhlersTripleDelayLineDetrender();foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
     }

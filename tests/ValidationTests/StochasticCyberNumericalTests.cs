@@ -31,7 +31,7 @@ public sealed class StochasticCyberNumericalTests
     {
         var expected=BuiltInFormulaReferences.StochasticCyberValues(bars,length,alpha);var batch=Data(bars).CalculateEhlersStochasticCyberCycle(length,alpha);
         using var context=new ComputeContext();foreach(var key in expected.Keys)
-        { Assert.Equal(expected[key],batch.OutputValues[key]);using var fast=IndicatorCompute.ComputeEhlersStochasticCyberCycleFast(Data(bars),context,length,alpha,key);Assert.Equal(expected[key],fast.ToArray()); }
+        { Assert.Equal(expected[key],batch.OutputValues[key]);using var fast=IndicatorCompute.ComputeEhlersStochasticCyberCycleFast(Data(bars),context,length,alpha,Output(key));Assert.Equal(expected[key],fast.ToArray()); }
         var core=new double[bars.Length];OscillatorCore.EhlersStochasticCyberCycle(bars.Select(b=>b.Close).ToArray(),core,length,alpha);Assert.Equal(expected["Escc"],core);
         using var state=new EhlersStochasticCyberCycleState(length,alpha);
         for(var replay=0;replay<2;replay++)
@@ -66,7 +66,7 @@ public sealed class StochasticCyberNumericalTests
         var selected=Enumerable.Range(0,30).Select(i=>(double)(i%7)).ToList();var original=selected.Select(_=>Candle(100)).ToArray();var expected=BuiltInFormulaReferences.StochasticCyberValues(selected.Select(v=>Candle(v)).ToArray(),14,.7);
         var batch=Data(original);batch.SetCustomValues(selected);batch.CalculateEhlersStochasticCyberCycle();using var context=new ComputeContext();
         foreach(var key in expected.Keys)
-        {Assert.Equal(expected[key],batch.OutputValues[key]);var data=Data(original);data.SetCustomValues(selected);using var fast=IndicatorCompute.ComputeEhlersStochasticCyberCycleFast(data,context,outputKey:key);Assert.Equal(expected[key],fast.ToArray());}
+        {Assert.Equal(expected[key],batch.OutputValues[key]);var data=Data(original);data.SetCustomValues(selected);using var fast=IndicatorCompute.ComputeEhlersStochasticCyberCycleFast(data,context,outputKey:Output(key));Assert.Equal(expected[key],fast.ToArray());}
     }
     [Fact]
     public void NonfiniteAlphaIsRejectedBeforeCalculation()

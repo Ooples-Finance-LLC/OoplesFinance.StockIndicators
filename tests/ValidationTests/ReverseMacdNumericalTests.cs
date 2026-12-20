@@ -43,7 +43,7 @@ public sealed class ReverseMacdNumericalTests
             var expected = BuiltInFormulaReferences.RoundedReverseMacdReference(bars, options);
             foreach (var key in expected.Keys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key], BuilderArmBinding.Compute(Data(bars), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(bars), outputSpec, context);
@@ -86,7 +86,7 @@ public sealed class ReverseMacdNumericalTests
             var data = Data(bars);
             data.CustomValuesList = selected.ToList();
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(values, buffer.Value.ToArray());
         }

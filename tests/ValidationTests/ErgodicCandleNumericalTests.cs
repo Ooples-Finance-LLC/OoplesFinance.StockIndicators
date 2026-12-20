@@ -32,7 +32,7 @@ public sealed class ErgodicCandleNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeErgodicCandlestickOscillatorFast(Data(bars), context, first, second, kind, key); Assert.Equal(expected[key], raw.ToArray());
+            using var raw = IndicatorCompute.ComputeErgodicCandlestickOscillatorFast(Data(bars), context, first, second, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray());
         }
         using var state = new ErgodicCandlestickOscillatorState(kind, first, second);
         for (var replay = 0; replay < 2; replay++)
@@ -81,7 +81,7 @@ public sealed class ErgodicCandleNumericalTests
         foreach (var key in expected.Keys)
         {
             var data = Data(original); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.ErgodicCandlestickOscillator, new ErgodicCandlestickOscillatorSpecOptions(3), key), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
+            using var raw = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.ErgodicCandlestickOscillator, new ErgodicCandlestickOscillatorSpecOptions(3), Output(key)), context); Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
         }
         var batch = Data(original); batch.SetCustomValues(selected.ToList()); batch.CalculateErgodicCandlestickOscillator(length2: 3);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
@@ -96,7 +96,7 @@ public sealed class ErgodicCandleNumericalTests
             var callbacks = Enumerable.Range(0, 5).Select(index => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, period) => { Assert.Equal(periods[index], period); Assert.Equal(inputs[index], input); return Enumerable.Repeat(outputs[index], input.Count).ToArray(); })).ToArray();
             using var armed = ComponentAverage.Arm(callbacks); using var context = new ComputeContext();
             if (batch) { var result = Data(bars).CalculateErgodicCandlestickOscillator(length1: 2, length2: 3); Assert.Equal(new[] { 25d, 25 }, result.OutputValues["Eco"]); Assert.Equal(new[] { 7d, 7 }, result.OutputValues["Signal"]); }
-            else { using var raw = IndicatorCompute.ComputeErgodicCandlestickOscillatorFast(Data(bars), context, 2, 3, key: "Signal"); Assert.Equal(new[] { 7d, 7 }, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeErgodicCandlestickOscillatorFast(Data(bars), context, 2, 3, key: IndicatorOutput.Signal); Assert.Equal(new[] { 7d, 7 }, raw.ToArray()); }
             Assert.Equal(5, ComponentAverage.Substitutions);
         }
     }

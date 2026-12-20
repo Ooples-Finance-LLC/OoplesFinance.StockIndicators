@@ -35,7 +35,7 @@ public sealed class VossPredictiveNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]);
-            using var result = IndicatorCompute.ComputeEhlersVossPredictiveFilterFast(Data(bars), context, length, predict, bw, key); Assert.Equal(expected[key], result.ToArray());
+            using var result = IndicatorCompute.ComputeEhlersVossPredictiveFilterFast(Data(bars), context, length, predict, bw, Output(key)); Assert.Equal(expected[key], result.ToArray());
             var core = new double[bars.Length]; OscillatorCore.EhlersVossPredictiveFilter(bars.Select(b => b.Close).ToArray(), core, length, predict, bw, key == "Filt"); Assert.Equal(expected[key], core);
         }
         using var state = new EhlersVossPredictiveFilterState(length, predict, bw);
@@ -88,7 +88,7 @@ public sealed class VossPredictiveNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Equal(expected[key], batch.OutputValues[key]); var data = Data(original); data.SetCustomValues(selected);
-            using var result = IndicatorCompute.ComputeEhlersVossPredictiveFilterFast(data, context, outputKey: key); Assert.Equal(expected[key], result.ToArray());
+            using var result = IndicatorCompute.ComputeEhlersVossPredictiveFilterFast(data, context, outputKey: Output(key)); Assert.Equal(expected[key], result.ToArray());
         }
     }
     [Fact]

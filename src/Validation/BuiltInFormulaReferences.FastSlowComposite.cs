@@ -3,7 +3,7 @@ namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string, double[]> FastSlowCompositeOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator)
-    { var rsi = indicator.BatchName == IndicatorName.FastandSlowRelativeStrengthIndexOscillator; return FastSlowCompositeValues(bars, rsi, 3, 6, 9, rsi ? 6 : 9, 2).Outputs; }
+    { var rsi = indicator.BatchName == IndicatorName.FastandSlowRelativeStrengthIndexOscillator; var o = indicator.CreateOptions(); return FastSlowCompositeValues(bars, rsi, Integer(o, "Length1", 3), Integer(o, "Length2", 6), Integer(o, "Length3", 9), Integer(o, "Length4", rsi ? 6 : 9), 2).Outputs; }
     internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) FastSlowCompositeValues(IReadOnlyList<Bar> bars, bool rsi, int length1, int length2, int length3, int length4, int kind, double[][]? external = null)
     {
         length1 = Math.Max(1, length1); length2 = Math.Max(1, length2); length3 = Math.Max(1, length3); length4 = Math.Max(1, length4); ReferenceFraction R(double v) => ReferenceFraction.FromDouble(v);

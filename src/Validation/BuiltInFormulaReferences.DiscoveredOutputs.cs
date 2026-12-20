@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Indicators;
+using OoplesFinance.StockIndicators.Builder.Specs;
 
 namespace OoplesFinance.StockIndicators.Validation;
 
@@ -87,10 +88,12 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.KurtosisIndicator:
                 return new("Fk", new[] { "Fk", "Signal" }, bars =>
                 {
-                    var momentum = bars.Select((b, i) => i < 3 ? 0 : b.Close - bars[i - 3].Close).ToArray();
-                    var changes = momentum.Select((v, i) => i == 0 ? 0 : v - momentum[i - 1]).ToArray();
-                    var line = Average(changes, 65, 3);
-                    return Outputs(("Fk", line), ("Signal", Average(line, 3, 2)));
+                    var first = Math.Max(1, Integer(options, "Length1", 3));
+                    var second = Math.Max(1, Integer(options, "Length2", 1));
+                    var momentum = bars.Select((b, i) => i < first ? 0 : b.Close - bars[i - first].Close).ToArray();
+                    var changes = momentum.Select((v, i) => i < second ? 0 : v - momentum[i - second]).ToArray();
+                    var line = Average(changes, Math.Max(1, Integer(options, "SlowLength", 65)), 3);
+                    return Outputs(("Fk", line), ("Signal", Average(line, Math.Max(1, Integer(options, "FastLength", 3)), 2)));
                 });
             case IndicatorName.DoubleSmoothedRelativeStrengthIndex:
                 return new("Dsrsi", new[] { "Dsrsi", "Signal" }, bars => RangeGainLossOutputs(bars, indicator));
@@ -105,10 +108,10 @@ internal static partial class BuiltInFormulaReferences
                 return new("Mo", new[] { "Mo", "Signal", "Histogram" }, bars =>
                 {
                     var net = bars.Select(b => b.Close).ToArray();
-                    var fast = Average(net, 19, kind);
-                    var slow = Average(net, 39, kind);
+                    var fast = Average(net, Math.Max(1, Integer(options, "FastLength", 19)), kind);
+                    var slow = Average(net, Math.Max(1, Integer(options, "SlowLength", 39)), kind);
                     var line = fast.Select((v, i) => v - slow[i]).ToArray();
-                    var signal = Average(line, 9, kind);
+                    var signal = Average(line, Math.Max(1, Integer(options, "SignalLength", 9)), kind);
                     return Outputs(("Mo", line), ("Signal", signal), ("Histogram", line.Select((v, i) => v - signal[i]).ToArray()));
                 });
             case IndicatorName.McClellanBreadthProxy:

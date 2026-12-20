@@ -5,7 +5,7 @@ namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string,double[]> EhlersVidyaOutputs(IReadOnlyList<Bar> bars,IBuiltInIndicator indicator)
-        => EhlersVidyaOutputs(bars,AverageKind(indicator.CreateOptions(),2),9,30);
+        => EhlersVidyaOutputs(bars,AverageKind(indicator.CreateOptions(),2),Integer(indicator.CreateOptions(),"FastLength",9),Integer(indicator.CreateOptions(),"SlowLength",30));
     internal static IReadOnlyDictionary<string,double[]> EhlersVidyaOutputs(IReadOnlyList<Bar> bars,int kind,int fast,int slow,ICollection<Signal>? signals=null)
     {
         ReferenceFraction R(double value)=>ReferenceFraction.FromDouble(value);

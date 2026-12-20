@@ -45,6 +45,18 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // statistic in [-1, 1] whatever the input is worth. It belongs on an oscillator or another bounded
     // series. IMovingAverage is what a caller hands to anything asking for a price average, so it stays
     // out of that surface and keeps its MovingAvgType member, which is how the batch still reaches it.
+    /// <summary>
+    /// Whether an expression names the IndicatorOutput enum, bare or qualified (Enums.IndicatorOutput,
+    /// global::...IndicatorOutput); a qualified name must not drop the output and leave the arm on the primary.
+    /// </summary>
+    private static bool IsIndicatorOutputType(ExpressionSyntax expression) => expression switch
+    {
+        IdentifierNameSyntax identifier => identifier.Identifier.Text == "IndicatorOutput",
+        MemberAccessExpressionSyntax member => member.Name.Identifier.Text == "IndicatorOutput",
+        AliasQualifiedNameSyntax alias => alias.Name.Identifier.Text == "IndicatorOutput",
+        _ => false,
+    };
+
     private static readonly HashSet<string> NotAnAverage = new(StringComparer.Ordinal)
     {
         "EhlersNoiseEliminationTechnology",
@@ -123,12 +135,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["EhlersGaussianFilter"] = "$ * 3",
         ["CompoundRatioMovingAverage"] = "$ * 2",
         ["VolatilityMovingAverage"] = "$ * 2",
+
+        // Their length has no effect, so the warm-up cannot scale with it. The fixed-weight and fixed-pole
+        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest mode
+        // (|1 - alpha| for the leading filter, the companion matrix's spectral radius for double smoothing,
+        // where gamma matters too), measured to settle within 17.7 and 19 time constants at their defaults.
+        ["Spencer21PointMovingAverage"] = "21",
+        ["EhlersOptimumEllipticFilter"] = "50",
+        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.DoubleSmoothing(17.7, Alpha, Gamma)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Leading(19, Alpha1, Alpha2)",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
     {
         "Sma", "Ema", "BollingerBands"
     };
+
 
     // Preserve the existing Value series when a former single-output type exposes its remaining series.
     // These batch methods publish no CustomValues primary, so it cannot be inferred from their bodies.
@@ -443,6 +465,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         var declaration = (ClassDeclarationSyntax)node;
 
         ConstructorDeclarationSyntax? widest = null;
+        var compatible = new List<List<ParameterReading>>();
         foreach (var member in declaration.Members)
         {
             if (member is not ConstructorDeclarationSyntax ctor)
@@ -450,10 +473,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 continue;
             }
 
-            // A constructor that chains to another with ": this(...)" is one of the narrower overloads.
+            // A constructor that chains to another with ": this(...)" is one of the narrower overloads. One
+            // hidden from the editor is a signature kept for callers compiled against it; the generated type
+            // keeps the matching one.
             if (ctor.Initializer is not null
                 && ctor.Initializer.ThisOrBaseKeyword.IsKind(SyntaxKind.ThisKeyword))
             {
+                if (ctor.AttributeLists.SelectMany(list => list.Attributes)
+                    .Any(attribute => attribute.Name.ToString().EndsWith("EditorBrowsable", StringComparison.Ordinal)))
+                {
+                    compatible.Add(ctor.ParameterList.Parameters
+                        .Where(parameter => parameter.Type is not null)
+                        .Select(parameter => new ParameterReading(parameter.Type?.ToString() ?? string.Empty,
+                            parameter.Identifier.Text, parameter.Default?.Value.ToString()))
+                        .ToList());
+                }
+
                 continue;
             }
 
@@ -480,7 +515,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
         }
 
-        return new OptionsReading(declaration.Identifier.Text, parameters);
+        return new OptionsReading(declaration.Identifier.Text, parameters, compatible);
     }
 
     private static bool IsArmTargetEntry(SyntaxNode node) =>
@@ -530,11 +565,13 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     indicatorName = first.Substring(prefix.Length);
                 }
 
+                // The output is named as an IndicatorOutput member; Emit turns it back into the published key
+                // the member stands for, since that is what the published-output readings are keyed by.
                 if (creation.ArgumentList.Arguments.Count > 1
-                    && creation.ArgumentList.Arguments[1].Expression is LiteralExpressionSyntax literal
-                    && literal.IsKind(SyntaxKind.StringLiteralExpression))
+                    && creation.ArgumentList.Arguments[1].Expression is MemberAccessExpressionSyntax outputMember
+                    && IsIndicatorOutputType(outputMember.Expression))
                 {
-                    outputKey = literal.Token.ValueText;
+                    outputKey = outputMember.Name.Identifier.Text;
                 }
             }
 
@@ -635,6 +672,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
         }
 
+        // An arm target names its output as an IndicatorOutput member; everything below compares published
+        // keys, so read each member back to the key it was generated from.
+        var keyOfMember = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var reading in publishedOutputs)
+        {
+            if (reading is null)
+            {
+                continue;
+            }
+
+            foreach (var key in reading.Keys)
+            {
+                keyOfMember[IndicatorOutputMapGenerator.MemberName(key)] = key;
+            }
+        }
+
         var targets = new Dictionary<string, ArmTargetReading>(StringComparer.Ordinal);
         foreach (var batch in armTargets)
         {
@@ -645,7 +698,14 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
             foreach (var reading in batch)
             {
-                targets[reading.OptionsType] = reading;
+                var resolvedReading = reading;
+                if (reading.OutputKey is { } member && keyOfMember.TryGetValue(member, out var publishedKey))
+                {
+                    resolvedReading = new ArmTargetReading(reading.OptionsType, reading.IndicatorName, publishedKey,
+                        reading.Renames);
+                }
+
+                targets[reading.OptionsType] = resolvedReading;
             }
         }
 
@@ -802,7 +862,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             primaryOf.TryGetValue(target.IndicatorName, out var primaryKey);
             if (ExpandedPrimary.TryGetValue(typeName, out var preservedPrimary)) primaryKey = preservedPrimary;
             if (ExpandedPrimary.TryGetValue(typeName, out var bindingPrimary))
-                primaryBindings.Add("        typeof(" + options.Name + ") == optionsType ? \"" + bindingPrimary + "\" :");
+                primaryBindings.Add("        typeof(" + options.Name + ") == optionsType ? IndicatorOutput."
+                    + IndicatorOutputMapGenerator.MemberName(bindingPrimary) + " :");
             for (var i = 0; i < memberNames.Count; i++)
             {
                 var isPrimary = primaryKey is { Length: > 0 }
@@ -888,11 +949,95 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 }
             }
 
-            var signature = string.Join(", ", options.Parameters.Select((p, i) =>
+            // The extra averages follow the average they extend and every parameter the options type requires.
+            // A knob the options type defaults for itself is optional and comes after them, so adding one later
+            // leaves new Ema(...) handed in by position as the second average meaning the second average.
+            var declared = options.Parameters.Select((p, i) =>
                 asComponent[i]
                     ? "IMovingAverage? " + p.Name + " = null"
                     : p.Type + " " + p.Name + (resolved[i] is null ? string.Empty : " = " + resolved[i]))
-                .Concat(extraAverages.Select(a => "IMovingAverage? " + a + " = null")));
+                .ToList();
+            var extrasAt = declared.Count;
+            if (extraAverages.Count > 0)
+            {
+                extrasAt = Array.FindLastIndex(asComponent, value => value) + 1;
+                for (var i = extrasAt; i < options.Parameters.Count; i++)
+                {
+                    if (options.Parameters[i].Default is null)
+                    {
+                        extrasAt = i + 1;
+                    }
+                }
+            }
+            declared.InsertRange(extrasAt, extraAverages.Select(a => "IMovingAverage? " + a + " = null"));
+            var signature = string.Join(", ", declared);
+
+            // Constructors this type had before, kept hidden so code compiled against them still finds them:
+            // the extra averages at the end, where they were before knobs could follow them, and each signature
+            // the options type keeps. Each forwards by name, so it means what it meant. Parameters up to the
+            // first one that differs from the current constructor have no default, so a call that fits the
+            // current one keeps binding to it.
+            var currentSignature = options.Parameters.Select((p, i) => (Type: asComponent[i] ? "IMovingAverage?" : p.Type,
+                    p.Name, Default: asComponent[i] ? "null" : resolved[i]))
+                .ToList();
+            currentSignature.InsertRange(extrasAt, extraAverages.Select(a => (Type: "IMovingAverage?", Name: a, Default: (string?)"null")));
+            var earlier = new List<List<(string Type, string Name, string? Default)>>();
+            if (extraAverages.Count > 0 && extrasAt != options.Parameters.Count)
+            {
+                earlier.Add(options.Parameters.Select((p, i) => (Type: asComponent[i] ? "IMovingAverage?" : p.Type,
+                        p.Name, Default: asComponent[i] ? "null" : resolved[i]))
+                    .Concat(extraAverages.Select(a => (Type: "IMovingAverage?", Name: a, Default: (string?)"null")))
+                    .ToList());
+            }
+
+            foreach (var kept in options.Compatible)
+            {
+                var mapped = new List<(string Type, string Name, string? Default)>();
+                foreach (var parameter in kept)
+                {
+                    var at = options.Parameters.FindIndex(p => p.Name == parameter.Name);
+                    mapped.Add(at >= 0 && asComponent[at]
+                        ? ("IMovingAverage?", parameter.Name, "null")
+                        : (parameter.Type, parameter.Name, at >= 0 ? resolved[at] : null));
+                }
+
+                mapped.AddRange(extraAverages.Select(a => (Type: "IMovingAverage?", Name: a, Default: (string?)"null")));
+                earlier.Add(mapped);
+            }
+
+            var emittedSignatures = new HashSet<string>(StringComparer.Ordinal)
+            {
+                string.Join(",", currentSignature.Select(p => p.Type))
+            };
+            foreach (var before in earlier)
+            {
+                if (before.Any(p => currentSignature.FindIndex(c => c.Name == p.Name) < 0)
+                    || !emittedSignatures.Add(string.Join(",", before.Select(p => p.Type))))
+                {
+                    continue;
+                }
+
+                int differs;
+                for (differs = 0; differs < before.Count; differs++)
+                {
+                    if (differs >= currentSignature.Count || currentSignature[differs].Name != before[differs].Name
+                        || currentSignature[differs].Type != before[differs].Type)
+                    {
+                        break;
+                    }
+                }
+
+                builder.AppendLine("    /// <summary>A signature this type had before, kept for compiled callers.</summary>");
+                builder.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+                builder.AppendLine("    public " + typeName + "(" + string.Join(", ", before.Select((p, i) =>
+                    p.Type + " " + p.Name + (i <= differs || p.Default is null ? string.Empty : " = " + p.Default))) + ")");
+                // Every argument, in the current order: naming them would let this overload bind to itself.
+                builder.AppendLine("        : this(" + string.Join(", ", currentSignature.Select(c =>
+                    before.Exists(p => p.Name == c.Name) ? c.Name : c.Default ?? "default")) + ")");
+                builder.AppendLine("    {");
+                builder.AppendLine("    }");
+                builder.AppendLine();
+            }
 
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
@@ -1009,19 +1154,24 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             // The longest length, not the first one declared. Macd takes fastLength, slowLength and
             // signalLength in that order, so reading the first said 12 where the indicator needs 26 - an
             // understated warm-up publishes numbers before they mean anything.
+            // A nullable length left unset is derived by the options type, so its warm-up is read from the
+            // resolved options rather than from the null the caller passed.
             var lengthParameters = options.Parameters
-                .Where(p => p.Type == "int" && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
+                .Where(p => (p.Type == "int" || p.Type == "int?") && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
                 .ToList();
             var lengthParameter = lengthParameters.Count == 0 ? null : lengthParameters[0];
             if (lengthParameter is not null)
             {
                 builder.AppendLine();
                 builder.AppendLine("    /// <inheritdoc/>");
+                string Read(ParameterReading p) => p.Type == "int?"
+                    ? "((" + options.Name + ")((IBuiltInIndicator)this).CreateOptions())." + Capitalise(p.Name)
+                    : Capitalise(p.Name);
                 // Math.Max takes two, so several lengths nest.
-                var warmup = Capitalise(lengthParameters[0].Name);
+                var warmup = Read(lengthParameters[0]);
                 for (var i = 1; i < lengthParameters.Count; i++)
                 {
-                    warmup = "System.Math.Max(" + warmup + ", " + Capitalise(lengthParameters[i].Name) + ")";
+                    warmup = "System.Math.Max(" + warmup + ", " + Read(lengthParameters[i]) + ")";
                 }
 
                 // A filter whose output feeds back into itself does not reach its input in `length` bars.
@@ -1047,8 +1197,9 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             builder.AppendLine("    IndicatorName IBuiltInIndicator.BatchName => IndicatorName."
                 + target.IndicatorName + ";");
             builder.AppendLine();
-            builder.AppendLine("    string? IBuiltInIndicator.BatchOutputKey => "
-                + (target.OutputKey is null ? "null" : "\"" + target.OutputKey + "\"") + ";");
+            builder.AppendLine("    IndicatorOutput? IBuiltInIndicator.BatchOutput => "
+                + (target.OutputKey is null ? "null"
+                    : "IndicatorOutput." + IndicatorOutputMapGenerator.MemberName(target.OutputKey)) + ";");
             builder.AppendLine();
             var arguments = string.Join(", ", options.Parameters.Select((p, i) => asComponent[i]
                 ? Capitalise(p.Name) + " is IBuiltInMovingAverage __" + p.Name + " ? __" + p.Name
@@ -1074,7 +1225,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         builder.AppendLine("// emitted=" + emitted + " multiOutput=" + multi + " nameCollisions=" + collided);
         builder.AppendLine("internal static class GeneratedExpandedPrimary");
         builder.AppendLine("{");
-        builder.AppendLine("    internal static string? KeyFor(System.Type optionsType) =>");
+        builder.AppendLine("    internal static IndicatorOutput? KeyFor(System.Type optionsType) =>");
         foreach (var binding in primaryBindings) builder.AppendLine(binding);
         builder.AppendLine("        null;");
         builder.AppendLine("}");
@@ -1108,7 +1259,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             var parameter = parameters[i];
             string? value = null;
 
-            if (batchDefaults is not null)
+            // An options parameter that is nullable and defaults to null means "derive it": unset, the options
+            // type computes the value from its other parameters. The batch's default would always set it.
+            var derived = parameter.Type.EndsWith("?", StringComparison.Ordinal) && parameter.Default == "null";
+
+            if (batchDefaults is not null && !derived)
             {
                 var batchName = parameter.Name;
                 foreach (var rename in target.Renames)
@@ -1188,15 +1343,19 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
     private sealed class OptionsReading
     {
-        public OptionsReading(string name, List<ParameterReading> parameters)
+        public OptionsReading(string name, List<ParameterReading> parameters, List<List<ParameterReading>> compatible)
         {
             Name = name;
             Parameters = parameters;
+            Compatible = compatible;
         }
 
         public string Name { get; }
 
         public List<ParameterReading> Parameters { get; }
+
+        /// <summary>Signatures the options type keeps for compiled callers.</summary>
+        public List<List<ParameterReading>> Compatible { get; }
     }
 
     private sealed class ParameterReading

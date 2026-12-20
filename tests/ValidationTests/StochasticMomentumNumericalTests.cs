@@ -37,10 +37,10 @@ public sealed class StochasticMomentumNumericalTests
             {
                 Assert.Equal(expected[key], batch.OutputValues[key]);
                 using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(raw); Assert.Equal(expected[key], raw.Value.ToArray());
                 var selected = Data(bars.Select(b => new Bar(b.Time, b.Open, b.High, b.Low, 42, b.Volume)).ToArray()); selected.CustomValuesList = prices.ToList();
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), key), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(key)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(expected[key], selectedArm.Value.ToArray());
                 Assert.Equal(expected[key], selected.CalculateStochasticMomentumIndex(kind, rangePeriod, firstPeriod, secondPeriod, signalPeriod).OutputValues[key]);
             }
@@ -92,7 +92,7 @@ public sealed class StochasticMomentumNumericalTests
             var callbacks = Enumerable.Range(0, 5).Select(stage => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, period) =>
             { Assert.Equal(periods[stage], period); Assert.All(input, v => Assert.Equal(sources[stage], v)); return input.Select(_ => results[stage]).ToArray(); })).ToArray();
             using var armed = ComponentAverage.Arm(callbacks); using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(raw); Assert.Equal(5, ComponentAverage.Substitutions); Assert.All(raw.Value.ToArray(), v => Assert.Equal(key == "Signal" ? 7 : 40, v));
         }
     }

@@ -42,7 +42,7 @@ public sealed class SpecimenIndicatorTests
         var sma = new Sma(20);
 
         ((IBuiltInIndicator)sma).BatchName.Should().Be(IndicatorName.SimpleMovingAverage);
-        ((IBuiltInIndicator)sma).BatchOutputKey.Should().BeNull();
+        ((IBuiltInIndicator)sma).BatchOutput?.ToKey().Should().BeNull();
 
         var options = ((IBuiltInIndicator)sma).CreateOptions();
         options.Should().BeOfType<SmaSpecOptions>();

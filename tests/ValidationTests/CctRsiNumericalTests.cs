@@ -50,7 +50,7 @@ public sealed class CctRsiNumericalTests
         foreach (var pair in expected)
         {
             using var raw = IndicatorCompute.ComputeCCTStochRelativeStrengthIndexFast(data, context, 7, 2, 3,
-                MovingAvgType.ExponentialMovingAverage, pair.Key, 2, 4, 2, 3);
+                MovingAvgType.ExponentialMovingAverage, Output(pair.Key), 2, 4, 2, 3);
             Assert.Equal(pair.Value, raw.Span.ToArray());
         }
         var customSignal = BuiltInFormulaReferences.CctRsiOutputs(bars, indicator, signalLength: 4)["Signal"];

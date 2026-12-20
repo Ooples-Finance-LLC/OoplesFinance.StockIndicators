@@ -26,7 +26,7 @@ public sealed class RainbowNumericalTests
         Assert.Equal(expected.Signals, batch.SignalsList); Assert.Equal(expected.Outputs["Ro"], batch.CustomValuesList);
         foreach (var key in expected.Outputs.Keys)
         {
-            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeRainbowOscillatorFast(Data(bars), context, length, range, kind, key);
+            using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeRainbowOscillatorFast(Data(bars), context, length, range, kind, Output(key));
             Assert.Equal(expected.Outputs[key], actual.ToArray());
         }
         using var state = new RainbowOscillatorState(kind, length, range);
@@ -100,7 +100,7 @@ public sealed class RainbowNumericalTests
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { requests.Add((values.ToArray(), period)); return Enumerable.Repeat((double)requests.Count, values.Count).ToArray(); };
             var data = Data(Bars(0, 2, 1)); var prior = data.ChainedValues.ToArray();
             using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 10).ToArray()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeRainbowOscillatorFast(data, context, 3, 3, outputKey: key);
+            using var actual = IndicatorCompute.ComputeRainbowOscillatorFast(data, context, 3, 3, outputKey: Output(key));
             Assert.Equal(10, ComponentAverage.Substitutions); Assert.Equal(10, requests.Count); Assert.All(requests, v => Assert.Equal(3, v.Period));
             Assert.Equal(new[] { 0d, 2, 1 }, requests[0].Values);
             for (var stage = 1; stage < 10; stage++) Assert.All(requests[stage].Values, v => Assert.Equal(stage, v));
@@ -115,7 +115,7 @@ public sealed class RainbowNumericalTests
         {
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, _) => Enumerable.Repeat(double.MaxValue, values.Count).ToArray();
             using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 10).ToArray()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeRainbowOscillatorFast(Data(Bars(-double.MaxValue, double.MaxValue)), context, outputKey: key);
+            using var actual = IndicatorCompute.ComputeRainbowOscillatorFast(Data(Bars(-double.MaxValue, double.MaxValue)), context, outputKey: Output(key));
             Assert.Equal(new[] { 0d, 0 }, actual.ToArray()); Assert.Equal(10, ComponentAverage.Substitutions);
         }
     }

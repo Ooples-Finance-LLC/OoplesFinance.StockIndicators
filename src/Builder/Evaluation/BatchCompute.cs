@@ -18,13 +18,15 @@ internal static class BatchCompute
     /// <param name="data">The stock data to compute on.</param>
     /// <param name="state">The stateful indicator to use.</param>
     /// <returns>Array of indicator values for each bar.</returns>
-    /// <param name="outputKey">
+    /// <param name="output">
     /// The named output to read, or null for the indicator's primary value. Passing null for an
     /// indicator with several outputs is what made every band of a multi-output result come back as the
     /// same series: the slot the caller asked for was simply not consulted.
     /// </param>
-    public static double[] ComputeAll(StockData data, IStreamingIndicatorState state, string? outputKey = null)
+    public static double[] ComputeAll(StockData data, IStreamingIndicatorState state, IndicatorOutput? output = null)
     {
+        // A state publishes its outputs under their keys, so the lookup below is by key.
+        var outputKey = output?.ToKey();
         var customInput = data.ActiveCustomInput;
         var hasCustomInput = customInput is { Count: > 0 };
         var preserveRange = false;
@@ -240,8 +242,9 @@ internal static class BatchCompute
         StockData marketData,
         IMultiSeriesIndicatorState state,
         Streaming.SeriesKey primaryKey,
-        Streaming.SeriesKey marketKey, string? outputKey = null)
+        Streaming.SeriesKey marketKey, IndicatorOutput? output = null)
     {
+        var outputKey = output?.ToKey();
         // Validate the complete pair before touching state. Row-index pairing is only causal
         // when both inputs have identical, strictly increasing timestamps.
         if (stockData.Count != marketData.Count)

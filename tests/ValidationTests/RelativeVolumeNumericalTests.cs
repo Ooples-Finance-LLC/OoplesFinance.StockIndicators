@@ -31,7 +31,7 @@ public sealed class RelativeVolumeNumericalTests
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target)); using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                var spec = new IndicatorSpec(indicator.BatchName, options, pair.Key);
+                var spec = new IndicatorSpec(indicator.BatchName, options, Output(pair.Key));
                 Assert.Equal(pair.Value, BuilderArmBinding.Compute(Data(bars), spec, target).ToArray());
                 using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Assert.Equal(pair.Value, arm.Value.ToArray());
                 var selected = Data(bars); selected.CustomValuesList = bars.Select(_ => 42d).ToList();
@@ -82,7 +82,7 @@ public sealed class RelativeVolumeNumericalTests
         {
             using var armed = ComponentAverage.Arm((input, _) => input.Select(_ => 0d).ToArray());
             using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(raw); Assert.Equal(1, ComponentAverage.Substitutions); Assert.Equal(expected[key], raw.Value.ToArray());
         }
     }

@@ -13,11 +13,29 @@ internal static partial class FastSnapshots
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
     internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow)
     {
-        var bricks = new List<RenkoBrick>(bars.Count);
-        if (bars.Count == 0) return bricks;
+        if (bars.Count == 0) return new List<RenkoBrick>();
         var rows = Rows(bars);
         var grid = RenkoSnapshot.Grid(rows[0].Close, brickSize);
+
+        // Counted first, built second: a chart that only overflows on a later bar is refused at that bar before
+        // a single brick is allocated, rather than after growing the list by the billion bricks before it.
+        var total = RenkoPass(rows, grid, brickSize, highLow, null);
+        var bricks = new List<RenkoBrick>((int)total);
+        RenkoPass(rows, grid, brickSize, highLow, bricks);
+        return bricks;
+    }
+
+    /// <summary>
+    /// Walks the bars once, adding each brick to <paramref name="bricks"/> when it is given, and returns how many
+    /// bricks the whole chart has. Throws at the first bar that takes the chart past
+    /// <see cref="RenkoSnapshot.MaxBricks"/>.
+    /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
+    private static long RenkoPass(ReadOnlySpan<Bar> rows, RenkoSnapshot.BrickGrid grid, double brickSize, bool highLow,
+        List<RenkoBrick>? bricks)
+    {
         double scale = (double)grid.Scale, origin = (double)grid.Origin, step = brickSize * scale;
+        long total = 0;
         long open = 0, close = 0;
         double high = 0, low = 0, volume = 0;
         var reset = true;
@@ -28,17 +46,44 @@ internal static partial class FastSnapshots
             low = reset ? bar.Low : Math.Min(low, bar.Low);
             volume = reset ? bar.Volume : volume + bar.Volume;
             long upper = Math.Max(open, close), lower = Math.Min(open, close);
-            var count = highLow
-                ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
-                : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            // The fast chart is one list, which cannot hold more than RenkoSnapshot.MaxBricks bricks. A brick size far
+            // below the price moves (an ATR that has decayed toward zero, say) asks for trillions, or for more than a
+            // long counts; growing the list toward that only runs out of memory, so it is refused at the bar that asks,
+            // before any of its bricks.
+            long count;
+            try
+            {
+                count = highLow
+                    ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
+                    : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            }
+            catch (OverflowException)
+            {
+                throw RenkoSnapshot.TooManyBricks(bar.Time, i);
+            }
             reset = count != 0;
             if (count == 0) continue;
+            var room = RenkoSnapshot.MaxBricks - total;
+            if (count > room || count < -room) throw RenkoSnapshot.TooManyBricks(bar.Time, i);
             var quantity = Math.Abs(count);
+            total += quantity;
             var share = volume / quantity;
             if (double.IsNaN(share) || double.IsInfinity(share)) throw new OverflowException("Renko volume is not representable.");
             var direction = Math.Sign(count);
             var up = direction > 0;
             open = up ? Math.Max(open, close) : Math.Min(open, close);
+            if (bricks is null)
+            {
+                // Counting only: where the bar's last brick closes is all the next bar needs. Its first and last
+                // edges are priced too: prices move one way within a bar, so if both are representable every
+                // brick between is, and a chart that would overflow fails here, before the list is allocated.
+                RenkoPrice(origin, open, step, scale);
+                close = open + (direction * quantity);
+                RenkoPrice(origin, close, step, scale);
+                open = close - direction;
+                continue;
+            }
+
             // Each brick opens where the one before closed, so that price is worked out once.
             var from = RenkoPrice(origin, open, step, scale);
             for (long j = 0; j < quantity; j++)
@@ -52,7 +97,7 @@ internal static partial class FastSnapshots
             // The last brick's own open, as the next bar measures from both of its edges.
             open = close - direction;
         }
-        return bricks;
+        return total;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
