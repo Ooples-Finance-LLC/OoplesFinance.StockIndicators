@@ -11,9 +11,30 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 /// </summary>
 public sealed class WarmupHistoryIndependenceTests
 {
-    private const int Prefix = 1500;
-    private const int Total = 3000;
-    internal static readonly int[] Seeds = { 3, 101, 977, 5003 };
+    // The coverage every sampled warm-up is the maximum over: eight series, each cut at sixteen points from bar 1000 to
+    // bar 4750, a run from each cut compared with the full run. A recursion or an adaptive filter depends on earlier
+    // history for a stretch that moves with the data around the cut, so one cut per series understates it (ARSI
+    // claimed 351 at doubled lengths from one cut and needed 459 at another).
+    private const int Total = 8000;
+    internal static readonly int[] Seeds = { 3, 101, 977, 5003, 7919, 12007, 31337, 65521 };
+    internal static readonly int[] Cuts = Enumerable.Range(0, 16).Select(k => 1000 + 250 * k).ToArray();
+
+    // The four series the warm-ups were first measured on, cut once at their midpoint, stay in the coverage so that no
+    // figure falls below what they showed. Their linear drift takes half of them below zero past 3000 bars, which is
+    // why the eight above use a bounded one.
+    private const int LegacyTotal = 3000;
+    private const int LegacyCut = 1500;
+    private static readonly int[] LegacySeeds = { 3, 101, 977, 5003 };
+
+    private static Bar[] LegacySeries(int seed) => Enumerable.Range(0, LegacyTotal).Select(i =>
+    {
+        var c = 100 + 10 * Math.Sin((i + seed) * 0.21 * (1 + seed % 7 / 10.0)) + 4 * Math.Sin((i + seed) * 1.7)
+            + 0.05 * i * (seed % 2 == 0 ? 1 : -1) + 3 * Math.Sin(i * i * 0.0001 * (seed % 5 + 1));
+        var h = c + 1 + Math.Abs(Math.Sin((i + seed) * 0.9));
+        var l = c - 1 - Math.Abs(Math.Cos((i + seed) * 0.6));
+        var o = (h + l) / 2 + 0.3 * Math.Sin((i + seed) * 2.3);
+        return new Bar(new DateTime(2021, 1, 4).AddDays(i), o, h, l, c, 1000 + 300 * Math.Sin((i + seed) * 0.37));
+    }).ToArray();
 
     public static TheoryData<string> Fixed() => new()
     {
@@ -28,19 +49,22 @@ public sealed class WarmupHistoryIndependenceTests
         "MoveTracker", "FullTypicalPrice", "KurtosisIndicator",
         "EhlersVariableIndexDynamicAverage", "InverseFisherTransformCore", "FollowingAdaptiveMovingAverage",
         "EhlersMesaAdaptiveMovingAverage",
+        // Twins that share the same measured entry and take their stage lengths as parameters.
+        "AdaptiveRelativeStrengthIndex", "EhlersInverseFisherTransform", "PringSpecialK", "TrendDetectionIndex",
     };
 
     internal static Bar[] Series(int seed) => Enumerable.Range(0, Total).Select(i =>
     {
         var c = 100 + 10 * Math.Sin((i + seed) * 0.21 * (1 + seed % 7 / 10.0)) + 4 * Math.Sin((i + seed) * 1.7)
-            + 0.05 * i * (seed % 2 == 0 ? 1 : -1) + 3 * Math.Sin(i * i * 0.0001 * (seed % 5 + 1));
+            + 40 * Math.Sin(i * 0.0013 * (1 + seed % 3)) * (seed % 2 == 0 ? 1 : -1)
+            + 3 * Math.Sin(i * (i % 3000) * 0.0001 * (seed % 5 + 1));
         var h = c + 1 + Math.Abs(Math.Sin((i + seed) * 0.9));
         var l = c - 1 - Math.Abs(Math.Cos((i + seed) * 0.6));
         var o = (h + l) / 2 + 0.3 * Math.Sin((i + seed) * 2.3);
         return new Bar(new DateTime(2021, 1, 4).AddDays(i), o, h, l, c, 1000 + 300 * Math.Sin((i + seed) * 0.37));
     }).ToArray();
 
-    private static IIndicator Create(string name)
+    internal static IIndicator Create(string name)
     {
         var type = typeof(IndicatorBase).Assembly.GetType("OoplesFinance.StockIndicators.Indicators." + name)
             ?? throw new InvalidOperationException(name + " is not an indicator type");
@@ -55,35 +79,61 @@ public sealed class WarmupHistoryIndependenceTests
         return indicator is McClellanOscillator oscillator ? oscillator.Of(new Sma(1)) : indicator;
     }
 
-    // The 1-based bar from which the run over the second half matches the full run on every output.
-    private static Task<int> FirstIndependentBar(string name, Bar[] bars) => FirstIndependentBar(() => Create(name), bars);
+    // The latest 1-based bar, over every series and cut, at which a run started at the cut still differs from the full
+    // run on some output: the warm-up a caller needs to discard to be independent of earlier history on all of them.
+    private static Task<int> LatestDependence(string name) => LatestDependence(() => Create(name));
 
-    internal static async Task<int> FirstIndependentBar(Func<IIndicator> create, Bar[] bars)
+    internal static async Task<int> LatestDependence(Func<IIndicator> create)
     {
-        var full = create();
-        var tail = create();
-        using var fullRun = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
-            .ConfigureIndicators(full).BuildAsync();
-        using var tailRun = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars.Skip(Prefix).ToArray()))
-            .ConfigureIndicators(tail).BuildAsync();
-        var first = 0;
-        for (var o = 0; o < full.Outputs.Count; o++)
+        var latest = 0;
+        foreach (var seed in Seeds)
         {
-            var f = fullRun[full.Outputs[o]].ToArray();
-            var t = tailRun[tail.Outputs[o]].ToArray();
-            for (var j = 0; j < t.Length; j++)
-            {
-                var x = f[Prefix + j];
-                var y = t[j];
-                var same = (double.IsNaN(x) && double.IsNaN(y)) || Math.Abs(x - y) <= 1e-6 * Math.Max(1, Math.Abs(x));
-                if (!same)
-                {
-                    first = Math.Max(first, j + 1);
-                }
-            }
+            latest = Math.Max(latest, await FirstIndependentBar(create, Series(seed), Cuts));
         }
 
-        return first + 1;
+        foreach (var seed in LegacySeeds)
+        {
+            latest = Math.Max(latest, await FirstIndependentBar(create, LegacySeries(seed), new[] { LegacyCut }));
+        }
+
+        return latest;
+    }
+
+    // The latest 1-based bar, over the cuts, from which a run over the bars after the cut matches the full run on every
+    // output. A cut never matched within its run reports one past that run's length.
+    internal static async Task<int> FirstIndependentBar(Func<IIndicator> create, Bar[] bars, IReadOnlyList<int> cuts)
+    {
+        var full = create();
+        using var fullRun = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
+            .ConfigureIndicators(full).BuildAsync();
+        var fullOutputs = full.Outputs.Select(o => fullRun[o].ToArray()).ToArray();
+        var latest = 0;
+        foreach (var cut in cuts)
+        {
+            var tail = create();
+            using var tailRun = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars.Skip(cut).ToArray()))
+                .ConfigureIndicators(tail).BuildAsync();
+            var first = 0;
+            for (var o = 0; o < fullOutputs.Length; o++)
+            {
+                var f = fullOutputs[o];
+                var t = tailRun[tail.Outputs[o]].ToArray();
+                for (var j = 0; j < t.Length; j++)
+                {
+                    var x = f[cut + j];
+                    var y = t[j];
+                    var same = (double.IsNaN(x) && double.IsNaN(y)) || Math.Abs(x - y) <= 1e-6 * Math.Max(1, Math.Abs(x));
+                    if (!same)
+                    {
+                        first = Math.Max(first, j + 1);
+                    }
+                }
+            }
+
+            latest = Math.Max(latest, first + 1);
+        }
+
+        return latest;
     }
 
     [Theory]
@@ -93,21 +143,15 @@ public sealed class WarmupHistoryIndependenceTests
         var warmup = Create(name).WarmupBars;
         warmup.Should().BeGreaterThan(0, "{0} needs at least the bar it reads", name);
 
-        var latest = 0;
-        foreach (var seed in Seeds)
-        {
-            var bar = await FirstIndependentBar(name, Series(seed));
-            bar.Should().BeLessThanOrEqualTo(warmup, "{0} on series {1} must be independent of earlier history from its warm-up bar", name, seed);
-            latest = Math.Max(latest, bar);
-        }
-
-        latest.Should().Be(warmup, "{0}'s warm-up is the latest bar it still depended on earlier history, not more", name);
+        var latest = await LatestDependence(name);
+        latest.Should().Be(warmup,
+            "{0}'s warm-up is the latest bar, over every series and cut, it still depended on earlier history: no less, and no more", name);
     }
 
     /// <summary>
     /// The same indicators with every stage length doubled. A measured warm-up was taken at the defaults; what it
     /// needed past the longest stage has to ride on a longer stage too, or a caller who lengthens one discards too
-    /// little history (DMI measured 48 over a longest stage of 30 needs about 78 at 60, not 60).
+    /// little history (Kurtosis measured 472 at its defaults needs 966 at twice its stages, not 472 or 944).
     /// </summary>
     [Theory]
     [MemberData(nameof(Fixed))]
@@ -120,16 +164,13 @@ public sealed class WarmupHistoryIndependenceTests
         }
 
         var warmup = lengthened().WarmupBars;
-        foreach (var seed in Seeds)
-        {
-            var bar = await FirstIndependentBar(lengthened, Series(seed));
-            bar.Should().BeLessThanOrEqualTo(warmup,
-                "{0} with its stages doubled on series {1} must be independent of earlier history from its warm-up bar", name, seed);
-        }
+        var latest = await LatestDependence(lengthened);
+        latest.Should().BeLessThanOrEqualTo(warmup,
+            "{0} with its stages doubled must be independent of earlier history from its warm-up bar on every series and cut", name);
     }
 
     // The indicator with every stage length doubled from its defaults, or null when it has no stage length.
-    private static Func<IIndicator>? Lengthened(string name)
+    internal static Func<IIndicator>? Lengthened(string name)
     {
         var defaults = Create(name);
         if (defaults is not IBuiltInIndicator builtIn) { return null; }

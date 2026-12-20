@@ -82,16 +82,24 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // The remaining entries lost their only length when it was found to have no effect, so their warm-up
     // cannot come from it. Each is the first bar from which the output no longer depends on history before
     // the start: the same indicator run over a series and over that series' last half agree, to 1e-6
-    // relative, from this bar on. For a finite window that is exact and the same on every series; for a
-    // recursion or an adaptive filter it depends on the data, so it is the latest such bar over four varied
-    // series (ModelsTests/WarmupHistoryIndependenceTests), which also checks it.
-    //
-    // MAMA/FAMA used to claim 55, measured only as the bar they settle on a constant series. FAMA adapts at
-    // half MAMA's alpha, at most 0.25, and MAMA's alpha falls to its slow limit when the phase moves, so on
-    // moving prices the pair still depended on earlier history until bar 161, which is the warm-up now.
+    // relative, from this bar on. For a finite window that is exact and the same on every series. For a
+    // nonlinear recursion or an adaptive filter it depends on the data, so it is an empirical figure: the latest
+    // such bar over eight varied series each cut at sixteen points from bar 1000 to 4750, and the four series it
+    // was first measured on, cut at 1500 (ModelsTests/WarmupHistoryIndependenceTests, which checks it exactly).
+    // It covers that sample, not every series: a bound proven from each smoother's decay replaces it where one
+    // has been derived (DerivedWarmup, DerivedStageWarmup).
+    // Types that share an indicator's entry but publish different series, keyed by type name. MAMA and FAMA used
+    // to claim 55, the bar they settle on a constant series. FAMA adapts at half MAMA's alpha and MAMA's alpha
+    // falls to its slow limit when the phase moves, so on moving prices they depend on earlier history far longer:
+    // the MAMA type, which publishes both lines, until bar 230; FAMA alone until bar 168.
+    private static readonly Dictionary<string, int> FixedWarmupByType = new(StringComparer.Ordinal)
+    {
+        ["EhlersMesaAdaptiveMovingAverage"] = 230,
+        ["FollowingAdaptiveMovingAverage"] = 168,
+    };
+
     private static readonly Dictionary<string, int> FixedWarmup = new(StringComparer.Ordinal)
     {
-        ["EhlersMotherOfAdaptiveMovingAverages"] = 161,
 
         // Read the bar alone.
         ["TypicalPrice"] = 1,
@@ -124,20 +132,20 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
         // Path-dependent or recursive: the latest bar over the four series.
         ["ChandeCompositeMomentumIndex"] = 48,
-        ["DynamicMomentumIndex"] = 48,
-        ["ParabolicSAR"] = 77,
-        ["EhlersVariableIndexDynamicAverage"] = 112,
+        ["DynamicMomentumIndex"] = 56,
+        ["ParabolicSAR"] = 95,
+        ["EhlersVariableIndexDynamicAverage"] = 127,
         ["DiNapoliPercentagePriceOscillator"] = 171,
         ["AdaptiveRelativeStrengthIndex"] = 185,
-        ["DemandOscillator"] = 187,
-        ["DoubleSmoothedRelativeStrengthIndex"] = 207,
+        ["DemandOscillator"] = 218,
+        ["DoubleSmoothedRelativeStrengthIndex"] = 218,
         ["CCTStochRelativeStrengthIndex"] = 216,
         // Measured on the published oscillator of net advances (#320), the close standing in for them.
         ["McClellanOscillator"] = 319,
-        ["KurtosisIndicator"] = 431,
-        ["FastandSlowRelativeStrengthIndexOscillator"] = 517,
-        ["FastandSlowStochasticOscillator"] = 517,
-        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 1428,
+        ["KurtosisIndicator"] = 472,
+        ["FastandSlowRelativeStrengthIndexOscillator"] = 628,
+        ["FastandSlowStochasticOscillator"] = 556,
+        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 1578,
 
         // Finite windows, exact: the last tap first reads a real bar at index taps - 1, which is bar number
         // taps, and WarmupBars counts bars, as an Sma(n) is ready on its n-th.
@@ -190,25 +198,24 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
     // The same measurement with every stage length doubled, for the FixedWarmup entries whose stage lengths are
     // parameters (#306). A measured warm-up holds only where it was measured; between and beyond the two points it
-    // is carried linearly in the longest stage. Each is the latest bar over the four series of
-    // WarmupHistoryIndependenceTests, taken with 1,500 and 4,000 bars of earlier history, whichever was later.
-    // Neither proportional scaling nor a fixed tail fits: Kurtosis needs 2.2 times its default warm-up at twice
-    // its stages, DMI 1.25 times.
+    // is carried linearly in the longest stage. Each is the latest bar over the same series and cuts as FixedWarmup.
+    // Neither proportional scaling nor a fixed tail fits: Kurtosis needs 2.05 times its default warm-up at twice
+    // its stages, DMI 1.07 times.
     private static readonly Dictionary<string, int> FixedWarmupDoubled = new(StringComparer.Ordinal)
     {
-        ["AdaptiveRelativeStrengthIndex"] = 351,
-        ["ChandeCompositeMomentumIndex"] = 96,
+        ["AdaptiveRelativeStrengthIndex"] = 459,
+        ["ChandeCompositeMomentumIndex"] = 98,
         ["ChandeMomentumOscillatorAbsoluteAverage"] = 41,
         ["ChandeMomentumOscillatorAverage"] = 41,
-        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 2317,
-        ["DemandOscillator"] = 401,
-        ["DoubleSmoothedRelativeStrengthIndex"] = 403,
+        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 3386,
+        ["DemandOscillator"] = 428,
+        ["DoubleSmoothedRelativeStrengthIndex"] = 423,
         ["DynamicMomentumIndex"] = 60,
         ["EhlersInverseFisherTransform"] = 19,
         ["EhlersVariableIndexDynamicAverage"] = 151,
-        ["FastandSlowRelativeStrengthIndexOscillator"] = 529,
-        ["FastandSlowStochasticOscillator"] = 561,
-        ["KurtosisIndicator"] = 941,
+        ["FastandSlowRelativeStrengthIndexOscillator"] = 662,
+        ["FastandSlowStochasticOscillator"] = 585,
+        ["KurtosisIndicator"] = 966,
         ["McClellanOscillator"] = 614,
         ["PringSpecialK"] = 1469,
         ["TrendDetectionIndex"] = 120,
@@ -1463,7 +1470,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
                 // A measured warm-up still holds once the indicator's stage lengths are parameters (#306), but only
                 // where it was measured. It is measured at the defaults and at twice them (FixedWarmupDoubled) and
-                // carried linearly in the longest stage between and beyond: DMI's 48 at a longest stage of 30 and
+                // carried linearly in the longest stage between and beyond: DMI's 56 at a longest stage of 30 and
                 // 60 at 60. A type with no constructor at its defaults (CCTStochRSI takes every length) has no
                 // baseline to carry from, so it adds the whole measured figure to its longest stage: more history
                 // than it needs, never less.
@@ -1514,7 +1521,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 builder.AppendLine("    /// <inheritdoc/>");
                 builder.AppendLine("    public override int WarmupBars => " + derived + ";");
             }
-            else if (FixedWarmup.TryGetValue(target.IndicatorName, out var bars))
+            else if (FixedWarmupByType.TryGetValue(typeName, out var bars) || FixedWarmup.TryGetValue(target.IndicatorName, out bars))
             {
                 builder.AppendLine();
                 builder.AppendLine("    /// <inheritdoc/>");

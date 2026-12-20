@@ -621,6 +621,25 @@ rather than hidden.
   later agrees to an absolute 1e-6 on every output for net advances up to 1e4 in magnitude. Above that, add about
   ln(P / 1e4) / -ln(r) bars, where r = 1 - 2 / (slow length + 1). The bound follows the caller's lengths (1013 at
   38/78/18). With an average type other than exponential, the measured figure is unchanged.
+- **Sampled warm-ups now cover many cut points, and several rise.** The warm-ups of the nonlinear recursions and
+  adaptive filters are empirical. Each is the latest bar at which a run started later still differed from the full
+  run, by more than 1e-6 relative, over eight series cut at sixteen points each (bars 1000 to 4750) plus the four
+  series they were first measured on. One cut per series understated them. They cover that sample, not every
+  series; proven bounds for them are planned. Old to new, at defaults (at twice the default stage lengths in
+  brackets):
+  - `ParabolicSar`: 77 to 95.
+  - `EhlersMesaAdaptiveMovingAverage`: 161 to 230. `FollowingAdaptiveMovingAverage`: 161 to 168.
+  - `EhlersVariableIndexDynamicAverage`: 112 to 127 (151, unchanged).
+  - `DynamicMomentumIndex`: 48 to 56 (60, unchanged).
+  - `DemandOscillator`: 187 to 218 (401 to 428).
+  - `DoubleSmoothedRelativeStrengthIndex`: 207 to 218 (403 to 423).
+  - `KurtosisIndicator`: 431 to 472 (941 to 966).
+  - `FastSlowRsiOscillator`: 517 to 628 (529 to 662).
+  - `FastSlowStochasticOscillator`: 517 to 556 (561 to 585).
+  - `ChandeMomentumOscillatorAverageDisparityIndex`: 1428 to 1578 (2317 to 3386).
+  - `ChandeCompositeMomentumIndex`: 48, unchanged (96 to 98).
+  - `AdaptiveRelativeStrengthIndex`: 185, unchanged (351 to 459).
+  Between and beyond the two points, the warm-up is carried linearly in the longest stage, as before.
 - **`AlphaDecreasingEma` never stops depending on earlier history.** Its alpha falls
   as 2 / (bar count + 1), so every bar since the start keeps a weight. Like ZigZag and the cumulative
   indicators, its `WarmupBars` (2, unchanged) counts the bars its first meaningful value reads. It is not a

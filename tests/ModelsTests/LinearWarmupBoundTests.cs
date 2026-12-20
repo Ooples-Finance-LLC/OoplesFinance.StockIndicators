@@ -55,11 +55,8 @@ public sealed class LinearWarmupBoundTests
     [MemberData(nameof(Derived))]
     public async Task TheBoundCoversWhatTheSeriesShow(string name, int expected)
     {
-        foreach (var seed in WarmupHistoryIndependenceTests.Seeds)
-        {
-            var bar = await WarmupHistoryIndependenceTests.FirstIndependentBar(() => Create(name), WarmupHistoryIndependenceTests.Series(seed));
-            bar.Should().BeLessThanOrEqualTo(expected, "{0} on series {1} must be independent of earlier history from its bound", name, seed);
-        }
+        var latest = await WarmupHistoryIndependenceTests.LatestDependence(() => Create(name));
+        latest.Should().BeLessThanOrEqualTo(expected, "{0} must be independent of earlier history from its bound on every series and cut", name);
     }
 
     /// <summary>A caller's coefficients move the warm-up: a slower smoother remembers for longer.</summary>
@@ -120,7 +117,8 @@ public sealed class LinearWarmupBoundTests
     {
         new AlphaDecreasingEma().WarmupBars.Should().Be(2);
         var bars = WarmupHistoryIndependenceTests.Series(3);
-        var bar = await WarmupHistoryIndependenceTests.FirstIndependentBar(() => new AlphaDecreasingEma(), bars);
-        bar.Should().BeGreaterThan(bars.Length / 2, "the last bar still differs from a run started at the cut");
+        const int cut = 1000;
+        var bar = await WarmupHistoryIndependenceTests.FirstIndependentBar(() => new AlphaDecreasingEma(), bars, new[] { cut });
+        bar.Should().Be(bars.Length - cut + 1, "the last bar still differs from a run started at the cut");
     }
 }

@@ -63,9 +63,10 @@ public sealed class SharedGeneratedMamaPairTests
         Bits(run[following.Outputs[0]].ToArray(), run[mama.Fama].ToArray());
         // Both took a length their calculation never reads (hence "length-independent values"), and their
         // warm-up only echoed that argument (2 and 17 here). 55 was where they settle on a constant series; on
-        // moving prices the pair depends on earlier history until bar 161, measured and checked by
-        // WarmupHistoryIndependenceTests (see FixedWarmup).
-        Assert.Equal(161, following.WarmupBars); Assert.Equal(161, mama.WarmupBars);
+        // moving prices FAMA alone depends on earlier history until bar 168 and the MAMA type, which publishes both
+        // lines, until bar 230: the latest over every series and cut of WarmupHistoryIndependenceTests, which checks
+        // both exactly (see FixedWarmupByType). One cut per series had shown 161 for both.
+        Assert.Equal(168, following.WarmupBars); Assert.Equal(230, mama.WarmupBars);
     }
 
     [Fact]
