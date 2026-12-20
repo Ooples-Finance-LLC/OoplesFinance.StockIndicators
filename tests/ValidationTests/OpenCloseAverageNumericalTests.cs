@@ -36,7 +36,7 @@ public sealed class OpenCloseAverageNumericalTests
                 Assert.Equal(pair.Value, batch.OutputValues[pair.Key]);
                 var selected = Data(bars.Select(b => new Bar(b.Time, b.Open, b.High, b.Low, 42, b.Volume)).ToArray()); selected.CustomValuesList = prices.ToList();
                 using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var raw = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(raw); Assert.Equal(pair.Value, raw.Value.ToArray());
                 if (delta) selected.CalculateDeltaMovingAverage(kind, period, 2); else selected.CalculateChandeQuickStick(kind, period);
                 Assert.Equal(pair.Value, selected.OutputValues[pair.Key]);
@@ -47,7 +47,7 @@ public sealed class OpenCloseAverageNumericalTests
                 OoplesFinance.StockIndicators.Core.OscillatorCore.Qstick(bars.Select(b => b.Open).ToArray(), prices, core, period);
                 Assert.Equal(expected["Cqs"], core);
                 using var context = new ComputeContext(); var selected = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low), bars.Select(_ => 42d), bars.Select(b => b.Volume), bars.Select(b => b.Time)); selected.CustomValuesList = prices.ToList();
-                using var raw = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, new QstickSpecOptions(period), "Cqs"), context);
+                using var raw = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, new QstickSpecOptions(period), IndicatorOutput.Cqs), context);
                 Assert.NotNull(raw); Assert.Equal(expected["Cqs"], raw.Value.ToArray());
             }
             IStreamingIndicatorState state = delta ? new DeltaMovingAverageState(kind, period, 2) : new ChandeQuickStickState(kind, period);
@@ -92,7 +92,7 @@ public sealed class OpenCloseAverageNumericalTests
                 var callbacks = new Func<IReadOnlyList<double>, int, IReadOnlyList<double>>[] { (values, period) =>
                 { Assert.Equal(3, period); Assert.Equal(changes, values); return values.Select(_ => 7d).ToArray(); } };
                 using var armed = ComponentAverage.Arm(callbacks); using var context = new ComputeContext();
-                using var actual = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+                using var actual = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
                 Assert.NotNull(actual); Assert.Equal(1, ComponentAverage.Substitutions);
                 Assert.Equal(changes.Select(v => key == "Delta" ? v : key == "Histogram" ? v - 7 : 7).ToArray(), actual.Value.ToArray());
             }

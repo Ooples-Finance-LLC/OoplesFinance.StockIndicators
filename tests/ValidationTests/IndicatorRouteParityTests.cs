@@ -100,7 +100,7 @@ public sealed class IndicatorRouteParityTests
 
                 // Keyless only where the indicator binds to no named output: a type that stands for one
                 // output of a wider calculation is always asked for by its key.
-                if (!keyed && builtIn.BatchOutputKey is not null)
+                if (!keyed && builtIn.BatchOutput is not null)
                 {
                     return;
                 }
@@ -108,7 +108,7 @@ public sealed class IndicatorRouteParityTests
                 var options = builtIn.CreateOptions();
                 spec = keyed
                     ? IndicatorSpecs.Create(builtIn.BatchName, options,
-                        builtIn.BatchOutputKey ?? GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName)[0])
+                        builtIn.BatchOutput ?? GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName)[0])
                     : IndicatorSpecs.Create(builtIn.BatchName, options);
             }
             catch (Exception ex) when (rejectsArguments
@@ -156,7 +156,7 @@ public sealed class IndicatorRouteParityTests
                 // whatever was requested, so a named output reads as its sibling - VortexNegative reported
                 // ViPlus under the ViMinus key, which looked like a defect in the library rather than in
                 // the question being asked of it.
-                viaState = BatchCompute.ComputeAll(Walk(), state, spec.OutputKey);
+                viaState = BatchCompute.ComputeAll(Walk(), state, spec.Output);
             }
             catch (Exception ex)
             {
@@ -172,7 +172,7 @@ public sealed class IndicatorRouteParityTests
                 if (live is not null)
                 {
                     using var lifetime = live as IDisposable;
-                    viaLive = BatchCompute.ComputeAll(Walk(), live, spec.OutputKey);
+                    viaLive = BatchCompute.ComputeAll(Walk(), live, spec.Output);
                 }
             }
             catch (Exception ex)

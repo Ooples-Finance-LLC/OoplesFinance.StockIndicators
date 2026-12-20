@@ -2,7 +2,7 @@ using OoplesFinance.StockIndicators.Helpers;
 using F = OoplesFinance.StockIndicators.Helpers.UltimatePowerWeights.Fraction;
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Ci")]
+[PrimaryOutput(IndicatorOutput.Ci)]
 public sealed class ConfluenceIndicatorState : IStreamingIndicatorState, IDisposable, ICustomInputConsumer
 {
     private readonly ConfluenceWindow? _window;

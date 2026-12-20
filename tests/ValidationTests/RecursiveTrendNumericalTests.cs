@@ -32,7 +32,7 @@ public sealed class RecursiveTrendNumericalTests
             Assert.Equal(expected, core);
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Rmta"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Rmta), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             IStreamingIndicatorState state = new RecursiveMovingTrendAverageState(length: length);
             for (var replay = 0; replay < 2; replay++)

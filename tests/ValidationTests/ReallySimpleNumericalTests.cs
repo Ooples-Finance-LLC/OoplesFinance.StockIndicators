@@ -33,7 +33,7 @@ public sealed class ReallySimpleNumericalTests
         var expected = BuiltInFormulaReferences.ReallySimpleOutputs(bars, length, smoothing, Kind(kind)); var batch = Data(bars).CalculateReallySimpleIndicator(kind, length, smoothing);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
-        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeReallySimpleIndicatorFast(Data(bars), context, length, kind, smoothing, key); Assert.Equal(expected[key], raw.ToArray()); }
+        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeReallySimpleIndicatorFast(Data(bars), context, length, kind, smoothing, Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
         using var state = new ReallySimpleIndicatorState(kind, length, smoothing);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -73,8 +73,8 @@ public sealed class ReallySimpleNumericalTests
         using var context = new ComputeContext();
         foreach (var key in expected.Keys)
         {
-            var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeReallySimpleIndicatorFast(direct, context, outputKey: key); Assert.Equal(expected[key], raw.ToArray());
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.ReallySimpleIndicator, new ReallySimpleIndicatorSpecOptions(), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
+            var direct = Data(bars); direct.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeReallySimpleIndicatorFast(direct, context, outputKey: Output(key)); Assert.Equal(expected[key], raw.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.ReallySimpleIndicator, new ReallySimpleIndicatorSpecOptions(), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateReallySimpleIndicator(); foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
     }
@@ -89,7 +89,7 @@ public sealed class ReallySimpleNumericalTests
                 (input, period) => { Assert.Equal(3, period); Assert.Equal(new[] { -200d, -100, -50, -100 }, input); return Enumerable.Repeat(42d, input.Count).ToArray(); } });
             using var context = new ComputeContext(); var expected = key == "Signal" ? Enumerable.Repeat(42d, bars.Length).ToArray() : new[] { -200d, -100, -50, -100 };
             if (batch) Assert.Equal(expected, Data(bars).CalculateReallySimpleIndicator(length: 2, smoothLength: 3).OutputValues[key]);
-            else { using var raw = IndicatorCompute.ComputeReallySimpleIndicatorFast(Data(bars), context, 2, smoothLength: 3, outputKey: key); Assert.Equal(expected, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeReallySimpleIndicatorFast(Data(bars), context, 2, smoothLength: 3, outputKey: Output(key)); Assert.Equal(expected, raw.ToArray()); }
             Assert.Equal(2, ComponentAverage.Substitutions);
         }
     }

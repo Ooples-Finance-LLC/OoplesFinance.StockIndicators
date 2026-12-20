@@ -28,7 +28,7 @@ public sealed class ResidualVolatilityNumericalTests
         foreach (var entry in expected.Outputs)
         {
             Assert.Equal(entry.Value, batch.OutputValues[entry.Key]);
-            using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeResidualVolatilityFast(Data(bars), context, length, kind, entry.Key);
+            using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeResidualVolatilityFast(Data(bars), context, length, kind, Output(entry.Key));
             Assert.Equal(entry.Value, fast.ToArray());
         }
         Assert.Equal(expected.Outputs["StdDev"], batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
@@ -108,7 +108,7 @@ public sealed class ResidualVolatilityNumericalTests
         foreach (var entry in expected.Outputs)
         {
             var data = Data(bars); data.SetCustomValues(selected.ToList()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeResidualVolatilityFast(data, context, 3, outputKey: entry.Key);
+            using var actual = IndicatorCompute.ComputeResidualVolatilityFast(data, context, 3, outputKey: Output(entry.Key));
             Assert.Equal(entry.Value, actual.ToArray()); Assert.Equal(selected, data.ChainedValues);
         }
     }
@@ -121,7 +121,7 @@ public sealed class ResidualVolatilityNumericalTests
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) =>
             { Assert.Equal(2, period); calls.Add(values.ToArray()); return new double[values.Count]; };
             using var armed = ComponentAverage.Arm(Enumerable.Repeat(callback, 3).ToArray()); using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeResidualVolatilityFast(Data(Bars(2, 4, 2, 8)), context, 2, outputKey: key);
+            using var actual = IndicatorCompute.ComputeResidualVolatilityFast(Data(Bars(2, 4, 2, 8)), context, 2, outputKey: Output(key));
             Assert.All(actual.ToArray(), value => Assert.Equal(0, value)); Assert.Equal(key == "Signal" ? 3 : 2, calls.Count);
             Assert.Equal(new[] { 2d, 4, 2, 8 }, calls[0]); Assert.Equal(new[] { 4d, 16, 4, 64 }, calls[1]);
             if (key == "Signal") Assert.Equal(new double[4], calls[2]);

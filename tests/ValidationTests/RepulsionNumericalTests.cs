@@ -33,7 +33,7 @@ public sealed class RepulsionNumericalTests
             Assert.Equal(expected, CalculationsHelper.GetMovingAverageList(Data(bars), MovingAvgType.RepulsionMovingAverage, length, prices.ToList()));
             var selected = Data(BarsOf(prices.Select(_ => 42d).ToArray())); selected.CustomValuesList = prices.ToList();
             using var context = new ComputeContext();
-            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Rma"), context);
+            using var actual = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Rma), context);
             Assert.NotNull(actual); Assert.Equal(expected, actual.Value.ToArray());
             IStreamingIndicatorState state = new RepulsionMovingAverageState(length: length);
             using var lifetime = (IDisposable)state;

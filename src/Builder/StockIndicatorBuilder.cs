@@ -1,6 +1,7 @@
 using OoplesFinance.StockIndicators.Builder.Backtest;
 using OoplesFinance.StockIndicators.Builder.Compute;
 using OoplesFinance.StockIndicators.Builder.Catalogs;
+using OoplesFinance.StockIndicators.Builder.Signals;
 using OoplesFinance.StockIndicators.Builder.Specs;
 using OoplesFinance.StockIndicators.Streaming;
 
@@ -15,7 +16,8 @@ public sealed class StockIndicatorBuilder
     private Indicators.IBarSource? _barSource;
     // Set only while a build that began on borrowed columns runs on the exact routes.
     private Indicators.IBarSource? _materializedSource;
-    private readonly List<Indicators.IIndicator> _configuredIndicators = new();
+    // Not readonly only so a signal build can give its private copy of this builder its own list.
+    private List<Indicators.IIndicator> _configuredIndicators = new();
     // Typed fused builds do not need the legacy graph or callback catalogs.
     // Keep per-builder instances when a legacy configuration first uses them.
     private Dictionary<SeriesHandle, SeriesNode>? _nodes;
@@ -30,8 +32,7 @@ public sealed class StockIndicatorBuilder
     private Dictionary<string, IndicatorDataSource> NamedSources => _namedSources ??= new(StringComparer.OrdinalIgnoreCase);
     private IndicatorCatalog? _indicators;
     private IndicatorCatalog IndicatorsCatalog => _indicators ??= new(this);
-    private SignalCatalog? _signals;
-    private SignalCatalog Signals => _signals ??= new();
+    private readonly List<ISignal> _configuredSignals = new();
     private NotificationCatalog? _notifications;
     private NotificationCatalog Notifications => _notifications ??= new();
     private AutoTradingCatalog? _autoTrading;
@@ -39,7 +40,6 @@ public sealed class StockIndicatorBuilder
     private BehaviorOptions? _behavior;
     private BehaviorOptions Behavior => _behavior ??= new();
     private IndicatorOptions? _indicatorOptions;
-    private SignalOptions? _signalOptions;
     private SymbolOptions? _symbolOptions;
     private DataOptions? _dataOptions;
     private BacktestOptions? _backtestOptions;
@@ -201,11 +201,11 @@ public sealed class StockIndicatorBuilder
 #if !NETFRAMEWORK
         if (_executionBackend == IndicatorExecutionBackend.Gpu && CanUseDirectFusedExecution
             && (source as Indicators.ISynchronousBarSource)?.DirectBars is { } gpuSource
-            && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators))
+            && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators) && KnobsAtDefaults)
             return ExecutePointwiseGpu(gpuSource, null, cancellationToken);
         if (_executionBackend != IndicatorExecutionBackend.Gpu && CanUseDirectFusedExecution
             && (source as Indicators.ISynchronousBarSource)?.DirectBars is { } direct
-            && Indicators.ValuesBarExecution.Supports(_configuredIndicators))
+            && Indicators.ValuesBarExecution.Supports(_configuredIndicators) && KnobsAtDefaults)
         {
             var values = Indicators.ValuesBarExecution.Execute(direct, _configuredIndicators, cancellationToken);
             LastExecution = new(IndicatorExecutionBackend.Cpu, null, "CPU values execution without retained bar history.");
@@ -213,7 +213,7 @@ public sealed class StockIndicatorBuilder
         }
         if (CanUseDirectFusedExecution
             && (source as Indicators.ISynchronousBarSource)?.DirectBars is { } fusedSource
-            && Indicators.FusedBarExecution.TryCreate(_configuredIndicators, fusedSource.Length) is { } plan)
+            && Indicators.FusedBarExecution.TryCreate(_configuredIndicators, fusedSource.Length) is { } plan && KnobsAtDefaults)
         {
             var execution = plan.Execute(fusedSource, null, cancellationToken, _executionBackend);
             var outputs = new Dictionary<Indicators.IIndicatorOutput, double[]>();
@@ -265,8 +265,12 @@ public sealed class StockIndicatorBuilder
     // configuration. Pilot fusion is restricted to runs without that boundary.
     private bool CanUseDirectFusedExecution => !_requiresRuntime && (_nodes is null || _nodes.Count == 0)
         && (_keys is null || _keys.Count == 0) && (_namedSources is null || _namedSources.Count == 0)
-        && _indicatorOptions is null && _signalOptions is null
-        && _symbolOptions is null && _dataOptions is null && _backtestOptions is null && _benchmarkOptions is null;
+        && _indicatorOptions is null
+        && _symbolOptions is null && _dataOptions is null && _benchmarkOptions is null;
+
+    // The direct paths implement batch-only parameters at their defaults; see IBatchKnobs. Asked only once a direct
+    // path has accepted the graph, so an options value that is invalid keeps the error its own path raises.
+    private bool KnobsAtDefaults => !Specs.BatchKnobs.AwayFromDefaults(_configuredIndicators);
 
     /// <summary>
     /// Creates a new stock indicator builder.
@@ -399,6 +403,78 @@ public sealed class StockIndicatorBuilder
     /// <exception cref="InvalidOperationException">Thrown when no source was configured.</exception>
     public Task<Indicators.IIndicatorRun> BuildAsync(CancellationToken cancellationToken = default)
     {
+        // Without a signal node there is nothing to evaluate per bar, so the run is the indicators' run and
+        // pays nothing for the signal machinery.
+        // A build that fails at any stage, including before a run is started, reports no execution.
+        LastExecution = null;
+        if (_configuredSignals.Count == 0 && _notifications is null && _autoTrading is null && _backtestOptions is null)
+            return BuildIndicatorsAsync(cancellationToken);
+        return BuildSignalsResettingExecutionAsync(cancellationToken);
+    }
+
+    private async Task<Indicators.IIndicatorRun> BuildSignalsResettingExecutionAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await BuildWithSignalsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            LastExecution = null;
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Builds the indicators' run with every series a signal reads, then puts the signal node over it.
+    /// </summary>
+    private async Task<Indicators.IIndicatorRun> BuildWithSignalsAsync(CancellationToken cancellationToken)
+    {
+        if (_historyMode == IndicatorHistoryMode.LatestOnly && _barSource is { IsFinite: true })
+            throw new NotSupportedException("Signals are evaluated on every bar, which a latest-only history does "
+                + "not keep. Use ConfigureHistory(IndicatorHistoryMode.Full).");
+
+        var plan = new SignalPlan(_configuredSignals, Notifications, AutoTrading, _backtestOptions);
+
+        // A signal can read a series nobody configured. It is computed for the signal by a copy of this builder
+        // with its own indicator list, so this builder's configuration is never touched: adding to it across the
+        // await let two builds from one builder remove each other's inputs, or the caller's later indicators.
+        var indicators = new List<Indicators.IIndicator>(_configuredIndicators);
+        foreach (var signal in plan.Signals)
+            foreach (var input in signal.Inputs)
+                if (!indicators.Exists(indicator => ReferenceEquals(indicator, input.Indicator)))
+                    indicators.Add(input.Indicator);
+
+        var copy = (StockIndicatorBuilder)MemberwiseClone();
+        copy._configuredIndicators = indicators;
+
+        // A history backtest covers every bar from the first, warm-up included. A live run hands the signal node
+        // its warm-up bars too, so the same strategy is dated and annualised the same way live; the node still
+        // shows the caller only what the caller asked to see.
+        if (_backtestOptions is not null) copy._publishBeforeWarmup = true;
+        Indicators.IIndicatorRun inner;
+        try
+        {
+            inner = await copy.BuildIndicatorsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            LastExecution = copy.LastExecution;
+        }
+
+        try
+        {
+            return await SignalRun.CreateAsync(inner, plan, _publishBeforeWarmup, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            inner.Dispose();
+            throw;
+        }
+    }
+
+    private Task<Indicators.IIndicatorRun> BuildIndicatorsAsync(CancellationToken cancellationToken)
+    {
         // A fast build completes synchronously, so it is answered here without an async state machine. Its
         // failures still arrive through the task, as they do from the asynchronous routes.
         if (_numerics == IndicatorNumerics.Fast)
@@ -460,6 +536,20 @@ public sealed class StockIndicatorBuilder
 
     private async Task<Indicators.IIndicatorRun> BuildWithHistoryAsync(CancellationToken cancellationToken)
     {
+        // A build that fails reports no execution, whichever stage it failed in.
+        try
+        {
+            return await BuildWithHistoryCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            LastExecution = null;
+            throw;
+        }
+    }
+
+    private async Task<Indicators.IIndicatorRun> BuildWithHistoryCoreAsync(CancellationToken cancellationToken)
+    {
         LastExecution = null;
         var execution = new IndicatorExecutionInfo(IndicatorExecutionBackend.Cpu, null, "Ordinary CPU graph execution.");
         var source = _materializedSource ?? _barSource ?? throw new InvalidOperationException(
@@ -490,20 +580,21 @@ public sealed class StockIndicatorBuilder
         var direct = (source as Indicators.ISynchronousBarSource)?.DirectBars;
         var fused = warmupCount == 0 && direct is not null && CanUseDirectFusedExecution
             ? Indicators.FusedBarExecution.TryCreate(_configuredIndicators, direct.Length) : null;
+        if (fused is not null && !KnobsAtDefaults) fused = null;
         if (fused is not null)
         {
             execution = fused.Execute(direct!, bars, cancellationToken, _executionBackend);
         }
 #if !NETFRAMEWORK
         else if (_executionBackend == IndicatorExecutionBackend.Gpu && warmupCount == 0 && direct is not null
-            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators))
+            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsGpu(_configuredIndicators) && KnobsAtDefaults)
         {
             var result = ExecutePointwiseGpu(direct, bars, cancellationToken);
             _configuredSource = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(() => CreateOwnedBatch(bars)), bars);
             return result;
         }
         else if (_executionBackend != IndicatorExecutionBackend.Gpu && warmupCount == 0 && direct is not null
-            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsOwned(_configuredIndicators))
+            && CanUseDirectFusedExecution && Indicators.ValuesBarExecution.SupportsOwned(_configuredIndicators) && KnobsAtDefaults)
         {
             var result = Indicators.ValuesBarExecution.Execute(direct, _configuredIndicators, cancellationToken, bars);
             _configuredSource = IndicatorDataSource.FromValidatedHistory(new Lazy<StockData>(() => CreateOwnedBatch(bars)), bars);
@@ -597,11 +688,11 @@ public sealed class StockIndicatorBuilder
             {
                 var outputKey = indicator.Outputs.Count > 1
                     ? OutputKeyFor(indicator, slot)
-                    : builtIn.BatchOutputKey;
+                    : builtIn.BatchOutput;
 
-                var spec = outputKey is null
-                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions())
-                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), outputKey);
+                var spec = outputKey is { } output
+                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), output)
+                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
 
                 slots[slot] = AddIndicator(spec, series, seriesKey, null);
             }
@@ -613,7 +704,7 @@ public sealed class StockIndicatorBuilder
         // the entire graph: a source/component can carry callbacks or require the
         // built-in evaluator even when the configured root does not.
         if (warmupCount == 0 && direct is not null && CanUseDirectFusedExecution
-            && reachable.Count != 0 && reachable.All(CanExecuteWithoutLegacyRuntime))
+            && reachable.Count != 0 && reachable.All(CanExecuteWithoutLegacyRuntime) && KnobsAtDefaults)
         {
             var engine = new Indicators.CustomIndicatorEngine(bars, _ => null, finiteInputValidated: true);
             var outputs = new Dictionary<Indicators.IIndicatorOutput, double[]>();
@@ -629,7 +720,7 @@ public sealed class StockIndicatorBuilder
             return new Indicators.IndicatorRun(null, outputs, bars, 0, reachable.Max(indicator => indicator.WarmupBars));
         }
 
-        var runtime = Build();
+        var runtime = BuildRuntime();
         try
         {
         runtime.Start();
@@ -659,7 +750,7 @@ public sealed class StockIndicatorBuilder
 
             var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
             return (StreamingIndicatorFactory.CreateState(spec),
-                GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName));
+                GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName));
         },
         computeWithAverage: (indicator, averages) =>
         {
@@ -675,13 +766,13 @@ public sealed class StockIndicatorBuilder
             var requestedAverage = false;
             for (var slot = 0; slot < outputs.Length; slot++)
             {
-                var key = outputs.Length > 1 ? OutputKeyFor(indicator, slot) : builtIn.BatchOutputKey;
+                var key = outputs.Length > 1 ? OutputKeyFor(indicator, slot) : builtIn.BatchOutput;
                 if (outputs.Length > 1 && key is null)
                     throw new NotSupportedException(indicator.GetType().Name
                         + " has no batch output mapping for slot " + slot + ".");
-                var spec = key is null
-                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions())
-                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), key);
+                var spec = key is { } output
+                    ? IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), output)
+                    : IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
                 // Each output evaluates the same component graph. Restart its substitution cursor,
                 // so the first average receives the first component for every published output.
                 using (ComponentAverage.Arm(averages))
@@ -790,7 +881,7 @@ public sealed class StockIndicatorBuilder
                 + " Use a finite source for component substitution.");
 
         var states = new Dictionary<Indicators.IIndicator, object>(Indicators.IndicatorIdentity.Comparer);
-        var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<string>>(
+        var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<IndicatorOutput>>(
             Indicators.IndicatorIdentity.Comparer);
 
         foreach (var indicator in reachable)
@@ -806,7 +897,7 @@ public sealed class StockIndicatorBuilder
                         + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
 
                 states[indicator] = streaming;
-                outputKeys[indicator] = GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
+                outputKeys[indicator] = GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName);
                 continue;
             }
 
@@ -823,7 +914,8 @@ public sealed class StockIndicatorBuilder
 
         var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators)
         {
-            PublishBeforeWarmup = _publishBeforeWarmup
+            PublishBeforeWarmup = _publishBeforeWarmup,
+            RetainWarmupSnapshots = _configuredSignals.Count > 0
         };
         try
         {
@@ -866,6 +958,13 @@ public sealed class StockIndicatorBuilder
             {
                 return true;
             }
+
+            // A built-in average with a knob away from its default (DoubleExponentialSmoothing's alpha, say)
+            // is not what its MovingAvgType alone names, so collapsing it would drop the knob.
+            if (Specs.BatchKnobs.AwayFromDefaults(new[] { component }))
+            {
+                return true;
+            }
         }
 
         return false;
@@ -893,9 +992,9 @@ public sealed class StockIndicatorBuilder
 
         ordered.Add(indicator);
     }
-    /// <summary>The published key a multi-output indicator''s slot stands for.</summary>
-    private static string? OutputKeyFor(Indicators.IIndicator indicator, int slot) =>
-        GeneratedIndicatorOutputs.KeysFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
+    /// <summary>The published output a multi-output indicator''s slot stands for.</summary>
+    private static IndicatorOutput? OutputKeyFor(Indicators.IIndicator indicator, int slot) =>
+        GeneratedIndicatorOutputs.OutputsFor(((Indicators.IBuiltInIndicator)indicator).BatchName) is { } keys
         && slot < keys.Count
             ? keys[slot]
             : null;
@@ -970,46 +1069,103 @@ public sealed class StockIndicatorBuilder
     }
 
     /// <summary>
-    /// Configures signals.
+    /// The signals the run evaluates on every warmed-up bar, as objects rather than names.
     /// </summary>
-    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options = null, Action<SignalCatalog>? configure = null)
+    /// <remarks>
+    /// A signal is a node on the run: the series it reads are computed whether or not they were passed to
+    /// <see cref="ConfigureIndicators(Indicators.IIndicator[])"/>, and once built the run reports where each
+    /// one fired through <see cref="Indicators.IIndicatorRun.Signals"/> and <c>bar[signal]</c>. Notifications,
+    /// auto-trading and the backtest act on those firings.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when signals, or any of them, is null.</exception>
+    public StockIndicatorBuilder ConfigureSignals(params ISignal[] signals)
     {
-        _signalOptions = options ?? new SignalOptions();
-        configure?.Invoke(Signals);
+        if (signals is null) throw new ArgumentNullException(nameof(signals));
+        foreach (var signal in signals)
+        {
+            _configuredSignals.Add(signal ?? throw new ArgumentNullException(nameof(signals), "A signal cannot be null."));
+        }
+
         return this;
     }
 
+    /// <summary>The v1.1.0 signal catalog overload. One per arity, without defaults, so no new call binds to it.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(SignalOptions? options, Action<SignalCatalog>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 signal catalog overload.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Signals, true)]
+    public StockIndicatorBuilder ConfigureSignals(Action<SignalCatalog> configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Signals);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest() => throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
+    /// <summary>The v1.1.0 backtest entry point.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete(LegacySignalApi.Backtest, true)]
+    public BacktestResults Backtest(Action<BacktestOptions>? configure) =>
+        throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
+
     /// <summary>
-    /// Configures signals with a callback.
+    /// The signals the run evaluates, from any sequence.
     /// </summary>
-    public StockIndicatorBuilder ConfigureSignals(Action<SignalCatalog> configure)
+    /// <exception cref="ArgumentNullException">Thrown when signals is null.</exception>
+    public StockIndicatorBuilder ConfigureSignals(IEnumerable<ISignal> signals)
     {
-        return ConfigureSignals(null, configure);
+        if (signals is null) throw new ArgumentNullException(nameof(signals));
+        return ConfigureSignals([.. signals]);
     }
 
     /// <summary>
-    /// Configures notifications.
+    /// Where the run sends a signal when it fires.
     /// </summary>
+    /// <remarks>
+    /// The run dispatches as it publishes: each bar of a live source, before that bar is handed to the caller,
+    /// and the last bar of a finite one, which is the present of the history it read. Earlier bars of a
+    /// history are not sent - replaying a year of firings into a webhook is not a notification. A channel that
+    /// throws does not stop the run; its exception is kept on <see cref="SignalEvent.DispatchFailures"/>.
+    /// </remarks>
     public StockIndicatorBuilder ConfigureNotifications(Action<NotificationCatalog>? configure = null)
     {
-        _requiresRuntime = true;
         configure?.Invoke(Notifications);
         return this;
     }
 
     /// <summary>
-    /// Configures auto-trading.
+    /// What the run trades when a signal fires.
     /// </summary>
+    /// <remarks>
+    /// Rules are dispatched on the same bars as notifications: every live bar, and only the last bar of a
+    /// finite source, so building over history never places an order for the past. The backtest simulates
+    /// these same rules on every bar instead; see <see cref="ConfigureBacktesting"/>.
+    /// </remarks>
     public StockIndicatorBuilder ConfigureAutoTrading(Action<AutoTradingCatalog>? configure = null)
     {
-        _requiresRuntime = true;
         configure?.Invoke(AutoTrading);
         return this;
     }
 
     /// <summary>
-    /// Configures backtesting options.
+    /// Simulates the auto-trading rules against every bar the run reads.
     /// </summary>
+    /// <remarks>
+    /// The results are on <see cref="Indicators.IIndicatorRun.Backtest"/>: complete once a finite source has
+    /// been read, and the paper results to date on a live one. Nothing is sent to a broker or adapter by the
+    /// simulation; a buy rule opens a long (closing a short), a sell rule opens a short (closing a long), and a
+    /// close rule closes.
+    /// </remarks>
     public StockIndicatorBuilder ConfigureBacktesting(BacktestOptions? options = null)
     {
         _backtestOptions = options ?? new BacktestOptions();
@@ -1040,6 +1196,21 @@ public sealed class StockIndicatorBuilder
     /// </summary>
     public IndicatorRuntime Build()
     {
+        // The runtime Build returns has no signal, notification, auto-trading or backtest node; those run only on
+        // the run BuildAsync returns. Building without them would drop them without a word.
+        if (_configuredSignals.Count > 0 || _notifications is not null || _autoTrading is not null || _backtestOptions is not null)
+        {
+            LastExecution = null;
+            throw new InvalidOperationException("Signals, notifications, auto-trading and backtesting run on the run "
+                + "BuildAsync returns; Build() would ignore them. Call BuildAsync, or remove them from this builder.");
+        }
+
+        return BuildRuntime();
+    }
+
+    // The runtime under BuildAsync, which wraps it in the signal nodes Build() itself refuses to drop.
+    private IndicatorRuntime BuildRuntime()
+    {
         if (_executionBackend == IndicatorExecutionBackend.Gpu)
         {
             LastExecution = null;
@@ -1061,66 +1232,15 @@ public sealed class StockIndicatorBuilder
             Source,
             new Dictionary<SeriesHandle, SeriesNode>(Nodes),
             new Dictionary<IndicatorKey, SeriesHandle>(Keys),
-            Signals.Build(),
-            Signals.BuildGroups(),
-            Signals.BuildRangeRules(),
-            Notifications.Build(),
-            AutoTrading.Build(),
             Behavior,
             activeSeries,
             symbols,
             streamingOptions,
-            _signalOptions,
-            _backtestOptions,
             _benchmarkOptions,
             Source.Kind == IndicatorSourceKind.Batch ? NamedSources.ToDictionary(
                 pair => new SeriesKey(new SymbolId(pair.Key), timeframe),
                 pair => pair.Value.BatchData ?? throw new InvalidOperationException("Batch evaluation requires batch data for named source '"+pair.Key+"'.")) : null,
             computePool);
-    }
-
-    /// <summary>
-    /// Runs a backtest with the configured indicators and signals.
-    /// </summary>
-    /// <returns>Backtest results with comprehensive metrics.</returns>
-    /// <exception cref="InvalidOperationException">If the data source is not batch mode.</exception>
-    public BacktestResults Backtest()
-    {
-        return Backtest(null);
-    }
-
-    /// <summary>
-    /// Runs a backtest with the configured indicators and signals.
-    /// </summary>
-    /// <param name="configure">Optional callback to configure backtest options.</param>
-    /// <returns>Backtest results with comprehensive metrics.</returns>
-    /// <exception cref="InvalidOperationException">If the data source is not batch mode.</exception>
-    public BacktestResults Backtest(Action<BacktestOptions>? configure)
-    {
-        if (Source.Kind != IndicatorSourceKind.Batch)
-        {
-            throw new InvalidOperationException("Backtesting requires batch data. Use IndicatorDataSource.FromBatch().");
-        }
-
-        var data = Source.BatchData ?? throw new InvalidOperationException("Batch data is missing.");
-
-        // Apply additional configuration if provided
-        _backtestOptions ??= new BacktestOptions();
-        configure?.Invoke(_backtestOptions);
-
-        // Build and start the runtime to compute indicators
-        using var runtime = Build();
-        runtime.Start();
-
-        // Create and run the backtest engine
-        var engine = new BacktestEngine(
-            runtime,
-            data,
-            _backtestOptions,
-            _backtestOptions.PositionSizing,
-            _backtestOptions.RiskManagement);
-
-        return engine.Run();
     }
 
     /// <summary>
@@ -1258,7 +1378,6 @@ public sealed class StockIndicatorBuilder
     private void EnsureDefaults()
     {
         _indicatorOptions ??= new IndicatorOptions();
-        _signalOptions ??= new SignalOptions();
         _dataOptions ??= new DataOptions();
         ResolveDefaultSeriesKey();
 
@@ -1332,80 +1451,8 @@ public sealed class StockIndicatorBuilder
         return _resolvedTimeframe;
     }
 
-    private IReadOnlyCollection<SeriesHandle> ResolveActiveSeries()
-    {
-        if (_indicatorOptions?.ComputePolicy == IndicatorComputePolicy.Eager)
-        {
-            return Nodes.Keys;
-        }
-
-        var active = new HashSet<SeriesHandle>();
-        var signalRules = Signals.Build();
-        for (var i = 0; i < signalRules.Count; i++)
-        {
-            var series = signalRules[i].Series;
-            if (series.Handle.HasValue)
-            {
-                active.Add(series.Handle.Value);
-                AddDependencies(series.Handle.Value, active);
-            }
-            else if (series.Key.HasValue && Keys.TryGetValue(series.Key.Value, out var handle))
-            {
-                active.Add(handle);
-                AddDependencies(handle, active);
-            }
-        }
-
-        var groupRules = Signals.BuildGroups();
-        for (var i = 0; i < groupRules.Count; i++)
-        {
-            var conditions = groupRules[i].Conditions;
-            for (var j = 0; j < conditions.Length; j++)
-            {
-                active.Add(conditions[j].Series);
-                AddDependencies(conditions[j].Series, active);
-            }
-        }
-
-        if (active.Count == 0)
-        {
-            return Nodes.Keys;
-        }
-
-        return active;
-    }
-
-    private void AddDependencies(SeriesHandle handle, HashSet<SeriesHandle> active)
-    {
-        if (!Nodes.TryGetValue(handle, out var node))
-        {
-            return;
-        }
-
-        switch (node.Kind)
-        {
-            case SeriesNodeKind.Indicator:
-                if (node.Input.HasValue)
-                {
-                    active.Add(node.Input.Value);
-                    AddDependencies(node.Input.Value, active);
-                }
-                break;
-            case SeriesNodeKind.Formula:
-                if (node.Left.HasValue)
-                {
-                    active.Add(node.Left.Value);
-                    AddDependencies(node.Left.Value, active);
-                }
-
-                if (node.Right.HasValue)
-                {
-                    active.Add(node.Right.Value);
-                    AddDependencies(node.Right.Value, active);
-                }
-                break;
-        }
-    }
+    // Every node is active: signals no longer live on this graph, so nothing narrows what it computes.
+    private IReadOnlyCollection<SeriesHandle> ResolveActiveSeries() => Nodes.Keys;
 
     private StreamingOptions? ResolveStreamingOptions(IReadOnlyList<SymbolId> symbols, BarTimeframe timeframe)
     {

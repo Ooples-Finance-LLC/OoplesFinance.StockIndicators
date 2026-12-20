@@ -189,8 +189,8 @@ public static double[] ComputeMultiStock(
 ## Phase 3: Signals, Auto-Trading, Backtesting
 
 ### Current Status
-These features have catalog classes but implementation uses v1:
-- `SignalCatalog` - Signal generation
+Done: signals are `ISignal` nodes on the v2 run (`ConfigureSignals`, `run.Signals`, `bar[signal]`), and
+notifications, auto-trading and the backtest (`ConfigureBacktesting`, `run.Backtest`) are driven by what fires.
 - `AutoTradingCatalog` - Automated trading rules
 - `BacktestOptions` - Backtesting configuration
 

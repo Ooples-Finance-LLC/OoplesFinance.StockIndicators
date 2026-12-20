@@ -5,7 +5,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Pso")]
+[PrimaryOutput(IndicatorOutput.Pso)]
 public sealed class PremierStochasticOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PremierStochasticWindow _window;
@@ -21,7 +21,7 @@ public sealed class PremierStochasticOscillatorState : IStreamingIndicatorState,
     }
 }
 
-[PrimaryOutput("Pgo")]
+[PrimaryOutput(IndicatorOutput.Pgo)]
 public sealed class PrettyGoodOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -39,7 +39,7 @@ public sealed class PrettyGoodOscillatorState : IStreamingIndicatorState, IDispo
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("Pco")]
+[PrimaryOutput(IndicatorOutput.Pco)]
 public sealed class PriceCycleOscillatorState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -57,7 +57,7 @@ public sealed class PriceCycleOscillatorState : IStreamingIndicatorState, IDispo
     public void Dispose()=>_window.Dispose();
 }
 
-[PrimaryOutput("Pmo")]
+[PrimaryOutput(IndicatorOutput.Pmo)]
 public sealed class PriceMomentumOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PriceMomentumWindow? _wide;
@@ -138,7 +138,7 @@ public sealed class PriceMomentumOscillatorState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Po")]
+[PrimaryOutput(IndicatorOutput.Po)]
 public sealed class PriceVolumeOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly LaggedBalanceWindow _prices, _volumes;
@@ -155,7 +155,7 @@ public sealed class PriceVolumeOscillatorState : IStreamingIndicatorState, IDisp
     public void Dispose() { _prices.Dispose(); _volumes.Dispose(); }
 }
 
-[PrimaryOutput("Pvr")]
+[PrimaryOutput(IndicatorOutput.Pvr)]
 public sealed class PriceVolumeRankState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _fastSmoother;
@@ -226,7 +226,7 @@ public sealed class PriceVolumeRankState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Pvt")]
+[PrimaryOutput(IndicatorOutput.Pvt)]
 public sealed class PriceVolumeTrendState : IStreamingIndicatorState, IDisposable
 {
     private readonly PriceVolumeTrendWindow _window;
@@ -244,7 +244,7 @@ public sealed class PriceVolumeTrendState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Pzo")]
+[PrimaryOutput(IndicatorOutput.Pzo)]
 public sealed class PriceZoneOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PriceZoneWindow _window;
@@ -260,7 +260,7 @@ public sealed class PriceZoneOscillatorState : IStreamingIndicatorState, IDispos
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("UpperBand")]
+[PrimaryOutput(IndicatorOutput.UpperBand)]
 public sealed class PrimeNumberBandsState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => false;
@@ -277,7 +277,7 @@ public sealed class PrimeNumberBandsState : IStreamingIndicatorState, IDisposabl
     public void Dispose() => Reset();
 }
 
-[PrimaryOutput("Pno")]
+[PrimaryOutput(IndicatorOutput.Pno)]
 public sealed class PrimeNumberOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PrimeOffsetWindow _window;
@@ -296,7 +296,7 @@ public sealed class PrimeNumberOscillatorState : IStreamingIndicatorState, IDisp
     public void Dispose() => Reset();
 }
 
-[PrimaryOutput("PringSpecialK")]
+[PrimaryOutput(IndicatorOutput.PringSpecialK)]
 public sealed class PringSpecialKState : IStreamingIndicatorState, IDisposable
 {
     private readonly RocBankWindow? _wide;
@@ -489,7 +489,7 @@ public sealed class PringSpecialKState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Pl")]
+[PrimaryOutput(IndicatorOutput.Pl)]
 public sealed class PsychologicalLineState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -546,7 +546,7 @@ public sealed class PsychologicalLineState : IStreamingIndicatorState, IDisposab
     }
 }
 
-[PrimaryOutput("QmaSmaDiff")]
+[PrimaryOutput(IndicatorOutput.QmaSmaDiff)]
 public sealed class QmaSmaDifferenceState : IStreamingIndicatorState, IDisposable
 {
     private readonly QuadraticMovingAverageState _qma;
@@ -594,7 +594,7 @@ public sealed class QmaSmaDifferenceState : IStreamingIndicatorState, IDisposabl
     }
 }
 
-[PrimaryOutput("Qlma")]
+[PrimaryOutput(IndicatorOutput.Qlma)]
 public sealed class QuadraticLeastSquaresMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -712,7 +712,7 @@ public sealed class QuadraticLeastSquaresMovingAverageState : IStreamingIndicato
     }
 }
 
-[PrimaryOutput("Qma")]
+[PrimaryOutput(IndicatorOutput.Qma)]
 public sealed class QuadraticMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingRootMeanSquare _mean;
@@ -738,7 +738,7 @@ public sealed class QuadraticMovingAverageState : IStreamingIndicatorState, IDis
     public void Dispose() => _mean.Dispose();
 }
 
-[PrimaryOutput("QuadReg")]
+[PrimaryOutput(IndicatorOutput.QuadReg)]
 public sealed class QuadraticRegressionState : IStreamingIndicatorState, IDisposable
 {
     private readonly QuadraticProjectionWindow? _window;
@@ -759,7 +759,7 @@ public sealed class QuadraticRegressionState : IStreamingIndicatorState, IDispos
     public void Dispose() { _window?.Dispose(); _fallback?.Dispose(); }
 }
 
-[PrimaryOutput("Qema")]
+[PrimaryOutput(IndicatorOutput.Qema)]
 public sealed class QuadrupleExponentialMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly BinomialCascadeWindow _window;
@@ -775,7 +775,7 @@ public sealed class QuadrupleExponentialMovingAverageState : IStreamingIndicator
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("FastAtrRsi")]
+[PrimaryOutput(IndicatorOutput.FastAtrRsi)]
 public sealed class QuantitativeQualitativeEstimationState : IStreamingIndicatorState, IDisposable
 {
     private readonly QqeWindow _window;
@@ -791,7 +791,7 @@ public sealed class QuantitativeQualitativeEstimationState : IStreamingIndicator
     }
 }
 
-[PrimaryOutput("WhiteNoise")]
+[PrimaryOutput(IndicatorOutput.WhiteNoise)]
 public sealed class QuasiWhiteNoiseState : IStreamingIndicatorState, IDisposable
 {
     private readonly ConnorsRelativeStrengthIndexState _connors;
@@ -861,7 +861,7 @@ public sealed class QuasiWhiteNoiseState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Qma")]
+[PrimaryOutput(IndicatorOutput.Qma)]
 public sealed class QuickMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly QuickWindowMean _mean;
@@ -887,7 +887,7 @@ public sealed class QuickMovingAverageState : IStreamingIndicatorState, IDisposa
     public void Dispose() => _mean.Dispose();
 }
 
-[PrimaryOutput("R2ar")]
+[PrimaryOutput(IndicatorOutput.R2ar)]
 public sealed class R2AdaptiveRegressionState : IStreamingIndicatorState, IDisposable
 {
     private readonly R2AdaptiveWindow? _safe;
@@ -1001,7 +1001,7 @@ public sealed class R2AdaptiveRegressionState : IStreamingIndicatorState, IDispo
     }
 }
 
-[PrimaryOutput("Rmo")]
+[PrimaryOutput(IndicatorOutput.Rmo)]
 public sealed class RahulMohindarOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RmoWindow _window;
@@ -1016,7 +1016,7 @@ public sealed class RahulMohindarOscillatorState : IStreamingIndicatorState, IDi
     }
 }
 
-[PrimaryOutput("Ro")]
+[PrimaryOutput(IndicatorOutput.Ro)]
 public sealed class RainbowOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RainbowWindow _window;
@@ -1034,7 +1034,7 @@ public sealed class RainbowOscillatorState : IStreamingIndicatorState, IDisposab
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("RwiHigh")]
+[PrimaryOutput(IndicatorOutput.RwiHigh)]
 public sealed class RandomWalkIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly RandomWalkWindow _window;
@@ -1052,7 +1052,7 @@ public sealed class RandomWalkIndexState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Ravi")]
+[PrimaryOutput(IndicatorOutput.Ravi)]
 public sealed class RangeActionVerificationIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly AverageGapWindow _window;

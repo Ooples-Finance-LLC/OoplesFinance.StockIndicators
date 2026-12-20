@@ -82,7 +82,24 @@ public sealed class SharedEndpointTests
         await foreach (var snapshot in saved) Assert.Equal(original[index++], snapshot.Bar);
         using var cancel = new CancellationTokenSource(); cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => builder.BuildAsync(cancel.Token));
-        await Assert.ThrowsAsync<NotSupportedException>(() => builder.ConfigureExecution(IndicatorExecutionBackend.Gpu).BuildAsync());
+        // The endpoint average has a GPU kernel (#255): a required GPU run either runs on a double-precision device and
+        // matches the CPU bit for bit, or refuses where the host has none. It never falls back to the CPU silently.
+        // Both backends read the original prices: on the cleared bars every weighted sum is zero, so a wrong
+        // denominator or weight would still agree.
+        original.CopyTo(bars, 0);
+        using var cpu = await builder.ConfigureExecution(IndicatorExecutionBackend.Cpu).BuildAsync();
+        if (TensorsGpuExecution.TryGet(out _, out _))
+        {
+            using var gpu = await builder.ConfigureExecution(IndicatorExecutionBackend.Gpu).BuildAsync();
+            Assert.Equal(IndicatorExecutionBackend.Gpu, builder.LastExecution?.Backend);
+            Bits(cpu[endpoint].ToArray(), gpu[endpoint].ToArray());
+            Bits(saved[endpoint].ToArray(), gpu[endpoint].ToArray());
+        }
+        else
+        {
+            await Assert.ThrowsAsync<NotSupportedException>(() => builder.ConfigureExecution(IndicatorExecutionBackend.Gpu).BuildAsync());
+            Assert.Null(builder.LastExecution);
+        }
     }
     private static void Bits(IEnumerable<double> expected, IEnumerable<double> actual) => Assert.Equal(
         expected.Select(BitConverter.DoubleToInt64Bits), actual.Select(BitConverter.DoubleToInt64Bits));

@@ -33,7 +33,7 @@ public sealed class IndicatorOutputMapCompletenessTests
     {
         var unreachable = IndicatorInvoker.GetSupportedIndicators()
             .Where(name => name != IndicatorName.None)
-            .Where(name => GeneratedIndicatorOutputs.KeysFor(name).Count == 0)
+            .Where(name => GeneratedIndicatorOutputs.OutputsFor(name).Count == 0)
             .Select(name => name.ToString())
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
@@ -61,13 +61,13 @@ public sealed class IndicatorOutputMapCompletenessTests
     public void AnIndicatorRoutedThroughAHelperPublishesItsOwnKeys(
         IndicatorName indicator, string first, string second)
     {
-        var keys = GeneratedIndicatorOutputs.KeysFor(indicator);
+        var keys = GeneratedIndicatorOutputs.OutputsFor(indicator);
 
-        keys.Should().Contain(first, "the helper publishes this key for this caller");
+        keys.Should().Contain(Output(first), "the helper publishes this key for this caller");
 
         if (second.Length > 0)
         {
-            keys.Should().Contain(second, "the helper publishes both of this caller's keys");
+            keys.Should().Contain(Output(second), "the helper publishes both of this caller's keys");
         }
     }
 }

@@ -35,7 +35,7 @@ public sealed class VolatilityMomentumNumericalTests
         using var context = new ComputeContext();
         foreach (var key in Keys.Concat(new string[] { null! }))
         {
-            using var output = IndicatorCompute.ComputeVolatilityBasedMomentumFast(Data(bars), context, lag, range, kind, key);
+            using var output = IndicatorCompute.ComputeVolatilityBasedMomentumFast(Data(bars), context, lag, range, kind, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key ?? "Vbm"], output.ToArray());
         }
         using var state = new VolatilityBasedMomentumState(kind, lag, range);
@@ -123,7 +123,7 @@ public sealed class VolatilityMomentumNumericalTests
                 (values, period) => { calls++; Assert.Equal(3, period); Assert.Equal(new[] { 2d, 3, 3, 5, 3 }, values); return Enumerable.Repeat(2d, 5).ToArray(); },
                 (values, period) => { calls++; Assert.Equal(2, period); Assert.Equal(new[] { 0d, 0, 2, -1, -1 }, values); return new[] { .25 }; }
             });
-            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeVolatilityBasedMomentumFast(Data(Hands), context, 2, 3, MovingAvgType.SimpleMovingAverage, key);
+            using var context = new ComputeContext(); using var output = IndicatorCompute.ComputeVolatilityBasedMomentumFast(Data(Hands), context, 2, 3, MovingAvgType.SimpleMovingAverage, OutputOrNull(key));
             Assert.Equal(key == "Vbm" ? new[] { 0d, 0, 2, -1, -1 } : new[] { .25, 0, 0, 0, 0 }, output.ToArray());
             Assert.Equal(key == "Vbm" ? 1 : 2, calls); Assert.Equal(calls, ComponentAverage.Requests); Assert.Equal(calls, ComponentAverage.Substitutions);
         }
@@ -147,7 +147,7 @@ public sealed class VolatilityMomentumNumericalTests
         var data = Data(bars); data.SetCustomValues(prices.ToList()); using var context = new ComputeContext();
         foreach (var key in Keys)
         {
-            using var output = IndicatorCompute.ComputeVolatilityBasedMomentumFast(data, context, 2, 3, MovingAvgType.SimpleMovingAverage, key);
+            using var output = IndicatorCompute.ComputeVolatilityBasedMomentumFast(data, context, 2, 3, MovingAvgType.SimpleMovingAverage, OutputOrNull(key));
             Assert.Equal(expected.Outputs[key], output.ToArray()); Assert.Equal(prices, data.ChainedValues);
         }
         data.CalculateVolatilityBasedMomentum(MovingAvgType.SimpleMovingAverage, 2, 3);

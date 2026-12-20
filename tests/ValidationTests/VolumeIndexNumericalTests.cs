@@ -56,10 +56,10 @@ public sealed class VolumeIndexNumericalTests
             using var context = new ComputeContext();
             foreach (var output in new[] { key, key + "Signal" })
             {
-                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), output), context);
+                using var arm = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(output)), context);
                 Assert.NotNull(arm); Assert.Equal(expected[output], arm.Value.ToArray());
                 var selected = Data(bars.Select(b => new Bar(b.Time, b.Open, b.High, b.Low, 42, b.Volume)).ToArray()); selected.CustomValuesList = prices.ToList();
-                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), output), context);
+                using var selectedArm = IndicatorCompute.ComputeArm(selected, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(output)), context);
                 Assert.NotNull(selectedArm); Assert.Equal(expected[output], selectedArm.Value.ToArray());
             }
             if (initial == 1000)
@@ -116,7 +116,7 @@ public sealed class VolumeIndexNumericalTests
             {
                 using var armed = ComponentAverage.Arm((input, _) => { Assert.Equal(expected[key], input); return input.Select(_ => 42d).ToArray(); });
                 using var context = new ComputeContext();
-                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), output), context);
+                using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(output)), context);
                 Assert.NotNull(raw); Assert.Equal(1, ComponentAverage.Substitutions); Assert.Equal(expected[output], raw.Value.ToArray());
             }
         }

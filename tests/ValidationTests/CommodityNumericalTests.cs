@@ -27,7 +27,7 @@ public sealed class CommodityNumericalTests
             using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(indicator.BatchName, options, pair.Key);
+                var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(indicator.BatchName, options, Output(pair.Key));
                 Equal(pair.Value, BuilderArmBinding.Compute(Data(bars), spec, target).ToArray(), inverse);
                 using var raw = IndicatorCompute.TryComputeFast(Data(bars), spec, context); Assert.NotNull(raw); Equal(pair.Value, raw.Value.ToArray(), inverse);
             }
@@ -80,7 +80,7 @@ public sealed class CommodityNumericalTests
         var means = new[] { 2d, 4d, 6d, 8d }.Select(v => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)
             ((values, _) => values.Select(_ => v).ToArray())).ToArray();
         using var scope = ComponentAverage.Arm(means); using var context = new ComputeContext();
-        using var raw = IndicatorCompute.ComputeWoodieCommodityChannelIndexFast(Data(BarsOf(prices)), context, 2, MovingAvgType.WeightedMovingAverage, 3, "Histogram");
+        using var raw = IndicatorCompute.ComputeWoodieCommodityChannelIndexFast(Data(BarsOf(prices)), context, 2, MovingAvgType.WeightedMovingAverage, 3, IndicatorOutput.Histogram);
         var expected = prices.Select(v =>
         {
             var price = ReferenceFraction.FromDouble(v); var constant = ReferenceFraction.FromDouble(.015);

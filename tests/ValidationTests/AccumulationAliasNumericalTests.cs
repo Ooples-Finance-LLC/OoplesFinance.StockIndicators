@@ -23,7 +23,7 @@ public sealed class AccumulationAliasNumericalTests
                     bars.Select(_ => 42d), bars.Select(b => b.Volume), bars.Select(b => b.Time));
                 data.CustomValuesList = prices.ToList();
                 using var context = new ComputeContext();
-                using var actual = IndicatorCompute.ComputeArm(data, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), pair.Key), context);
+                using var actual = IndicatorCompute.ComputeArm(data, new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), Output(pair.Key)), context);
                 Assert.NotNull(actual);
                 Assert.Equal(pair.Value, actual.Value.ToArray());
             }

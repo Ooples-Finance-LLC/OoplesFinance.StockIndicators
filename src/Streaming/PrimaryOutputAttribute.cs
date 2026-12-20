@@ -13,27 +13,39 @@ namespace OoplesFinance.StockIndicators.Streaming;
 /// <c>PrimaryOutputTests</c> checks, on every bar of the fixture, that the value IS that output.
 /// </para>
 /// <para>
-/// The key is a string because output keys are: they are the keys of <see cref="StreamingIndicatorStateResult.Outputs"/>,
-/// named per indicator. The test is what makes a wrong key impossible to ship; the analyzer (SI0005) is
-/// what makes a missing one impossible to compile.
+/// The output is an <see cref="IndicatorOutput"/> member, generated from the keys the calculations publish, so
+/// a key that no indicator publishes does not compile. That it is one THIS state publishes is what the test
+/// checks; the analyzer (SI0005) is what makes a missing declaration impossible to compile.
 /// </para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
 public sealed class PrimaryOutputAttribute : Attribute
 {
-    /// <summary>Declares the output key the state's value is.</summary>
-    /// <param name="outputKey">A key the state publishes in its outputs.</param>
-    /// <exception cref="ArgumentException"><paramref name="outputKey"/> is null or blank.</exception>
-    public PrimaryOutputAttribute(string outputKey)
+    /// <summary>Declares the output the state's value is.</summary>
+    /// <param name="output">An output the state publishes.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not a member of the enum.</exception>
+    public PrimaryOutputAttribute(IndicatorOutput output)
     {
-        if (string.IsNullOrWhiteSpace(outputKey))
-        {
-            throw new ArgumentException("A primary output key is required.", nameof(outputKey));
-        }
-
-        OutputKey = outputKey;
+        // A cast number compiles; refused here rather than when ToKey first reads it.
+        if (!Enum.IsDefined(typeof(IndicatorOutput), output))
+            throw new ArgumentOutOfRangeException(nameof(output), output, "Not an indicator output.");
+        Output = output;
     }
 
-    /// <summary>The output key the state's value is.</summary>
-    public string OutputKey { get; }
+    /// <summary>The constructor that took the output as a string.</summary>
+    /// <remarks>Kept, hidden and refused at compile time, so a declaration written for it says what to write.</remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Name the output with IndicatorOutput: [PrimaryOutput(IndicatorOutput.X)].", true)]
+    public PrimaryOutputAttribute(string outputKey)
+        : this(OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec.ParseLegacyKey(outputKey, nameof(outputKey)))
+    {
+    }
+
+    /// <summary>The output the state's value is.</summary>
+    public IndicatorOutput Output { get; }
+
+    /// <summary>The published key the state's value is, as the string it used to be.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [Obsolete("Read Output, an IndicatorOutput; Output.ToKey() gives the published key.", true)]
+    public string OutputKey => Output.ToKey();
 }

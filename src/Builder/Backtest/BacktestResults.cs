@@ -156,7 +156,9 @@ public sealed class BacktestResults
     public IReadOnlyList<TradeRecord> Trades { get; set; } = Array.Empty<TradeRecord>();
 
     /// <summary>
-    /// Gets or sets the monthly returns.
+    /// Gets or sets the monthly returns: the change in equity over each calendar month, in dollars, keyed
+    /// <c>yyyy-MM</c>. Equity is marked to each bar's close, so an open position's gain or loss counts in the
+    /// month it happened.
     /// </summary>
     public IReadOnlyDictionary<string, double> MonthlyReturns { get; set; } = new Dictionary<string, double>();
 

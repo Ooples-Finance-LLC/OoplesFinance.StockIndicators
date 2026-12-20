@@ -1,4 +1,6 @@
-﻿namespace OoplesFinance.StockIndicators.Builder.Notifications;
+﻿using OoplesFinance.StockIndicators.Builder.Signals;
+
+namespace OoplesFinance.StockIndicators.Builder.Notifications;
 
 /// <summary>
 /// Interface for notification channels.
@@ -16,10 +18,15 @@ public interface INotificationChannel
 /// </summary>
 public sealed class NotificationEvent
 {
+    /// <summary>The v1.1.0 constructor that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public NotificationEvent(OoplesFinance.StockIndicators.Builder.SignalHandle signal, string name, double value, DateTime timestamp) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Creates a new notification event.
     /// </summary>
-    public NotificationEvent(SignalHandle signal, string name, double value, DateTime timestamp)
+    public NotificationEvent(ISignal? signal, string name, double value, DateTime timestamp)
     {
         Signal = signal;
         Name = name;
@@ -28,9 +35,16 @@ public sealed class NotificationEvent
     }
 
     /// <summary>
-    /// Gets the signal handle.
+    /// Gets the signal that fired, or null for a notification no signal raised.
     /// </summary>
-    public SignalHandle Signal { get; }
+    public ISignal? Signal { get; }
+
+    /// <summary>
+    /// The signal's number on the run: its position among the configured signals, from 1, or 0 when no signal
+    /// raised the notification. Sent as <c>signalId</c> in webhook and WebSocket payloads, as v1.1.0 did, so a
+    /// receiver can tell two signals with the same name apart.
+    /// </summary>
+    public int SignalId { get; internal set; }
 
     /// <summary>
     /// Gets the signal name.
@@ -174,6 +188,48 @@ public sealed class DiscordOptions
 }
 
 /// <summary>
+/// A built-in channel that can say a delivery failed. Its public <see cref="INotificationChannel.NotifyAsync"/>
+/// prints a failure and returns, as it always has; a run sends through <see cref="DeliverAsync"/> instead, so
+/// the failure lands on <see cref="Signals.SignalEvent.DispatchFailures"/> rather than only on the console.
+/// </summary>
+internal interface IReportingNotificationChannel
+{
+    /// <summary>Sends <paramref name="notification"/>, throwing when it was not delivered.</summary>
+    Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken);
+}
+
+/// <summary>Why a built-in channel did not deliver a notification.</summary>
+internal static class Undelivered
+{
+    internal static InvalidOperationException Because(string channel, string reason) =>
+        new("[" + channel + "] " + reason);
+
+    internal static async Task<InvalidOperationException> Response(string channel, string action,
+        System.Net.Http.HttpResponseMessage response)
+    {
+        var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        return Because(channel, action + ": " + response.StatusCode + " - " + error);
+    }
+
+    /// <summary>Prints a delivery failure the way the public NotifyAsync always has.</summary>
+    internal static async Task PrintFailureAsync(string channel, Task delivery)
+    {
+        try
+        {
+            await delivery.ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // The public channel contract is print-and-return; a run reads DeliverAsync instead.
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            System.Console.WriteLine(failure is InvalidOperationException && failure.Message.StartsWith("[", StringComparison.Ordinal)
+                ? failure.Message
+                : "[" + channel + "] Failed: " + failure.Message);
+        }
+    }
+}
+
+/// <summary>
 /// Console notification channel.
 /// </summary>
 public sealed class ConsoleNotificationChannel : INotificationChannel
@@ -189,7 +245,7 @@ public sealed class ConsoleNotificationChannel : INotificationChannel
 /// <summary>
 /// Email notification channel using SMTP.
 /// </summary>
-public sealed class EmailNotificationChannel : INotificationChannel
+public sealed class EmailNotificationChannel : INotificationChannel, IReportingNotificationChannel
 {
     private readonly EmailOptions _options;
 
@@ -202,7 +258,11 @@ public sealed class EmailNotificationChannel : INotificationChannel
     }
 
     /// <inheritdoc />
-    public async Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+    public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default) =>
+        Undelivered.PrintFailureAsync("Email", DeliverAsync(notification, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
     {
         var host = _options.SmtpHost ?? Environment.GetEnvironmentVariable("SMTP_HOST");
         var port = _options.SmtpPort ?? 587;
@@ -212,10 +272,7 @@ public sealed class EmailNotificationChannel : INotificationChannel
         var to = _options.To;
 
         if (string.IsNullOrEmpty(host) || string.IsNullOrEmpty(to))
-        {
-            System.Console.WriteLine($"[Email] Configuration incomplete - Host: {host ?? "missing"}, To: {to ?? "missing"}");
-            return;
-        }
+            throw Undelivered.Because("Email", $"Configuration incomplete - Host: {host ?? "missing"}, To: {to ?? "missing"}");
 
         try
         {
@@ -234,9 +291,9 @@ public sealed class EmailNotificationChannel : INotificationChannel
             await client.SendMailAsync(message).ConfigureAwait(false);
             System.Console.WriteLine($"[Email] Sent to {to}: {notification.Name}");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            System.Console.WriteLine($"[Email] Failed to send to {to}: {ex.Message}");
+            throw new InvalidOperationException($"[Email] Failed to send to {to}: {ex.Message}", ex);
         }
     }
 }
@@ -244,7 +301,7 @@ public sealed class EmailNotificationChannel : INotificationChannel
 /// <summary>
 /// SMS notification channel using Twilio API.
 /// </summary>
-public sealed class SmsNotificationChannel : INotificationChannel
+public sealed class SmsNotificationChannel : INotificationChannel, IReportingNotificationChannel
 {
     private readonly SmsOptions _options;
     private static readonly System.Net.Http.HttpClient HttpClient = new();
@@ -258,7 +315,11 @@ public sealed class SmsNotificationChannel : INotificationChannel
     }
 
     /// <inheritdoc />
-    public async Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+    public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default) =>
+        Undelivered.PrintFailureAsync("SMS", DeliverAsync(notification, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
     {
         var accountSid = _options.AccountSid ?? Environment.GetEnvironmentVariable("TWILIO_SID");
         var authToken = _options.AuthToken ?? Environment.GetEnvironmentVariable("TWILIO_TOKEN");
@@ -268,11 +329,9 @@ public sealed class SmsNotificationChannel : INotificationChannel
         if (string.IsNullOrEmpty(accountSid) || string.IsNullOrEmpty(authToken) ||
             string.IsNullOrEmpty(fromNumber) || string.IsNullOrEmpty(toNumber))
         {
-            System.Console.WriteLine($"[SMS] Configuration incomplete - AccountSid: {(string.IsNullOrEmpty(accountSid) ? "missing" : "set")}, To: {toNumber ?? "missing"}");
-            return;
+            throw Undelivered.Because("SMS", $"Configuration incomplete - AccountSid: {(string.IsNullOrEmpty(accountSid) ? "missing" : "set")}, To: {toNumber ?? "missing"}");
         }
 
-        try
         {
             var message = $"Signal Alert: {notification.Name} = {notification.Value:F4} at {notification.Timestamp:HH:mm:ss}";
             var url = $"https://api.twilio.com/2010-04-01/Accounts/{accountSid}/Messages.json";
@@ -289,20 +348,10 @@ public sealed class SmsNotificationChannel : INotificationChannel
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", Convert.ToBase64String(authBytes));
             request.Content = content;
 
-            var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode)
-            {
-                System.Console.WriteLine($"[SMS] Sent to {toNumber}: {notification.Name}");
-            }
-            else
-            {
-                var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Console.WriteLine($"[SMS] Failed to send to {toNumber}: {response.StatusCode} - {error}");
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Console.WriteLine($"[SMS] Failed to send to {toNumber}: {ex.Message}");
+            using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw await Undelivered.Response("SMS", $"Failed to send to {toNumber}", response).ConfigureAwait(false);
+            System.Console.WriteLine($"[SMS] Sent to {toNumber}: {notification.Name}");
         }
     }
 }
@@ -310,8 +359,17 @@ public sealed class SmsNotificationChannel : INotificationChannel
 /// <summary>
 /// Webhook notification channel using HTTP.
 /// </summary>
-public sealed class WebhookNotificationChannel : INotificationChannel
+public sealed class WebhookNotificationChannel : INotificationChannel, IReportingNotificationChannel
 {
+    /// <summary>The JSON body sent for <paramref name="notification"/>: the fields v1.1.0 sent.</summary>
+    internal static string Payload(NotificationEvent notification) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        signal = notification.Name,
+        value = notification.Value,
+        timestamp = notification.Timestamp.ToString("o"),
+        signalId = notification.SignalId
+    });
+
     private readonly WebhookOptions _options;
     private static readonly System.Net.Http.HttpClient HttpClient = new();
 
@@ -324,16 +382,16 @@ public sealed class WebhookNotificationChannel : INotificationChannel
     }
 
     /// <inheritdoc />
-    public async Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+    public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default) =>
+        Undelivered.PrintFailureAsync("Webhook", DeliverAsync(notification, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
     {
         var url = _options.Url;
         if (string.IsNullOrEmpty(url))
-        {
-            System.Console.WriteLine("[Webhook] Configuration incomplete - URL missing");
-            return;
-        }
+            throw Undelivered.Because("Webhook", "Configuration incomplete - URL missing");
 
-        try
         {
             var method = _options.Method?.ToUpperInvariant() switch
             {
@@ -355,31 +413,15 @@ public sealed class WebhookNotificationChannel : INotificationChannel
             }
 
             // Create JSON payload
-            var payload = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                signal = notification.Name,
-                value = notification.Value,
-                timestamp = notification.Timestamp.ToString("o"),
-                signalId = notification.Signal.Id
-            });
+            var payload = Payload(notification);
 
             var contentType = _options.ContentType ?? "application/json";
             request.Content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, contentType);
 
-            var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode)
-            {
-                System.Console.WriteLine($"[Webhook] Posted to {url}: {notification.Name}");
-            }
-            else
-            {
-                var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Console.WriteLine($"[Webhook] Failed to post to {url}: {response.StatusCode} - {error}");
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Console.WriteLine($"[Webhook] Failed to post to {url}: {ex.Message}");
+            using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw await Undelivered.Response("Webhook", $"Failed to post to {url}", response).ConfigureAwait(false);
+            System.Console.WriteLine($"[Webhook] Posted to {url}: {notification.Name}");
         }
     }
 }
@@ -387,7 +429,7 @@ public sealed class WebhookNotificationChannel : INotificationChannel
 /// <summary>
 /// Telegram notification channel using Bot API.
 /// </summary>
-public sealed class TelegramNotificationChannel : INotificationChannel
+public sealed class TelegramNotificationChannel : INotificationChannel, IReportingNotificationChannel
 {
     private readonly TelegramOptions _options;
     private static readonly System.Net.Http.HttpClient HttpClient = new();
@@ -401,18 +443,20 @@ public sealed class TelegramNotificationChannel : INotificationChannel
     }
 
     /// <inheritdoc />
-    public async Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+    public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default) =>
+        Undelivered.PrintFailureAsync("Telegram", DeliverAsync(notification, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
     {
         var botToken = _options.BotToken ?? Environment.GetEnvironmentVariable("TELEGRAM_BOT_TOKEN");
         var chatId = _options.ChatId ?? Environment.GetEnvironmentVariable("TELEGRAM_CHAT_ID");
 
         if (string.IsNullOrEmpty(botToken) || string.IsNullOrEmpty(chatId))
         {
-            System.Console.WriteLine($"[Telegram] Configuration incomplete - BotToken: {(string.IsNullOrEmpty(botToken) ? "missing" : "set")}, ChatId: {chatId ?? "missing"}");
-            return;
+            throw Undelivered.Because("Telegram", $"Configuration incomplete - BotToken: {(string.IsNullOrEmpty(botToken) ? "missing" : "set")}, ChatId: {chatId ?? "missing"}");
         }
 
-        try
         {
             var message = $"Signal Alert\n\n" +
                          $"Signal: {EscapeMarkdown(notification.Name)}\n" +
@@ -431,19 +475,9 @@ public sealed class TelegramNotificationChannel : INotificationChannel
             using var content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json");
             using var response = await HttpClient.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
 
-            if (response.IsSuccessStatusCode)
-            {
-                System.Console.WriteLine($"[Telegram] Sent to chat {chatId}: {notification.Name}");
-            }
-            else
-            {
-                var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Console.WriteLine($"[Telegram] Failed to send to chat {chatId}: {response.StatusCode} - {error}");
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Console.WriteLine($"[Telegram] Failed to send to chat {chatId}: {ex.Message}");
+            if (!response.IsSuccessStatusCode)
+                throw await Undelivered.Response("Telegram", $"Failed to send to chat {chatId}", response).ConfigureAwait(false);
+            System.Console.WriteLine($"[Telegram] Sent to chat {chatId}: {notification.Name}");
         }
     }
 
@@ -457,7 +491,7 @@ public sealed class TelegramNotificationChannel : INotificationChannel
 /// <summary>
 /// Discord notification channel using webhooks.
 /// </summary>
-public sealed class DiscordNotificationChannel : INotificationChannel
+public sealed class DiscordNotificationChannel : INotificationChannel, IReportingNotificationChannel
 {
     private readonly DiscordOptions _options;
     private static readonly System.Net.Http.HttpClient HttpClient = new();
@@ -471,17 +505,17 @@ public sealed class DiscordNotificationChannel : INotificationChannel
     }
 
     /// <inheritdoc />
-    public async Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+    public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default) =>
+        Undelivered.PrintFailureAsync("Discord", DeliverAsync(notification, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
     {
         var webhookUrl = _options.WebhookUrl ?? Environment.GetEnvironmentVariable("DISCORD_WEBHOOK_URL");
 
         if (string.IsNullOrEmpty(webhookUrl))
-        {
-            System.Console.WriteLine("[Discord] Configuration incomplete - WebhookUrl missing");
-            return;
-        }
+            throw Undelivered.Because("Discord", "Configuration incomplete - WebhookUrl missing");
 
-        try
         {
             // Discord webhook payload with embed for better formatting
             var payload = System.Text.Json.JsonSerializer.Serialize(new
@@ -506,19 +540,9 @@ public sealed class DiscordNotificationChannel : INotificationChannel
             using var content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json");
             using var response = await HttpClient.PostAsync(webhookUrl, content, cancellationToken).ConfigureAwait(false);
 
-            if (response.IsSuccessStatusCode)
-            {
-                System.Console.WriteLine($"[Discord] Posted webhook: {notification.Name}");
-            }
-            else
-            {
-                var error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Console.WriteLine($"[Discord] Failed to post webhook: {response.StatusCode} - {error}");
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Console.WriteLine($"[Discord] Failed to post webhook: {ex.Message}");
+            if (!response.IsSuccessStatusCode)
+                throw await Undelivered.Response("Discord", "Failed to post webhook", response).ConfigureAwait(false);
+            System.Console.WriteLine($"[Discord] Posted webhook: {notification.Name}");
         }
     }
 }
@@ -557,8 +581,18 @@ public sealed class WebSocketOptions
 /// <summary>
 /// WebSocket notification channel for real-time signal push.
 /// </summary>
-public sealed class WebSocketNotificationChannel : INotificationChannel, IDisposable
+public sealed class WebSocketNotificationChannel : INotificationChannel, IReportingNotificationChannel, IDisposable
 {
+    /// <summary>The JSON message sent for <paramref name="notification"/>: the fields v1.1.0 sent.</summary>
+    internal static string Payload(NotificationEvent notification) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        type = "signal",
+        signal = notification.Name,
+        value = notification.Value,
+        timestamp = notification.Timestamp.ToString("o"),
+        signalId = notification.SignalId
+    });
+
     private readonly WebSocketOptions _options;
     private System.Net.WebSockets.ClientWebSocket? _webSocket;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -573,33 +607,26 @@ public sealed class WebSocketNotificationChannel : INotificationChannel, IDispos
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Whether a builder catalog made this channel, so the run it was built for closes it.</summary>
+    internal bool CreatedByBuilder { get; init; }
+
     /// <inheritdoc />
-    public async Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+    public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default) =>
+        Undelivered.PrintFailureAsync("WebSocket", DeliverAsync(notification, cancellationToken));
+
+    /// <inheritdoc />
+    public async Task DeliverAsync(NotificationEvent notification, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(_options.Uri))
-        {
-            System.Console.WriteLine("[WebSocket] Configuration incomplete - URI missing");
-            return;
-        }
+            throw Undelivered.Because("WebSocket", "Configuration incomplete - URI missing");
 
-        try
         {
             await EnsureConnectedAsync(cancellationToken).ConfigureAwait(false);
 
             if (_webSocket is null || _webSocket.State != System.Net.WebSockets.WebSocketState.Open)
-            {
-                System.Console.WriteLine("[WebSocket] Not connected, message dropped");
-                return;
-            }
+                throw Undelivered.Because("WebSocket", "Not connected, message dropped");
 
-            var payload = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                type = "signal",
-                signal = notification.Name,
-                value = notification.Value,
-                timestamp = notification.Timestamp.ToString("o"),
-                signalId = notification.Signal.Id
-            });
+            var payload = Payload(notification);
 
             var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
             var segment = new ArraySegment<byte>(bytes);
@@ -615,10 +642,35 @@ public sealed class WebSocketNotificationChannel : INotificationChannel, IDispos
                 _sendLock.Release();
             }
         }
-        catch (Exception ex)
+    }
+
+    /// <summary>
+    /// Drops the connection without retiring the channel: a builder-made channel is shared by every run built
+    /// from that builder, so the run that ends closes its connection and the next send opens another.
+    /// </summary>
+    private int _users;
+
+    /// <summary>How many runs are using this builder-made channel.</summary>
+    internal int Users => Volatile.Read(ref _users);
+
+    /// <summary>A run starts using this builder-made channel.</summary>
+    internal void Acquire() => Interlocked.Increment(ref _users);
+
+    /// <summary>A run stops using it; the last one out closes the connection.</summary>
+    internal void Release()
+    {
+        if (Interlocked.Decrement(ref _users) <= 0)
         {
-            System.Console.WriteLine($"[WebSocket] Failed to send: {ex.Message}");
+            Interlocked.Exchange(ref _users, 0);
+            Close();
         }
+    }
+
+    internal void Close()
+    {
+        var socket = Interlocked.Exchange(ref _webSocket, null);
+        if (socket is null) return;
+        try { socket.Dispose(); } catch (ObjectDisposedException) { /* already gone */ }
     }
 
     private async Task EnsureConnectedAsync(CancellationToken cancellationToken)
@@ -722,10 +774,19 @@ public sealed class NotificationRoute
     /// </summary>
     public string? SignalPattern { get; set; }
 
+    /// <summary>The v1.1.0 signal handles to match, replaced by <see cref="Signals"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public List<OoplesFinance.StockIndicators.Builder.SignalHandle>? SignalHandles
+    {
+        get => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+        set => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+    }
+
     /// <summary>
     /// Gets or sets specific signal handles to match.
     /// </summary>
-    public List<SignalHandle>? SignalHandles { get; set; }
+    public List<ISignal>? Signals { get; set; }
 
     /// <summary>
     /// Gets or sets the notification channels for this route.
@@ -738,9 +799,9 @@ public sealed class NotificationRoute
     public bool Matches(NotificationEvent notification)
     {
         // Match by handle
-        if (SignalHandles is not null && SignalHandles.Count > 0)
+        if (Signals is not null && notification.Signal is { } signal)
         {
-            if (SignalHandles.Contains(notification.Signal))
+            if (Signals.Exists(candidate => ReferenceEquals(candidate, signal)))
             {
                 return true;
             }
@@ -765,9 +826,9 @@ public sealed class NotificationRouteBuilder
         _onComplete = onComplete;
     }
 
-    internal NotificationRouteBuilder(SignalHandle handle, Action<NotificationRoute> onComplete)
+    internal NotificationRouteBuilder(ISignal signal, Action<NotificationRoute> onComplete)
     {
-        _route.SignalHandles = new List<SignalHandle> { handle };
+        _route.Signals = new List<ISignal> { signal };
         _onComplete = onComplete;
     }
 
@@ -776,7 +837,7 @@ public sealed class NotificationRouteBuilder
     /// </summary>
     public NotificationRouteBuilder SendWebSocket(WebSocketOptions options)
     {
-        _route.Channels.Add(new WebSocketNotificationChannel(options));
+        _route.Channels.Add(new WebSocketNotificationChannel(options) { CreatedByBuilder = true });
         return this;
     }
 

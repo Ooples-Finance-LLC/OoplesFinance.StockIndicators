@@ -133,13 +133,14 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.EhlersDeviationScaledSuperSmoother:
                 var superDeviationOptions = (Builder.Specs.EhlersDeviationScaledSuperSmootherSpecOptions)options;
                 if (superDeviationOptions.MaType is MovingAvgType.EhlersHannMovingAverage or MovingAvgType.WeightedMovingAverage)
-                    return new("Edsss", new[] { "Edsss" }, bars => Outputs(("Edsss", DeviationSuperValues(bars, superDeviationOptions.Length, 50, superDeviationOptions.MaType))));
+                    return new("Edsss", new[] { "Edsss" }, bars => Outputs(("Edsss", DeviationSuperValues(bars, superDeviationOptions.Length, superDeviationOptions.Length2, superDeviationOptions.MaType))));
                 var deviationKind = AverageKind(options, 0);
                 var deviationHann = options.GetType().GetProperty("MaType")?.GetValue(options) is MovingAvgType.EhlersHannMovingAverage;
                 if (deviationKind == 0 && !deviationHann) return null;
                 return new("Edsss", new[] { "Edsss" }, bars =>
                 {
-                    var period = Integer(options, "Length", 12);
+                    var period = Integer(options, "Length");
+                    var rmsWindow = Integer(options, "Length2");
                     var smoothing = (int)Math.Ceiling(period / 1.4m);
                     var prices = Closes(bars);
                     var momentum = prices.Select((v, i) => v - (i < period ? 0 : prices[i - period])).ToArray();
@@ -157,7 +158,7 @@ internal static partial class BuiltInFormulaReferences
                     var older = new double[prices.Length];
                     for (var i = 0; i < prices.Length; i++)
                     {
-                        var rms = Math.Sqrt(Window(filtered, i, 50).Average(v => v * v));
+                        var rms = Math.Sqrt(Window(filtered, i, rmsWindow).Average(v => v * v));
                         var magnitude = rms == 0 || filtered[i] == 0 ? 1 : Math.Abs(filtered[i] / rms);
                         var pole = Complex.FromPolarCoordinates(Math.Exp(-Math.Sqrt(2) * Math.PI * magnitude / period),
                             Math.Sqrt(2) * Math.PI * magnitude / period);
@@ -176,7 +177,7 @@ internal static partial class BuiltInFormulaReferences
             case IndicatorName.EhlersFisherizedDeviationScaledOscillator:
                 var fisherDeviation = indicator.BatchName == IndicatorName.EhlersFisherizedDeviationScaledOscillator;
                 var deviationKey = fisherDeviation ? "Efdso" : "Edsma"; var deviationFast = Math.Max(1, Integer(options, "Length", 20));
-                return new(deviationKey, new[] { deviationKey }, bars => Outputs((deviationKey, DeviationScaledValues(bars, deviationFast, fisherDeviation ? 40 : checked(2 * deviationFast), fisherDeviation))));
+                return new(deviationKey, new[] { deviationKey }, bars => Outputs((deviationKey, DeviationScaledValues(bars, deviationFast, fisherDeviation ? 40 : Math.Max(1, Integer(options, "SlowLength", 40)), fisherDeviation))));
             case IndicatorName.EhlersRecursiveMedianOscillator:
                 return new("Ermo", new[] { "Ermo" }, bars =>
                 {

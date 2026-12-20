@@ -84,7 +84,7 @@ public sealed class DeviationScaledNumericalTests
         using var context = new ComputeContext();
         Assert.Throws<OverflowException>(() => IndicatorCompute.ComputeEhlersDeviationScaledMovingAverageFast(Data(Array.Empty<Bar>()), context, int.MaxValue));
         Assert.Throws<OverflowException>(() => MovingAverageCore.EhlersDeviationScaledMovingAverage(Array.Empty<double>(), Array.Empty<double>(), int.MaxValue));
-        var options = new EhlersDeviationScaledMovingAverageSpecOptions(int.MaxValue); var spec = new IndicatorSpec(IndicatorName.EhlersDeviationScaledMovingAverage, options, "Edsma");
+        var options = new EhlersDeviationScaledMovingAverageSpecOptions(int.MaxValue); var spec = new IndicatorSpec(IndicatorName.EhlersDeviationScaledMovingAverage, options, IndicatorOutput.Edsma);
         Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target));
         Assert.Throws<OverflowException>(() => BuilderArmBinding.Compute(Data(Array.Empty<Bar>()), spec, target));
     }

@@ -12,6 +12,9 @@ internal sealed class ScalarLatestOnlyIndicatorRun(IIndicatorOutput output, doub
     public int Index => values.Length - 1;
     public bool IsWarmedUp => values.Length >= warmup && !double.IsNaN(values[values.Length - 1]);
     public void Dispose() { }
+    public IReadOnlyList<Builder.Signals.SignalEvent> Signals => Builder.Signals.NoSignals.Events;
+    public Builder.Backtest.BacktestResults Backtest => throw Builder.Signals.NoSignals.NoBacktest();
+    public bool this[Builder.Signals.ISignal signal] => Builder.Signals.NoSignals.Fired(signal);
 
     public IAsyncEnumerator<IBarSnapshot> GetAsyncEnumerator(CancellationToken cancellationToken = default)
     {

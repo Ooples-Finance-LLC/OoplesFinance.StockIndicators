@@ -121,7 +121,7 @@ public sealed class AdaptiveGainLossNumericalTests
         using var scope = ComponentAverage.Arm((values, _) => values.Select(v => v / 2).ToArray());
         using var context = new ComputeContext();
         var builtIn = (IBuiltInIndicator)indicator;
-        var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), "Signal");
+        var spec = new OoplesFinance.StockIndicators.Builder.Specs.IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), IndicatorOutput.Signal);
         using var raw = IndicatorCompute.ComputeArm(Data(prices), spec, context);
         Assert.NotNull(raw); Assert.Equal(new[] { 50d, 50, 0 }, raw.Value.ToArray()); Assert.Equal(1, ComponentAverage.Substitutions);
     }

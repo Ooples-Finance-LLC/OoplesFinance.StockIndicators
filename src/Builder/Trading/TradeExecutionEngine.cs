@@ -48,9 +48,19 @@ public sealed class TradeExecutionEngine : IDisposable
     /// <param name="notification">The notification to process.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The result of processing the notification.</returns>
-    public async Task<TradeExecutionResult> ProcessNotificationAsync(
+    public Task<TradeExecutionResult> ProcessNotificationAsync(
         NotificationEvent notification,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ProcessNotificationAsync(notification, null, cancellationToken);
+
+    /// <summary>
+    /// Processes a notification with the price of the instrument it was raised on, used for an order on the
+    /// default symbol when the broker holds no position to price it from.
+    /// </summary>
+    internal async Task<TradeExecutionResult> ProcessNotificationAsync(
+        NotificationEvent notification,
+        decimal? referencePrice,
+        CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
 
@@ -59,6 +69,15 @@ public sealed class TradeExecutionEngine : IDisposable
         {
             var blockedResult = TradeExecutionResult.Blocked("Emergency stop is activated");
             TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, blockedResult.BlockedReason ?? "Emergency stop"));
+            return blockedResult;
+        }
+
+        // Nothing here can ask anyone, so a setting that asks for a confirmation refuses every automatic order.
+        if (_settings.RequireConfirmation)
+        {
+            var blockedResult = TradeExecutionResult.Blocked(
+                "Trading requires confirmation, which automatic execution cannot give");
+            TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, blockedResult.BlockedReason ?? "Confirmation required"));
             return blockedResult;
         }
 
@@ -74,10 +93,11 @@ public sealed class TradeExecutionEngine : IDisposable
         try
         {
             var results = new List<BrokerOrder>();
+            var blocked = new List<string>();
 
             foreach (var rule in matchingRules)
             {
-                var orderResult = await ExecuteRuleAsync(rule, notification, cancellationToken).ConfigureAwait(false);
+                var orderResult = await ExecuteRuleAsync(rule, notification, referencePrice, blocked, cancellationToken).ConfigureAwait(false);
                 if (orderResult is not null)
                 {
                     results.Add(orderResult);
@@ -88,7 +108,8 @@ public sealed class TradeExecutionEngine : IDisposable
             return new TradeExecutionResult
             {
                 Success = results.Count > 0,
-                Orders = results
+                Orders = results,
+                BlockedReason = blocked.Count > 0 ? string.Join("; ", blocked) : null
             };
         }
         finally
@@ -110,7 +131,7 @@ public sealed class TradeExecutionEngine : IDisposable
         CancellationToken cancellationToken = default)
     {
         var notification = new NotificationEvent(
-            new SignalHandle(0),
+            null,
             signalName,
             signalValue,
             DateTime.UtcNow);
@@ -125,7 +146,7 @@ public sealed class TradeExecutionEngine : IDisposable
         foreach (var rule in _rules)
         {
             // Match by handle
-            if (rule.SignalHandle.HasValue && rule.SignalHandle.Value.Id == notification.Signal.Id)
+            if (rule.Signal is { } signal && ReferenceEquals(signal, notification.Signal))
             {
                 matching.Add(rule);
                 continue;
@@ -144,8 +165,16 @@ public sealed class TradeExecutionEngine : IDisposable
     private async Task<BrokerOrder?> ExecuteRuleAsync(
         ExtendedAutoTradeRule rule,
         NotificationEvent notification,
+        decimal? referencePrice,
+        List<string> blocked,
         CancellationToken cancellationToken)
     {
+        void Block(string reason)
+        {
+            blocked.Add(reason);
+            TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, reason));
+        }
+
         // Get current account state for risk checks
         var account = await _broker.GetAccountAsync(cancellationToken).ConfigureAwait(false);
         var positions = await _broker.GetPositionsAsync(cancellationToken).ConfigureAwait(false);
@@ -158,15 +187,7 @@ public sealed class TradeExecutionEngine : IDisposable
             _lastPnLResetDate = today;
         }
 
-        // Check daily loss limit
-        if (!CheckDailyLossLimit(account))
-        {
-            var reason = $"Daily loss limit ({_settings.DailyLossLimit:P0}) reached";
-            TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, reason));
-            return null;
-        }
-
-        // Handle close all positions action
+        // Handle close all positions action. Closing is never held back by the loss limit: it reduces risk.
         if (rule.CloseAllPositions)
         {
             var closedOrders = await _broker.CloseAllPositionsAsync(cancellationToken).ConfigureAwait(false);
@@ -180,30 +201,46 @@ public sealed class TradeExecutionEngine : IDisposable
             return await _broker.ClosePositionAsync(symbol, cancellationToken).ConfigureAwait(false);
         }
 
-        // Check max positions limit for buy orders
-        if (rule.Action == TradeAction.MarketBuy)
+        // Check daily loss limit
+        if (!CheckDailyLossLimit(account))
         {
-            if (positions.Count >= _settings.MaxPositions)
-            {
-                var reason = $"Max positions limit ({_settings.MaxPositions}) reached";
-                TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, reason));
-                return null;
-            }
+            Block($"Daily loss limit ({_settings.DailyLossLimit:P0}) reached");
+            return null;
         }
 
-        // Calculate position size
         var symbol2 = rule.Symbol ?? _settings.DefaultSymbol;
-        var quantity = await CalculatePositionSizeAsync(rule, account, symbol2, cancellationToken).ConfigureAwait(false);
+
+        // A buy counts against the limit as it always has. A sell in a symbol with no open position opens a
+        // short, and counts too: only buys were counted, so short entries went past the limit.
+        var opensShort = rule.Action == TradeAction.MarketSell
+            && !positions.Any(position => string.Equals(position.Symbol, symbol2, StringComparison.OrdinalIgnoreCase));
+        if ((rule.Action == TradeAction.MarketBuy || opensShort) && positions.Count >= _settings.MaxPositions)
+        {
+            Block($"Max positions limit ({_settings.MaxPositions}) reached");
+            return null;
+        }
+
+        // Price the order before sizing it. With no price there is nothing to size against, and a made-up one
+        // sizes a $500 stock as if it were $100 - five times the exposure asked for. The run's own bar prices
+        // the run's symbol, whether the rule names it or leaves it to the default.
+        var runSymbol = string.Equals(symbol2, _settings.DefaultSymbol, StringComparison.OrdinalIgnoreCase);
+        var known = await GetCurrentPriceAsync(symbol2, cancellationToken).ConfigureAwait(false)
+            ?? (runSymbol ? referencePrice : null);
+        if (known is not { } currentPrice || currentPrice <= 0)
+        {
+            Block($"No price is known for {symbol2}, so the order was not sized or sent");
+            return null;
+        }
+
+        var quantity = CalculatePositionSize(rule, account, currentPrice);
 
         if (quantity <= 0)
         {
-            var reason = "Calculated position size is zero or negative";
-            TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, reason));
+            Block("Calculated position size is zero or negative");
             return null;
         }
 
         // Check position size limit
-        var currentPrice = await GetCurrentPriceAsync(symbol2, cancellationToken).ConfigureAwait(false);
         var positionValue = quantity * currentPrice;
         var maxPositionValue = account.Equity * _settings.MaxPositionSize / 100m;
 
@@ -213,8 +250,7 @@ public sealed class TradeExecutionEngine : IDisposable
             quantity = Math.Floor(maxPositionValue / currentPrice);
             if (quantity <= 0)
             {
-                var reason = $"Position value exceeds max size ({_settings.MaxPositionSize}% of equity)";
-                TradeBlocked?.Invoke(this, new TradeBlockedEventArgs(notification.Name, reason));
+                Block($"Position value exceeds max size ({_settings.MaxPositionSize}% of equity)");
                 return null;
             }
         }
@@ -228,32 +264,26 @@ public sealed class TradeExecutionEngine : IDisposable
 
     private bool CheckDailyLossLimit(BrokerAccount account)
     {
-        // Calculate current day's loss percentage
-        var dailyLossPercent = account.Equity > 0
-            ? Math.Abs(account.DayPnL) / account.Equity
+        // A loss only: a day's gain is not a loss, and treating its size as one stopped a winning account from
+        // trading at the same point a losing one would have been stopped.
+        var dailyLossPercent = account.Equity > 0 && account.DayPnL < 0
+            ? -account.DayPnL / account.Equity
             : 0m;
 
         // Check against limit
         return dailyLossPercent < _settings.DailyLossLimit;
     }
 
-    private async Task<decimal> CalculatePositionSizeAsync(
+    private static decimal CalculatePositionSize(
         ExtendedAutoTradeRule rule,
         BrokerAccount account,
-        string symbol,
-        CancellationToken cancellationToken)
+        decimal currentPrice)
     {
         var positionSize = rule.PositionSize;
         if (positionSize is null)
         {
             // Default to fixed 1 share
             return 1m;
-        }
-
-        var currentPrice = await GetCurrentPriceAsync(symbol, cancellationToken).ConfigureAwait(false);
-        if (currentPrice <= 0)
-        {
-            return 0m;
         }
 
         switch (positionSize.Method)
@@ -293,7 +323,7 @@ public sealed class TradeExecutionEngine : IDisposable
         }
     }
 
-    private async Task<decimal> GetCurrentPriceAsync(string symbol, CancellationToken cancellationToken)
+    private async Task<decimal?> GetCurrentPriceAsync(string symbol, CancellationToken cancellationToken)
     {
         // Try to get price from current positions
         var positions = await _broker.GetPositionsAsync(cancellationToken).ConfigureAwait(false);
@@ -305,9 +335,8 @@ public sealed class TradeExecutionEngine : IDisposable
             return existingPosition.CurrentPrice;
         }
 
-        // Fallback: In a real implementation, would query market data
-        // For now, we'll use a reasonable default or throw
-        return 100m; // Placeholder - real implementation would use market data API
+        // No position to read a price from. The caller supplies one if it has it; a placeholder is never used.
+        return null;
     }
 
     private ExtendedTradeRequest BuildTradeRequest(

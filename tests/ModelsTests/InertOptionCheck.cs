@@ -82,7 +82,7 @@ internal static class InertOptionCheck
                 var state = StatefulIndicatorFactory.Create(spec);
                 using (state as IDisposable)
                 {
-                    viaState = Bits(BatchCompute.ComputeAll(data, state, spec.OutputKey));
+                    viaState = Bits(BatchCompute.ComputeAll(data, state, spec.Output));
                 }
             }
 

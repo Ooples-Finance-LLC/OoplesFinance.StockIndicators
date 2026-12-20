@@ -17,7 +17,7 @@ public sealed class PivotAverageNumericalTests
         var options=new PivotPointAverageSpecOptions(length,period,Kind(kind));
         foreach(var key in expected.Keys)
         {
-            Assert.Equal(expected[key],actual.OutputValues[key]);using var context=new ComputeContext();using var raw=IndicatorCompute.TryComputeFast(Data(bars),new IndicatorSpec(IndicatorName.PivotPointAverage,options,key),context);Assert.NotNull(raw);Assert.Equal(expected[key],raw.Value.ToArray());
+            Assert.Equal(expected[key],actual.OutputValues[key]);using var context=new ComputeContext();using var raw=IndicatorCompute.TryComputeFast(Data(bars),new IndicatorSpec(IndicatorName.PivotPointAverage,options,Output(key)),context);Assert.NotNull(raw);Assert.Equal(expected[key],raw.Value.ToArray());
         }
         using var state=new PivotPointAverageState(Kind(kind),length,period);
         for(var replay=0;replay<2;replay++)
@@ -61,7 +61,7 @@ public sealed class PivotAverageNumericalTests
         foreach(var key in expected.Keys)
         {
             var data=Data(bars);data.SetCustomValues(selected.ToList());Assert.Equal(expected[key],data.CalculatePivotPointAverage(MovingAvgType.WeightedMovingAverage,2).OutputValues[key]);
-            data=Data(bars);data.SetCustomValues(selected.ToList());using var context=new ComputeContext();using var raw=IndicatorCompute.TryComputeFast(data,new IndicatorSpec(IndicatorName.PivotPointAverage,new PivotPointAverageSpecOptions(2,InputLength.Day,MovingAvgType.WeightedMovingAverage),key),context);Assert.NotNull(raw);Assert.Equal(expected[key],raw.Value.ToArray());
+            data=Data(bars);data.SetCustomValues(selected.ToList());using var context=new ComputeContext();using var raw=IndicatorCompute.TryComputeFast(data,new IndicatorSpec(IndicatorName.PivotPointAverage,new PivotPointAverageSpecOptions(2,InputLength.Day,MovingAvgType.WeightedMovingAverage),Output(key)),context);Assert.NotNull(raw);Assert.Equal(expected[key],raw.Value.ToArray());
         }
     }
     [Fact]

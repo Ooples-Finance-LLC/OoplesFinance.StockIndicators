@@ -127,8 +127,8 @@ public sealed class RangeGainLossNumericalTests
         Func<IReadOnlyList<double>, int, IReadOnlyList<double>> signal = (v, _) => v.Select(p => p / 2).ToArray();
         using var scope = ComponentAverage.Arm(twice ? new[] { up, identity, down, identity, signal } : new[] { up, down, signal });
         using var context = new ComputeContext();
-        using var result = twice ? IndicatorCompute.ComputeDoubleSmoothedRelativeStrengthIndexFast(data, context, outputKey: "Signal")
-            : IndicatorCompute.ComputeMomentaRelativeStrengthIndexFast(data, context, outputKey: "Signal");
+        using var result = twice ? IndicatorCompute.ComputeDoubleSmoothedRelativeStrengthIndexFast(data, context, outputKey: IndicatorOutput.Signal)
+            : IndicatorCompute.ComputeMomentaRelativeStrengthIndexFast(data, context, outputKey: IndicatorOutput.Signal);
         Assert.Equal(Enumerable.Repeat(12.5, 4), result.Span.ToArray());
         Assert.Equal(twice ? 5 : 3, ComponentAverage.Substitutions);
     }

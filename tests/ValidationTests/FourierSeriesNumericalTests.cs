@@ -63,7 +63,7 @@ public sealed class FourierSeriesNumericalTests
     {
         var bars=Enumerable.Range(0,11).Select(i=>B(i%7,i)).ToArray();var data=Data(bars);var values=data.CustomValuesList;var outputs=data.OutputValues;var signals=data.SignalsList;var name=data.IndicatorName;
         var expected=BuiltInFormulaReferences.FourierSeriesOutputs(bars,int.MaxValue,.1);
-        foreach(var key in expected.Keys){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeFourierSeriesFast(data,context,int.MaxValue,.1,key);Assert.Equal(expected[key],result.ToArray());}
+        foreach(var key in expected.Keys){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeFourierSeriesFast(data,context,int.MaxValue,.1,Output(key));Assert.Equal(expected[key],result.ToArray());}
         Assert.Same(values,data.CustomValuesList);Assert.Same(outputs,data.OutputValues);Assert.Same(signals,data.SignalsList);Assert.Equal(name,data.IndicatorName);
         Assert.Throws<ArgumentOutOfRangeException>(()=>data.CalculateEhlersFourierSeriesAnalysis(bw:double.NaN));Assert.Same(outputs,data.OutputValues);
     }
