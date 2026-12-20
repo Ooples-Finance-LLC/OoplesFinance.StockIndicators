@@ -59,14 +59,19 @@ internal sealed class SwamiWindow : IDisposable
         var numerator = (Number.Of(price) - lowest + _numerator).Divide(2);
         var denominator = (highest - lowest + _denominator).Divide(2);
         // The fixed smoothing coefficients are exactly one fifth and four fifths.
-        var line = denominator.Sign == 0 ? default : (numerator.Divide(denominator) + _previous.Times(4)).Divide(5);
+        var ratio = denominator.Sign == 0 ? default : numerator.Divide(denominator);
+        var line = denominator.Sign == 0 ? default : (ratio + _previous.Times(4)).Divide(5);
         if (line.Sign < 0) line = default;
         if ((line - Number.Of(1)).Sign > 0) line = Number.Of(1);
         var slope = line - _previous; var acceleration = slope - _previousSlope;
         var trade = slope.Sign > 0 && acceleration.Sign > 0 ? Signal.StrongBuy
             : slope.Sign < 0 && acceleration.Sign < 0 ? Signal.StrongSell
             : slope.Sign > 0 ? Signal.Buy : slope.Sign < 0 ? Signal.Sell : Signal.None;
-        if (final) { _numerator = numerator; _denominator = denominator; _previous = line; _previousSlope = slope; _index++; }
+        // line divides by the stochastic denominator, which is not dyadic, so carrying it exactly grew its denominator
+        // every bar and the cost per bar without bound. The recursive line and slope stay exact until they outgrow
+        // Number.StateBits bits and are then rounded to that many (see MacZWindow.Number.StateBits for what that
+        // can change).
+        if (final) { _numerator = numerator; _denominator = denominator; _previous = line.BoundedAround(ratio); _previousSlope = slope.Bounded(Number.StateBits); _index++; }
         return (line.Publish(), trade);
     }
     internal static (double[] Line, Signal[] Trades) Calculate(StockData data, int fastLength, int slowLength, bool allowCertified = true)

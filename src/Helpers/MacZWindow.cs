@@ -143,6 +143,24 @@ internal sealed class MacZWindow : IDisposable
             if (comparison > 0 || comparison == 0 && !quotient.IsEven) quotient++;
             return new(Sign * quotient, checked(_exponent + shift));
         }
+        // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one to that
+        // many significant bits, ties to even: a recurrence keeps exact values until its denominator would outgrow them.
+        // The precision a non-dyadic recursive state keeps once its exact form outgrows it. Finite binary64 inputs span
+        // 2098 bits (2^1024 down to 2^-1074), so a state built from them, such as A + b/3 from A = 2^1000 and b = 2^-1070,
+        // can carry a correction 2098 bits below its leading bit that a later input cancels down to (A - A + b/3). Keeping
+        // 78 bits more than that span leaves any such correction above the rounding error, while each step still costs
+        // a bounded amount: at 10k bars a 4096-bit cap cost about 10 s on the exact path. Each step's slope is taken from
+        // the unbounded step, so its sign is exact.
+        internal const int StateBits = 2176;
+        // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
+        // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
+        // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
+        internal Number BoundedAround(Number anchor) => Keeps(StateBits) ? this : anchor + (this - anchor).Bounded(StateBits);
+        internal Number Bounded(int precision) => Keeps(precision) ? this : Round(precision);
+        // A dyadic value is kept exact at any size: its exact form grows by at most a few bits a step, so it cannot
+        // compound the way a non-dyadic denominator does, and a correction such as 2^-5000 survives later changes of
+        // input. Only a non-dyadic value larger than the cap is rounded.
+        private bool Keeps(int precision) => Denominator.IsPowerOfTwo || Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= precision;
         internal Number Round(int precision)
         {
             if (Sign == 0) return default;
@@ -206,7 +224,7 @@ internal sealed class MacZWindow : IDisposable
             { sum += value; result = sum.Divide(_count + 1); }
             else
             { var ema = _kind == MovingAvgType.ExponentialMovingAverage; result = (_previous.Times(_length - 1L) + value.Times(ema ? 2 : 1)).Divide(ema ? _length + 1L : _length).Round(); }
-            if (final) { if (window) { if (_history.Count == _length) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result; _count++; }
+            if (final) { if (window) { if (_history.Count == _length) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result.BoundedAround(value); _count++; }
             return result;
         }
         internal void Reset() { _history.Clear(); _sum = _weighted = _previous = default; _count = 0; _fallback?.Reset(); }

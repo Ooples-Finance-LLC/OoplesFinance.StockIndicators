@@ -67361,7 +67361,7 @@
     "module": "numerical",
     "file": "src/Helpers/MacZWindow.cs",
     "scope": "internal sealed class MacZWindow",
-    "before": "_previous = result;",
+    "before": "_previous = result.BoundedAround(value);",
     "after": "_previous = default;",
     "filter": "FullyQualifiedName~MacZNumericalTests.HandValuesIncludeSignalHistogramAndWarmup"
   },
@@ -70195,7 +70195,7 @@
     "module": "numerical",
     "file": "src/Helpers/MultiDepthWindow.cs",
     "scope": "internal sealed class MultiDepthWindow",
-    "before": "_beta[0] = beta;",
+    "before": "_beta[0] = beta.Bounded(Number.StateBits);",
     "after": "_beta[0] = default;",
     "filter": "FullyQualifiedName~MultiDepthNumericalTests.OnePoleHasIndependentDyadicHandValues"
   },
@@ -70330,7 +70330,7 @@
     "module": "numerical",
     "file": "src/Helpers/MultiDepthWindow.cs",
     "scope": "internal sealed class MultiDepthWindow",
-    "before": "_alpha[0] = relative ? residual : alpha;",
+    "before": "_alpha[0] = (relative ? residual : alpha).Bounded(Number.StateBits);",
     "after": "_alpha[0] = (relative ? residual : alpha).Round();",
     "filter": "FullyQualifiedName~MultiDepthNumericalTests.IsolatedSpikeCancelsExactlyAtTheClosedFormZero"
   },
@@ -70339,7 +70339,7 @@
     "module": "numerical",
     "file": "src/Helpers/MultiDepthWindow.cs",
     "scope": "internal sealed class MultiDepthWindow",
-    "before": "_beta[0] = beta;",
+    "before": "_beta[0] = beta.Bounded(Number.StateBits);",
     "after": "_beta[0] = beta.Round();",
     "filter": "FullyQualifiedName~MultiDepthNumericalTests.IsolatedSpikeCancelsExactlyAtTheClosedFormZero"
   },
@@ -71869,7 +71869,7 @@
     "module": "numerical",
     "file": "src/Helpers/PeriodicChannelWindow.cs",
     "scope": "internal sealed class PeriodicChannelWindow",
-    "before": "_previousMargin = margin;",
+    "before": "_previousMargin = margin.Bounded(Number.StateBits);",
     "after": "_previousMargin = default;",
     "filter": "FullyQualifiedName~PeriodicChannelNumericalTests.OppositeRadicalsCancelExactlyAndSubnormalPerturbationsChooseBothDirections"
   },
@@ -77614,8 +77614,8 @@
     "module": "numerical",
     "file": "src/Helpers/SwamiWindow.cs",
     "scope": "internal sealed class SwamiWindow",
-    "before": "denominator.Sign == 0 ? default :",
-    "after": "denominator.Sign == 0 ? _previous :",
+    "before": "denominator.Sign == 0 ? default : (ratio +",
+    "after": "denominator.Sign == 0 ? _previous : (ratio +",
     "filter": "FullyQualifiedName~SwamiNumericalTests.ZeroDenominatorResetsPublishedStochasticWhileNumeratorCarries"
   },
   {
@@ -77668,7 +77668,7 @@
     "module": "numerical",
     "file": "src/Helpers/SwamiWindow.cs",
     "scope": "internal sealed class SwamiWindow",
-    "before": "_previous = line;",
+    "before": "_previous = line.BoundedAround(ratio);",
     "after": "_previous = Number.Of(line.Publish());",
     "filter": "FullyQualifiedName~SwamiNumericalTests.EqualPublishedTailValuesStillHavePositiveExactSlopes"
   },
@@ -78096,7 +78096,7 @@
     "id": "tops-bottoms-wide-mean-state-rounding",
     "module": "numerical",
     "file": "src/Helpers/UnroundedMovingAverage.cs",
-    "before": "_previous = result;",
+    "before": "_previous = result.BoundedAround(value);",
     "after": "_previous = Number.Of(result.Publish());",
     "filter": "FullyQualifiedName~TopsBottomsNumericalTests.RoundedMovingAverageTiesCannotCreateFalseEndpoints"
   },
@@ -78947,7 +78947,7 @@
     "module": "numerical",
     "file": "src/Helpers/TrueRangeAdjustedWindow.cs",
     "scope": "internal sealed class TrueRangeAdjustedWindow",
-    "before": "_average = average;",
+    "before": "_average = average.BoundedAround(range);",
     "after": "_average = default;",
     "filter": "FullyQualifiedName~TrueRangeAdjustedNumericalTests.IndependentGainAndSignalHands"
   },
@@ -78965,7 +78965,7 @@
     "module": "numerical",
     "file": "src/Helpers/TrueRangeAdjustedWindow.cs",
     "scope": "internal sealed class TrueRangeAdjustedWindow",
-    "before": "_line = line;",
+    "before": "_line = line.BoundedAround(current);",
     "after": "_line = default;",
     "filter": "FullyQualifiedName~TrueRangeAdjustedNumericalTests.IndependentGainAndSignalHands"
   },
@@ -78974,7 +78974,7 @@
     "module": "numerical",
     "file": "src/Helpers/TrueRangeAdjustedWindow.cs",
     "scope": "internal sealed class TrueRangeAdjustedWindow",
-    "before": "_previousSlope = slope;",
+    "before": "_previousSlope = slope.Bounded(Number.StateBits);",
     "after": "_previousSlope = default;",
     "filter": "FullyQualifiedName~TrueRangeAdjustedNumericalTests.IndependentGainAndSignalHands"
   },
@@ -85733,7 +85733,7 @@
     "module": "numerical",
     "file": "src/Helpers/HampelWindow.cs",
     "scope": "internal sealed class HampelWindow",
-    "before": "_previous = result;",
+    "before": "_previous = result.BoundedAround(filtered);",
     "after": "_previous = default;",
     "filter": "FullyQualifiedName~HampelNumericalTests.IndependentOutlierWarmupAndSignalHands"
   },
