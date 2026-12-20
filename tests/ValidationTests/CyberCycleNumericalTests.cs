@@ -67,7 +67,7 @@ public sealed class CyberCycleNumericalTests
             var expected=BuiltInFormulaReferences.CyberCycleValues(selected.Select(v=>Candle(v)).ToArray(),2d/(length+1d));
             using var context=new ComputeContext();var data=Data(original);data.SetCustomValues(selected);
             using var fast=IndicatorCompute.ComputeEhlersCyberCycleFast(data,context,length);Assert.Equal(expected,fast.ToArray());
-            var options=new EhlersCyberCycleSpecOptions(length);var spec=new IndicatorSpec(IndicatorName.EhlersCyberCycle,options,"Ecc");
+            var options=new EhlersCyberCycleSpecOptions(length);var spec=new IndicatorSpec(IndicatorName.EhlersCyberCycle,options,IndicatorOutput.Ecc);
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(),out var target));data=Data(original);data.SetCustomValues(selected);
             Assert.Equal(expected,BuilderArmBinding.Compute(data,spec,target).ToArray());
             var state=StatefulIndicatorFactory.Create(spec);for(var i=0;i<selected.Count;i++)Assert.Equal(expected[i],state.Update(Native(Candle(selected[i])),true,true).Value);

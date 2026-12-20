@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$EvidencePath
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'CorrectnessPackageNuGetConfig.ps1')
 $packageFile = (Resolve-Path -LiteralPath $PackagePath).Path
 $originalHash = (Get-FileHash -LiteralPath $packageFile -Algorithm SHA256).Hash
 $archive = [System.IO.Compression.ZipFile]::OpenRead($packageFile)
@@ -25,20 +26,7 @@ try {
 $project = Join-Path $PSScriptRoot 'CorrectnessVerifier/CorrectnessVerifier.csproj'
 $feed = Split-Path -Parent $packageFile
 $configPath = [System.IO.Path]::GetFullPath("$EvidencePath.nuget.config")
-$config = [System.Xml.XmlWriter]::Create($configPath)
-try {
-    $config.WriteStartElement('configuration')
-    $config.WriteStartElement('packageSources')
-    $config.WriteElementString('clear', '')
-    foreach ($source in @(@('candidate', $feed), @('nuget.org', 'https://api.nuget.org/v3/index.json'))) {
-        $config.WriteStartElement('add')
-        $config.WriteAttributeString('key', $source[0])
-        $config.WriteAttributeString('value', $source[1])
-        $config.WriteEndElement()
-    }
-    $config.WriteEndElement()
-    $config.WriteEndElement()
-} finally { $config.Dispose() }
+Write-CandidateNuGetConfig -Path $configPath -Feed $feed
 & dotnet restore $project "-p:IndicatorPackageVersion=$version" "-p:TargetFramework=$TargetFramework" --configfile $configPath
 if ($LASTEXITCODE -ne 0) { throw "Verifier restore failed: $LASTEXITCODE" }
 & dotnet run --project $project --configuration Release --framework $TargetFramework --no-restore "-p:IndicatorPackageVersion=$version" -- $EvidencePath

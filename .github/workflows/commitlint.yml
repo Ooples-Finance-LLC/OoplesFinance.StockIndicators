@@ -44,7 +44,10 @@ jobs:
 
       - name: Install pinned commitlint
         run: |
-          npm install --prefix "$RUNNER_TEMP/commitlint" --no-package-lock --ignore-scripts --no-audit --no-fund @commitlint/cli@19.8.1 @commitlint/config-conventional@19.8.1
+          mkdir -p "$RUNNER_TEMP/commitlint"
+          cp .github/commitlint/package.json .github/commitlint/package-lock.json "$RUNNER_TEMP/commitlint/"
+          # npm ci installs exactly the committed lock file (integrity-checked) and fails if it is stale.
+          npm ci --prefix "$RUNNER_TEMP/commitlint" --ignore-scripts --no-audit --no-fund
           cp commitlint.config.mjs "$RUNNER_TEMP/commitlint/commitlint.config.mjs"
 
       - name: Verify full-range lint behavior

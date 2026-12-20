@@ -4,7 +4,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Zscore")]
+[PrimaryOutput(IndicatorOutput.Zscore)]
 public sealed class ZScoreState : IStreamingIndicatorState, IDisposable
 {
     private readonly StandardizedScoreWindow _score;
@@ -33,7 +33,7 @@ public sealed class ZScoreState : IStreamingIndicatorState, IDisposable
     public void Dispose() { _score.Dispose(); _exact?.Dispose(); _fallback?.Dispose(); }
 }
 
-[PrimaryOutput("Zmbti")]
+[PrimaryOutput(IndicatorOutput.Zmbti)]
 public sealed class ZweigMarketBreadthIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowSum _advances;

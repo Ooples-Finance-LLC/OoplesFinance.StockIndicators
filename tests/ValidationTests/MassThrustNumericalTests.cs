@@ -172,7 +172,7 @@ public sealed class MassThrustNumericalTests
     {
         IBuiltInIndicator indicator = alias switch { 0 => new MassThrust(length: 2), 1 => new MassThrustIndicator(length: 2), _ => new MassThrustOscillator(length: 2) };
         var bars = Candles(new[] { 0d, 1, 0, 1 });
-        var spec = new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), "Signal");
+        var spec = new IndicatorSpec(indicator.BatchName, indicator.CreateOptions(), IndicatorOutput.Signal);
         foreach (var custom in new[] { new[] { 9d, 8, 7, 6 }, new[] { 9d, 8 } })
         {
             using var scope = ComponentAverage.Arm((source, period) =>

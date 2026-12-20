@@ -6,7 +6,7 @@ using OoplesFinance.StockIndicators.Helpers;
 
 namespace OoplesFinance.StockIndicators.Streaming;
 
-[PrimaryOutput("Cti")]
+[PrimaryOutput(IndicatorOutput.Cti)]
 public sealed class CoralTrendIndicatorState : IStreamingIndicatorState
 {
     private readonly CoralTrendWindow _window;
@@ -18,7 +18,7 @@ public sealed class CoralTrendIndicatorState : IStreamingIndicatorState
 
 }
 
-[PrimaryOutput("Dppmo")]
+[PrimaryOutput(IndicatorOutput.Dppmo)]
 public sealed class DecisionPointPriceMomentumOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly PriceMomentumWindow? _wide;
@@ -103,7 +103,7 @@ public sealed class DecisionPointPriceMomentumOscillatorState : IStreamingIndica
     }
 }
 
-[PrimaryOutput("Dm")]
+[PrimaryOutput(IndicatorOutput.Dm)]
 public sealed class DemarkerState : IStreamingIndicatorState, IDisposable
 {
     private readonly DemarkerWindow _window;
@@ -118,7 +118,7 @@ public sealed class DemarkerState : IStreamingIndicatorState, IDisposable
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Pivot")]
+[PrimaryOutput(IndicatorOutput.Pivot)]
 public sealed class DemarkPivotPointsState : IStreamingIndicatorState, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -142,7 +142,7 @@ public sealed class DemarkPivotPointsState : IStreamingIndicatorState, ICustomIn
     }
 }
 
-[PrimaryOutput("Dpr")]
+[PrimaryOutput(IndicatorOutput.Dpr)]
 public sealed class DemarkPressureRatioV1State : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -161,7 +161,7 @@ public sealed class DemarkPressureRatioV1State : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Dpr")]
+[PrimaryOutput(IndicatorOutput.Dpr)]
 public sealed class DemarkPressureRatioV2State : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -180,7 +180,7 @@ public sealed class DemarkPressureRatioV2State : IStreamingIndicatorState, IDisp
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Drei")]
+[PrimaryOutput(IndicatorOutput.Drei)]
 public sealed class DemarkRangeExpansionIndexState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -197,7 +197,7 @@ public sealed class DemarkRangeExpansionIndexState : IStreamingIndicatorState, I
     public void Dispose()=>_window.Reset();
 }
 
-[PrimaryOutput("Drp")]
+[PrimaryOutput(IndicatorOutput.Drp)]
 public sealed class DemarkReversalPointsState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length1;
@@ -261,7 +261,7 @@ public sealed class DemarkReversalPointsState : IStreamingIndicatorState, IDispo
     }
 }
 
-[PrimaryOutput("Dsi")]
+[PrimaryOutput(IndicatorOutput.Dsi)]
 public sealed class DemarkSetupIndicatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly int _length;
@@ -323,7 +323,7 @@ public sealed class DemarkSetupIndicatorState : IStreamingIndicatorState, IDispo
     }
 }
 
-[PrimaryOutput("Macd")]
+[PrimaryOutput(IndicatorOutput.Macd)]
 public sealed class DiNapoliMovingAverageConvergenceDivergenceState : IStreamingIndicatorState
 {
     private readonly double _scAlpha;
@@ -384,7 +384,7 @@ public sealed class DiNapoliMovingAverageConvergenceDivergenceState : IStreaming
     }
 }
 
-[PrimaryOutput("Ppo")]
+[PrimaryOutput(IndicatorOutput.Ppo)]
 public sealed class DiNapoliPercentagePriceOscillatorState : IStreamingIndicatorState
 {
     private readonly double _scAlpha;
@@ -443,7 +443,7 @@ public sealed class DiNapoliPercentagePriceOscillatorState : IStreamingIndicator
     }
 }
 
-[PrimaryOutput("Dpso")]
+[PrimaryOutput(IndicatorOutput.Dpso)]
 public sealed class DiNapoliPreferredStochasticOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly double _length2;
@@ -509,7 +509,7 @@ public sealed class DiNapoliPreferredStochasticOscillatorState : IStreamingIndic
     }
 }
 
-[PrimaryOutput("Dwma")]
+[PrimaryOutput(IndicatorOutput.Dwma)]
 public sealed class DistanceWeightedMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly DistanceMassWindowMean _mean;
@@ -551,7 +551,7 @@ public sealed class DistanceWeightedMovingAverageState : IStreamingIndicatorStat
     }
 }
 
-[PrimaryOutput("DmiStochastic")]
+[PrimaryOutput(IndicatorOutput.DmiStochastic)]
 public sealed class DMIStochasticState : IStreamingIndicatorState, IDisposable
 {
     private readonly DirectionalIndexWindow? _directional;
@@ -678,7 +678,7 @@ public sealed class DMIStochasticState : IStreamingIndicatorState, IDisposable
     }
 }
 
-[PrimaryOutput("Dema")]
+[PrimaryOutput(IndicatorOutput.Dema)]
 public sealed class DoubleExponentialMovingAverageState : IStreamingIndicatorState, IDisposable
 {
     private readonly IMovingAverageSmoother _ema1;
@@ -727,7 +727,7 @@ public sealed class DoubleExponentialMovingAverageState : IStreamingIndicatorSta
     }
 }
 
-[PrimaryOutput("Des")]
+[PrimaryOutput(IndicatorOutput.Des)]
 public sealed class DoubleExponentialSmoothingState : IStreamingIndicatorState
 {
     private readonly DoubleSmoothingWindow _window;
@@ -742,7 +742,7 @@ public sealed class DoubleExponentialSmoothingState : IStreamingIndicatorState
     }
 }
 
-[PrimaryOutput("Dsrsi")]
+[PrimaryOutput(IndicatorOutput.Dsrsi)]
 public sealed class DoubleSmoothedRelativeStrengthIndexState : IStreamingIndicatorState, IDisposable
 {
     private readonly RangeGainLossWindow? _wide;
@@ -834,7 +834,7 @@ public sealed class DoubleSmoothedRelativeStrengthIndexState : IStreamingIndicat
     }
 }
 
-[PrimaryOutput("Dss")]
+[PrimaryOutput(IndicatorOutput.Dss)]
 public sealed class DoubleSmoothedStochasticState : IStreamingIndicatorState, IDisposable
 {
     private readonly DoubleSmoothedStochasticWindow _window;
@@ -846,7 +846,7 @@ public sealed class DoubleSmoothedStochasticState : IStreamingIndicatorState, ID
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput("Dso")]
+[PrimaryOutput(IndicatorOutput.Dso)]
 public sealed class DoubleStochasticOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly RollingWindowMax _maxWindow;
@@ -914,7 +914,7 @@ public sealed class DoubleStochasticOscillatorState : IStreamingIndicatorState, 
     }
 }
 
-[PrimaryOutput("Eom")]
+[PrimaryOutput(IndicatorOutput.Eom)]
 public sealed class EaseOfMovementState : IStreamingIndicatorState, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;

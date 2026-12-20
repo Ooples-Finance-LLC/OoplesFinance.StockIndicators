@@ -3,7 +3,8 @@ namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string, double[]> DemandOscillatorOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator)
-        => DemandOscillatorValues(bars, AverageKind(indicator.CreateOptions(), 3), 10, 2, 20).Outputs;
+        => DemandOscillatorValues(bars, AverageKind(indicator.CreateOptions(), 3),
+            Integer(indicator.CreateOptions(), "Length1", 10), Integer(indicator.CreateOptions(), "Length2", 2), Integer(indicator.CreateOptions(), "Length3", 20)).Outputs;
     internal static (Dictionary<string, double[]> Outputs, Signal[] Signals) DemandOscillatorValues(IReadOnlyList<Bar> bars, int kind, int averageLength, int rangeLength, int lineLength)
     {
         averageLength = Math.Max(1, averageLength); rangeLength = Math.Max(1, rangeLength); lineLength = Math.Max(1, lineLength);

@@ -19,9 +19,9 @@ namespace OoplesFinance.StockIndicators.Indicators;
 /// Constructed only by <see cref="IndicatorBase"/> and <see cref="MultiOutputIndicatorBase"/>, so the only way a
 /// caller obtains one is through a typed member of the indicator that publishes it.
 /// </remarks>
-internal sealed class IndicatorOutput : IIndicatorOutput
+internal sealed class IndicatorOutputHandle : IIndicatorOutput
 {
-    internal IndicatorOutput(IIndicator indicator, int slot)
+    internal IndicatorOutputHandle(IIndicator indicator, int slot)
     {
         Indicator = indicator;
         Slot = slot;
@@ -49,7 +49,7 @@ internal interface IBuiltInIndicator
     IndicatorName BatchName { get; }
 
     /// <summary>The single output this stands for, when it stands for one of several.</summary>
-    string? BatchOutputKey { get; }
+    IndicatorOutput? BatchOutput { get; }
 
     /// <summary>Builds the options the compute layer dispatches on.</summary>
     IIndicatorSpecOptions CreateOptions();
@@ -68,15 +68,17 @@ internal interface IBuiltInIndicator
 /// </remarks>
 public abstract class IndicatorBase : IIndicator
 {
+    private static readonly Type[] ComputeSignature = [typeof(Bar).MakeByRefType()];
     private readonly IIndicatorOutput[] _outputs;
     private IIndicator[] _components = [];
+    private AuthoringCore _authoring = new();
 
     /// <summary>Creates an indicator publishing a single series, which is the indicator itself.</summary>
     protected IndicatorBase()
     {
         // A single-output indicator is its own output. That is what lets run[rsi] work without naming one,
         // and it is why "no primary declared" is not a mistake this shape can make.
-        _outputs = [new IndicatorOutput(this, 0)];
+        _outputs = [new IndicatorOutputHandle(this, 0)];
     }
 
     /// <inheritdoc/>
@@ -89,11 +91,61 @@ public abstract class IndicatorBase : IIndicator
     public IReadOnlyList<IIndicator> Components => _components;
 
     /// <inheritdoc/>
-    /// <remarks>Override when the indicator needs history before its values mean anything.</remarks>
-    public virtual int WarmupBars => 0;
+    /// <remarks>
+    /// The largest property marked <see cref="WarmupAttribute"/>, or 0. Override when the number has to be
+    /// derived rather than stated.
+    /// </remarks>
+    public virtual int WarmupBars => AuthoringCore.DeclaredWarmup(this);
 
     /// <summary>The single series this indicator publishes.</summary>
     public IIndicatorOutput Value => _outputs[0];
+
+    /// <summary>How many previous bars <see cref="PreviousAt"/> can reach. One unless overridden.</summary>
+    protected virtual int Lookback => 1;
+
+    /// <summary>The previous bar; a zeroed bar before the first one has passed.</summary>
+    protected Bar Previous => _authoring.PreviousAt(1);
+
+    /// <summary>The bar <paramref name="n"/> bars back; a zeroed bar before that many have passed.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when n is below 1 or above <see cref="Lookback"/>.</exception>
+    protected Bar PreviousAt(int n) => _authoring.PreviousAt(n);
+
+    /// <summary>
+    /// The indicator's arithmetic: this bar's value. Override this, and the base does everything else.
+    /// </summary>
+    /// <remarks>
+    /// Runs on a per-run copy of the indicator, so fields declared with <see cref="Track{T}"/> belong to the run.
+    /// When the indicator reads another indicator's series through <c>Of</c>, the bar's close is that series.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">Thrown when not overridden.</exception>
+    protected virtual double Compute(in Bar bar) =>
+        throw new NotSupportedException(GetType().Name + " does not override Compute.");
+
+    /// <summary>
+    /// Declares a primitive the arithmetic keeps between bars, such as a <see cref="Rolling.Max"/>. Assign the
+    /// result to a field: each run gets its own instance, built from <paramref name="factory"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when factory is null.</exception>
+    protected T Track<T>(Func<T> factory) where T : class => _authoring.Track(factory);
+
+    /// <summary>
+    /// Uses a whole indicator inside this one. It joins the run's graph, is computed once however many
+    /// indicators use it, and its value for each bar is in the returned component's <see cref="Component.Value"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when component is null.</exception>
+    protected Component Use(IIndicator component)
+    {
+        if (component is null) throw new ArgumentNullException(nameof(component));
+        if (IndicatorGraph.Reads(component, this))
+        {
+            throw new InvalidOperationException(
+                "An indicator cannot use a series that is computed from itself.");
+        }
+
+        var index = _components.Length;
+        _components = [.. _components, component];
+        return Track(() => new Component(index));
+    }
 
     /// <summary>
     /// Reads <paramref name="source"/>'s series instead of the bars.
@@ -106,13 +158,11 @@ public abstract class IndicatorBase : IIndicator
 
         // Caught here rather than as a stack overflow inside the evaluator, or a cycle error naming handles
         // the caller never saw.
-        for (var link = source; link is not null; link = link.Source)
+        // Components close loops too, through Use or a pair's inputs.
+        if (IndicatorGraph.Reads(source, this))
         {
-            if (ReferenceEquals(link, this))
-            {
-                throw new InvalidOperationException(
-                    "An indicator cannot read a series that is computed from itself.");
-            }
+            throw new InvalidOperationException(
+                "An indicator cannot read a series that is computed from itself.");
         }
 
         Source = source;
@@ -158,7 +208,63 @@ public abstract class IndicatorBase : IIndicator
     /// indicator, which is what <c>RequireComputable</c> checks.
     /// </para>
     /// </remarks>
-    protected internal virtual object? CreateState() => null;
+    protected internal virtual object? CreateState() =>
+        AuthoringCore.Overrides(GetType(), typeof(IndicatorBase), ComputeSignature)
+            ? _components.Length == 0 ? new AuthoredState(this) : new AuthoredComposedState(this)
+            : null;
+
+    private IndicatorBase ForRun()
+    {
+        var copy = (IndicatorBase)MemberwiseClone();
+        copy._authoring = _authoring.ForRun(copy, Lookback, _components.Length, typeof(IndicatorBase));
+        return copy;
+    }
+
+    private double Step(in Bar bar)
+    {
+        var value = Compute(in bar);
+        _authoring.Remember(in bar);
+        return value;
+    }
+
+    // Each run's tracked primitives are its own, so the state disposes them when it is reset or disposed.
+    private sealed class AuthoredState(IndicatorBase owner) : IIndicatorState, IDisposable
+    {
+        private IndicatorBase _run = owner.ForRun();
+
+        public void Reset()
+        {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
+            _run._authoring.Dispose();
+            _run = next;
+        }
+
+        public double Update(in Bar bar) => _run.Step(in bar);
+
+        public void Dispose() => _run._authoring.Dispose();
+    }
+
+    private sealed class AuthoredComposedState(IndicatorBase owner) : IComposedIndicatorState, IDisposable
+    {
+        private IndicatorBase _run = owner.ForRun();
+
+        public void Reset()
+        {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
+            _run._authoring.Dispose();
+            _run = next;
+        }
+
+        public void Dispose() => _run._authoring.Dispose();
+
+        public double Update(in Bar bar, ReadOnlySpan<double> components)
+        {
+            _run._authoring.SetComponents(components);
+            return _run.Step(in bar);
+        }
+    }
 }
 
 /// <summary>
@@ -166,8 +272,10 @@ public abstract class IndicatorBase : IIndicator
 /// </summary>
 public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimaryOutputIndicator
 {
+    private static readonly Type[] ComputeSignature = [typeof(Bar).MakeByRefType(), typeof(Span<double>)];
     private readonly IIndicatorOutput[] _outputs;
     private IIndicator[] _components = [];
+    private AuthoringCore _authoring = new();
 
     /// <summary>Creates an indicator publishing <paramref name="outputCount"/> series.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when fewer than two outputs are declared.</exception>
@@ -182,7 +290,7 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
         _outputs = new IIndicatorOutput[outputCount];
         for (var i = 0; i < outputCount; i++)
         {
-            _outputs[i] = new IndicatorOutput(this, i);
+            _outputs[i] = new IndicatorOutputHandle(this, i);
         }
     }
 
@@ -196,7 +304,45 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
     public IReadOnlyList<IIndicator> Components => _components;
 
     /// <inheritdoc/>
-    public virtual int WarmupBars => 0;
+    /// <remarks>The largest property marked <see cref="WarmupAttribute"/>, or 0.</remarks>
+    public virtual int WarmupBars => AuthoringCore.DeclaredWarmup(this);
+
+    /// <summary>How many previous bars <see cref="PreviousAt"/> can reach. One unless overridden.</summary>
+    protected virtual int Lookback => 1;
+
+    /// <summary>The previous bar; a zeroed bar before the first one has passed.</summary>
+    protected Bar Previous => _authoring.PreviousAt(1);
+
+    /// <summary>The bar <paramref name="n"/> bars back; a zeroed bar before that many have passed.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when n is below 1 or above <see cref="Lookback"/>.</exception>
+    protected Bar PreviousAt(int n) => _authoring.PreviousAt(n);
+
+    /// <summary>
+    /// The indicator's arithmetic: writes this bar's value of each declared output, in declaration order.
+    /// </summary>
+    /// <exception cref="NotSupportedException">Thrown when not overridden.</exception>
+    protected virtual void Compute(in Bar bar, Span<double> outputs) =>
+        throw new NotSupportedException(GetType().Name + " does not override Compute.");
+
+    /// <summary>Declares a primitive the arithmetic keeps between bars; each run gets its own instance.</summary>
+    /// <exception cref="ArgumentNullException">Thrown when factory is null.</exception>
+    protected T Track<T>(Func<T> factory) where T : class => _authoring.Track(factory);
+
+    /// <summary>Uses a whole indicator inside this one, computed once per run.</summary>
+    /// <exception cref="ArgumentNullException">Thrown when component is null.</exception>
+    protected Component Use(IIndicator component)
+    {
+        if (component is null) throw new ArgumentNullException(nameof(component));
+        if (IndicatorGraph.Reads(component, this))
+        {
+            throw new InvalidOperationException(
+                "An indicator cannot use a series that is computed from itself.");
+        }
+
+        var index = _components.Length;
+        _components = [.. _components, component];
+        return Track(() => new Component(index));
+    }
 
     /// <inheritdoc/>
     /// <remarks>
@@ -215,13 +361,11 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
 
-        for (var link = source; link is not null; link = link.Source)
+        // Components close loops too, through Use or a pair's inputs.
+        if (IndicatorGraph.Reads(source, this))
         {
-            if (ReferenceEquals(link, this))
-            {
-                throw new InvalidOperationException(
-                    "An indicator cannot read a series that is computed from itself.");
-            }
+            throw new InvalidOperationException(
+                "An indicator cannot read a series that is computed from itself.");
         }
 
         Source = source;
@@ -253,7 +397,61 @@ public abstract class MultiOutputIndicatorBase : IMultiOutputIndicator, IPrimary
     /// Virtual for the same reason as <see cref="IndicatorBase.CreateState"/>: a generated indicator routes to the
     /// compute layer instead of carrying its own arithmetic.
     /// </remarks>
-    protected internal virtual object? CreateState() => null;
+    protected internal virtual object? CreateState() =>
+        AuthoringCore.Overrides(GetType(), typeof(MultiOutputIndicatorBase), ComputeSignature)
+            ? _components.Length == 0 ? new AuthoredState(this) : new AuthoredComposedState(this)
+            : null;
+
+    private MultiOutputIndicatorBase ForRun()
+    {
+        var copy = (MultiOutputIndicatorBase)MemberwiseClone();
+        copy._authoring = _authoring.ForRun(copy, Lookback, _components.Length, typeof(MultiOutputIndicatorBase));
+        return copy;
+    }
+
+    private void Step(in Bar bar, Span<double> outputs)
+    {
+        Compute(in bar, outputs);
+        _authoring.Remember(in bar);
+    }
+
+    private sealed class AuthoredState(MultiOutputIndicatorBase owner) : IMultiOutputState, IDisposable
+    {
+        private MultiOutputIndicatorBase _run = owner.ForRun();
+
+        public void Reset()
+        {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
+            _run._authoring.Dispose();
+            _run = next;
+        }
+
+        public void Update(in Bar bar, Span<double> outputs) => _run.Step(in bar, outputs);
+
+        public void Dispose() => _run._authoring.Dispose();
+    }
+
+    private sealed class AuthoredComposedState(MultiOutputIndicatorBase owner) : IComposedMultiOutputState, IDisposable
+    {
+        private MultiOutputIndicatorBase _run = owner.ForRun();
+
+        public void Reset()
+        {
+            // The fresh run first: if it cannot be made, this state keeps the run it had, still usable.
+            var next = owner.ForRun();
+            _run._authoring.Dispose();
+            _run = next;
+        }
+
+        public void Dispose() => _run._authoring.Dispose();
+
+        public void Update(in Bar bar, ReadOnlySpan<double> components, Span<double> outputs)
+        {
+            _run._authoring.SetComponents(components);
+            _run.Step(in bar, outputs);
+        }
+    }
 }
 
 /// <summary>
@@ -322,5 +520,33 @@ public readonly struct OutputSet
             throw new InvalidOperationException(
                 "This indicator declared " + declared + " outputs but is assigning " + count + ".");
         }
+    }
+}
+
+/// <summary>Walks what an indicator reads.</summary>
+internal static class IndicatorGraph
+{
+    /// <summary>Whether <paramref name="candidate"/> is <paramref name="target"/> or is computed from it.</summary>
+    /// <remarks>Walks both the Source chain and the components, since either can close a loop.</remarks>
+    internal static bool Reads(IIndicator candidate, IIndicator target)
+    {
+        var pending = new Stack<IIndicator>();
+        var seen = new HashSet<IIndicator>(IndicatorIdentity.Comparer);
+        pending.Push(candidate);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            if (ReferenceEquals(next, target)) return true;
+            if (!seen.Add(next)) continue;
+            if (next.Source is { } source) pending.Push(source);
+            // A caller's own IIndicator may hand back no component list, or a null entry in one.
+            if (next.Components is not { } components) continue;
+            foreach (var component in components)
+            {
+                if (component is not null) pending.Push(component);
+            }
+        }
+
+        return false;
     }
 }

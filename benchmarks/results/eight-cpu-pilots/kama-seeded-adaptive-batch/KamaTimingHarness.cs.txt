@@ -1,0 +1,44 @@
+using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Configs;
+using BenchmarkDotNet.Jobs;
+using BenchmarkDotNet.Running;
+using BenchmarkDotNet.Toolchains.InProcess.Emit;
+using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Indicators;
+
+BenchmarkRunner.Run<KamaBench>(args: args);
+
+[Config(typeof(Cfg))]
+public class KamaBench
+{
+    [Params(1_000, 10_000, 100_000)] public int Bars { get; set; }
+    [Params(IndicatorNumerics.Exact, IndicatorNumerics.Fast)] public IndicatorNumerics Numerics { get; set; }
+    private Bar[] _bars = [];
+    [GlobalSetup]
+    public void Setup()
+    {
+        ulong s = 0x9E3779B97F4A7C15UL; double p = 100; var t = new DateTime(2000, 1, 1);
+        _bars = new Bar[Bars];
+        for (int i = 0; i < Bars; i++)
+        {
+            s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+            p = Math.Round(p + ((s >> 11) * (1.0 / (1UL << 53)) - 0.5), 2);
+            _bars[i] = new Bar(t.AddMinutes(i), p, p + 1, p - 1, p, 1000);
+        }
+    }
+    [Benchmark]
+    public double Kama()
+    {
+        var ind = new SeededAdaptiveAverage(20, 2, 30, false, false, true);
+        using var run = new StockIndicatorBuilder().ConfigureNumerics(Numerics)
+            .ConfigureSource(OoplesFinance.StockIndicators.Indicators.Bars.From(_bars))
+            .ConfigureIndicators(ind).BuildAsync().GetAwaiter().GetResult();
+        return run[ind.Outputs[0]][^1];
+    }
+}
+public sealed class Cfg : ManualConfig
+{
+    public Cfg() => AddJob(Job.Default.WithToolchain(InProcessEmitToolchain.Instance)
+        .WithWarmupCount(5).WithIterationCount(15)
+        .WithMinIterationTime(Perfolizer.Horology.TimeInterval.FromMilliseconds(100)));
+}

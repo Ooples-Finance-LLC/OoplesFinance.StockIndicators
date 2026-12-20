@@ -26,7 +26,7 @@ public sealed class FlaggingBandNumericalTests
     private static void Check(Bar[] bars,int length)
     {
         var expected=BuiltInFormulaReferences.FlaggingBandOutputs(bars,length);var batch=Data(bars).CalculateFlaggingBands(length);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeFlaggingBandsFast(Data(bars),context,length,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeFlaggingBandsFast(Data(bars),context,length,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new FlaggingBandsState(length);
         for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);Assert.InRange(bars[i].Close,actual.Outputs!["LowerBand"],actual.Outputs["UpperBand"]);Assert.InRange(actual.Value,actual.Outputs["LowerBand"],actual.Outputs["UpperBand"]);}}}
     }
@@ -34,7 +34,7 @@ public sealed class FlaggingBandNumericalTests
     public void SelectedCloseControlsDeviationAndDirection()
     {
         var prices=new[] {1d,3,2,2,0};var data=Data(Bars(new[] {4d,4,4,4,4}));data.SetCustomValues(prices.ToList());var expected=BuiltInFormulaReferences.FlaggingBandOutputs(Bars(prices),2);using var context=new ComputeContext();
-        using var raw=IndicatorCompute.ComputeFlaggingBandsFast(data,context,2,"TrailingStop");Assert.Equal(expected["TrailingStop"],raw.Span.ToArray());var batch=data.CalculateFlaggingBands(2);foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
+        using var raw=IndicatorCompute.ComputeFlaggingBandsFast(data,context,2,IndicatorOutput.TrailingStop);Assert.Equal(expected["TrailingStop"],raw.Span.ToArray());var batch=data.CalculateFlaggingBands(2);foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
     }
     [Fact]
     public void InvalidInputsNeverAdvanceNativeState()

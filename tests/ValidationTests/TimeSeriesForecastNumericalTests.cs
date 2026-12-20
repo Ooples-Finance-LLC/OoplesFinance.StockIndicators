@@ -22,13 +22,13 @@ public sealed class TimeSeriesForecastNumericalTests
     }
     private static void Check(Bar[] bars,int length)
     {
-        var expected=BuiltInFormulaReferences.TimeSeriesForecastOutputs(bars,length);var batch=Data(bars).CalculateTimeSeriesForecast(length);using var context=new ComputeContext();foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeTimeSeriesForecastFast(Data(bars),context,length,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        var expected=BuiltInFormulaReferences.TimeSeriesForecastOutputs(bars,length);var batch=Data(bars).CalculateTimeSeriesForecast(length);using var context=new ComputeContext();foreach(var key in expected.Keys) {Assert.Equal(expected[key],batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeTimeSeriesForecastFast(Data(bars),context,length,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         using var state=new TimeSeriesForecastState(length);for(var replay=0;replay<2;replay++) {state.Reset();for(var i=0;i<bars.Length;i++) {state.Update(Native(new Bar(bars[i].Time,3,4,-2,-1,7)),false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],actual.Outputs![key]);}}}
     }
     [Fact]
     public void SelectedPricesFeedBothRegressionAndCumulativeResiduals()
     {
-        var prices=new[] {2d,7,3,8,4,9,1};var expected=BuiltInFormulaReferences.TimeSeriesForecastOutputs(Bars(prices),3);using var context=new ComputeContext();foreach(var key in expected.Keys) {var data=Data(Bars(Enumerable.Repeat(4d,prices.Length).ToArray()));data.SetCustomValues(prices.ToList());Assert.Equal(expected[key],data.CalculateTimeSeriesForecast(3).OutputValues[key]);data=Data(Bars(Enumerable.Repeat(4d,prices.Length).ToArray()));data.SetCustomValues(prices.ToList());using var raw=IndicatorCompute.ComputeTimeSeriesForecastFast(data,context,3,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        var prices=new[] {2d,7,3,8,4,9,1};var expected=BuiltInFormulaReferences.TimeSeriesForecastOutputs(Bars(prices),3);using var context=new ComputeContext();foreach(var key in expected.Keys) {var data=Data(Bars(Enumerable.Repeat(4d,prices.Length).ToArray()));data.SetCustomValues(prices.ToList());Assert.Equal(expected[key],data.CalculateTimeSeriesForecast(3).OutputValues[key]);data=Data(Bars(Enumerable.Repeat(4d,prices.Length).ToArray()));data.SetCustomValues(prices.ToList());using var raw=IndicatorCompute.ComputeTimeSeriesForecastFast(data,context,3,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
     }
     [Fact]
     public void InvalidFieldsNeverAdvanceRegressionOrCumulativeError()

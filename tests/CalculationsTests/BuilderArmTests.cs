@@ -137,7 +137,7 @@ public sealed class BuilderArmTests : GlobalTestData
                 {
                     var spec = outputKey is null
                         ? new IndicatorSpec(target.Name, options)
-                        : new IndicatorSpec(target.Name, options, outputKey);
+                        : new IndicatorSpec(target.Name, options, Output(outputKey));
                     double[]? arm;
                     try
                     {
@@ -467,7 +467,7 @@ public sealed class BuilderArmTests : GlobalTestData
     {
         yield return null;
 
-        foreach (var key in GeneratedIndicatorOutputs.KeysFor(name))
+        foreach (var key in PublishedKeys(name))
         {
             yield return key;
         }
@@ -559,10 +559,11 @@ public sealed class BuilderArmTests : GlobalTestData
     [Fact]
     public void VerifiedArmRefusesAKeyItsIndicatorDoesNotPublish()
     {
-        var spec = new IndicatorSpec(IndicatorName.HurstBands, new HurstBandsSpecOptions(), "Missing");
-        using var context = new ComputeContext();
-        var act = () => IndicatorCompute.TryComputeFast(new StockData(StockTestData.ToList()), spec, context);
-        act.Should().Throw<OoplesFinance.StockIndicators.Exceptions.CalculationException>().WithMessage("*does not publish an output named 'Missing'*");
+        // Jaws is an Alligator line, never a Hurst band. Since outputs are typed (#306) the spec itself refuses
+        // it, so no arm or batch call is ever handed one; the served route stays guarded for a spec built
+        // around that check.
+        var act = () => new IndicatorSpec(IndicatorName.HurstBands, new HurstBandsSpecOptions(), IndicatorOutput.Jaws);
+        act.Should().Throw<ArgumentException>().WithMessage("HurstBands does not publish an output named 'Jaws'*");
     }
 
     /// <summary>
@@ -571,14 +572,14 @@ public sealed class BuilderArmTests : GlobalTestData
     /// </summary>
     [Theory]
     [InlineData(null)]
-    [InlineData("Vpni")]
-    [InlineData("Signal")]
-    public void VolumePositiveNegativeFallsBackToBatchForAnAverageItsWindowLacks(string? key)
+    [InlineData(IndicatorOutput.Vpni)]
+    [InlineData(IndicatorOutput.Signal)]
+    public void VolumePositiveNegativeFallsBackToBatchForAnAverageItsWindowLacks(IndicatorOutput? key)
     {
         var options = new VolumePositiveNegativeIndicatorSpecOptions(maType: MovingAvgType.HullMovingAverage);
         var spec = key is null
             ? new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options)
-            : new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options, key);
+            : new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options, key.Value);
         var tickers = StockTestData.ToList();
         var served = Run(IndicatorCompute.TryComputeFast, tickers, spec);
         BuilderArmTargets.Targets.TryGetValue(typeof(VolumePositiveNegativeIndicatorSpecOptions), out var target).Should().BeTrue();
@@ -599,7 +600,7 @@ public sealed class BuilderArmTests : GlobalTestData
         var signals = data.SignalsList;
         var name = data.IndicatorName;
         var spec = new IndicatorSpec(IndicatorName.RangeBands,
-            new RangeBandsSpecOptions(maType: MovingAvgType.HullMovingAverage), "UpperBand");
+            new RangeBandsSpecOptions(maType: MovingAvgType.HullMovingAverage), IndicatorOutput.UpperBand);
         using var context = new ComputeContext();
         using (var first = IndicatorCompute.TryComputeFast(data, spec, context))
         {
@@ -619,9 +620,9 @@ public sealed class BuilderArmTests : GlobalTestData
     /// the bar's high and low when its input is the close. The served arm must do the same.
     /// </summary>
     [Theory]
-    [InlineData("KsdiUp")]
-    [InlineData("KsdiDn")]
-    public void KaseSerialDependencyReadsTheBarsRangeForCloseInput(string key)
+    [InlineData(IndicatorOutput.KsdiUp)]
+    [InlineData(IndicatorOutput.KsdiDn)]
+    public void KaseSerialDependencyReadsTheBarsRangeForCloseInput(IndicatorOutput key)
     {
         double[] closes = [10, 20, 20, 25, 18, 22];
         double[] highs = [11, 21, 23, 26, 19, 24];

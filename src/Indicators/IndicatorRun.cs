@@ -9,6 +9,8 @@
 //     that you include my copyright info and my contact info in a comment
 
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Builder.Backtest;
+using OoplesFinance.StockIndicators.Builder.Signals;
 
 namespace OoplesFinance.StockIndicators.Indicators;
 
@@ -44,6 +46,18 @@ public interface IIndicatorRun : IAsyncEnumerable<IBarSnapshot>, IDisposable
     /// <summary>The most recent bar and what every indicator made of it.</summary>
     /// <exception cref="InvalidOperationException">Thrown before any bar has arrived.</exception>
     IBarSnapshot Latest { get; }
+
+    /// <summary>Every firing of a configured signal, in bar order.</summary>
+    /// <remarks>
+    /// Complete for a finite source when the run is handed back; for a live one, everything fired on the bars
+    /// enumerated so far. Empty when no signal was configured.
+    /// </remarks>
+    IReadOnlyList<SignalEvent> Signals { get; }
+
+    /// <summary>The simulated results of the auto-trading rules over the bars read.</summary>
+    /// <remarks>Final once a finite source has been read; the paper results to date on a live one.</remarks>
+    /// <exception cref="InvalidOperationException">Thrown when no backtest was configured.</exception>
+    BacktestResults Backtest { get; }
 }
 
 /// <summary>
@@ -175,6 +189,12 @@ internal sealed class IndicatorRun : IIndicatorRun
 
         await Task.CompletedTask.ConfigureAwait(false);
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<SignalEvent> Signals => NoSignals.Events;
+
+    /// <inheritdoc/>
+    public BacktestResults Backtest => throw NoSignals.NoBacktest();
 
     /// <inheritdoc/>
     public void Dispose() => _runtime?.Dispose();

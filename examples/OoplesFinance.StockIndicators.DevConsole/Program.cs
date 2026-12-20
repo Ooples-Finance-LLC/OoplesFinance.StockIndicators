@@ -3,6 +3,8 @@ using OoplesFinance.StockIndicators;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Builder.Catalogs;
 using OoplesFinance.StockIndicators.Builder.Notifications;
+using OoplesFinance.StockIndicators.Builder.Signals;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Enums;
 using OoplesFinance.StockIndicators.FXMacroData;
 using OoplesFinance.StockIndicators.Models;
@@ -303,47 +305,35 @@ internal static class Program
         Console.WriteLine();
 
         var data = BuildSampleData(200, 100d, DateTime.UtcNow.AddDays(-200));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var sma = new Sma(20);
+        var rsi = new Rsi(14);
+        var bands = new BollingerBands(20, 2);
 
-        SeriesHandle sma = default, rsi = default;
-        BollingerBandsResult bands = default;
-        SignalHandle buySignal = default, sellSignal = default;
+        // Buy when RSI crosses above 30 (oversold recovery); sell when it crosses below 70.
+        var buySignal = Condition.When(rsi).CrossesAbove(30).Named("BuySignal");
+        var sellSignal = Condition.When(rsi).CrossesBelow(70).Named("SellSignal");
 
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators =>
-            {
-                sma = indicators.Sma(20);
-                rsi = indicators.Rsi(14);
-                bands = indicators.BollingerBands(20, 2);
-            })
-            .ConfigureSignals(signals =>
-            {
-                // Buy when RSI crosses above 30 (oversold recovery)
-                buySignal = signals.When(rsi).CrossesAbove(30).Emit("BuySignal");
+        using var run = new StockIndicatorBuilder()
+            .ConfigureSource(Bars.From(data, t => new Bar(t.Date, t.Open, t.High, t.Low, t.Close, t.Volume)))
+            .ConfigureIndicators(sma, rsi, bands)
+            .ConfigureSignals(buySignal, sellSignal)
+            // Console notifications fire for whatever fires on the last bar of the history.
+            .ConfigureNotifications(notifications => notifications.Console())
+            .BuildAsync().GetAwaiter().GetResult();
 
-                // Sell when RSI crosses below 70 (overbought reversal)
-                sellSignal = signals.When(rsi).CrossesBelow(70).Emit("SellSignal");
-            })
-            .ConfigureNotifications(notifications =>
-            {
-                // Console notifications fire automatically when signals trigger
-                notifications.Console();
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
+        var latest = run.Latest;
         Console.WriteLine("Indicator Values:");
-        Console.WriteLine($"  SMA(20)         = {FormatValue(snapshot.GetLastValue(sma))}");
-        Console.WriteLine($"  RSI(14)         = {FormatValue(snapshot.GetLastValue(rsi))}");
-        Console.WriteLine($"  BB Upper        = {FormatValue(snapshot.GetLastValue(bands.Upper))}");
-        Console.WriteLine($"  BB Middle       = {FormatValue(snapshot.GetLastValue(bands.Middle))}");
-        Console.WriteLine($"  BB Lower        = {FormatValue(snapshot.GetLastValue(bands.Lower))}");
+        Console.WriteLine($"  SMA(20)         = {FormatValue(latest[sma])}");
+        Console.WriteLine($"  RSI(14)         = {FormatValue(latest[rsi])}");
+        Console.WriteLine($"  BB Upper        = {FormatValue(latest[bands.Upper])}");
+        Console.WriteLine($"  BB Middle       = {FormatValue(latest[bands.Middle])}");
+        Console.WriteLine($"  BB Lower        = {FormatValue(latest[bands.Lower])}");
         Console.WriteLine();
-        Console.WriteLine("Signal Handles Registered:");
-        Console.WriteLine($"  Buy Signal ID:  {buySignal.Id}");
-        Console.WriteLine($"  Sell Signal ID: {sellSignal.Id}");
+        Console.WriteLine("Signals fired over the history:");
+        foreach (var fired in run.Signals)
+        {
+            Console.WriteLine($"  {fired.Time:yyyy-MM-dd} {fired.Name} at {FormatValue(fired.Value)}");
+        }
     }
 
     #endregion
