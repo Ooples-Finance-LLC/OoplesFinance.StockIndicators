@@ -137,23 +137,26 @@ public sealed class SingleOutputParityTests
                 }
 
                 // An argument the constructor does not name is still carried by the options (Laguerre RSI's gamma
-                // derives from its length), and the builder hands the batch that value. A constructor parameter
-                // the options hold reaches the batch through those arguments, so it needs no batch counterpart.
+                // derives from its length), and the builder hands the batch that value.
                 var options = builtIn.CreateOptions();
+                var carried = new List<string>();
                 foreach (var argument in target.Arguments)
                 {
                     if (supplied.ContainsKey(argument.Parameter) || defaults.ContainsKey(argument.Parameter)) { continue; }
                     var value = options.GetType().GetProperty(argument.Property)?.GetValue(options);
-                    if (value is not null) { supplied[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value); }
+                    if (value is null) { continue; }
+                    supplied[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value);
+                    carried.Add(argument.Parameter);
                 }
 
+                // A constructor parameter reaches the batch through a carried argument only when the options derive
+                // that argument from it (Laguerre RSI's length sets its gamma): the batch value above already holds
+                // it. Varying it must then move what the batch is handed, or it is an unverified parameter that
+                // stays out of the comparison as before.
                 foreach (var name in supplied.Keys.ToList())
                 {
-                    if (method.GetParameters().All(p => p.Name != name)
-                        && options.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase) is not null)
-                    {
-                        supplied.Remove(name);
-                    }
+                    if (carried.Count == 0 || method.GetParameters().Any(p => p.Name == name) || carried.Contains(name)) { continue; }
+                    if (FeedsCarried(constructor, name, supplied, carried, method)) { supplied.Remove(name); }
                 }
             }
 
@@ -268,6 +271,30 @@ public sealed class SingleOutputParityTests
         constructor.GetParameters()
             .Select(p => p.IsOptional ? p.DefaultValue : Supply(p.ParameterType))
             .ToArray();
+
+    /// <summary>
+    /// Whether changing constructor parameter <paramref name="name"/> changes a batch argument carried from the
+    /// options, so that the parameter is verified through that argument rather than ignored.
+    /// </summary>
+    private static bool FeedsCarried(ConstructorInfo constructor, string name, Dictionary<string, object?> supplied,
+        List<string> carried, MethodInfo method)
+    {
+        var parameter = constructor.GetParameters().FirstOrDefault(p => p.Name == name);
+        if (parameter is null || supplied[name] is not int value) { return false; }
+        var arguments = Arguments(constructor);
+        arguments[parameter.Position] = value * 2;
+        if (constructor.Invoke(arguments) is not IBuiltInIndicator varied) { return false; }
+        var options = varied.CreateOptions();
+        if (!BuilderArmTargets.Targets.TryGetValue(options.GetType(), out var arm)) { return false; }
+        foreach (var argument in arm.Arguments.Where(a => carried.Contains(a.Parameter)))
+        {
+            var moved = options.GetType().GetProperty(argument.Property)?.GetValue(options);
+            var converted = argument.Convert is null ? moved : argument.Convert(moved);
+            if (!Equals(converted, supplied[argument.Parameter])) { return true; }
+        }
+
+        return false;
+    }
 
     private static object? Supply(Type type)
     {

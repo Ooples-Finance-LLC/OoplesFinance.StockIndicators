@@ -21,17 +21,31 @@ public sealed class IndicatorRouteParityTests
 {
     private const double Tolerance_ = 1e-8;
 
-    // The McClellan Oscillator reads daily net advances and refuses an instrument's own prices, so every route is
-    // handed the walk's closes as that series, as in the validation and benchmark fixtures.
+    // A state that refuses the bars unless it is handed a selected series (the McClellan Oscillator reads daily net
+    // advances, not an instrument's prices) is handed the walk's closes as that series on every route, as in the
+    // validation and benchmark fixtures.
     private static StockData DataFor(IndicatorSpec spec)
     {
         var data = Walk();
-        if (spec.Name == IndicatorName.McClellanOscillator)
+        if (NeedsSelectedInput(spec))
         {
             data.CustomValuesList = data.ClosePrices.ToList();
         }
 
         return data;
+    }
+
+    private static bool NeedsSelectedInput(IndicatorSpec spec)
+    {
+        try
+        {
+            return StatefulIndicatorFactory.Create(spec) is OoplesFinance.StockIndicators.Streaming.McClellanOscillatorState { RequiresSelectedInput: true };
+        }
+        catch (NotSupportedException)
+        {
+            // No state for this spec: nothing asks for a selected series, and the routes report the gap themselves.
+            return false;
+        }
     }
 
     private static StockData Walk(int count = 200)
