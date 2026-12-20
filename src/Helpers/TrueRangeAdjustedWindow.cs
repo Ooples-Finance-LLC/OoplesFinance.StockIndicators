@@ -52,7 +52,10 @@ internal sealed class TrueRangeAdjustedWindow
         var slope = line - _line; var acceleration = slope - _previousSlope;
         var trade = slope.Sign > 0 && acceleration.Sign > 0 ? Signal.StrongBuy : slope.Sign < 0 && acceleration.Sign < 0 ? Signal.StrongSell
             : slope.Sign > 0 ? Signal.Buy : slope.Sign < 0 ? Signal.Sell : Signal.None;
-        if (final) { _count++; _sum = sum; _average = average; _previousPrice = current; _line = line; _previousSlope = slope; }
+        // The gain divides by a range average that is not a dyadic rational, so carrying the exact line forward grew its
+        // denominator every bar and the cost per bar without bound. The recursive state keeps its exact value until it
+        // outgrows Number.StateBits bits and is then rounded to that many, which keeps each bar O(1).
+        if (final) { _count++; _sum = sum.Bounded(Number.StateBits); _average = average.Bounded(Number.StateBits); _previousPrice = current; _line = line.Bounded(Number.StateBits); _previousSlope = slope.Bounded(Number.StateBits); }
         return (line.Publish(), trade);
     }
     internal void Reset()

@@ -23,7 +23,7 @@ internal sealed class HampelWindow : IDisposable
         Array.Sort(deviations, (a, b) => (a - b).Sign); var mad = Median(deviations);
         var filtered = (Abs(current - median) - _factor * mad).Sign <= 0 ? current : median;
         var result = (_previous.Times(_length - 1L) + filtered.Times(2)).Divide(_length + 1L);
-        if (final) { if (expired) _history.Dequeue(); _history.Enqueue(current); _previous = result; }
+        if (final) { if (expired) _history.Dequeue(); _history.Enqueue(current); _previous = result.Bounded(Number.StateBits); }
         return result;
     }
     internal double Next(double price, bool final) => NextExact(price, final).Publish();

@@ -143,7 +143,7 @@ internal sealed class QqeWindow : IDisposable
             else if (_kind == MovingAvgType.ExponentialMovingAverage && _count < _period) { sum += value; result = sum.Divide(_count + 1); }
             else result = (_previous.Times(_period - 1) + value.Times(_kind == MovingAvgType.ExponentialMovingAverage ? 2 : 1)).Divide(_kind == MovingAvgType.ExponentialMovingAverage ? _period + 1 : _period);
             if (final)
-            { if (finite) { if (_history.Count == _period) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result; _count++; }
+            { if (finite) { if (_history.Count == _period) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result.Bounded(Number.StateBits); _count++; }
             return result;
         }
         internal void Reset() { _history.Clear(); _sum = _weighted = _previous = default; _count = 0; }

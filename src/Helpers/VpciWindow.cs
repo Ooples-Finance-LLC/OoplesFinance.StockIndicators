@@ -145,7 +145,7 @@ internal sealed class VpciWindow : IDisposable
                     if (_history.Count == _length) _history.Dequeue();
                     _history.Enqueue(value);
                 }
-                _sum = sum; _weighted = weighted; _previous = result; _count++;
+                _sum = sum; _weighted = weighted; _previous = result.Bounded(Number.StateBits); _count++;
             }
             return result;
         }

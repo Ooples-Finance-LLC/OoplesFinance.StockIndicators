@@ -127,7 +127,7 @@ internal sealed class RmoWindow : IDisposable
             else if (_count < _period) { sum += value; result = sum.Divide(_count + 1); }
             else result = (_previous.Times(_period - 1L) + value.Times(2)).Divide(_period + 1L);
             if (final)
-            { if (!_ema) { if (_history.Count == _period) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _previous = result; _count++; }
+            { if (!_ema) { if (_history.Count == _period) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _previous = result.Bounded(Number.StateBits); _count++; }
             return result;
         }
         internal void Reset() { _history.Clear(); _sum = _previous = default; _count = 0; }

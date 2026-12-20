@@ -45,6 +45,28 @@ internal sealed class PeriodicChannelWindow : IDisposable
             if (value.Sign == 0) throw new DivideByZeroException();
             return this * new Number(value.Sign * value.Denominator, BigInteger.Abs(value.Numerator));
         }
+        // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one.
+        // The precision a recursive state keeps once its exact form outgrows it: far wider than the 2098-bit span between
+        // the largest and smallest binary64 magnitudes, so every increment a double input can make is kept and published
+        // values and signal signs match the exact recurrence, while each step costs O(1).
+        internal const int StateBits = 4096;
+        internal Number Bounded(int precision) =>
+            BigInteger.Abs(Numerator).GetBitLength() + Denominator.GetBitLength() <= precision ? this : Round(precision);
+        // Rounds to the nearest value with the given number of significant bits, ties to even.
+        internal Number Round(int precision)
+        {
+            if (Sign == 0) return default;
+            var magnitude = BigInteger.Abs(Numerator); var divisor = Denominator;
+            var power = (int)(magnitude.GetBitLength() - divisor.GetBitLength());
+            if (power >= 0 ? magnitude < (divisor << power) : (magnitude << -power) < divisor) power--;
+            var grid = power - (precision - 1);
+            if (grid >= 0) divisor <<= grid; else magnitude <<= -grid;
+            var rounded = BigInteger.DivRem(magnitude, divisor, out var tail);
+            var direction = (2 * tail).CompareTo(divisor);
+            if (direction > 0 || direction == 0 && !rounded.IsEven) rounded++;
+            var signed = Sign < 0 ? -rounded : rounded;
+            return grid >= 0 ? new(signed << grid, BigInteger.One) : new(signed, BigInteger.One << -grid);
+        }
         internal Number Times(long value) => this * Integer(value);
         internal Number Divide(long value) => Divide(Integer(value));
         private static double PublishRatio(BigInteger top, BigInteger bottom)
@@ -126,8 +148,11 @@ internal sealed class PeriodicChannelWindow : IDisposable
         var values = Number.PublishBands(line, width);
         if (final)
         {
-            _prices = prices; _sines = sines; _sineErrors = sineErrors; _priceErrors = priceErrors;
-            _lineErrors = lineErrors; _previousMargin = margin; _count++;
+            // The error sums add quotients by the bar count and by the sine error sum, so their exact denominators grew
+            // every bar and the cost per bar without bound. They stay exact until they outgrow Number.StateBits bits and
+            // are then rounded to that many, far wider than the 2098-bit binary64 span, so published values and signal signs are unchanged.
+            _prices = prices; _sines = sines; _sineErrors = sineErrors.Bounded(Number.StateBits); _priceErrors = priceErrors.Bounded(Number.StateBits);
+            _lineErrors = lineErrors.Bounded(Number.StateBits); _previousMargin = margin.Bounded(Number.StateBits); _count++;
         }
         return (values, trade);
     }

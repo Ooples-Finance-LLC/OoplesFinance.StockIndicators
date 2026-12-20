@@ -143,6 +143,13 @@ internal sealed class MacZWindow : IDisposable
             if (comparison > 0 || comparison == 0 && !quotient.IsEven) quotient++;
             return new(Sign * quotient, checked(_exponent + shift));
         }
+        // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one to that
+        // many significant bits, ties to even: a recurrence keeps exact values until its denominator would outgrow them.
+        // The precision a recursive state keeps once its exact form outgrows it: far wider than the 2098-bit span between
+        // the largest and smallest binary64 magnitudes, so every increment a double input can make is kept and published
+        // values and signal signs match the exact recurrence, while each step costs O(1).
+        internal const int StateBits = 4096;
+        internal Number Bounded(int precision) => Bits(BigInteger.Abs(_coefficient)) + Bits(Denominator) <= precision ? this : Round(precision);
         internal Number Round(int precision)
         {
             if (Sign == 0) return default;
@@ -206,7 +213,7 @@ internal sealed class MacZWindow : IDisposable
             { sum += value; result = sum.Divide(_count + 1); }
             else
             { var ema = _kind == MovingAvgType.ExponentialMovingAverage; result = (_previous.Times(_length - 1L) + value.Times(ema ? 2 : 1)).Divide(ema ? _length + 1L : _length).Round(); }
-            if (final) { if (window) { if (_history.Count == _length) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result; _count++; }
+            if (final) { if (window) { if (_history.Count == _length) _history.Dequeue(); _history.Enqueue(value); } _sum = sum; _weighted = weighted; _previous = result.Bounded(Number.StateBits); _count++; }
             return result;
         }
         internal void Reset() { _history.Clear(); _sum = _weighted = _previous = default; _count = 0; _fallback?.Reset(); }
