@@ -932,20 +932,40 @@ internal sealed class MacdEngine : IDisposable
     private readonly IMovingAverageSmoother _fastSmoother;
     private readonly IMovingAverageSmoother _slowSmoother;
     private readonly IMovingAverageSmoother _signalSmoother;
+    private readonly bool _roundedSimple;
+    private bool _signalUndefined;
 
+    /// <remarks>
+    /// A simple average rounds each stage's exact window once, as the batch convergence divergence does: the
+    /// outputs are differences of near-equal averages, so a stage that is merely within a bound of its window's
+    /// mean becomes a large relative error once they cancel. The signal then averages only the finite prefix of
+    /// the line and is undefined from its first unrepresentable value on, also as the batch.
+    /// </remarks>
     public MacdEngine(MovingAvgType maType, int fastLength, int slowLength, int signalLength)
     {
-        _fastSmoother = MovingAverageSmootherFactory.Create(maType, Math.Max(1, fastLength));
-        _slowSmoother = MovingAverageSmootherFactory.Create(maType, Math.Max(1, slowLength));
-        _signalSmoother = MovingAverageSmootherFactory.Create(maType, Math.Max(1, signalLength));
+        _roundedSimple = maType == MovingAvgType.SimpleMovingAverage;
+        _fastSmoother = Create(maType, Math.Max(1, fastLength), _roundedSimple);
+        _slowSmoother = Create(maType, Math.Max(1, slowLength), _roundedSimple);
+        _signalSmoother = Create(maType, Math.Max(1, signalLength), _roundedSimple);
     }
+
+    private static IMovingAverageSmoother Create(MovingAvgType maType, int length, bool roundedSimple) =>
+        roundedSimple ? new RoundedSimpleMovingAverageSmoother(length) : MovingAverageSmootherFactory.Create(maType, length);
 
     public double Next(double value, bool isFinal, out double signal, out double histogram)
     {
         var fast = _fastSmoother.Next(value, isFinal);
         var slow = _slowSmoother.Next(value, isFinal);
         var macd = fast - slow;
-        signal = _signalSmoother.Next(macd, isFinal);
+        if (_roundedSimple && (_signalUndefined || double.IsNaN(macd) || double.IsInfinity(macd)))
+        {
+            if (isFinal) _signalUndefined = true;
+            signal = double.NaN;
+        }
+        else
+        {
+            signal = _signalSmoother.Next(macd, isFinal);
+        }
         histogram = macd - signal;
         return macd;
     }
@@ -955,6 +975,7 @@ internal sealed class MacdEngine : IDisposable
         _fastSmoother.Reset();
         _slowSmoother.Reset();
         _signalSmoother.Reset();
+        _signalUndefined = false;
     }
 
     public void Dispose()

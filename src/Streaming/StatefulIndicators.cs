@@ -7172,66 +7172,6 @@ internal sealed class SimpleMovingAverageSmoother : IMovingAverageSmoother
     }
 }
 
-internal sealed class ExactSimpleMovingAverageSmoother : IMovingAverageSmoother
-{
-    private readonly int _length;
-    private readonly PooledRingBuffer<double> _window;
-    private double _sum;
-
-    public ExactSimpleMovingAverageSmoother(int length)
-    {
-        _length = Math.Max(1, length);
-        _window = new PooledRingBuffer<double>(_length);
-    }
-
-    public double Next(double value, bool isFinal)
-    {
-        if (_length == 1) return value;
-        int countAfter;
-        var sum = isFinal ? Add(value, out countAfter) : Preview(value, out countAfter);
-        return countAfter >= _length ? sum / _length : 0;
-    }
-
-    private double Preview(double value, out int countAfter)
-    {
-        if (_window.Count < _window.Capacity)
-        {
-            countAfter = _window.Count + 1;
-            return _sum + value;
-        }
-
-        countAfter = _window.Capacity;
-        return _sum + value - _window[0];
-    }
-
-    private double Add(double value, out int countAfter)
-    {
-        if (_window.TryAdd(value, out var removed))
-        {
-            _sum += value;
-            _sum -= removed;
-        }
-        else
-        {
-            _sum += value;
-        }
-
-        countAfter = _window.Count;
-        return _sum;
-    }
-
-    public void Reset()
-    {
-        _window.Clear();
-        _sum = 0;
-    }
-
-    public void Dispose()
-    {
-        _window.Dispose();
-    }
-}
-
 internal sealed class ExponentialMovingAverageSmoother : IMovingAverageSmoother
 {
     private readonly EmaState _ema;
