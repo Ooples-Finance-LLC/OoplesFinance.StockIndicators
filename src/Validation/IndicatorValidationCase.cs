@@ -59,7 +59,11 @@ public static partial class IndicatorValidationDiscovery
             if (replacements.Length > 0) { result.AddRange(replacements); continue; }
             var dependencyCases = ComparisonDependencyCases(type).ToArray();
             if (dependencyCases.Length > 0) { result.AddRange(dependencyCases); continue; }
-            var ctor = type.GetConstructors().OrderByDescending(c => c.GetParameters().Length)
+            // A constructor kept only so old calls fail to compile ([Obsolete(error: true)]) takes arguments that have
+            // no effect; the configurations have to vary the parameters the indicator reads.
+            var ctor = type.GetConstructors()
+                .Where(c => !c.GetCustomAttributes(typeof(ObsoleteAttribute), false).OfType<ObsoleteAttribute>().Any(o => o.IsError))
+                .OrderByDescending(c => c.GetParameters().Length)
                 .FirstOrDefault(c => c.GetParameters().All(p => CanSupply(type, p)));
             if (ctor is null || type.ContainsGenericParameters)
             {
