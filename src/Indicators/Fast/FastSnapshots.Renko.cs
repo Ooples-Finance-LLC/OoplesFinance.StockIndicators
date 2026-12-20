@@ -51,7 +51,12 @@ internal static partial class FastSnapshots
             if (double.IsNaN(pendingShare) || double.IsInfinity(pendingShare)) throw new OverflowException("Renko volume is not representable.");
             total += Math.Abs(count);
             var direction = Math.Sign(count);
-            close = (direction > 0 ? Math.Max(open, close) : Math.Min(open, close)) + count;
+            var first = direction > 0 ? Math.Max(open, close) : Math.Min(open, close);
+            // The bar's bricks run from its first open to its last close, and every edge between lies between
+            // those two, so checking both prices here fails an unrepresentable chart before the list exists.
+            RenkoPrice(origin, first, step, scale);
+            RenkoPrice(origin, first + count, step, scale);
+            close = first + count;
             open = close - direction;
         }
         var bricks = new List<RenkoBrick>((int)total);

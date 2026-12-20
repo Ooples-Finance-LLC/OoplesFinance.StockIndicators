@@ -189,6 +189,13 @@ public static class RenkoSnapshot
             var share = volume.Ratio(divisor);
             if (!FrameworkCompatibility.IsFinite(share))
                 throw new OverflowException("Renko volume is not representable.");
+            if (counter is null && !counted.IsZero)
+            {
+                // The skipped bricks' first open and last close bound every edge between, so the chart the
+                // skip stands for would have failed exactly when one of them is not representable.
+                Price(close - counted * count.Sign * step);
+                Price(close);
+            }
             skip -= counted;
             if (counted == quantity)
                 continue;

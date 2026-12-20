@@ -219,6 +219,35 @@ public sealed class FastSnapshotParityTests
         Assert.Throws<OverflowException>(() => RenkoSnapshot.ExactFrom(bars, 1, false, 1).First());
     }
 
+    /// <summary>
+    /// A chart whose brick prices cannot be represented fails while counting, before its 200 million brick list
+    /// is allocated: the decimal scale of a brick size of one epsilon is infinite.
+    /// </summary>
+    [Fact]
+    public void AnUnrepresentableBrickPriceFailsBeforeTheBrickListIsAllocated()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 200_000_000 * double.Epsilon, 0)];
+        var error = Assert.Throws<OverflowException>(() => FastSnapshots.Renko(bars, double.Epsilon, false));
+        Assert.Equal("Renko price is not representable.", error.Message);
+    }
+
+    /// <summary>
+    /// The exact route skipping bricks checks the prices they span, as the chart it skips would have failed on
+    /// them: an inverted bar closing a brick at twice the largest double is never jumped over.
+    /// </summary>
+    [Fact]
+    public void SkippingBricksWithAnUnrepresentablePriceStillFails()
+    {
+        var max = double.MaxValue;
+        Bar[] bars =
+        [
+            new(new DateTime(2020, 1, 1), 0, 0, 0, 0, 1), new(new DateTime(2020, 1, 2), max, max, max, max, 1),
+            new(new DateTime(2020, 1, 3), 0, -max, max, 0, 1), new(new DateTime(2020, 1, 4), 0, 0, 0, 0, 1),
+        ];
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(bars, max, true).Skip(2).First());
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.ExactFrom(bars, max, true, 2).First());
+    }
+
     [Fact]
     public void AChartOneBrickPastTheListLimitFailsFastAndStaysLazilyExact()
     {
