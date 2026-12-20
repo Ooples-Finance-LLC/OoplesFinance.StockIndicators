@@ -473,7 +473,11 @@ public sealed class ComponentSubstitutionStreamingParityTests
         feed.Complete();
         var published = 0;
         await foreach (var snapshot in live) published++;
-        published.Should().BeLessThanOrEqualTo(60 - 33);
+        // Sma(34) has its first full window on bar 34 (WarmupBars 34, longer than the oscillator's own 5), so bars
+        // 34 through 60 publish: 60 - 34 + 1 = 27. Fewer would suppress settled bars; more would publish a bar
+        // whose slow average had not filled.
+        new Sma(34).WarmupBars.Should().Be(34);
+        published.Should().Be(60 - 34 + 1);
     }
 
     [Fact]
