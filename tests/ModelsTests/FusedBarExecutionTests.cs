@@ -184,33 +184,6 @@ public sealed class FusedBarExecutionTests
         Assert.Equal(expected, snapshots);
     }
 
-    [Fact]
-    public void RuntimePublishesTheFusedArrayAndResolvesPriceAfterDisposal()
-    {
-        var bars = BarsFor(Enumerable.Range(0, 1031).Select(i => i / 4d).ToArray());
-        var history = new OwnedBarHistory();
-        var plan = FusedBarExecution.TryCreate(new[] { new Sma(20) }, bars.Length)!;
-        plan.Execute(bars, history, default);
-        var deferred = new Lazy<StockData>(() => throw new InvalidOperationException("Unexpected bridge"));
-        SeriesHandle average = default, price = default;
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromValidatedHistory(deferred, history, plan))
-            .ConfigureIndicators(catalog => { average = catalog.Sma(20); price = catalog.Price(); });
-        IndicatorSnapshot snapshot;
-        using (var runtime = builder.Build())
-        {
-            var updates = 0;
-            runtime.Updated += _ => updates++;
-            runtime.Start();
-            runtime.Start();
-            Assert.Equal(1, updates);
-            snapshot = runtime.Latest!;
-            Assert.True(MemoryMarshal.TryGetArray(snapshot.GetSeries(average), out var published));
-            Assert.Same(plan.SmaValues, published.Array);
-        }
-        Assert.Equal(bars.Select(b => b.Close), snapshot.GetSeries(price).ToArray());
-        Assert.False(deferred.IsValueCreated);
-    }
-
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -235,25 +208,7 @@ public sealed class FusedBarExecutionTests
     }
 
     [Fact]
-    public void ExposedMutableColumnsInvalidateFusedRuntimeReuse()
-    {
-        var input = Enumerable.Range(0, 25).Select(i => (double)i).ToArray();
-        var history = new OwnedBarHistory();
-        var plan = FusedBarExecution.TryCreate(new[] { new Sma(3) }, input.Length)!;
-        plan.Execute(BarsFor(input), history, default);
-        var columns = new Lazy<StockData>(() => new StockData(input, input, input, input,
-            new double[input.Length], new DateTime[input.Length]));
-        var source = IndicatorDataSource.FromValidatedHistory(columns, history, plan);
-        source.BatchData!.ClosePrices[24] = 300;
-        SeriesHandle average = default;
-        using var runtime = new StockIndicatorBuilder(source).ConfigureIndicators(catalog => average = catalog.Sma(3)).Build();
-        runtime.Start();
-        Assert.Equal(115d, runtime.GetSeries(average)[24]);
-        Assert.Equal(23d, plan.SmaValues![24]);
-    }
-
-    [Fact]
-    public async Task FusedRunAndLaterLegacyBuildKeepOwnedInputAfterCallerMutation()
+    public async Task FusedRunKeepsOwnedInputAfterCallerMutation()
     {
         var input = Enumerable.Range(0, 25).Select(i => (double)i).ToArray();
         var bars = BarsFor(input);
@@ -263,12 +218,6 @@ public sealed class FusedBarExecutionTests
         var snapshot = run.Latest;
         run.Dispose();
         Array.Clear(bars);
-        SeriesHandle ema = default;
-        using var legacy = builder.ConfigureIndicators(catalog => ema = catalog.Ema(3)).Build();
-        legacy.Start();
-        var expected = new double[input.Length];
-        MovingAverageCore.ExponentialMovingAverage(input, expected, 3);
-        AssertBits(expected, legacy.GetSeries(ema).ToArray());
         Assert.Equal(24d, snapshot.Bar.Close);
     }
 
@@ -283,7 +232,7 @@ public sealed class FusedBarExecutionTests
     }
 
     [Fact]
-    public async Task PlainTypedRunPublishesDirectlyButLegacyConfigurationRetainsItsRuntime()
+    public async Task PlainTypedRunPublishesDirectlyButBehaviorConfigurationUsesTheEvaluator()
     {
         var bars = BarsFor(Enumerable.Range(0, 1031).Select(i => (i % 17 - 8) / 8d).ToArray());
         var sma = new Sma(20);
@@ -293,9 +242,7 @@ public sealed class FusedBarExecutionTests
         Assert.False(((IndicatorRun)direct).HasLegacyRuntime);
         var configurations = new Action<StockIndicatorBuilder>[]
         {
-            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
-            b => b.ConfigureData(new DataOptions()), b => b.ConfigureSymbols(new SymbolOptions()),
-            b => b.ConfigureBenchmarking()
+            b => b.ConfigureBehavior(_ => { })
         };
         foreach (var configure in configurations)
         {
@@ -324,12 +271,6 @@ public sealed class FusedBarExecutionTests
             AssertBits(direct[asin.Value].ToArray(), node[asin.Value].ToArray());
             AssertBits(direct[asin.IsDefined].ToArray(), node[asin.IsDefined].ToArray());
         }
-        var laterBuilder = Builder();
-        using var initial = await laterBuilder.BuildAsync();
-        laterBuilder.ConfigureIndicators(c => c.Sma(20));
-        using var later = await laterBuilder.BuildAsync();
-        Assert.True(((IndicatorRun)later).HasLegacyRuntime);
-        AssertBits(direct[sma].ToArray(), later[sma].ToArray());
     }
 
     private static void AssertBits(double[] expected, double[] actual) => Assert.Equal(

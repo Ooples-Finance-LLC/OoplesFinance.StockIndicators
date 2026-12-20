@@ -17,8 +17,8 @@ namespace OoplesFinance.StockIndicators.SourceGeneration;
 /// <remarks>
 /// <para>
 /// Read from the <c>*SpecOptions</c> constructors rather than from the <c>IndicatorName</c> enum, because the
-/// enum knows only that an indicator exists. <c>IndicatorCatalogGenerator</c> reads the enum and can therefore
-/// only ever offer a single <c>int? length</c>; the options constructors carry the real parameter lists -
+/// enum knows only that an indicator exists: read from it, a type could only ever offer a single
+/// <c>int? length</c>. The options constructors carry the real parameter lists -
 /// <c>BollingerBandsSpecOptions(int, double, MovingAvgType)</c>, <c>MacdSpecOptions(int, int, int)</c> - which
 /// is what makes a faithful typed surface possible at all.
 /// </para>

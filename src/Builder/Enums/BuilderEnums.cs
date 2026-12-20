@@ -1,22 +1,6 @@
 namespace OoplesFinance.StockIndicators.Builder;
 
 /// <summary>
-/// Indicates the source kind for indicator data.
-/// </summary>
-public enum IndicatorSourceKind
-{
-    /// <summary>
-    /// Batch processing mode - all data is available upfront.
-    /// </summary>
-    Batch,
-
-    /// <summary>
-    /// Streaming processing mode - data arrives in real-time.
-    /// </summary>
-    Streaming
-}
-
-/// <summary>
 /// Determines when indicators are computed.
 /// </summary>
 public enum IndicatorComputePolicy
@@ -191,32 +175,6 @@ public enum FormulaOp
     /// Divide two series.
     /// </summary>
     Divide
-}
-
-/// <summary>
-/// Types of series nodes in the computation graph.
-/// </summary>
-public enum SeriesNodeKind
-{
-    /// <summary>
-    /// Base price series.
-    /// </summary>
-    Base,
-
-    /// <summary>
-    /// Indicator-computed series.
-    /// </summary>
-    Indicator,
-
-    /// <summary>
-    /// Formula-computed series.
-    /// </summary>
-    Formula,
-
-    /// <summary>
-    /// Multi-stock indicator (compares stock vs market/benchmark).
-    /// </summary>
-    MultiStockIndicator
 }
 
 /// <summary>

@@ -52,37 +52,20 @@ public class EndToEndIntegrationTests
     }
 
     [Fact]
-    public void FullWorkflow_IndicatorsOnly_BuildsSuccessfully()
+    public async Task FullWorkflow_IndicatorsOnly_BuildsSuccessfully()
     {
         // Arrange
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        var rsi = new Rsi(14);
+        var macd = new Macd(12, 26, 9);
+        var atr = new Atr(14);
+        var sma = new Sma(20);
+        var ema = new Ema(9);
 
         // Act - Configure only indicators
-        SeriesHandle rsi = default;
-        SeriesHandle macdLine = default;
-        SeriesHandle macdSignal = default;
-        SeriesHandle atr = default;
-        SeriesHandle sma = default;
-        SeriesHandle ema = default;
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-            var macd = catalog.Macd(12, 26, 9);
-            macdLine = macd.Primary;
-            macdSignal = macd.Signal;
-            atr = catalog.Atr(14);
-            sma = catalog.Sma(20);
-            ema = catalog.Ema(9);
-        });
-
-        using var runtime = builder.Build();
+        using var run = await Builder().ConfigureIndicators(rsi, macd, atr, sma, ema).BuildAsync();
 
         // Assert
-        Assert.NotNull(runtime);
+        Assert.NotNull(run);
     }
 
     [Fact]
@@ -222,45 +205,28 @@ public class EndToEndIntegrationTests
     }
 
     [Fact]
-    public void FullWorkflow_MultipleIndicatorTypes_BuildsSuccessfully()
+    public async Task FullWorkflow_MultipleIndicatorTypes_BuildsSuccessfully()
     {
         // Test that many different indicator types work together
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        IIndicator[] indicators =
+        [
+            // Moving averages
+            new Sma(20), new Ema(12), new Wma(14), new Hma(9),
+            // Oscillators
+            new Rsi(14), new Stochastic(14, 3), new Cci(20), new WilliamsR(14),
+            // Trend indicators
+            new Macd(12, 26, 9), new Adx(14),
+            // Volatility
+            new Atr(14), new BollingerBands(20, 2),
+            // Volume
+            new Obv()
+        ];
 
         // Act - Configure a variety of indicators
-        builder.ConfigureIndicators(catalog =>
-        {
-            // Moving averages
-            catalog.Sma(20);
-            catalog.Ema(12);
-            catalog.Wma(14);
-            catalog.Hma(9);
-
-            // Oscillators
-            catalog.Rsi(14);
-            catalog.Stochastic(14, 3);
-            catalog.Cci(20);
-            catalog.WilliamsR(14);
-
-            // Trend indicators
-            catalog.Macd(12, 26, 9);
-            catalog.Adx(14);
-
-            // Volatility
-            catalog.Atr(14);
-            catalog.BollingerBands(20, 2);
-
-            // Volume
-            catalog.Obv();
-        });
-
-        using var runtime = builder.Build();
+        using var run = await Builder().ConfigureIndicators(indicators).BuildAsync();
 
         // Assert
-        Assert.NotNull(runtime);
+        Assert.NotNull(run);
     }
 
     [Fact]
@@ -407,19 +373,14 @@ public class EndToEndIntegrationTests
     }
 
     [Fact]
-    public void FullWorkflow_EmptyConfiguration_BuildsWithDefaults()
+    public async Task FullWorkflow_EmptyConfiguration_BuildsWithDefaults()
     {
         // Test that empty configuration still works
-        var testData = CreateRealisticTestData(50);
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
         // Act - No configuration at all
-        using var runtime = builder.Build();
+        using var run = await Builder(50).BuildAsync();
 
         // Assert - Should build with defaults
-        Assert.NotNull(runtime);
+        Assert.NotNull(run);
     }
 
     [Fact]

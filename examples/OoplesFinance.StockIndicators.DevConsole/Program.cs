@@ -153,51 +153,31 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("Code:");
         Console.WriteLine(@"
-  var data = BuildSampleData(200);
-  var source = IndicatorDataSource.FromBatch(new StockData(data));
+  var sma = new Sma(20);
+  var rsi = new Rsi(14);
+  var macd = new Macd(12, 26, 9);
 
-  SeriesHandle sma = default, rsi = default;
-  MacdResult macd = default;
+  using var run = await new StockIndicatorBuilder()
+      .ConfigureSource(Bars.From(data, t => new Bar(t.Date, t.Open, t.High, t.Low, t.Close, t.Volume)))
+      .ConfigureIndicators(sma, rsi, macd)
+      .BuildAsync();
 
-  var runtime = new StockIndicatorBuilder(source)
-      .ConfigureIndicators(indicators =>
-      {
-          sma = indicators.Sma(20);
-          rsi = indicators.Rsi(14);
-          macd = indicators.Macd(12, 26, 9);
-      })
-      .Build();
-
-  runtime.Start();
-  var snapshot = runtime.Latest!;
-  Console.WriteLine($""SMA(20) = {snapshot.GetLastValue(sma)}"");
-  Console.WriteLine($""RSI(14) = {snapshot.GetLastValue(rsi)}"");
-  Console.WriteLine($""MACD    = {snapshot.GetLastValue(macd.Primary)}"");
+  Console.WriteLine($""SMA(20) = {run.Latest[sma]}"");
+  Console.WriteLine($""RSI(14) = {run.Latest[rsi]}"");
+  Console.WriteLine($""MACD    = {run.Latest[macd.Value]}"");
 ");
 
         // Execute the demo
         var data = BuildSampleData(200, 100d, DateTime.UtcNow.AddDays(-200));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
-
-        SeriesHandle sma = default, rsi = default;
-        MacdResult macd = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators =>
-            {
-                sma = indicators.Sma(20);
-                rsi = indicators.Rsi(14);
-                macd = indicators.Macd(12, 26, 9);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
+        var sma = new Sma(20);
+        var rsi = new Rsi(14);
+        var macd = new Macd(12, 26, 9);
+        using var run = Run(data, sma, rsi, macd);
 
         Console.WriteLine("Output:");
-        Console.WriteLine($"  SMA(20) = {FormatValue(snapshot.GetLastValue(sma))}");
-        Console.WriteLine($"  RSI(14) = {FormatValue(snapshot.GetLastValue(rsi))}");
-        Console.WriteLine($"  MACD    = {FormatValue(snapshot.GetLastValue(macd.Primary))}");
+        Console.WriteLine($"  SMA(20) = {FormatValue(Last(run, sma))}");
+        Console.WriteLine($"  RSI(14) = {FormatValue(Last(run, rsi))}");
+        Console.WriteLine($"  MACD    = {FormatValue(Last(run, macd.Value))}");
     }
 
     private static void DemoChainedIndicators()
@@ -207,37 +187,23 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("Code:");
         Console.WriteLine(@"
-  var runtime = new StockIndicatorBuilder(source)
-      .ConfigureIndicators(indicators =>
-      {
-          var price = indicators.Price();
-          var sma = indicators.Sma(20, price);
+  var sma = new Sma(20);
 
-          // Chain: Calculate RSI of the SMA values
-          rsiOfSma = indicators.Then(sma).Rsi(14);
-      })
-      .Build();
+  // Chain: Calculate RSI of the SMA values
+  var rsiOfSma = new Rsi(14).Of(sma);
+
+  using var run = await new StockIndicatorBuilder()
+      .ConfigureSource(bars)
+      .ConfigureIndicators(rsiOfSma)
+      .BuildAsync();
 ");
 
         var data = BuildSampleData(200, 100d, DateTime.UtcNow.AddDays(-200));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
-
-        SeriesHandle rsiOfSma = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators =>
-            {
-                var price = indicators.Price();
-                var sma = indicators.Sma(20, price);
-                rsiOfSma = indicators.Then(sma).Rsi(14);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
+        var rsiOfSma = new Rsi(14).Of(new Sma(20));
+        using var run = Run(data, rsiOfSma);
 
         Console.WriteLine("Output:");
-        Console.WriteLine($"  RSI(14) of SMA(20) = {FormatValue(snapshot.GetLastValue(rsiOfSma))}");
+        Console.WriteLine($"  RSI(14) of SMA(20) = {FormatValue(Last(run, rsiOfSma))}");
     }
 
     private static void DemoMultipleTimeframes()
@@ -260,42 +226,30 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("Code:");
         Console.WriteLine(@"
-  var runtime = new StockIndicatorBuilder(source)
-      .ConfigureIndicators(indicators =>
-      {
-          var sma20 = indicators.Sma(20);
-          var sma50 = indicators.Sma(50);
+  var sma20 = new Sma(20);
+  var sma50 = new Sma(50);
+  using var run = await new StockIndicatorBuilder()
+      .ConfigureSource(bars)
+      .ConfigureIndicators(sma20, sma50)
+      .BuildAsync();
 
-          // Custom formula: SMA20 - SMA50 (spread)
-          spread = indicators.Formula(sma20, sma50, FormulaOp.Subtract);
-
-          // Or use a custom function
-          ratio = indicators.Formula(sma20, sma50, (a, b) => b != 0 ? a / b : 0);
-      })
-      .Build();
+  // A formula over two series is arithmetic over the run's spans.
+  var fast = run[sma20];
+  var slow = run[sma50];
+  var spread = fast[^1] - slow[^1];
+  var ratio = slow[^1] != 0 ? fast[^1] / slow[^1] : 0;
 ");
 
         var data = BuildSampleData(200, 100d, DateTime.UtcNow.AddDays(-200));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
-
-        SeriesHandle spread = default, ratio = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators =>
-            {
-                var sma20 = indicators.Sma(20);
-                var sma50 = indicators.Sma(50);
-                spread = indicators.Formula(sma20, sma50, FormulaOp.Subtract);
-                ratio = indicators.Formula(sma20, sma50, (a, b) => b != 0 ? a / b : 0);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
+        var sma20 = new Sma(20);
+        var sma50 = new Sma(50);
+        using var run = Run(data, sma20, sma50);
+        var fast = Last(run, sma20);
+        var slow = Last(run, sma50);
 
         Console.WriteLine("Output:");
-        Console.WriteLine($"  SMA(20) - SMA(50) = {FormatValue(snapshot.GetLastValue(spread))}");
-        Console.WriteLine($"  SMA(20) / SMA(50) = {FormatValue(snapshot.GetLastValue(ratio))}");
+        Console.WriteLine($"  SMA(20) - SMA(50) = {FormatValue(fast - slow)}");
+        Console.WriteLine($"  SMA(20) / SMA(50) = {FormatValue(slow != 0 ? fast / slow : 0)}");
     }
 
     private static void DemoFullExample()
@@ -412,25 +366,14 @@ internal static class Program
         Console.WriteLine("--- SMA - Simple Moving Average ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var sma10 = new Sma(10);
+        var sma20 = new Sma(20);
+        var sma50 = new Sma(50);
+        using var run = Run(data, sma10, sma20, sma50);
 
-        SeriesHandle sma10 = default, sma20 = default, sma50 = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind =>
-            {
-                sma10 = ind.Sma(10);
-                sma20 = ind.Sma(20);
-                sma50 = ind.Sma(50);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  SMA(10) = {FormatValue(snapshot.GetLastValue(sma10))}");
-        Console.WriteLine($"  SMA(20) = {FormatValue(snapshot.GetLastValue(sma20))}");
-        Console.WriteLine($"  SMA(50) = {FormatValue(snapshot.GetLastValue(sma50))}");
+        Console.WriteLine($"  SMA(10) = {FormatValue(Last(run, sma10))}");
+        Console.WriteLine($"  SMA(20) = {FormatValue(Last(run, sma20))}");
+        Console.WriteLine($"  SMA(50) = {FormatValue(Last(run, sma50))}");
     }
 
     private static void DemoEma()
@@ -439,23 +382,12 @@ internal static class Program
         Console.WriteLine("--- EMA - Exponential Moving Average ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var ema12 = new Ema(12);
+        var ema26 = new Ema(26);
+        using var run = Run(data, ema12, ema26);
 
-        SeriesHandle ema12 = default, ema26 = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind =>
-            {
-                ema12 = ind.Ema(12);
-                ema26 = ind.Ema(26);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  EMA(12) = {FormatValue(snapshot.GetLastValue(ema12))}");
-        Console.WriteLine($"  EMA(26) = {FormatValue(snapshot.GetLastValue(ema26))}");
+        Console.WriteLine($"  EMA(12) = {FormatValue(Last(run, ema12))}");
+        Console.WriteLine($"  EMA(26) = {FormatValue(Last(run, ema26))}");
     }
 
     private static void DemoAdvancedMa()
@@ -464,27 +396,16 @@ internal static class Program
         Console.WriteLine("--- Advanced Moving Averages ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var wma = new Wma(20);
+        var hma = new Hma(20);
+        var tema = new Tema(20);
+        var dema = new Dema(20);
+        using var run = Run(data, wma, hma, tema, dema);
 
-        SeriesHandle wma = default, hma = default, tema = default, dema = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind =>
-            {
-                wma = ind.Wma(20);
-                hma = ind.Hma(20);
-                tema = ind.Tema(20);
-                dema = ind.Dema(20);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  WMA(20)  = {FormatValue(snapshot.GetLastValue(wma))}");
-        Console.WriteLine($"  HMA(20)  = {FormatValue(snapshot.GetLastValue(hma))}");
-        Console.WriteLine($"  TEMA(20) = {FormatValue(snapshot.GetLastValue(tema))}");
-        Console.WriteLine($"  DEMA(20) = {FormatValue(snapshot.GetLastValue(dema))}");
+        Console.WriteLine($"  WMA(20)  = {FormatValue(Last(run, wma))}");
+        Console.WriteLine($"  HMA(20)  = {FormatValue(Last(run, hma))}");
+        Console.WriteLine($"  TEMA(20) = {FormatValue(Last(run, tema))}");
+        Console.WriteLine($"  DEMA(20) = {FormatValue(Last(run, dema))}");
     }
 
     private static void DemoRsi()
@@ -493,17 +414,9 @@ internal static class Program
         Console.WriteLine("--- RSI - Relative Strength Index ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
-
-        SeriesHandle rsi = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind => rsi = ind.Rsi(14))
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-        var value = snapshot.GetLastValue(rsi);
+        var rsi = new Rsi(14);
+        using var run = Run(data, rsi);
+        var value = Last(run, rsi);
 
         Console.WriteLine($"  RSI(14) = {FormatValue(value)}");
         Console.WriteLine();
@@ -518,20 +431,12 @@ internal static class Program
         Console.WriteLine("--- MACD - Moving Average Convergence Divergence ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var macd = new Macd(12, 26, 9);
+        using var run = Run(data, macd);
 
-        MacdResult macd = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind => macd = ind.Macd(12, 26, 9))
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  MACD Line   = {FormatValue(snapshot.GetLastValue(macd.Primary))}");
-        Console.WriteLine($"  Signal Line = {FormatValue(snapshot.GetLastValue(macd.Signal))}");
-        Console.WriteLine($"  Histogram   = {FormatValue(snapshot.GetLastValue(macd.Histogram))}");
+        Console.WriteLine($"  MACD Line   = {FormatValue(Last(run, macd.Value))}");
+        Console.WriteLine($"  Signal Line = {FormatValue(Last(run, macd.Signal))}");
+        Console.WriteLine($"  Histogram   = {FormatValue(Last(run, macd.Histogram))}");
     }
 
     private static void DemoStochastic()
@@ -540,19 +445,11 @@ internal static class Program
         Console.WriteLine("--- Stochastic Oscillator ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var stoch = new Stochastic(14, 3);
+        using var run = Run(data, stoch);
 
-        StochasticResult stoch = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind => stoch = ind.Stochastic(14, 3))
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  %K = {FormatValue(snapshot.GetLastValue(stoch.K))}");
-        Console.WriteLine($"  %D = {FormatValue(snapshot.GetLastValue(stoch.D))}");
+        Console.WriteLine($"  %K = {FormatValue(Last(run, stoch.Value))}");
+        Console.WriteLine($"  %D = {FormatValue(Last(run, stoch.FastD))}");
     }
 
     private static void DemoBollingerBands()
@@ -561,22 +458,14 @@ internal static class Program
         Console.WriteLine("--- Bollinger Bands ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
-
-        BollingerBandsResult bands = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind => bands = ind.BollingerBands(20, 2))
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
+        var bands = new BollingerBands(20, 2);
+        using var run = Run(data, bands);
         var lastPrice = data[data.Count - 1].Close;
 
-        Console.WriteLine($"  Upper Band  = {FormatValue(snapshot.GetLastValue(bands.Upper))}");
-        Console.WriteLine($"  Middle Band = {FormatValue(snapshot.GetLastValue(bands.Middle))}");
-        Console.WriteLine($"  Lower Band  = {FormatValue(snapshot.GetLastValue(bands.Lower))}");
-        Console.WriteLine($"  Last Price  = {FormatValue((double)lastPrice)}");
+        Console.WriteLine($"  Upper Band  = {FormatValue(Last(run, bands.Upper))}");
+        Console.WriteLine($"  Middle Band = {FormatValue(Last(run, bands.Middle))}");
+        Console.WriteLine($"  Lower Band  = {FormatValue(Last(run, bands.Lower))}");
+        Console.WriteLine($"  Last Price  = {FormatValue(lastPrice)}");
     }
 
     private static void DemoAtr()
@@ -585,18 +474,10 @@ internal static class Program
         Console.WriteLine("--- ATR - Average True Range ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
+        var atr = new Atr(14);
+        using var run = Run(data, atr);
 
-        SeriesHandle atr = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind => atr = ind.Atr(14))
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  ATR(14) = {FormatValue(snapshot.GetLastValue(atr))}");
+        Console.WriteLine($"  ATR(14) = {FormatValue(Last(run, atr))}");
     }
 
     private static void DemoChannels()
@@ -605,31 +486,16 @@ internal static class Program
         Console.WriteLine("--- Keltner & Donchian Channels ---");
 
         var data = BuildSampleData(100, 100d, DateTime.UtcNow.AddDays(-100));
-        var source = IndicatorDataSource.FromBatch(new StockData(data));
-
-        KeltnerChannelResult keltner = default;
-        DonchianChannelResult donchian = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(ind =>
-            {
-                keltner = ind.KeltnerChannels(20, 2);
-                donchian = ind.DonchianChannels(20);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
+        var keltner = new KeltnerChannels(20, 10, 2);
+        var donchian = new DonchianChannel(20);
+        using var run = Run(data, keltner, donchian);
 
         Console.WriteLine("  Keltner Channels (20, 2x ATR):");
-        Console.WriteLine($"    Upper  = {FormatValue(snapshot.GetLastValue(keltner.Upper))}");
-        Console.WriteLine($"    Middle = {FormatValue(snapshot.GetLastValue(keltner.Middle))}");
-        Console.WriteLine($"    Lower  = {FormatValue(snapshot.GetLastValue(keltner.Lower))}");
+        Console.WriteLine($"    Upper  = {FormatValue(Last(run, keltner.UpperBand))}");
+        Console.WriteLine($"    Middle = {FormatValue(Last(run, keltner.Value))}");
+        Console.WriteLine($"    Lower  = {FormatValue(Last(run, keltner.LowerBand))}");
         Console.WriteLine();
-        Console.WriteLine("  Donchian Channels (20):");
-        Console.WriteLine($"    Upper  = {FormatValue(snapshot.GetLastValue(donchian.Upper))}");
-        Console.WriteLine($"    Middle = {FormatValue(snapshot.GetLastValue(donchian.Middle))}");
-        Console.WriteLine($"    Lower  = {FormatValue(snapshot.GetLastValue(donchian.Lower))}");
+        Console.WriteLine($"  Donchian Channel (20) = {FormatValue(Last(run, donchian))}");
     }
 
     #endregion
@@ -1039,9 +905,10 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("Code:");
         Console.WriteLine(@"
-  var runtime = new StockIndicatorBuilder(source)
-      .ConfigureIndicators(indicators => { ... })
-      .ConfigureSignals(signals => { ... })
+  using var run = await new StockIndicatorBuilder()
+      .ConfigureSource(bars)
+      .ConfigureIndicators(fast, slow)
+      .ConfigureSignals(buySignal, sellSignal)
       .ConfigureBacktesting(new BacktestOptions
       {
           InitialCapital = 100000m,
@@ -1055,7 +922,7 @@ internal static class Program
           trading.OnSignal(buySignal, order => order.Buy(1));
           trading.OnSignal(sellSignal, order => order.Sell(1));
       })
-      .Build();
+      .BuildAsync();
 ");
     }
 
@@ -1102,7 +969,7 @@ internal static class Program
             Console.WriteLine();
             Console.WriteLine("  1) Batch Calculations (v2.0 Builder API)");
             Console.WriteLine("  2) Streaming Concepts (v2.0 Builder API)");
-            Console.WriteLine("  3) Facade Design Iterations (V1-V6)");
+            Console.WriteLine("  3) Facade Design Iterations (V1-V2)");
             Console.WriteLine();
             Console.WriteLine("  B) Back to Main Menu");
             Console.WriteLine();
@@ -1140,27 +1007,14 @@ internal static class Program
         Console.WriteLine();
 
         var data = BuildSampleData(200, 100d, DateTime.UtcNow.AddDays(-200));
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var sma = new Sma(20);
+        var rsi = new Rsi(14);
+        var macd = new Macd();
+        using var run = Run(data, sma, rsi, macd);
 
-        SeriesHandle sma = default, rsi = default;
-        MacdResult macd = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators =>
-            {
-                sma = indicators.Sma(20);
-                rsi = indicators.Rsi(14);
-                macd = indicators.Macd();
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  SMA(20) last = {FormatValue(snapshot.GetLastValue(sma))}");
-        Console.WriteLine($"  RSI(14) last = {FormatValue(snapshot.GetLastValue(rsi))}");
-        Console.WriteLine($"  MACD last    = {FormatValue(snapshot.GetLastValue(macd.Primary))}");
+        Console.WriteLine($"  SMA(20) last = {FormatValue(Last(run, sma))}");
+        Console.WriteLine($"  RSI(14) last = {FormatValue(Last(run, rsi))}");
+        Console.WriteLine($"  MACD last    = {FormatValue(Last(run, macd.Value))}");
     }
 
     private static void RunLegacyStreamingExample()
@@ -1168,33 +1022,19 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("--- v2.0 Streaming Engine (Builder API) ---");
         Console.WriteLine();
-        Console.WriteLine("The v2.0 Builder API provides unified batch and streaming support.");
-        Console.WriteLine("Use IndicatorDataSource.FromStreaming() for real-time data processing.");
+        Console.WriteLine("The v2.0 Builder API runs the same indicators over a finite history or a live feed:");
+        Console.WriteLine("the two programs differ only by the IBarSource handed to ConfigureSource.");
         Console.WriteLine();
 
-        // Demonstrate batch mode with Builder API (streaming requires real-time data source)
         var data = BuildSampleData(12, 100d, DateTime.UtcNow.AddSeconds(-12));
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var sma = new Sma(5);
+        using var run = Run(data, sma);
 
-        SeriesHandle sma = default;
-
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators =>
-            {
-                sma = indicators.Sma(5);
-            })
-            .Build();
-
-        runtime.Start();
-        var snapshot = runtime.Latest!;
-
-        Console.WriteLine($"  Data points processed = {data.Count}");
-        Console.WriteLine($"  SMA(5) last = {FormatValue(snapshot.GetLastValue(sma))}");
+        Console.WriteLine($"  Data points processed = {run.BarCount}");
+        Console.WriteLine($"  SMA(5) last = {FormatValue(Last(run, sma))}");
         Console.WriteLine();
-        Console.WriteLine("For true streaming, use:");
-        Console.WriteLine("  var source = IndicatorDataSource.FromStreaming(streamOptions);");
-        Console.WriteLine("  runtime.Updated += (s, e) => { /* handle update */ };");
+        Console.WriteLine("For true streaming, pass a live source and enumerate the run:");
+        Console.WriteLine("  await foreach (var bar in run) { /* handle update */ }");
     }
 
     private static void RunFacadeSketchesMenu()
@@ -1204,10 +1044,6 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("  1) V1 - Initial facade concept");
         Console.WriteLine("  2) V2 - Subscription patterns");
-        Console.WriteLine("  3) V3 - Signal configuration");
-        Console.WriteLine("  4) V4 - Notification integration");
-        Console.WriteLine("  5) V5 - Backtesting support");
-        Console.WriteLine("  6) V6 - Final unified API");
         Console.WriteLine("  A) Run all");
         Console.WriteLine();
         Console.Write("Select: ");
@@ -1217,17 +1053,9 @@ internal static class Program
         {
             case "1": FacadeSketches.Run(); break;
             case "2": FacadeSketchesV2.Run(); break;
-            case "3": FacadeSketchesV3.Run(); break;
-            case "4": FacadeSketchesV4.Run(); break;
-            case "5": FacadeSketchesV5.Run(); break;
-            case "6": FacadeSketchesV6.Run(); break;
             case "A":
                 FacadeSketches.Run();
                 FacadeSketchesV2.Run();
-                FacadeSketchesV3.Run();
-                FacadeSketchesV4.Run();
-                FacadeSketchesV5.Run();
-                FacadeSketchesV6.Run();
                 break;
         }
     }
@@ -1327,13 +1155,9 @@ internal static class Program
             throw new InvalidDataException("At least 20 daily rows are required for the SMA(20) example.");
         }
 
-        var source = IndicatorDataSource.FromBatch(new StockData(rows.ToList()));
-        SeriesHandle sma = default;
-        var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(indicators => sma = indicators.Sma(20))
-            .Build();
-        runtime.Start();
-        var latestSma = runtime.Latest!.GetLastValue(sma);
+        var sma = new Sma(20);
+        using var run = Run(rows.ToList(), sma);
+        var latestSma = Last(run, sma);
         Console.WriteLine();
         Console.WriteLine($"FXMacroData {baseCurrency.ToUpperInvariant()}/{quoteCurrency.ToUpperInvariant()}");
         Console.WriteLine($"Rows: {rows.Count} ({rows[0].Date:yyyy-MM-dd} to {rows[^1].Date:yyyy-MM-dd})");
@@ -1377,6 +1201,16 @@ internal static class Program
 
         return data;
     }
+
+    private static IIndicatorRun Run(List<TickerData> data, params IIndicator[] indicators) =>
+        new StockIndicatorBuilder()
+            .ConfigureSource(Bars.From(data, t => new Bar(t.Date, t.Open, t.High, t.Low, t.Close, t.Volume)))
+            .ConfigureIndicators(indicators)
+            .BuildAsync().GetAwaiter().GetResult();
+
+    private static double Last(IIndicatorRun run, IIndicator indicator) => run[indicator][run.BarCount - 1];
+
+    private static double Last(IIndicatorRun run, IIndicatorOutput output) => run[output][run.BarCount - 1];
 
     private static string FormatValue(double value)
     {

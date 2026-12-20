@@ -1,8 +1,6 @@
 using OoplesFinance.StockIndicators.Builder;
-using OoplesFinance.StockIndicators.Builder.Catalogs;
 using OoplesFinance.StockIndicators.Enums;
 using OoplesFinance.StockIndicators.Models;
-using System.Reflection;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.IntegrationTests;
 
@@ -113,15 +111,14 @@ public sealed class V2IndicatorEdgeCaseTests
     };
 
     /// <summary>
-    /// Gets all indicator catalog methods using reflection.
+    /// Every batch indicator a typed indicator publishes at its default parameters, in name order.
     /// </summary>
-    private static IEnumerable<MethodInfo> GetIndicatorMethods()
+    private static IEnumerable<IndicatorName> GetIndicatorNames()
     {
-        return typeof(IndicatorCatalog)
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .Where(m => m.ReturnType == typeof(SeriesHandle) &&
-                        !ExcludedMethods.Contains(m.Name) &&
-                        !NoStreamingState.Contains(m.Name));
+        return TypedDefaults.PrimaryTypes.Keys
+            .Where(name => !ExcludedMethods.Contains(name.ToString()) &&
+                           !NoStreamingState.Contains(name.ToString()))
+            .OrderBy(name => name.ToString(), StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -143,7 +140,7 @@ public sealed class V2IndicatorEdgeCaseTests
     /// This is more efficient than testing all 759 indicators via Theory.
     /// </summary>
     [Fact]
-    public void CoreV2Indicators_WithMinimumBars_ShouldWork()
+    public async Task CoreV2Indicators_WithMinimumBars_ShouldWork()
     {
         // Test representative indicators from different categories that exist in the catalog
         var coreIndicators = new[]
@@ -169,49 +166,26 @@ public sealed class V2IndicatorEdgeCaseTests
         };
 
         var data = CreateTestData(20);
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(data);
         var failures = new List<string>();
 
         foreach (var indicatorName in coreIndicators)
         {
             try
             {
-                var method = typeof(IndicatorCatalog).GetMethod(indicatorName);
-                if (method == null)
+                if (!Enum.TryParse<IndicatorName>(indicatorName, out var name) || !TypedDefaults.PrimaryTypes.ContainsKey(name))
                 {
-                    failures.Add($"{indicatorName}: Method not found");
+                    failures.Add($"{indicatorName}: Indicator not found");
                     continue;
                 }
 
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var buffer = runtime.GetSeries(handle.Value);
                     // Some indicators may have warmup periods that result in fewer values
                     // Just check we got some output without crashing
-                    if (buffer.Count == 0)
+                    if (buffer.Length == 0)
                     {
                         failures.Add($"{indicatorName}: No output values produced");
                     }
@@ -236,65 +210,24 @@ public sealed class V2IndicatorEdgeCaseTests
     #region Batch All Indicators Test
 
     [Fact]
-    public void AllV2Indicators_WithMinimumBars_ShouldNotCrash()
+    public async Task AllV2Indicators_WithMinimumBars_ShouldNotCrash()
     {
         // This test runs all v2 indicators with 2 bars to verify none crash
         var data = CreateTestData(2);
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var methods = GetIndicatorMethods().ToList();
+        var bars = TypedDefaults.BarsOf(data);
+        var names = GetIndicatorNames().ToList();
         var failures = new List<string>();
         var skipped = 0;
 
-        foreach (var method in methods)
+        foreach (var name in names)
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                        else if (parameters[i].ParameterType == typeof(int))
-                        {
-                            args[i] = 2; // Minimum length
-                        }
-                        else if (parameters[i].ParameterType == typeof(double))
-                        {
-                            args[i] = 2.0;
-                        }
-                        else if (parameters[i].ParameterType == typeof(SeriesHandle?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(IndicatorKey?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(MovingAvgType))
-                        {
-                            args[i] = MovingAvgType.ExponentialMovingAverage;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    _ = runtime.GetSeries(handle.Value);
+                    _ = buffer.Length;
                 }
             }
             catch (Exception ex)
@@ -306,76 +239,34 @@ public sealed class V2IndicatorEdgeCaseTests
                     skipped++;
                     continue;
                 }
-                failures.Add($"{method.Name}: {innerMessage}");
+                failures.Add($"{name}: {innerMessage}");
             }
         }
 
         // Report skipped count for visibility
-        skipped.Should().BeLessThan(methods.Count, "Not all indicators should be skipped");
+        skipped.Should().BeLessThan(names.Count, "Not all indicators should be skipped");
         failures.Should().BeEmpty($"The following indicators crashed with 2 bars:\n{string.Join("\n", failures)}");
     }
 
     [Fact]
-    public void AllV2Indicators_With100Bars_ShouldProduceValidValues()
+    public async Task AllV2Indicators_With100Bars_ShouldProduceValidValues()
     {
         // This test runs all v2 indicators with 100 bars and verifies no NaN/Infinity after warmup
         var data = CreateTestData(100);
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var methods = GetIndicatorMethods().ToList();
+        var bars = TypedDefaults.BarsOf(data);
+        var names = GetIndicatorNames().ToList();
         var failures = new List<string>();
         var skipped = 0;
         var successful = 0;
 
-        foreach (var method in methods)
+        foreach (var name in names)
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                        else if (parameters[i].ParameterType == typeof(int))
-                        {
-                            args[i] = 14;
-                        }
-                        else if (parameters[i].ParameterType == typeof(double))
-                        {
-                            args[i] = 2.0;
-                        }
-                        else if (parameters[i].ParameterType == typeof(SeriesHandle?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(IndicatorKey?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(MovingAvgType))
-                        {
-                            args[i] = MovingAvgType.ExponentialMovingAverage;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var buffer = runtime.GetSeries(handle.Value);
                     var values = buffer.ToList();
 
                     // Check for NaN/Infinity after warmup (last 50 bars)
@@ -384,13 +275,13 @@ public sealed class V2IndicatorEdgeCaseTests
                     {
                         if (double.IsNaN(values[i]))
                         {
-                            failures.Add($"{method.Name}: NaN at index {i}");
+                            failures.Add($"{name}: NaN at index {i}");
                             hasInvalidValues = true;
                             break;
                         }
                         if (double.IsInfinity(values[i]))
                         {
-                            failures.Add($"{method.Name}: Infinity at index {i}");
+                            failures.Add($"{name}: Infinity at index {i}");
                             hasInvalidValues = true;
                             break;
                         }
@@ -414,7 +305,7 @@ public sealed class V2IndicatorEdgeCaseTests
                     skipped++;
                     continue;
                 }
-                failures.Add($"{method.Name}: Exception - {innerMessage}");
+                failures.Add($"{name}: Exception - {innerMessage}");
             }
         }
 
@@ -428,64 +319,23 @@ public sealed class V2IndicatorEdgeCaseTests
     #region Specific Edge Cases
 
     [Fact]
-    public void V2Indicators_WithSingleBar_ShouldNotThrow()
+    public async Task V2Indicators_WithSingleBar_ShouldNotThrow()
     {
         // Extreme edge case: single bar
         var data = CreateTestData(1);
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var methods = GetIndicatorMethods().Take(50).ToList(); // Test first 50 indicators
+        var bars = TypedDefaults.BarsOf(data);
+        var names = GetIndicatorNames().Take(50).ToList(); // Test first 50 indicators
         var failures = new List<string>();
 
-        foreach (var method in methods)
+        foreach (var name in names)
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                        else if (parameters[i].ParameterType == typeof(int))
-                        {
-                            args[i] = 1;
-                        }
-                        else if (parameters[i].ParameterType == typeof(double))
-                        {
-                            args[i] = 2.0;
-                        }
-                        else if (parameters[i].ParameterType == typeof(SeriesHandle?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(IndicatorKey?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(MovingAvgType))
-                        {
-                            args[i] = MovingAvgType.ExponentialMovingAverage;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    _ = runtime.GetSeries(handle.Value);
+                    _ = buffer.Length;
                 }
             }
             catch (Exception ex)
@@ -495,7 +345,7 @@ public sealed class V2IndicatorEdgeCaseTests
                 {
                     continue;
                 }
-                failures.Add($"{method.Name}: {innerMessage}");
+                failures.Add($"{name}: {innerMessage}");
             }
         }
 
@@ -503,12 +353,11 @@ public sealed class V2IndicatorEdgeCaseTests
     }
 
     [Fact]
-    public void V2Indicators_WithZeroVolume_ShouldNotCrash()
+    public async Task V2Indicators_WithZeroVolume_ShouldNotCrash()
     {
         // Edge case: zero volume
         var data = CreateConstantData(100, price: 100, volume: 0);
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
+        var bars = TypedDefaults.BarsOf(data);
 
         // Test volume-based indicators that exist in the catalog
         var volumeIndicators = new[]
@@ -526,34 +375,13 @@ public sealed class V2IndicatorEdgeCaseTests
         {
             try
             {
-                var method = typeof(IndicatorCatalog).GetMethod(indicatorName);
-                if (method == null) continue;
+                if (!Enum.TryParse<IndicatorName>(indicatorName, out var name) || !TypedDefaults.PrimaryTypes.ContainsKey(name)) continue;
 
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    _ = runtime.GetSeries(handle.Value);
+                    _ = buffer.Length;
                 }
             }
             catch (Exception ex)
@@ -571,7 +399,7 @@ public sealed class V2IndicatorEdgeCaseTests
     }
 
     [Fact]
-    public void V2Indicators_WithVeryLargeValues_ShouldNotOverflow()
+    public async Task V2Indicators_WithVeryLargeValues_ShouldNotOverflow()
     {
         // Edge case: very large price values
         var data = new List<TickerData>();
@@ -592,60 +420,18 @@ public sealed class V2IndicatorEdgeCaseTests
             });
         }
 
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var methods = GetIndicatorMethods().Take(50).ToList();
+        var bars = TypedDefaults.BarsOf(data);
+        var names = GetIndicatorNames().Take(50).ToList();
         var failures = new List<string>();
 
-        foreach (var method in methods)
+        foreach (var name in names)
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                        else if (parameters[i].ParameterType == typeof(int))
-                        {
-                            args[i] = 14;
-                        }
-                        else if (parameters[i].ParameterType == typeof(double))
-                        {
-                            args[i] = 2.0;
-                        }
-                        else if (parameters[i].ParameterType == typeof(SeriesHandle?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(IndicatorKey?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(MovingAvgType))
-                        {
-                            args[i] = MovingAvgType.ExponentialMovingAverage;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var buffer = runtime.GetSeries(handle.Value);
                     var values = buffer.ToList();
 
                     // Check for overflow (Infinity) in last 50 bars
@@ -653,7 +439,7 @@ public sealed class V2IndicatorEdgeCaseTests
                     {
                         if (double.IsInfinity(values[i]))
                         {
-                            failures.Add($"{method.Name}: Overflow (Infinity) at index {i}");
+                            failures.Add($"{name}: Overflow (Infinity) at index {i}");
                             break;
                         }
                     }
@@ -666,7 +452,7 @@ public sealed class V2IndicatorEdgeCaseTests
                 {
                     continue;
                 }
-                failures.Add($"{method.Name}: {innerMessage}");
+                failures.Add($"{name}: {innerMessage}");
             }
         }
 
@@ -674,7 +460,7 @@ public sealed class V2IndicatorEdgeCaseTests
     }
 
     [Fact]
-    public void V2Indicators_WithVerySmallValues_ShouldNotUnderflow()
+    public async Task V2Indicators_WithVerySmallValues_ShouldNotUnderflow()
     {
         // Edge case: very small price values (near epsilon)
         var data = new List<TickerData>();
@@ -695,60 +481,18 @@ public sealed class V2IndicatorEdgeCaseTests
             });
         }
 
-        var stockData = new StockData(data);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var methods = GetIndicatorMethods().Take(50).ToList();
+        var bars = TypedDefaults.BarsOf(data);
+        var names = GetIndicatorNames().Take(50).ToList();
         var failures = new List<string>();
 
-        foreach (var method in methods)
+        foreach (var name in names)
         {
             try
             {
-                var builder = new StockIndicatorBuilder(source);
-                SeriesHandle? handle = null;
+                var buffer = await TypedDefaults.RunDefaultAsync(name, bars);
 
-                builder.ConfigureIndicators(catalog =>
+                if (buffer is not null)
                 {
-                    var parameters = method.GetParameters();
-                    var args = new object?[parameters.Length];
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].HasDefaultValue)
-                        {
-                            args[i] = parameters[i].DefaultValue;
-                        }
-                        else if (parameters[i].ParameterType == typeof(int))
-                        {
-                            args[i] = 14;
-                        }
-                        else if (parameters[i].ParameterType == typeof(double))
-                        {
-                            args[i] = 2.0;
-                        }
-                        else if (parameters[i].ParameterType == typeof(SeriesHandle?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(IndicatorKey?))
-                        {
-                            args[i] = null;
-                        }
-                        else if (parameters[i].ParameterType == typeof(MovingAvgType))
-                        {
-                            args[i] = MovingAvgType.ExponentialMovingAverage;
-                        }
-                    }
-
-                    handle = method.Invoke(catalog, args) as SeriesHandle?;
-                });
-
-                using var runtime = builder.Build();
-                runtime.Start();
-
-                if (handle.HasValue)
-                {
-                    runtime.Subscribe(handle.Value);
-                    var buffer = runtime.GetSeries(handle.Value);
                     var values = buffer.ToList();
 
                     // Check for NaN (likely from division by tiny number) in last 50 bars
@@ -763,7 +507,7 @@ public sealed class V2IndicatorEdgeCaseTests
 
                     if (nanCount > 10) // Allow some NaN but not majority
                     {
-                        failures.Add($"{method.Name}: {nanCount} NaN values in last {values.Count - 50} bars");
+                        failures.Add($"{name}: {nanCount} NaN values in last {values.Count - 50} bars");
                     }
                 }
             }
@@ -774,7 +518,7 @@ public sealed class V2IndicatorEdgeCaseTests
                 {
                     continue;
                 }
-                failures.Add($"{method.Name}: {innerMessage}");
+                failures.Add($"{name}: {innerMessage}");
             }
         }
 
@@ -786,26 +530,26 @@ public sealed class V2IndicatorEdgeCaseTests
     #region Count Tests
 
     [Fact]
-    public void IndicatorCatalog_ShouldHaveExpectedNumberOfMethods()
+    public void TypedIndicators_ShouldCoverExpectedNumberOfIndicators()
     {
         // Verify we're testing a reasonable number of indicators
-        var methods = GetIndicatorMethods().ToList();
+        var names = GetIndicatorNames().ToList();
 
-        // Should have many indicator methods (759 from IndicatorName enum)
-        methods.Count.Should().BeGreaterThan(500,
-            "IndicatorCatalog should have many indicator methods");
+        // Should have many typed indicators (759 from IndicatorName enum)
+        names.Count.Should().BeGreaterThan(500,
+            "the typed indicators should cover many batch indicators");
     }
 
     [Fact]
-    public void IndicatorName_Enum_ShouldMatchCatalogMethods()
+    public void IndicatorName_Enum_ShouldMatchTypedIndicators()
     {
-        // Verify enum and catalog are in sync
+        // Verify enum and typed indicators are in sync
         var enumCount = GetAllIndicatorNames().Count();
-        var methodCount = GetIndicatorMethods().Count();
+        var typedCount = GetIndicatorNames().Count();
 
-        // They should be approximately equal (some enum values may not have methods yet)
-        Math.Abs(enumCount - methodCount).Should().BeLessThan(50,
-            $"IndicatorName enum ({enumCount}) and catalog methods ({methodCount}) should be in sync");
+        // They should be approximately equal (some enum values may not have typed indicators yet)
+        Math.Abs(enumCount - typedCount).Should().BeLessThan(50,
+            $"IndicatorName enum ({enumCount}) and typed indicators ({typedCount}) should be in sync");
     }
 
     #endregion

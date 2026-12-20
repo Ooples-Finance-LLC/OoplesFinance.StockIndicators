@@ -241,7 +241,7 @@ internal static partial class ValuesBarExecution
             if (history is not null)
             {
                 owned!.TransferTo(history);
-                return new IndicatorRun(null, published!, history, 0, warmup);
+                return new IndicatorRun(published!, history, 0, warmup);
             }
             bool ready = source.Length >= warmup;
             if (source.Length != 0 && ready)

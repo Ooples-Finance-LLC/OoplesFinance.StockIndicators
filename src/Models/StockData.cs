@@ -478,7 +478,7 @@ public class StockData : IStockData
     /// bytes a builder run allocated, against the 0 a library that reads a caller's span allocates.</para>
     /// <para>Nothing here is defensive. The caller keeps ownership of the arrays these views sit on, and
     /// writing to one while a run reads it changes what that run computes. That is the trade the caller makes
-    /// by choosing <c>IndicatorDataSource.FromColumns</c> over <c>FromBatch</c>, and it is why this is
+    /// by choosing <see cref="FromColumns"/> over a constructor, and it is why this is
     /// internal: the facade is where the choice is offered and documented.</para>
     /// <para>The <see cref="List{T}"/> properties still work. They are built from these views on first use, so
     /// a caller that reaches for one pays exactly the copy it would have paid anyway, and the compute layer -
@@ -511,7 +511,7 @@ public class StockData : IStockData
             || dates.Length != openPrices.Length)
         {
             throw new ArgumentException(
-                "Every column must describe the same bars: got " + openPrices.Length + " opens, "
+                "Every column must have the same length, one element per bar: got " + openPrices.Length + " opens, "
                 + highPrices.Length + " highs, " + lowPrices.Length + " lows, " + closePrices.Length
                 + " closes, " + volumes.Length + " volumes and " + dates.Length + " dates.", nameof(openPrices));
         }

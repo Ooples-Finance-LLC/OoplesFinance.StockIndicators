@@ -1449,17 +1449,17 @@ public sealed class FastNumericsParityTests
     }
 
     [Fact]
-    public async Task ALegacyBuildAfterAFastBuildReadsTheSameSource()
+    public async Task AGeneralBuildAfterAFastBuildReadsTheSameSource()
     {
         var bars = Enumerable.Range(0, 6).Select(i => new Bar(Day(i), i + 1, i + 1, i + 1, i + 1, 1)).ToArray();
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(new Sma(3))
             .ConfigureNumerics(IndicatorNumerics.Fast);
         using var typed = await builder.BuildAsync();
         Assert.True(builder.LastExecution?.Reason.StartsWith("Fast", StringComparison.Ordinal));
-        SeriesHandle average = default;
-        using var legacy = builder.ConfigureIndicators(catalog => average = catalog.Sma(3)).Build();
-        legacy.Start();
-        Assert.Equal(new[] { 0d, 0d, 2d, 3d, 4d, 5d }, legacy.GetSeries(average).ToArray());
+        var average = new Sma(3);
+        using var general = await builder.ConfigureIndicators(average).ConfigureBehavior(_ => { }).BuildAsync();
+        Assert.True(((IndicatorRun)general).HasLegacyRuntime);
+        Assert.Equal(new[] { 0d, 0d, 2d, 3d, 4d, 5d }, general[average].ToArray());
     }
 
     internal static IEnumerable<(string Name, Bar[] Bars)> Fixtures()

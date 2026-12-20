@@ -26,6 +26,11 @@ internal static partial class BuiltInFormulaReferences
 
     internal static IEnumerable<IndicatorValidationRule> For(IIndicator indicator)
     {
+        if (indicator is SecondSourceIndicatorBase secondSource)
+        {
+            foreach (var rule in SecondSourceValidation.References(secondSource)) yield return rule;
+            yield break;
+        }
         if (indicator is not IBuiltInIndicator builtIn || !UniformBuiltInComponents(indicator)) yield break;
         if (builtIn.BatchName == IndicatorName.TechnicalRatings && TechnicalRatingsFormula(builtIn) is { } ratings)
         {

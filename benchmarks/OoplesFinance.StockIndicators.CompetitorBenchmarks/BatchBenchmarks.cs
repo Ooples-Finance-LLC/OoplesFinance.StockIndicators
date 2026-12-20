@@ -1,3 +1,5 @@
+using Range = System.Range;
+using OoplesFinance.StockIndicators.Indicators;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using OoplesFinance.StockIndicators.Builder;
@@ -66,12 +68,9 @@ public class BatchBenchmarks
     [BenchmarkCategory("Sma"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int SmaOoplesBuilder()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Sma(SmaLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Sma(SmaLength);
+        using var runtime = TypedRun.Over(_data.NewStockData(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Sma"), Benchmark(Description = "Ooples v1 batch")]
@@ -105,12 +104,9 @@ public class BatchBenchmarks
     [BenchmarkCategory("Ema"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int EmaOoplesBuilder()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Ema(EmaLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Ema(EmaLength);
+        using var runtime = TypedRun.Over(_data.NewStockData(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Ema"), Benchmark(Description = "Ooples v1 batch")]
@@ -144,12 +140,9 @@ public class BatchBenchmarks
     [BenchmarkCategory("Rsi"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int RsiOoplesBuilder()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Rsi(RsiLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Rsi(RsiLength);
+        using var runtime = TypedRun.Over(_data.NewStockData(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Rsi"), Benchmark(Description = "Ooples v1 batch")]
@@ -171,12 +164,9 @@ public class BatchBenchmarks
     [BenchmarkCategory("Atr"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int AtrOoplesBuilder()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Atr(AtrLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Atr(AtrLength);
+        using var runtime = TypedRun.Over(_data.NewStockData(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Atr"), Benchmark(Description = "Ooples v1 batch")]
@@ -210,15 +200,11 @@ public class BatchBenchmarks
     [BenchmarkCategory("BollingerBands"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int BollingerOoplesBuilder()
     {
-        var bands = default(Builder.BollingerBandsResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators =>
-                bands = indicators.BollingerBands(BollingerLength, BollingerStdDev))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(bands.Upper).AsSpan().Length
-            + runtime.GetSeries(bands.Middle).AsSpan().Length
-            + runtime.GetSeries(bands.Lower).AsSpan().Length;
+        var bands = new BollingerBands(BollingerLength, BollingerStdDev);
+        using var runtime = TypedRun.Over(_data.NewStockData(), bands);
+        return runtime[bands.Upper].Length
+            + runtime[bands.Middle].Length
+            + runtime[bands.Lower].Length;
     }
 
     [BenchmarkCategory("BollingerBands"), Benchmark(Description = "Ooples v1 batch")]
@@ -243,14 +229,11 @@ public class BatchBenchmarks
     [BenchmarkCategory("Macd"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int MacdOoplesBuilder()
     {
-        var macd = default(Builder.MacdResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators => macd = indicators.Macd(MacdFast, MacdSlow, MacdSignal))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(macd.Primary).AsSpan().Length
-            + runtime.GetSeries(macd.Signal).AsSpan().Length
-            + runtime.GetSeries(macd.Histogram).AsSpan().Length;
+        var macd = new Macd(MacdFast, MacdSlow, MacdSignal);
+        using var runtime = TypedRun.Over(_data.NewStockData(), macd);
+        return runtime[macd.Value].Length
+            + runtime[macd.Signal].Length
+            + runtime[macd.Histogram].Length;
     }
 
     [BenchmarkCategory("Macd"), Benchmark(Description = "Ooples v1 batch")]
@@ -274,14 +257,10 @@ public class BatchBenchmarks
     [BenchmarkCategory("Stochastic"), Benchmark(Baseline = true, Description = "Ooples v2 builder")]
     public int StochasticOoplesBuilder()
     {
-        var stochastic = default(StochasticResult);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(_data.NewStockData()))
-            .ConfigureIndicators(indicators =>
-                stochastic = indicators.Stochastic(StochasticK, StochasticD))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(stochastic.K).AsSpan().Length
-            + runtime.GetSeries(stochastic.D).AsSpan().Length;
+        var stochastic = new Stochastic(StochasticK, StochasticD);
+        using var runtime = TypedRun.Over(_data.NewStockData(), stochastic);
+        return runtime[stochastic.Value].Length
+            + runtime[stochastic.FastD].Length;
     }
 
     [BenchmarkCategory("Stochastic"), Benchmark(Description = "Ooples v1 batch")]
@@ -301,89 +280,66 @@ public class BatchBenchmarks
     // The same builder, handed the columns the caller already holds instead of a StockData it has to copy
     // them into. Every competitor receives its input pre-built in the GlobalSetup above; this is the arm that
     // measures the same courtesy, and the difference between it and "Ooples v2 builder" is the adapter.
-    private IndicatorDataSource Columns() => IndicatorDataSource.FromColumns(
+    private IBarSource Columns() => Indicators.Bars.FromColumns(
         _data.Opens, _data.Highs, _data.Lows, _data.Closes, _data.Volumes, _data.Dates);
 
     [BenchmarkCategory("Sma"), Benchmark(Description = "Ooples v2 columns")]
     public int SmaOoplesColumns()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators => handle = indicators.Sma(SmaLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Sma(SmaLength);
+        using var runtime = TypedRun.Over(Columns(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Ema"), Benchmark(Description = "Ooples v2 columns")]
     public int EmaOoplesColumns()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators => handle = indicators.Ema(EmaLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Ema(EmaLength);
+        using var runtime = TypedRun.Over(Columns(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Rsi"), Benchmark(Description = "Ooples v2 columns")]
     public int RsiOoplesColumns()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators => handle = indicators.Rsi(RsiLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Rsi(RsiLength);
+        using var runtime = TypedRun.Over(Columns(), handle);
+        return runtime[handle].Length;
     }
 
     [BenchmarkCategory("Atr"), Benchmark(Description = "Ooples v2 columns")]
     public int AtrOoplesColumns()
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators => handle = indicators.Atr(AtrLength))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Atr(AtrLength);
+        using var runtime = TypedRun.Over(Columns(), handle);
+        return runtime[handle].Length;
     }
     [BenchmarkCategory("BollingerBands"), Benchmark(Description = "Ooples v2 columns")]
     public int BollingerOoplesColumns()
     {
-        var bands = default(Builder.BollingerBandsResult);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators =>
-                bands = indicators.BollingerBands(BollingerLength, BollingerStdDev))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(bands.Upper).AsSpan().Length
-            + runtime.GetSeries(bands.Middle).AsSpan().Length
-            + runtime.GetSeries(bands.Lower).AsSpan().Length;
+        var bands = new BollingerBands(BollingerLength, BollingerStdDev);
+        using var runtime = TypedRun.Over(Columns(), bands);
+        return runtime[bands.Upper].Length
+            + runtime[bands.Middle].Length
+            + runtime[bands.Lower].Length;
     }
 
     [BenchmarkCategory("Macd"), Benchmark(Description = "Ooples v2 columns")]
     public int MacdOoplesColumns()
     {
-        var macd = default(Builder.MacdResult);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators => macd = indicators.Macd(MacdFast, MacdSlow, MacdSignal))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(macd.Primary).AsSpan().Length
-            + runtime.GetSeries(macd.Signal).AsSpan().Length
-            + runtime.GetSeries(macd.Histogram).AsSpan().Length;
+        var macd = new Macd(MacdFast, MacdSlow, MacdSignal);
+        using var runtime = TypedRun.Over(Columns(), macd);
+        return runtime[macd.Value].Length
+            + runtime[macd.Signal].Length
+            + runtime[macd.Histogram].Length;
     }
 
     [BenchmarkCategory("Stochastic"), Benchmark(Description = "Ooples v2 columns")]
     public int StochasticOoplesColumns()
     {
-        var stochastic = default(StochasticResult);
-        using var runtime = new StockIndicatorBuilder(Columns())
-            .ConfigureIndicators(indicators =>
-                stochastic = indicators.Stochastic(StochasticK, StochasticD))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(stochastic.K).AsSpan().Length
-            + runtime.GetSeries(stochastic.D).AsSpan().Length;
+        var stochastic = new Stochastic(StochasticK, StochasticD);
+        using var runtime = TypedRun.Over(Columns(), stochastic);
+        return runtime[stochastic.Value].Length
+            + runtime[stochastic.FastD].Length;
     }
 }

@@ -57,11 +57,6 @@ public sealed class SharedStateFusionTests
         latest.Dispose();
         Bits(reference[indicator].ToArray(), full[indicator].ToArray());
         Bits(reference[indicator].ToArray(), latest[indicator].ToArray());
-
-        SeriesHandle price = default;
-        using var runtime = builder.ConfigureIndicators(catalog => price = catalog.Price()).Build();
-        runtime.Start();
-        Bits(original.Select(b => b.Close).ToArray(), runtime.GetSeries(price).ToArray());
     }
 
     [Fact]
