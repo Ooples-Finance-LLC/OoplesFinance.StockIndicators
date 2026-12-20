@@ -93,6 +93,84 @@ internal static class LinearWarmup
         return value;
     }
 
+    /// <summary>
+    /// The input magnitude an oscillator's warm-up assumes. An oscillator crosses zero, so its output is compared to an
+    /// absolute 1e-6, and how long the memory of earlier history takes to fall under that depends on how large the
+    /// input is. Up to this magnitude the warm-up guarantees it; above it, about ln(P / 1e4) / -ln(r) more bars are
+    /// needed, where r is the slowest smoother's retention.
+    /// </summary>
+    internal const double OscillatorInputMagnitude = 1e4;
+    internal const double OscillatorTolerance = 1e-6;
+
+    private static readonly ConcurrentDictionary<(int, int, int), int> McClellans = new();
+
+    /// <summary>
+    /// The McClellan oscillator at its exponential averages: a fast and slow average of net advances, their
+    /// difference, and an average of that as the signal, all published.
+    /// </summary>
+    /// <remarks>
+    /// Each average is the running mean of its first length values and exponential after, at retention
+    /// 1 - 2 / (length + 1). From the bar every stage is exponential on, the run and the one started later follow
+    /// the same recursion, so they differ by its free response. There each average lies within the range of what
+    /// it averaged, so the two runs' fast and slow averages differ by at most twice the input magnitude, and their
+    /// signals by at most four times it. The warm-up is the 1-based bar from which every output stays within
+    /// <see cref="OscillatorTolerance"/>, for net advances up to <see cref="OscillatorInputMagnitude"/>.
+    /// </remarks>
+    internal static int McClellan(int fastLength, int slowLength, int signalLength) =>
+        McClellans.GetOrAdd((fastLength, slowLength, signalLength), key =>
+        {
+            int fast = Math.Max(1, key.Item1), slow = Math.Max(1, key.Item2), signal = Math.Max(1, key.Item3);
+            double Retention(int length) => length == 1 ? 0 : 1 - 2d / (length + 1d);
+            double rf = Retention(fast), rs = Retention(slow), rg = Retention(signal);
+            var seeded = Math.Max(fast, Math.Max(slow, signal));
+            var free = Free(3, (x, outputs) =>
+            {
+                x[0] *= rf; x[1] *= rs;
+                var macd = x[0] - x[1];
+                x[2] = rg * x[2] + (1 - rg) * macd;
+                outputs[0] = macd; outputs[1] = x[2]; outputs[2] = macd - x[2];
+            }, 3, new[] { 2 * OscillatorInputMagnitude, 2 * OscillatorInputMagnitude, 4 * OscillatorInputMagnitude },
+                OscillatorTolerance, Math.Max(rf, Math.Max(rs, rg)));
+            return free == int.MaxValue ? int.MaxValue : (int)Math.Min(int.MaxValue, (long)seeded + free);
+        });
+
+    /// <summary>One free step in place, writing each output.</summary>
+    internal delegate void FreeStep(double[] state, double[] outputs);
+
+    /// <summary>
+    /// The number of free steps after which every output of <paramref name="step"/> stays within
+    /// <paramref name="tolerance"/>, starting from any state whose components are at most
+    /// <paramref name="difference"/> in magnitude: one more than the last step that can still exceed it.
+    /// </summary>
+    internal static int Free(int states, FreeStep step, int outputs, double[] difference, double tolerance, double radius)
+    {
+        var bars = Horizon(radius);
+        if (bars == int.MaxValue)
+        {
+            return int.MaxValue;
+        }
+
+        var unit = new double[states][];
+        for (var i = 0; i < states; i++) { unit[i] = new double[states]; unit[i][i] = 1; }
+        var read = new double[outputs];
+        var worst = new double[outputs];
+        var last = -1;
+        for (var n = 0; n < bars; n++)
+        {
+            Array.Clear(worst, 0, outputs);
+            for (var i = 0; i < states; i++)
+            {
+                step(unit[i], read);
+                for (var k = 0; k < outputs; k++) worst[k] += Math.Abs(read[k]) * difference[i];
+            }
+
+            for (var k = 0; k < outputs; k++) if (worst[k] > tolerance) last = n;
+        }
+
+        // Step n is the bar n + 1 past the seeded one; the first bar within tolerance follows the last one outside.
+        return last + 2;
+    }
+
     /// <summary>The largest root magnitude of z^2 - b z + c.</summary>
     internal static double QuadraticRadius(double b, double c)
     {

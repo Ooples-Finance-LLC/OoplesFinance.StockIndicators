@@ -214,6 +214,30 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["TrendDetectionIndex"] = 120,
     };
 
+    // Measured warm-ups that a derivation replaces where it applies (Helpers/LinearWarmup). @ is the indicator's options
+    // and # the measured model, kept for the configurations the derivation does not cover: the McClellan oscillator is
+    // linear at its exponential averages, and any other average type keeps the measured figure.
+    private static readonly Dictionary<string, string> DerivedStageWarmup = new(StringComparer.Ordinal)
+    {
+        ["McClellanOscillator"] = "(@.MaType == MovingAvgType.ExponentialMovingAverage"
+            + " ? OoplesFinance.StockIndicators.Helpers.LinearWarmup.McClellan(@.FastLength, @.SlowLength, @.SignalLength) : #)",
+    };
+
+    // Derived warm-ups of oscillators: they cross zero, so they are compared to an absolute tolerance, and the bound
+    // holds up to an assumed input magnitude (LinearWarmup.OscillatorInputMagnitude). Their WarmupBars says so.
+    private static readonly HashSet<string> OscillatorWarmup = new(StringComparer.Ordinal) { "McClellanOscillator" };
+
+    private static readonly string[] OscillatorWarmupDoc =
+    {
+        "<summary>",
+        "The bars before the output no longer depends on history before the first one: from this bar, a run started",
+        "later agrees to an absolute 1e-6 on every output, for inputs up to 1e4 in magnitude. It is derived from the",
+        "decay of the indicator's exponential averages, not sampled. Above 1e4 about ln(P / 1e4) / -ln(r) more bars are",
+        "needed, where P is the input magnitude and r the slowest average's retention, 1 - 2 / (length + 1).",
+        "With an average type other than exponential it is the figure measured on sample series.",
+        "</summary>",
+    };
+
     private static readonly Dictionary<string, string> WarmupRule = new(StringComparer.Ordinal)
     {
         // Exact. A triangular average spans exactly its length, which the default already says.
@@ -1465,8 +1489,21 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                         warmup = measured + " + LongestStage";
                     }
 
+                    if (DerivedStageWarmup.TryGetValue(target.IndicatorName, out var derivation))
+                    {
+                        warmup = derivation.Replace("@", "((" + options.Name + ")((IBuiltInIndicator)this).CreateOptions())")
+                            .Replace("#", warmup);
+                    }
+
                     builder.AppendLine();
-                    builder.AppendLine("    /// <inheritdoc/>");
+                    if (derivation is not null && OscillatorWarmup.Contains(target.IndicatorName))
+                    {
+                        foreach (var line in OscillatorWarmupDoc) builder.AppendLine("    /// " + line);
+                    }
+                    else
+                    {
+                        builder.AppendLine("    /// <inheritdoc/>");
+                    }
                 }
 
                 builder.AppendLine("    public override int WarmupBars => " + warmup + ";");

@@ -24,7 +24,7 @@ public sealed class WarmupHistoryIndependenceTests
         "DoubleSmoothedRelativeStrengthIndex", "CCTStochRelativeStrengthIndex",
         "ChandeMomentumOscillatorAverageDisparityIndex", "DiNapoliPercentagePriceOscillator", "FastSlowRsiOscillator",
         "FastSlowStochasticOscillator", "PivotDetectorOscillator", "SupportAndResistanceOscillator",
-        "McClellanOscillator", "TFSMboPercentagePriceOscillator", "IchimokuChikouSpan", "BelkhayateTiming",
+        "TFSMboPercentagePriceOscillator", "IchimokuChikouSpan", "BelkhayateTiming",
         "MoveTracker", "FullTypicalPrice", "KurtosisIndicator",
         "EhlersVariableIndexDynamicAverage", "InverseFisherTransformCore", "FollowingAdaptiveMovingAverage",
         "EhlersMesaAdaptiveMovingAverage",

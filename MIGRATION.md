@@ -616,6 +616,11 @@ rather than hidden.
   - `EhlersOptimumEllipticFilter`: 50, unchanged. Its history bound is 45, but it still has to settle from
     its zero seed, which takes 50.
   - `EhlersLeadingIndicator`: 71, unchanged from the previous release.
+- **`McClellanOscillator.WarmupBars` is derived at its exponential averages: 507, up from 319 at the defaults.**
+  319 was the latest bar sampled series still depended on earlier history. 507 is a bound: from it, a run started
+  later agrees to an absolute 1e-6 on every output for net advances up to 1e4 in magnitude. Above that, add about
+  ln(P / 1e4) / -ln(r) bars, where r = 1 - 2 / (slow length + 1). The bound follows the caller's lengths (1013 at
+  38/78/18). With an average type other than exponential, the measured figure is unchanged.
 - **`AlphaDecreasingEma` never stops depending on earlier history.** Its alpha falls
   as 2 / (bar count + 1), so every bar since the start keeps a weight. Like ZigZag and the cumulative
   indicators, its `WarmupBars` (2, unchanged) counts the bars its first meaningful value reads. It is not a

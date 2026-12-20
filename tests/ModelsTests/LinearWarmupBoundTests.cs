@@ -24,6 +24,10 @@ public sealed class LinearWarmupBoundTests
         { nameof(EhlersModifiedOptimumEllipticFilter), 45 },
         { nameof(EhlersLeadingIndicator), 71 },
         { nameof(DoubleExponentialSmoothing), 1906 },
+        // Absolute 1e-6 for net advances up to 1e4: from bar 39, when all three averages are exponential, the
+        // averages differ by at most 2e4, 2e4 and 4e4, and the slow one keeps 0.95 of that a bar.
+        { nameof(McClellanOscillator), 507 },
+        { "McClellanOscillatorDoubled", 1013 },
     };
 
     private static IIndicator Create(string name) => name switch
@@ -33,6 +37,9 @@ public sealed class LinearWarmupBoundTests
         nameof(EhlersModifiedOptimumEllipticFilter) => new EhlersModifiedOptimumEllipticFilter(),
         nameof(EhlersLeadingIndicator) => new EhlersLeadingIndicator(),
         nameof(DoubleExponentialSmoothing) => new DoubleExponentialSmoothing(),
+        // It reads net advances and refuses an instrument's own prices; the close stands in, as in the fixtures.
+        nameof(McClellanOscillator) => new McClellanOscillator().Of(new Sma(1)),
+        "McClellanOscillatorDoubled" => new McClellanOscillator(fastLength: 38, slowLength: 78, signalLength: 18).Of(new Sma(1)),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "not a derived warm-up"),
     };
 
@@ -59,6 +66,8 @@ public sealed class LinearWarmupBoundTests
     [Fact]
     public void TheWarmupFollowsTheCoefficients()
     {
+        // Another average type is not covered by the derivation and keeps the measured figure.
+        new McClellanOscillator(new Sma(19)).WarmupBars.Should().Be(319);
         // The history bounds, from numpy as above: 317 and 297 for the leading filter, 3588 for smoothing at a tenth
         // of the default alpha (its trend term keeps a pole near 0.99 whatever alpha is, so it is not ten times).
         new EhlersLeadingIndicator(.05, .33).WarmupBars.Should().BeGreaterThanOrEqualTo(317);
