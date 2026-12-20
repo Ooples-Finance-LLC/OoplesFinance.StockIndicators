@@ -925,8 +925,8 @@ public sealed class StockIndicatorBuilder
                                 ? throw new NotSupportedException(component.GetType().Name + " is a component and "
                                     + "smooths the series it is handed; it cannot also read the source given with Of().")
                                 : OwnState(component)
-                                ?? (Indicators.CustomIndicatorEngine.NeedsComponentSubstitution(component)
-                                    // Its own components would be replaced by its options' single average.
+                                ?? (SubtreeNeedsSubstitution(component)
+                                    // Its own components, or theirs at any depth, would be replaced by its options' single average.
                                     ? throw new NotSupportedException(component.GetType().Name + " has components of its own, "
                                         + "which a live run cannot substitute inside another indicator's components.")
                                     : CreateBuiltInStreamingState(component).State),
@@ -990,6 +990,12 @@ public sealed class StockIndicatorBuilder
     }
 
     /// <summary>The longest warm-up among an indicator's components and their own sources, all the way down.</summary>
+    // Options carry one MovingAvgType per stage, so a built-in state drops any caller average or extra stage at any
+    // depth below it, not only among its direct components: Tma(11, Tma(4, Sma(2), Sma(3))) would stream Tma(11, Tma(4)).
+    private static bool SubtreeNeedsSubstitution(Indicators.IIndicator indicator) =>
+        Indicators.CustomIndicatorEngine.NeedsComponentSubstitution(indicator)
+        || indicator.Components.Any(SubtreeNeedsSubstitution);
+
     private static int ComponentWarmup(Indicators.IIndicator indicator)
     {
         var longest = 0;

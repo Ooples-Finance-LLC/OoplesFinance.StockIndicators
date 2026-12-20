@@ -362,6 +362,31 @@ public sealed class ComponentSubstitutionStreamingParityTests
         (await build.Should().ThrowAsync<NotSupportedException>()).WithMessage("*Tma has components of its own*");
     }
 
+    // A built-in component state is built from options, which name one average per stage. A caller average or an
+    // extra stage nested below a single built-in child passes a direct-children check yet would still be dropped,
+    // and the live run would answer with the default smoother.
+    [Fact]
+    public async Task ANestedSecondStageIsRefusedLiveByName()
+    {
+        var indicator = new AwesomeOscillator(5, new Sma(3), new Tma(11, new Tma(4, new Sma(2), new Sma(3))));
+        var build = async () =>
+        {
+            using var live = await new StockIndicatorBuilder().ConfigureSource(Bars.Live()).ConfigureIndicators(indicator).BuildAsync();
+        };
+        (await build.Should().ThrowAsync<NotSupportedException>()).WithMessage("*Tma has components of its own*");
+    }
+
+    [Fact]
+    public async Task ANestedCallerAverageIsRefusedLiveByName()
+    {
+        var indicator = new AwesomeOscillator(5, new Sma(3), new Tma(11, new Tma(4, new CallerEma(6))));
+        var build = async () =>
+        {
+            using var live = await new StockIndicatorBuilder().ConfigureSource(Bars.Live()).ConfigureIndicators(indicator).BuildAsync();
+        };
+        (await build.Should().ThrowAsync<NotSupportedException>()).WithMessage("*Tma has components of its own*");
+    }
+
     /// <summary>A parent that takes one supplied average and records whether it was disposed.</summary>
     private sealed class TrackedParent : OoplesFinance.StockIndicators.Streaming.IStreamingIndicatorState, IDisposable
     {
