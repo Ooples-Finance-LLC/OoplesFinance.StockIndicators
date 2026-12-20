@@ -163,7 +163,7 @@ public sealed class TechnicalRatingsNumericalTests
         {
             var expected=BuiltInFormulaReferences.TechnicalRatingValues(fixture.Bars,indicator);
             foreach(var p in expected)
-                Assert.Equal(p.Value,BuilderArmBinding.Compute(Data(fixture.Bars.ToArray()),new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),p.Key),target).ToArray());
+                Assert.Equal(p.Value,BuilderArmBinding.Compute(Data(fixture.Bars.ToArray()),new IndicatorSpec(indicator.BatchName,indicator.CreateOptions(),Output(p.Key)),target).ToArray());
         }
     }
     [Fact]

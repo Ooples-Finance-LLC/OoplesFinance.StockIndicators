@@ -126,7 +126,7 @@ internal static partial class BuiltInFormulaReferences
         for (var slot = 0; slot < indicator.Outputs.Count; slot++)
         {
             var key = builtIn.BatchName == IndicatorName.StochasticFastOscillator ? slot == 0 ? "FastD" : "SlowD"
-                : slot == 0 ? builtIn.BatchOutputKey == "FastD" ? "FastD" : "FastK" : slot == 1 ? "FastD" : "SlowD";
+                : slot == 0 ? builtIn.BatchOutput == IndicatorOutput.FastD ? "FastD" : "FastK" : slot == 1 ? "FastD" : "SlowD";
             yield return IndicatorValidationRule.Reference(slot, bars => RoundedStochastic(bars, length, smooth1, smooth2, kind)[key], IndicatorErrorBudget.Exact);
         }
     }

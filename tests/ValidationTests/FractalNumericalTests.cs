@@ -50,8 +50,8 @@ public sealed class FractalNumericalTests
             foreach (var indicator in indicators)
             {
                 var builtIn = (IBuiltInIndicator)indicator;
-                var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutputKey ?? "UpFractal" } : GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName);
-                for (var slot = 0; slot < keys.Count; slot++)
+                var keys = indicator.Outputs.Count == 1 ? new[] { builtIn.BatchOutput?.ToKey() ?? "UpFractal" } : PublishedKeys(builtIn.BatchName);
+                for (var slot = 0; slot < keys.Length; slot++)
                     Assert.Equal(keys[slot] == "UpFractal" ? expectedUp : expectedDown, run[indicator.Outputs[slot]].ToArray()[^1]);
             }
             var data = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),

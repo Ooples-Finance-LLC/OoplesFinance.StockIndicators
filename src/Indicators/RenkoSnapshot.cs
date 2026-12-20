@@ -21,6 +21,21 @@ public sealed record RenkoBrick(
 /// <summary>Lazy fixed-size and retrospective ATR-sized Renko charts.</summary>
 public static class RenkoSnapshot
 {
+    /// <summary>The most bricks a materialized chart holds: the largest length a .NET array can have.</summary>
+    internal const int MaxBricks = 0x7FFFFFC7;
+
+    /// <summary>The key of <see cref="Exception.Data"/> holding the index of the bar whose bricks did not fit.</summary>
+    internal const string BrickBarKey = "RenkoBar";
+
+    // A materialized chart cannot hold the bricks a bar asks for. The exact chart is lazy and has no such limit.
+    internal static OverflowException TooManyBricks(DateTime time, int bar)
+    {
+        var exception = new OverflowException("Renko brick count is not representable in a materialized chart at "
+            + time.ToString("O", CultureInfo.InvariantCulture) + ".");
+        exception.Data[BrickBarKey] = bar;
+        return exception;
+    }
+
     /// <summary>Creates bricks from close thresholds or the larger high/low excursion (upward wins ties).</summary>
     /// <remarks>Brick size is an exact binary64 value. Initial close is rounded to one fewer decimal place than its round-trip decimal spelling, with a minimum of zero places.
     /// Accumulated volume is shared equally by a candle's bricks; each shares the accumulated high/low range.

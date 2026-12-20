@@ -31,7 +31,7 @@ public sealed class EarlyOnsetNumericalTests
     {
         var expected = BuiltInFormulaReferences.EarlyOnsetValues(bars, low, high, k); var batch = Data(bars).CalculateEhlersEarlyOnsetTrendIndicator(low, high, k);
         Assert.Equal(expected, batch.CustomValuesList); Assert.Equal(expected, batch.OutputValues["Eoti"]);
-        var spec = new IndicatorSpec(IndicatorName.EhlersEarlyOnsetTrendIndicator, new EhlersEarlyOnsetTrendIndicatorSpecOptions(low, high, k), "Eoti");
+        var spec = new IndicatorSpec(IndicatorName.EhlersEarlyOnsetTrendIndicator, new EhlersEarlyOnsetTrendIndicatorSpecOptions(low, high, k), IndicatorOutput.Eoti);
         using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(fast); Assert.Equal(expected, fast.Value.ToArray());
         var core = new double[bars.Length]; OscillatorCore.EhlersEarlyOnsetTrendIndicator(bars.Select(b => b.Close).ToArray(), core, low, high, k); Assert.Equal(expected, core);
         var state = StatefulIndicatorFactory.Create(spec); Assert.IsType<EhlersEarlyOnsetTrendIndicatorState>(state);
@@ -83,7 +83,7 @@ public sealed class EarlyOnsetNumericalTests
     {
         var selected = Enumerable.Range(0, 25).Select(i => (double)(i % 7)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray();
         var expected = BuiltInFormulaReferences.EarlyOnsetValues(selected.Select(v => Candle(v)).ToArray(), 20, 40, .5); var batch = Data(bars); batch.SetCustomValues(selected); batch.CalculateEhlersEarlyOnsetTrendIndicator(20, 40, .5); Assert.Equal(expected, batch.CustomValuesList);
-        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersEarlyOnsetTrendIndicator, new EhlersEarlyOnsetTrendIndicatorSpecOptions(20, 40, .5), "Eoti"), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
+        using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected); using var arm = IndicatorCompute.ComputeArm(data, new IndicatorSpec(IndicatorName.EhlersEarlyOnsetTrendIndicator, new EhlersEarlyOnsetTrendIndicatorSpecOptions(20, 40, .5), IndicatorOutput.Eoti), context); Assert.NotNull(arm); Assert.Equal(expected, arm.Value.ToArray());
     }
     [Fact]
     public void InvalidKIsRejectedEvenForEmptyInputs()

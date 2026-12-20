@@ -1,3 +1,4 @@
+using OoplesFinance.StockIndicators.Builder.Signals;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Indicators;
 
@@ -87,10 +88,9 @@ public sealed class SharedStateExecutionTests
     {
         var configurations = new Action<StockIndicatorBuilder>[]
         {
-            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureNotifications(), b => b.ConfigureAutoTrading(),
-            b => b.ConfigureSignals(), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
+            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
             b => b.ConfigureData(new DataOptions()), b => b.ConfigureSymbols(new SymbolOptions()),
-            b => b.ConfigureBacktesting(), b => b.ConfigureBenchmarking()
+            b => b.ConfigureBenchmarking()
         };
         foreach (var configure in configurations)
         {
@@ -99,6 +99,45 @@ public sealed class SharedStateExecutionTests
             configure(builder);
             using var run = await builder.BuildAsync();
             Assert.True(((IndicatorRun)run).HasLegacyRuntime);
+        }
+    }
+
+    // Signals, notifications, auto-trading and backtesting run on the v2 run itself (99e5192b4), so configuring
+    // them is not a legacy configuration and must not pull the legacy runtime in.
+    [Fact]
+    public async Task RunNodeConfigurationsNeedNoRuntime()
+    {
+        // Each configuration adds a real node on the indicator, so the build has to wrap the run in a SignalRun; an
+        // empty configuration would return the plain run and check nothing.
+        var configurations = new Func<IIndicator, Action<StockIndicatorBuilder>>[]
+        {
+            sum => b => b.ConfigureSignals(Condition.When(sum).IsAbove(0)),
+            sum => b => b.ConfigureNotifications(n => n.OnSignal(Condition.When(sum).IsAbove(0)).SendTo(new NullChannel())),
+            sum => b => b.ConfigureAutoTrading(t => t.AddAdapter(new NullAdapter()).OnSignal(Condition.When(sum).IsAbove(0)).MarketBuy()),
+            _ => b => b.ConfigureBacktesting(),
+        };
+        foreach (var configure in configurations)
+        {
+            var sum = new RollingPriceSum(7);
+            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(Input(41))).ConfigureIndicators(sum);
+            configure(sum)(builder);
+            using var run = await builder.BuildAsync();
+            var signals = Assert.IsType<Builder.Signals.SignalRun>(run);
+            Assert.False(((IndicatorRun)signals.Inner).HasLegacyRuntime);
+        }
+    }
+
+    private sealed class NullChannel : Builder.Notifications.INotificationChannel
+    {
+        public Task NotifyAsync(Builder.Notifications.NotificationEvent notification, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class NullAdapter : Builder.Trading.IAutoTradeAdapter
+    {
+        public void Execute(Builder.Trading.TradeRequest request)
+        {
+            // Trades are not under test here; the adapter only makes the trading node real.
         }
     }
 

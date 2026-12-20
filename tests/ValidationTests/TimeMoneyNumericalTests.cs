@@ -38,7 +38,7 @@ public sealed class TimeMoneyNumericalTests
         Assert.True(double.IsFinite(actual.OutputValues["Ch+1"][4]));
         Assert.True(actual.OutputValues["Ch+1"][4] > double.MaxValue / 4);
         using var context = new ComputeContext();
-        using var fast = IndicatorCompute.ComputeTimeAndMoneyChannelFast(Data(bars), context, 1, 2, outputKey: "Ch+1");
+        using var fast = IndicatorCompute.ComputeTimeAndMoneyChannelFast(Data(bars), context, 1, 2, outputKey: IndicatorOutput.ChPlus1);
         Assert.Equal(expected["Ch+1"], fast.ToArray());
     }
     [Theory]

@@ -29,7 +29,7 @@ public sealed class AdaptiveBandPassNumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, int upper = 9, int lower = 3, int firstLag = 1, double width = .3)
     {
         var expected = BuiltInFormulaReferences.AdaptiveBandPassValues(bars, upper, lower, firstLag, width); var batch = Data(bars).CalculateEhlersAdaptiveBandPassFilter(upper, lower, firstLag, width); Assert.Equal(expected.Outputs.Keys, batch.OutputValues.Keys); Assert.Equal(expected.Signals, batch.SignalsList); Equal(expected.Outputs["Eabpf"], batch.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeEhlersAdaptiveBandPassFilterFast(Data(bars), context, upper, lower, firstLag, width, key); Equal(expected.Outputs[key], result.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], batch.OutputValues[key]); using var result = IndicatorCompute.ComputeEhlersAdaptiveBandPassFilterFast(Data(bars), context, upper, lower, firstLag, width, Output(key)); Equal(expected.Outputs[key], result.ToArray()); }
         using var state = new EhlersAdaptiveBandPassFilterState(upper, lower, firstLag, width);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -71,7 +71,7 @@ public sealed class AdaptiveBandPassNumericalTests
     public void SelectedPricesReachBatchAndEveryFastOutput()
     {
         var selected = Wave().Select(b => b.Close).ToList(); var original = selected.Select(_ => Candle(100)).ToArray(); var expected = BuiltInFormulaReferences.AdaptiveBandPassValues(Wave(), 9, 3, 1, .3); var data = Data(original); data.SetCustomValues(selected); data.CalculateEhlersAdaptiveBandPassFilter(9, 3, 1, .3); Assert.Equal(expected.Signals, data.SignalsList);
-        foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(original); source.SetCustomValues(selected); using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeEhlersAdaptiveBandPassFilterFast(source, context, 9, 3, 1, .3, key); Equal(expected.Outputs[key], actual.ToArray()); }
+        foreach (var key in expected.Outputs.Keys) { Equal(expected.Outputs[key], data.OutputValues[key]); var source = Data(original); source.SetCustomValues(selected); using var context = new ComputeContext(); using var actual = IndicatorCompute.ComputeEhlersAdaptiveBandPassFilterFast(source, context, 9, 3, 1, .3, Output(key)); Equal(expected.Outputs[key], actual.ToArray()); }
     }
     [Fact]
     public void InvalidWidthsFailBeforeChangingCallerValues()

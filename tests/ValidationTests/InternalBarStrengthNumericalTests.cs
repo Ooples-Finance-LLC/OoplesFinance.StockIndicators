@@ -29,7 +29,7 @@ public sealed class InternalBarStrengthNumericalTests
         foreach(var key in expected.Keys)Assert.Equal(expected[key],batch.OutputValues[key]);
         if(smooth==3)
         {
-            using var context=new ComputeContext();foreach(var key in expected.Keys){using var raw=IndicatorCompute.ComputeInternalBarStrengthIndicatorFast(Data(bars),context,length,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+            using var context=new ComputeContext();foreach(var key in expected.Keys){using var raw=IndicatorCompute.ComputeInternalBarStrengthIndicatorFast(Data(bars),context,length,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
             var core=new double[bars.Length];OoplesFinance.StockIndicators.Core.OscillatorCore.InternalBarStrength(bars.Select(b=>b.High).ToArray(),bars.Select(b=>b.Low).ToArray(),bars.Select(b=>b.Close).ToArray(),core,length);Assert.Equal(expected["Ibs"],core);
         }
         using var state=new InternalBarStrengthIndicatorState(length,smooth);
@@ -43,7 +43,7 @@ public sealed class InternalBarStrengthNumericalTests
         {
             var data=Data(bars);data.SetCustomValues(selected.ToList());
             using var armed=ComponentAverage.Arm(new Func<IReadOnlyList<double>,int,IReadOnlyList<double>>[] {(v,p)=>throw new InvalidOperationException("Fixed averages must not consume substitutions")});
-            if(raw){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeInternalBarStrengthIndicatorFast(data,context,3,key);Assert.Equal(expected[key],result.Span.ToArray());}
+            if(raw){using var context=new ComputeContext();using var result=IndicatorCompute.ComputeInternalBarStrengthIndicatorFast(data,context,3,Output(key));Assert.Equal(expected[key],result.Span.ToArray());}
             else Assert.Equal(expected[key],data.CalculateInternalBarStrengthIndicator(3).OutputValues[key]);
             Assert.Equal(0,ComponentAverage.Substitutions);
         }

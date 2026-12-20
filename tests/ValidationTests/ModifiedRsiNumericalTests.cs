@@ -30,7 +30,7 @@ public sealed class ModifiedRsiNumericalTests
     private static Dictionary<string, double[]> Check(Bar[] bars, int first = 48, int second = 10, int third = 10)
     {
         var expected = BuiltInFormulaReferences.ModifiedRsiValues(bars, first, second, third); var batch = Data(bars).CalculateEhlersModifiedRelativeStrengthIndex(first, second, third); foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]); Assert.Equal(expected["Emrsi"], batch.CustomValuesList);
-        using var context = new ComputeContext(); foreach (var key in expected.Keys) { using var fast = IndicatorCompute.ComputeModifiedRsiFast(Data(bars), context, new(first, second, third), key); Assert.Equal(expected[key], fast.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in expected.Keys) { using var fast = IndicatorCompute.ComputeModifiedRsiFast(Data(bars), context, new(first, second, third), Output(key)); Assert.Equal(expected[key], fast.ToArray()); }
         using var state = new EhlersModifiedRelativeStrengthIndexState(first, second, third);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -88,7 +88,7 @@ public sealed class ModifiedRsiNumericalTests
     {
         var selected = Enumerable.Range(0, 65).Select(i => (double)(i % 7 - 3)).ToList(); var bars = selected.Select(_ => Candle(100)).ToArray(); var expected = BuiltInFormulaReferences.ModifiedRsiValues(selected.Select(v => Candle(v)).ToArray(), 3, 8, 5);
         var data = Data(bars); data.SetCustomValues(selected); data.CalculateEhlersModifiedRelativeStrengthIndex(3, 8, 5); foreach (var key in expected.Keys) Assert.Equal(expected[key], data.OutputValues[key]);
-        using var context = new ComputeContext(); data = Data(bars); data.SetCustomValues(selected); foreach (var key in expected.Keys) { using var fast = IndicatorCompute.ComputeModifiedRsiFast(data, context, new(3, 8, 5), key); Assert.Equal(expected[key], fast.ToArray()); }
+        using var context = new ComputeContext(); data = Data(bars); data.SetCustomValues(selected); foreach (var key in expected.Keys) { using var fast = IndicatorCompute.ComputeModifiedRsiFast(data, context, new(3, 8, 5), Output(key)); Assert.Equal(expected[key], fast.ToArray()); }
     }
     [Fact]
     public void InvalidFieldsLeaveRoofingRatiosAndSignalUnchanged()

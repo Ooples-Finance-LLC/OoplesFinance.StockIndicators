@@ -35,7 +35,7 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
     private readonly IBarSource _source;
     private readonly IReadOnlyList<IIndicator> _ordered;
     private readonly Dictionary<IIndicator, object> _states;
-    private readonly Dictionary<IIndicator, IReadOnlyList<string>> _outputKeys;
+    private readonly Dictionary<IIndicator, IReadOnlyList<IndicatorOutput>> _outputKeys;
     private readonly Dictionary<IIndicatorOutput, List<double>> _series = [];
     private readonly Dictionary<IIndicator, double[]> _current;
     private Bar _latestBar;
@@ -53,7 +53,7 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
         IBarSource source,
         IReadOnlyList<IIndicator> ordered,
         Dictionary<IIndicator, object> states,
-        Dictionary<IIndicator, IReadOnlyList<string>> outputKeys,
+        Dictionary<IIndicator, IReadOnlyList<IndicatorOutput>> outputKeys,
         IReadOnlyList<IIndicator> configured,
         int componentWarmup = 0)
     {
@@ -135,13 +135,51 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
         ? Snapshot(_latestBar, _barCount - 1, OutputsAreReady())
         : throw new InvalidOperationException("No bars have arrived yet.");
 
+    /// <summary>
+    /// Whether <see cref="WarmAsync"/> keeps the warm-up bars it computed over enough history, so a signal
+    /// node can prime its memory from them.
+    /// </summary>
+    internal bool RetainWarmupSnapshots { get; set; }
+
+    private List<IBarSnapshot>? _warmupSnapshots;
+
     /// <summary>Feeds the warm-up bars through without publishing a snapshot for any of them.</summary>
     internal async Task WarmAsync(CancellationToken cancellationToken)
     {
         await foreach (var bar in _source.ReadWarmupAsync(cancellationToken).ConfigureAwait(false))
         {
             Advance(bar, record: false);
+            if (RetainWarmupSnapshots && CurrentIsReady())
+                (_warmupSnapshots ??= new List<IBarSnapshot>()).Add(CurrentSnapshot(bar));
         }
+    }
+
+    /// <summary>
+    /// The warm-up bars kept by <see cref="WarmAsync"/>, oldest first, handed over once: a second call is empty.
+    /// </summary>
+    /// <remarks>
+    /// These were never published, but a cross on the first published bar is a cross against the last of
+    /// them, and a level that already held through them has not just become true.
+    /// </remarks>
+    internal IReadOnlyList<IBarSnapshot> TakeWarmupSnapshots()
+    {
+        var taken = (IReadOnlyList<IBarSnapshot>?)_warmupSnapshots ?? Array.Empty<IBarSnapshot>();
+        _warmupSnapshots = null;
+        return taken;
+    }
+
+    private bool CurrentIsReady() => _inputsSeen >= _warmupRequired
+        && _series.Keys.All(output => !double.IsNaN(_current[output.Indicator][output.Slot]));
+
+    private IBarSnapshot CurrentSnapshot(Bar bar)
+    {
+        var values = new Dictionary<IIndicatorOutput, double>(_series.Count);
+        foreach (var output in _series.Keys)
+        {
+            values[output] = _current[output.Indicator][output.Slot];
+        }
+
+        return new BarSnapshot(bar, -1, values, true);
     }
 
     /// <inheritdoc/>
@@ -167,6 +205,12 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
         // never reaches this line.
         _isComplete = true;
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<Builder.Signals.SignalEvent> Signals => Builder.Signals.NoSignals.Events;
+
+    /// <inheritdoc/>
+    public Builder.Backtest.BacktestResults Backtest => throw Builder.Signals.NoSignals.NoBacktest();
 
     /// <inheritdoc/>
     public void Dispose()
@@ -238,7 +282,7 @@ internal sealed class LiveIndicatorRun : IIndicatorRun
                         {
                             for (var i = 0; i < slots.Length && i < keys.Count; i++)
                             {
-                                slots[i] = result.Outputs.TryGetValue(keys[i], out var value)
+                                slots[i] = result.Outputs.TryGetValue(keys[i].ToKey(), out var value)
                                     ? value
                                     : result.Value;
                             }
