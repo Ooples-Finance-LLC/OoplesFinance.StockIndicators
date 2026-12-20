@@ -629,6 +629,12 @@ the indicator's published definition, so **some batch values change**:
 - **Bollinger Bands** use the population standard deviation of the prices, as Bollinger defines them. The
   batch bands were about 55% too wide at steady state and far wider during warmup. %B, Width, the Bayesian
   Oscillator, BB-ATR, the Narrow Sideways Channel and Waddah Attar Explosion's bands follow.
+- **A simple-average MACD rounds each stage once.** With `MovingAvgType.SimpleMovingAverage`, the fast,
+  slow and signal averages are each their window's exact mean rounded once, rather than a running sum held
+  within a bound of it. The line and histogram are differences of near-equal averages, so that bound became
+  a large relative error on large or offset prices: on a 1e12 offset the McClellan histogram was 4% off. The
+  McClellan Oscillator, its breadth proxy and the Ultimate Momentum Indicator follow, on every route. Values
+  move in their last bits on ordinary prices.
 - **Composite indicators read the prices in every component** instead of the previous component's output:
   Pring Special K, Technical Ratings, Technical Rank, Trading Made More Simpler Oscillator, Waddah Attar
   Explosion, Woodie CCI, Ultimate Momentum Indicator, Ultimate Moving Average and its bands, QMA-SMA
