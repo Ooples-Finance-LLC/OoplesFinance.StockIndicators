@@ -51,8 +51,12 @@ internal sealed class QqeWindow : IDisposable
     internal (double Fast, double Slow, Signal Trade) Next(double price, bool final)
     {
         StreamingInputValidation.Finite(price, nameof(price)); var change = _hasPrevious ? GainLossShare.Change(price, _price) : default;
-        var gain = _gain!.Next(change.Mantissa > 0 ? change : default, final);
-        var loss = _loss!.Next(change.Mantissa < 0 ? change.Absolute : default, final);
+        // Wilder's RSI averages the first length changes; the first price has no change to count.
+        if (_gain is not { } gains || _loss is not { } losses)
+            throw new InvalidOperationException("This QQE smooths an RSI supplied from outside; it has no price RSI of its own.");
+        var counted = _hasPrevious || _kind != MovingAvgType.WildersSmoothingMethod;
+        var gain = counted ? gains.Next(change.Mantissa > 0 ? change : default, final) : default;
+        var loss = counted ? losses.Next(change.Mantissa < 0 ? change.Absolute : default, final) : default;
         var numerator = new ExactMeanAccumulator(); gain.AddTo(ref numerator, 100);
         var total = new ExactMeanAccumulator(); gain.AddTo(ref total); loss.AddTo(ref total);
 #pragma warning disable S1244 // Only an exactly unchanged finite price preserves the prior RSI; nearby prices must update gains or losses.
@@ -172,7 +176,7 @@ internal sealed class QqeWindow : IDisposable
                 result = _kind == MovingAvgType.WeightedMovingAverage ? StrengthValue.Round(weighted, (long)_length * (_length + 1L) / 2)
                     : _count + 1 < _length ? default : StrengthValue.Round(sum, _length);
             }
-            else if (_kind == MovingAvgType.ExponentialMovingAverage && _count < _length)
+            else if (_kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod && _count < _length)
             { value.AddTo(ref sum); result = StrengthValue.Round(sum, _count + 1); }
             else
             {

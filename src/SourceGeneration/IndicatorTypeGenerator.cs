@@ -254,6 +254,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["AroonDown"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
         ["FareySequenceWeightedMovingAverage"] = "(int)System.Math.Min(int.MaxValue, System.Math.Max(1L, $) * (System.Math.Max(1L, $) + 1) / 2 - 1)",
         ["HullMovingAverage"] = "$ + (int)System.Math.Ceiling(System.Math.Sqrt($))",
+        // Wilder's RSI averages its first length changes, which take length + 1 closes.
+        ["RelativeStrengthIndex"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
 
         // Pole-filter decay: exp(-sqrt(2)*pi*n/period) for two poles and exp(-pi*n/period)
         // for three. Five/eight periods give a conservative tail after removing coefficient clamps.

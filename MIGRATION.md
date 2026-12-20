@@ -934,6 +934,24 @@ bars with weights 1, 2, 3, 2, 1 over 9 at a length of 3 - a slower, smoother ave
 route, and `MovingAvgType.TriangularMovingAverage` wherever an indicator takes an average type, now uses the split
 lengths; with another `MovingAvgType` the same two lengths are used. Its warm-up is `n` bars, down from `2n - 2`.
 
+### Wilder's RSI
+
+Wilder (*New Concepts in Technical Trading Systems*, 1978), like TA-Lib's `ta_RSI.c`, averages the first
+`length` gains and losses, which takes `length + 1` closes. Each later change is then smoothed into that
+average with weight `1 / length`. The library smoothed from zero and also counted the first bar, which has no
+change, as a zero change. Its early values therefore leaned towards whichever side moved first. For example,
+seven unit losses followed by seven unit gains read 62.69 at the fifteenth close. Wilder's average gain and
+loss are both 0.5 there, so the RSI is 50.
+
+With `MovingAvgType.WildersSmoothingMethod`, the default, the RSI now seeds with that mean on every route. So
+does every indicator that builds on it: Stochastic RSI, Connors RSI, the Constance Brown composite, QQE,
+function candles, the fast and slow RSI oscillator and the other RSI composites. `Rsi.WarmupBars` is now
+`length + 1`. The difference fades only as later price changes move the averages, each with weight
+`1 / length`. Over flat prices both averages shrink by the same factor, so the RSI, and any difference from
+the old values, holds for as long as prices stay flat. For example, RSI(2) on `-1, 1, 0` followed by flat
+prices stays at 50 under the old seed and at 66.67 under the new one, however many bars follow. Other average
+types are unchanged.
+
 ### New Dependencies (net461 only)
 
 - `System.Net.Http` 4.3.4

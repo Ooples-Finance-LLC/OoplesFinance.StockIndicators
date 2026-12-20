@@ -2674,7 +2674,10 @@ public sealed class SharedValidationRegressionTests
         for (var i = 0; i < expected.Length; i++) Close(expected[i], rank[i]);
         var turn = new[] { 100d, 110, 100 }.Select((price, i) =>
             new Bar(DateTime.UnixEpoch.AddMinutes(i), price, price, price, price, 1)).ToArray();
-        Close(20, Stock(turn).CalculateConnorsRelativeStrengthIndex().OutputValues["StreakRsi"][2]);
+        // ConnorsRSI's streak RSI is Wilder's RSI(2) (Connors and Alvarez, An Introduction to ConnorsRSI, 2012; Wilder
+        // 1978; TA-Lib ta_RSI.c). Streaks 0, +1, -1 change +1 and -2, so the first average gain is 1/2 and the first
+        // average loss 1: RSI = 100 * 0.5 / 1.5 = 100/3.
+        Close(100d / 3, Stock(turn).CalculateConnorsRelativeStrengthIndex().OutputValues["StreakRsi"][2]);
     }
 
     [Fact]

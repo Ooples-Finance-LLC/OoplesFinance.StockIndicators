@@ -49595,8 +49595,8 @@
     "module": "numerical",
     "file": "src/Helpers/FastSlowCompositeWindow.cs",
     "scope": "internal sealed class FastSlowCompositeWindow",
-    "before": "_gains = new(kind, _levelLength)",
-    "after": "_gains = new(kind, 1)",
+    "before": "_gains = new(kind, _levelLength, true)",
+    "after": "_gains = new(kind, 1, true)",
     "filter": "FullyQualifiedName~FastSlowCompositeNumericalTests.WideMomentumBothLevelsAndSignalMeansMatchRationalStages"
   },
   {
@@ -49604,8 +49604,8 @@
     "module": "numerical",
     "file": "src/Helpers/FastSlowCompositeWindow.cs",
     "scope": "internal sealed class FastSlowCompositeWindow",
-    "before": "_losses = new(kind, _levelLength)",
-    "after": "_losses = new(kind, 1)",
+    "before": "_losses = new(kind, _levelLength, true)",
+    "after": "_losses = new(kind, 1, true)",
     "filter": "FullyQualifiedName~FastSlowCompositeNumericalTests.WideMomentumBothLevelsAndSignalMeansMatchRationalStages"
   },
   {
@@ -61160,8 +61160,8 @@
     "module": "numerical",
     "file": "src/Helpers/FunctionCandleRsi.cs",
     "scope": "internal sealed class FunctionCandleRsi",
-    "before": "length = Math.Max(1, length); _gains",
-    "after": "length = 1; _gains",
+    "before": "length = Math.Max(1, length); _wilder",
+    "after": "length = 1; _wilder",
     "filter": "FullyQualifiedName~FunctionCandlesNumericalTests.HandCandleFieldsRemainIndependentAndSignalsUseTheirMean"
   },
   {
