@@ -2845,7 +2845,7 @@ internal static class OscillatorCore
     /// a second series' PMO from the first's; this reads one series, so it can only be the PMO half. It is the
     /// same shape as <see cref="PriceMomentumOscillator"/> with different default lengths and a signal line, and
     /// it has no callers: ComputeComparePriceMomentumOscillatorFast refuses instead, and the compare indicator
-    /// is served from ComparePriceMomentumOscillatorState through MultiStockIndicatorOptions. Anything that
+    /// is served from ComparePriceMomentumOscillatorState by the second-source indicator. Anything that
     /// wires this up as the compare indicator is publishing a different indicator under that name.
     /// </remarks>
     internal static void ComparePriceMomentumOscillator(ReadOnlySpan<double> input, Span<double> output, int firstLength = 35, int secondLength = 10, int signalLength = 10)
@@ -7697,6 +7697,7 @@ internal static class OscillatorCore
                 double prevCycle6 = i >= 6 ? cycle[i - 6] : 0;
 
                 smooth[i] = (currentValue + (2 * prevValue) + (2 * prevValue2) + prevValue3) / 6;
+                // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
                 cycle[i] = i < 7 ? (currentValue - (2 * prevValue) + prevValue2) / 4 :
                     (Math.Pow(1 - (0.5 * alpha), 2) * (smooth[i] - (2 * prevSmooth) + prevSmooth2)) +
                     (2 * (1 - alpha) * prevCycle) - (Math.Pow(1 - alpha, 2) * prevCycle2);

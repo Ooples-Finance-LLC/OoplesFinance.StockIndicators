@@ -9,6 +9,7 @@ using Perfolizer.Horology;
 using OoplesFinance.StockIndicators;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Enums;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,7 @@ public class BuilderApiBenchmarks
     private static readonly int[] DefaultCountsFull = { 10_000, 100_000 };
     private BenchmarkData _data = null!;
     private StockData _stockData = null!;
+    private Bar[] _bars = Array.Empty<Bar>();
 
     [ParamsSource(nameof(Counts))]
     public int Count { get; set; }
@@ -42,6 +44,15 @@ public class BuilderApiBenchmarks
     {
         _data = BenchmarkDataFactory.CreateData(Count);
         _stockData = BenchmarkDataFactory.CreateStockData(_data);
+        _bars = _stockData.Dates.Select((date, i) => new Bar(date, _stockData.OpenPrices[i], _stockData.HighPrices[i],
+            _stockData.LowPrices[i], _stockData.ClosePrices[i], _stockData.Volumes[i])).ToArray();
+    }
+
+    private object RunV2(params IIndicator[] indicators)
+    {
+        using var run = new StockIndicatorBuilder().ConfigureSource(Bars.From(_bars)).ConfigureIndicators(indicators)
+            .BuildAsync().GetAwaiter().GetResult();
+        return run.Latest;
     }
 
     [IterationSetup]
@@ -63,12 +74,7 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("SMA")]
     public object V2_SimpleMovingAverage()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.Sma(14));
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new Sma(14));
     }
 
     [Benchmark(Baseline = true)]
@@ -82,12 +88,7 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("EMA")]
     public object V2_ExponentialMovingAverage()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.Ema(14));
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new Ema(14));
     }
 
     [Benchmark(Baseline = true)]
@@ -101,12 +102,7 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("RSI")]
     public object V2_RelativeStrengthIndex()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.Rsi(14));
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new Rsi(14));
     }
 
     [Benchmark(Baseline = true)]
@@ -120,12 +116,7 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("Bollinger")]
     public object V2_BollingerBands()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.BollingerBands(20, 2));
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new BollingerBands(20, 2));
     }
 
     // Multi-Indicator Benchmark - Tests builder advantage for multiple indicators
@@ -144,19 +135,8 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("MultiIndicator")]
     public object V2_MultipleIndicators()
     {
-        // Builder computes all indicators in single pass configuration
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog =>
-        {
-            catalog.Sma(14);
-            catalog.Ema(14);
-            catalog.Rsi(14);
-            catalog.BollingerBands(20, 2);
-        });
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        // Builder computes all indicators in one run
+        return RunV2(new Sma(14), new Ema(14), new Rsi(14), new BollingerBands(20, 2));
     }
 
     // Memory Allocation Test - Tests ArrayPool usage
@@ -178,19 +158,7 @@ public class BuilderApiBenchmarks
     public object V2_MemoryAllocation()
     {
         // V2 uses ArrayPool for buffer reuse
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog =>
-        {
-            catalog.Sma(14);
-            catalog.Ema(14);
-            catalog.Wma(14);
-            catalog.Hma(14);
-            catalog.Tema(14);
-        });
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new Sma(14), new Ema(14), new Wma(14), new Hma(14), new Tema(14));
     }
 
     // Streaming vs Batch Comparison - Key v2 advantage
@@ -218,17 +186,7 @@ public class BuilderApiBenchmarks
     public object V2_StreamingIncremental()
     {
         // V2 streaming processes incrementally - only computes new bar values
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog =>
-        {
-            catalog.Sma(14);
-            catalog.Rsi(14);
-            catalog.BollingerBands(20, 2);
-        });
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new Sma(14), new Rsi(14), new BollingerBands(20, 2));
     }
 
     // Chained Indicators - v2 allows composing indicators naturally
@@ -247,19 +205,8 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("ChainedIndicators")]
     public object V2_FluentChaining()
     {
-        // V2 allows natural indicator chaining
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle sma = default;
-        builder.ConfigureIndicators(catalog =>
-        {
-            sma = catalog.Sma(20);
-            // Chain RSI on top of SMA - computed automatically
-            catalog.Then(sma).Rsi(14);
-        });
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        // V2 allows natural indicator chaining: RSI on top of SMA, computed automatically
+        return RunV2(new Rsi(14).Of(new Sma(20)));
     }
 
     // Large Dataset Comparison
@@ -282,23 +229,9 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("LargeDataset")]
     public object V2_LargeDataset()
     {
-        // V2 computes all indicators in single optimized pass
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog =>
-        {
-            catalog.Sma(50);
-            catalog.Ema(50);
-            catalog.Rsi(14);
-            catalog.BollingerBands(20, 2);
-            catalog.Macd();
-            catalog.Stochastic(14);
-            catalog.Atr(14);
-            catalog.DonchianChannels(20);
-        });
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        // V2 computes all indicators in one run
+        return RunV2(new Sma(50), new Ema(50), new Rsi(14), new BollingerBands(20, 2), new Macd(), new Stochastic(14),
+            new Atr(14), new DonchianChannel(20));
     }
 
     // Diagnostic benchmarks to identify v2.0 bottlenecks
@@ -307,47 +240,37 @@ public class BuilderApiBenchmarks
     [BenchmarkCategory("Diagnostic")]
     public object Diag_1_CreateDataSource()
     {
-        return IndicatorDataSource.FromBatch(_stockData);
+        return Bars.From(_bars);
     }
 
     [Benchmark]
     [BenchmarkCategory("Diagnostic")]
     public object Diag_2_CreateBuilder()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        return new StockIndicatorBuilder(source);
+        return new StockIndicatorBuilder().ConfigureSource(Bars.From(_bars));
     }
 
     [Benchmark]
     [BenchmarkCategory("Diagnostic")]
     public object Diag_3_ConfigureIndicators()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.Sma(14));
-        return builder;
+        return new StockIndicatorBuilder().ConfigureSource(Bars.From(_bars)).ConfigureIndicators(new Sma(14));
     }
 
     [Benchmark]
     [BenchmarkCategory("Diagnostic")]
     public object Diag_4_Build()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.Sma(14));
-        return builder.Build();
+        using var run = new StockIndicatorBuilder().ConfigureSource(Bars.From(_bars)).ConfigureIndicators(new Sma(14))
+            .BuildAsync().GetAwaiter().GetResult();
+        return run.BarCount;
     }
 
     [Benchmark]
     [BenchmarkCategory("Diagnostic")]
     public object Diag_5_BuildAndStart()
     {
-        var source = IndicatorDataSource.FromBatch(_stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.ConfigureIndicators(catalog => catalog.Sma(14));
-        using var runtime = builder.Build();
-        runtime.Start();
-        return runtime.Latest ?? new object();
+        return RunV2(new Sma(14));
     }
 
     [Benchmark(Baseline = true)]

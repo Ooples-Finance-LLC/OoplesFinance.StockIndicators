@@ -12,7 +12,7 @@ public class RemainingUltimateAveragesBenchmarks : RemainingIndicatorBenchmarkBa
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "UltimateMovingAverage" => new UltimateMovingAverage(14),
+        "UltimateMovingAverage" => new UltimateMovingAverage(),
         "UltimateMovingAverageBands" => new UltimateMovingAverageBands(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };

@@ -633,6 +633,7 @@ internal static partial class BuiltInFormulaReferences
         var start = simpleCycle ? 0 : 7;
         var line = prices.Select((_, i) =>
         {
+            // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
             if (i < 7) return Seed(i);
             var driven = Enumerable.Range(start, i - start + 1).Sum(j => (i - j + 1) * Math.Pow(pole, i - j) * forcing[j]);
             if (simpleCycle) return driven;

@@ -5746,7 +5746,9 @@ public sealed class AverageTrueRangeTrailingStopsState : IStreamingIndicatorStat
     public void Dispose() => _window.Dispose();
 }
 
-[PrimaryOutput(IndicatorOutput.ProbPrime)]
+// The batch publishes no primary series, so the indicator's value is its first output, SigmaProbsDown - what
+// the fast path and the builder answer for a keyless request. This declared and answered ProbPrime.
+[PrimaryOutput(IndicatorOutput.SigmaProbsDown)]
 public sealed class BayesianOscillatorState : IStreamingIndicatorState, IDisposable
 {
     private readonly BayesianWindow _window;
@@ -5754,7 +5756,7 @@ public sealed class BayesianOscillatorState : IStreamingIndicatorState, IDisposa
     public IndicatorName Name => IndicatorName.BayesianOscillator;
     public void Reset() => _window.Reset();
     public StreamingIndicatorStateResult Update(OhlcvBar bar, bool isFinal, bool includeOutputs)
-    { StreamingInputValidation.Validate(bar); var point = _window.Next(bar.Close, isFinal); return new(point.Prime, includeOutputs ? new Dictionary<string, double> { { "SigmaProbsDown", point.Down }, { "SigmaProbsUp", point.Up }, { "ProbPrime", point.Prime } } : null); }
+    { StreamingInputValidation.Validate(bar); var point = _window.Next(bar.Close, isFinal); return new(point.Down, includeOutputs ? new Dictionary<string, double> { { "SigmaProbsDown", point.Down }, { "SigmaProbsUp", point.Up }, { "ProbPrime", point.Prime } } : null); }
     public void Dispose() => _window.Dispose();
 
 }
@@ -6457,8 +6459,9 @@ public sealed class ChandeTrendScoreState : IStreamingIndicatorState, IDisposabl
     public ChandeTrendScoreState(int startLength = 11, int endLength = 20)
     {
         _startLength = Math.Max(1, startLength);
-        _endLength = Math.Max(_startLength, endLength);
-        _values = new PooledRingBuffer<double>(_endLength);
+        // An end before the start is an empty range of lookbacks, which the batch scores as 0 on every bar.
+        _endLength = endLength;
+        _values = new PooledRingBuffer<double>(Math.Max(1, Math.Max(_startLength, endLength)));
         _input = new StreamingInputResolver(InputName.Close, null);
     }
 
@@ -7173,66 +7176,6 @@ internal sealed class SimpleMovingAverageSmoother : IMovingAverageSmoother
     public void Reset()
     {
         _window.Reset();
-    }
-
-    public void Dispose()
-    {
-        _window.Dispose();
-    }
-}
-
-internal sealed class ExactSimpleMovingAverageSmoother : IMovingAverageSmoother
-{
-    private readonly int _length;
-    private readonly PooledRingBuffer<double> _window;
-    private double _sum;
-
-    public ExactSimpleMovingAverageSmoother(int length)
-    {
-        _length = Math.Max(1, length);
-        _window = new PooledRingBuffer<double>(_length);
-    }
-
-    public double Next(double value, bool isFinal)
-    {
-        if (_length == 1) return value;
-        int countAfter;
-        var sum = isFinal ? Add(value, out countAfter) : Preview(value, out countAfter);
-        return countAfter >= _length ? sum / _length : 0;
-    }
-
-    private double Preview(double value, out int countAfter)
-    {
-        if (_window.Count < _window.Capacity)
-        {
-            countAfter = _window.Count + 1;
-            return _sum + value;
-        }
-
-        countAfter = _window.Capacity;
-        return _sum + value - _window[0];
-    }
-
-    private double Add(double value, out int countAfter)
-    {
-        if (_window.TryAdd(value, out var removed))
-        {
-            _sum += value;
-            _sum -= removed;
-        }
-        else
-        {
-            _sum += value;
-        }
-
-        countAfter = _window.Count;
-        return _sum;
-    }
-
-    public void Reset()
-    {
-        _window.Clear();
-        _sum = 0;
     }
 
     public void Dispose()

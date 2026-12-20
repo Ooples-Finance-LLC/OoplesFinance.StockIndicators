@@ -69,6 +69,7 @@ public sealed class IndicatorInputDomain
         if (indicator is null) throw new ArgumentNullException(nameof(indicator));
         if (indicator is IIndicatorInputDomainContract contract)
             return contract.InputDomain ?? throw new InvalidOperationException("An input domain cannot be null.");
+        if (indicator is SecondSourceIndicatorBase secondSource) return SecondSourceValidation.PrimaryDomain(secondSource);
         if (indicator is IBuiltInIndicator distance && distance.BatchName == IndicatorName.ClosedFormDistanceVolatility)
             return new IndicatorInputDomain(nonnegativeFields: IndicatorInputFields.High | IndicatorInputFields.Low);
         if (indicator is IBuiltInIndicator prime && prime.BatchName is IndicatorName.PrimeNumberOscillator or IndicatorName.PrimeNumberBands)

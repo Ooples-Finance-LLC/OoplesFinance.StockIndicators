@@ -12,7 +12,7 @@ public class RemainingTurboScalerBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "TurboScaler" => new TurboScaler(50,.5),
+        "TurboScaler" => new TurboScaler(50),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

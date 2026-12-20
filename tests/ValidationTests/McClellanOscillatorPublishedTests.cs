@@ -54,7 +54,7 @@ public sealed class McClellanOscillatorPublishedTests
     [Fact]
     public async Task TheBuilderMatchesTheHandComputedExample()
     {
-        var oscillator = new McClellanOscillator(14);
+        var oscillator = new McClellanOscillator();
         var selected = oscillator.Of(new Sma(1));
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(BreadthBars(NetAdvances)))
             .ConfigureIndicators(selected).BuildAsync();
@@ -91,7 +91,7 @@ public sealed class McClellanOscillatorPublishedTests
         var netAdvances = Enumerable.Range(0, 120).Select(i => Math.Round(800 * Math.Sin(i * 0.23) + 150 * Math.Cos(i * 1.7))).ToArray();
         var expected = Independent(netAdvances);
 
-        var oscillator = new McClellanOscillator(14);
+        var oscillator = new McClellanOscillator();
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(BreadthBars(netAdvances)))
             .ConfigureIndicators(oscillator.Of(new Sma(1))).BuildAsync();
         var built = run[oscillator.Value].ToArray();
@@ -107,12 +107,12 @@ public sealed class McClellanOscillatorPublishedTests
     public void TheBuilderRefusesAnInstrumentsPricesAndNamesTheProxy()
     {
         var error = Assert.Throws<ArgumentException>(() =>
-            new StockIndicatorBuilder().ConfigureSource(Bars.From(PriceBars())).ConfigureIndicators(new McClellanOscillator(14)));
+            new StockIndicatorBuilder().ConfigureSource(Bars.From(PriceBars())).ConfigureIndicators(new McClellanOscillator()));
         Assert.Contains("net advances", error.Message, StringComparison.Ordinal);
         Assert.Contains("McClellanBreadthProxy", error.Message, StringComparison.Ordinal);
 
         // Nested under another indicator it reads the same prices, and is refused the same way.
-        Assert.Throws<ArgumentException>(() => new StockIndicatorBuilder().ConfigureIndicators(new Sma(5).Of(new McClellanOscillator(14))));
+        Assert.Throws<ArgumentException>(() => new StockIndicatorBuilder().ConfigureIndicators(new Sma(5).Of(new McClellanOscillator())));
     }
 
     [Fact]

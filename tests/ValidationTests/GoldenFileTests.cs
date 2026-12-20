@@ -3237,7 +3237,7 @@ public sealed class GoldenFileTests
     public async Task EhlersMAMA_GoldenFile_EhlersFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersMesaAdaptiveMovingAverage(fastLimit: 0.5, slowLimit: 0.05, length: 14);
+        var indicator = new EhlersMesaAdaptiveMovingAverage(fastLimit: 0.5, slowLimit: 0.05);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -5262,7 +5262,7 @@ public sealed class GoldenFileTests
     public async Task CCTStochRelativeStrengthIndex_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new CCTStochRelativeStrengthIndex(length: 14);
+        var indicator = new CCTStochRelativeStrengthIndex();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -5986,7 +5986,7 @@ public sealed class GoldenFileTests
     public async Task DynamicMomentumIndex_GoldenFile_ChandeFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new DynamicMomentumIndex(length1: 14, length2: 5, length3: 30, length: 14);
+        var indicator = new DynamicMomentumIndex(length1: 14, length2: 5, length3: 30);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -6495,7 +6495,7 @@ public sealed class GoldenFileTests
     public async Task DemandOscillator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new DemandOscillator(length1: 14, length: 14);
+        var indicator = new DemandOscillator(length1: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -8723,7 +8723,7 @@ public sealed class GoldenFileTests
     public async Task ModifiedGannHiloActivator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new ModifiedGannHiloActivator(length: 14, lookbackLength: 3);
+        var indicator = new ModifiedGannHiloActivator(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -9201,7 +9201,7 @@ public sealed class GoldenFileTests
     public async Task NarrowSidewaysChannel_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new NarrowSidewaysChannel(length: 14, pct: 0.03);
+        var indicator = new NarrowSidewaysChannel(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -9988,7 +9988,7 @@ public sealed class GoldenFileTests
     public async Task PivotDetectorOscillator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new PivotDetectorOscillator(length: 14);
+        var indicator = new PivotDetectorOscillator();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -12076,7 +12076,7 @@ public sealed class GoldenFileTests
     public async Task StandardDeviationVolatility_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new StandardDeviationVolatility(length: 14, annualizationFactor: 252);
+        var indicator = new StandardDeviationVolatility(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -12587,7 +12587,7 @@ public sealed class GoldenFileTests
     public async Task TFSMboPercentagePriceOscillator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new TFSMboPercentagePriceOscillator(length: 14);
+        var indicator = new TFSMboPercentagePriceOscillator();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -13247,7 +13247,7 @@ public sealed class GoldenFileTests
     public async Task TurboScaler_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new TurboScaler(length: 14, pctMultiplier: 1);
+        var indicator = new TurboScaler(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -13313,7 +13313,7 @@ public sealed class GoldenFileTests
     public async Task TurboTrigger_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new TurboTrigger(length: 14, pctMultiplier: 1);
+        var indicator = new TurboTrigger(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -13445,7 +13445,7 @@ public sealed class GoldenFileTests
     public async Task UltimateMovingAverage_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new UltimateMovingAverage(length: 14);
+        var indicator = new UltimateMovingAverage();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -13599,7 +13599,7 @@ public sealed class GoldenFileTests
     public async Task ValueChartIndicator_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new ValueChartIndicator(length: 14, numAtrs: 8);
+        var indicator = new ValueChartIndicator(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -16547,7 +16547,7 @@ public sealed class GoldenFileTests
     public async Task VervoortSmoothedOscillator_GoldenFile_StandardFormula2()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new VervoortSmoothedOscillator(length1: 14, length: 14);
+        var indicator = new VervoortSmoothedOscillator(length1: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
 
@@ -16831,7 +16831,7 @@ public sealed class GoldenFileTests
     public async Task EhlersChebyshevLowPassFilter_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersChebyshevLowPassFilter(length: 14);
+        var indicator = new EhlersChebyshevLowPassFilter();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
@@ -16941,7 +16941,7 @@ public sealed class GoldenFileTests
     public async Task EhlersDeviationScaledSuperSmoother_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersDeviationScaledSuperSmoother(length: 14, poles: 2);
+        var indicator = new EhlersDeviationScaledSuperSmoother(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
@@ -17410,7 +17410,7 @@ public sealed class GoldenFileTests
     public async Task EhlersSignalToNoiseRatioV2_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersSignalToNoiseRatioV2(length: 14, maType: MovingAvgType.SimpleMovingAverage);
+        var indicator = new EhlersSignalToNoiseRatioV2(length: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
@@ -18080,7 +18080,7 @@ public sealed class GoldenFileTests
     public async Task EhlersMotherOfAdaptiveMovingAverages_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersMesaAdaptiveMovingAverage(length: 14);
+        var indicator = new EhlersMesaAdaptiveMovingAverage();
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
@@ -18192,7 +18192,7 @@ public sealed class GoldenFileTests
     public async Task EhlersVariableIndexDynamicAverage_GoldenFile_StandardFormula()
     {
         var testData = CreateGoldenTestData();
-        var indicator = new EhlersVariableIndexDynamicAverage(fastLength: 14, length: 14);
+        var indicator = new EhlersVariableIndexDynamicAverage(fastLength: 14);
         using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(testData)).ConfigureIndicators(indicator).BuildAsync();
         var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
@@ -18433,165 +18433,113 @@ public sealed class GoldenFileTests
     }
 
     [Fact]
-    public void RSMKIndicator_GoldenFile_MultiStock()
+    public async Task RSMKIndicator_GoldenFile_MultiStock()
     {
         var stockTestData = CreateGoldenTestData();
-        var stockData = new StockData(stockTestData);
         var marketTestData = CreateMarketTestData();
-        var marketData = new StockData(marketTestData);
 
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(marketData));
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            handle = catalog.RSMKIndicator(marketPrice, 14, 3);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var indicator = new Rsmk("market", 14, 3);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(stockTestData))
+            .AddDataSource("market", GoldenBars(marketTestData)).ConfigureIndicators(indicator).BuildAsync();
+        var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("RSMK should be finite"); }
+
+        var expected = new StockData(stockTestData).CalculateRSMKIndicator(new StockData(marketTestData), MovingAvgType.ExponentialMovingAverage, 14, 3);
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.CustomValuesList.Select(BitConverter.DoubleToInt64Bits), "the paired indicator computes the aligned batch RSMK at length 14, smoothing 3");
     }
 
     [Fact]
-    public void ComparePriceMomentumOscillator_GoldenFile_MultiStock()
+    public async Task ComparePriceMomentumOscillator_GoldenFile_MultiStock()
     {
         var stockTestData = CreateGoldenTestData();
-        var stockData = new StockData(stockTestData);
         var marketTestData = CreateMarketTestData();
-        var marketData = new StockData(marketTestData);
 
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(marketData));
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            handle = catalog.ComparePriceMomentumOscillator(marketPrice, 10, 15, 5);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var indicator = new ComparePriceMomentumOscillator("market", 10, 15);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(stockTestData))
+            .AddDataSource("market", GoldenBars(marketTestData)).ConfigureIndicators(indicator).BuildAsync();
+        var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(20).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("CPMO should be finite"); }
+
+        var expected = new StockData(stockTestData).CalculateComparePriceMomentumOscillator(new StockData(marketTestData), MovingAvgType.ExponentialMovingAverage, 10, 15, 5);
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.CustomValuesList.Select(BitConverter.DoubleToInt64Bits), "the paired indicator computes the aligned batch CPMO at lengths 10 and 15");
     }
 
     [Fact]
-    public void KaufmanStressIndicator_GoldenFile_MultiStock()
+    public async Task KaufmanStressIndicator_GoldenFile_MultiStock()
     {
         var stockTestData = CreateGoldenTestData();
-        var stockData = new StockData(stockTestData);
         var marketTestData = CreateMarketTestData();
-        var marketData = new StockData(marketTestData);
 
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(marketData));
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            handle = catalog.KaufmanStressIndicator(marketPrice, 14);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var indicator = new KaufmanStress("market", 14);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(stockTestData))
+            .AddDataSource("market", GoldenBars(marketTestData)).ConfigureIndicators(indicator).BuildAsync();
+        var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Kaufman Stress should be finite"); }
+
+        var expected = new StockData(stockTestData).CalculateKaufmanStressIndicator(new StockData(marketTestData), 14);
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.CustomValuesList.Select(BitConverter.DoubleToInt64Bits), "the paired indicator computes the aligned batch Kaufman stress at length 14");
     }
 
     [Fact]
-    public void RelativeNormalizedVolatility_GoldenFile_MultiStock()
+    public async Task RelativeNormalizedVolatility_GoldenFile_MultiStock()
     {
         var stockTestData = CreateGoldenTestData();
-        var stockData = new StockData(stockTestData);
         var marketTestData = CreateMarketTestData();
-        var marketData = new StockData(marketTestData);
 
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(marketData));
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            handle = catalog.RelativeNormalizedVolatility(marketPrice, 14);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var indicator = new RelativeNormalizedVolatility("market", 14);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(stockTestData))
+            .AddDataSource("market", GoldenBars(marketTestData)).ConfigureIndicators(indicator).BuildAsync();
+        var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Relative Normalized Volatility should be finite"); }
+
+        var expected = new StockData(stockTestData).CalculateRelativeNormalizedVolatility(new StockData(marketTestData), MovingAvgType.SimpleMovingAverage, 14);
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.CustomValuesList.Select(BitConverter.DoubleToInt64Bits), "the paired indicator computes the aligned batch relative normalized volatility at length 14");
     }
 
     [Fact]
-    public void RelativeStrength3DIndicator_GoldenFile_MultiStock()
+    public async Task RelativeStrength3DIndicator_GoldenFile_MultiStock()
     {
         var stockTestData = CreateGoldenTestData();
-        var stockData = new StockData(stockTestData);
         var marketTestData = CreateMarketTestData();
-        var marketData = new StockData(marketTestData);
 
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(marketData));
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            handle = catalog.RelativeStrength3DIndicator(marketPrice, 4, 7, 10, 15, 20);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var indicator = new RelativeStrength3D("market", 4, 7, 10, 15, 20);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(stockTestData))
+            .AddDataSource("market", GoldenBars(marketTestData)).ConfigureIndicators(indicator).BuildAsync();
+        var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(25).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Relative Strength 3D should be finite"); }
+
+        var expected = new StockData(stockTestData).CalculateRelativeStrength3DIndicator(new StockData(marketTestData), MovingAvgType.ExponentialMovingAverage, 4, 7, 10, 15, 20);
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.CustomValuesList.Select(BitConverter.DoubleToInt64Bits), "the paired indicator computes the aligned batch relative strength 3D at lengths 4, 7, 10, 15, 20");
     }
 
     [Fact]
-    public void SectorRotationModel_GoldenFile_MultiStock()
+    public async Task SectorRotationModel_GoldenFile_MultiStock()
     {
         var stockTestData = CreateGoldenTestData();
-        var stockData = new StockData(stockTestData);
         var marketTestData = CreateMarketTestData();
-        var marketData = new StockData(marketTestData);
 
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(marketData));
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            handle = catalog.SectorRotationModel(marketPrice, 10, 14);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var indicator = new SectorRotationModel("market", 10, 14);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(GoldenBars(stockTestData))
+            .AddDataSource("market", GoldenBars(marketTestData)).ConfigureIndicators(indicator).BuildAsync();
+        var actual = GoldenSeries(run, indicator);
         var postWarmupValues = actual.Skip(15).Where(v => !double.IsNaN(v)).ToArray();
         foreach (var val in postWarmupValues) { double.IsFinite(val).Should().BeTrue("Sector Rotation Model should be finite"); }
+
+        var expected = new StockData(stockTestData).CalculateSectorRotationModel(new StockData(marketTestData), MovingAvgType.ExponentialMovingAverage, 10, 14);
+        actual.Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.CustomValuesList.Select(BitConverter.DoubleToInt64Bits), "the paired indicator computes the aligned batch sector rotation model at lengths 10 and 14");
+        run[indicator.Signal].ToArray().Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            expected.OutputValues["Signal"].Select(BitConverter.DoubleToInt64Bits), "its signal line is the batch signal line");
     }
 
     #endregion

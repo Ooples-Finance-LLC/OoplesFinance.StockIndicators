@@ -1,19 +1,22 @@
 namespace OoplesFinance.StockIndicators.Tests.Unit.IntegrationTests;
 
+using System.Runtime.CompilerServices;
 using FluentAssertions;
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
+using OoplesFinance.StockIndicators.Streaming;
 
 /// <summary>
 /// Integration tests for multi-stock comparison indicators.
-/// These indicators compare a stock against a market benchmark (e.g., S&P 500).
+/// These indicators compare a stock against a market benchmark (e.g., S&P 500), read as a second named source.
 /// </summary>
 public sealed class MultiStockIndicatorTests : GlobalTestData
 {
-    private StockData CreateMarketData(int count)
+    private Bar[] CreateMarketData(int count)
     {
         // Create market data (simulating S&P 500)
-        var tickerList = new List<TickerData>();
+        var bars = new Bar[count];
         var basePrice = 4500.0; // Typical S&P 500 level
 
         for (var i = 0; i < count; i++)
@@ -22,50 +25,30 @@ public sealed class MultiStockIndicatorTests : GlobalTestData
             var date = StockTestData[i].Date;
             var change = (i % 2 == 0 ? 1 : -1) * (i % 10 + 1);
             var price = basePrice + change;
-            tickerList.Add(new TickerData
-            {
-                Date = date,
-                Open = price - 5,
-                High = price + 10,
-                Low = price - 10,
-                Close = price,
-                Volume = 1_000_000_000 + i * 10_000_000
-            });
+            bars[i] = new Bar(date, price - 5, price + 10, price - 10, price, 1_000_000_000 + i * 10_000_000);
         }
 
-        return new StockData(tickerList);
+        return bars;
     }
 
+    private static IBarSource StockSource() => TypedDefaults.BarsOf(StockTestData);
+
+    private StockIndicatorBuilder Builder(string marketName) => new StockIndicatorBuilder().ConfigureSource(StockSource())
+        .AddDataSource(marketName, Bars.From(CreateMarketData(StockTestData.Count)));
+
     [Fact]
-    public void RSMKIndicator_ShouldComputeValidValues()
+    public async Task RSMKIndicator_ShouldComputeValidValues()
     {
         // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
-
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
-
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("market", marketSource);
-
-        SeriesHandle? rsmkHandle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            rsmkHandle = catalog.RSMKIndicator(marketPrice, 90, 3);
-        });
+        var rsmk = new Rsmk("market", 90, 3);
 
         // Act
-        var runtime = builder.Build();
-        runtime.Start();
+        using var run = await Builder("market").ConfigureIndicators(rsmk).BuildAsync();
 
         // Assert
-        rsmkHandle.Should().NotBeNull();
-        runtime.Subscribe(rsmkHandle!.Value);
-        var series = runtime.GetSeries(rsmkHandle!.Value);
+        var series = run[rsmk].ToArray();
 
-        series.Count.Should().BeGreaterThan(0, "RSMK should produce output values");
+        series.Length.Should().BeGreaterThan(0, "RSMK should produce output values");
 
         // After warmup, values should be valid (not NaN)
         var nonNanCount = series.Count(v => !double.IsNaN(v));
@@ -73,257 +56,326 @@ public sealed class MultiStockIndicatorTests : GlobalTestData
     }
 
     [Fact]
-    public void ComparePriceMomentumOscillator_ShouldComputeValidValues()
+    public async Task ComparePriceMomentumOscillator_ShouldComputeValidValues()
     {
         // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
-
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
-
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("spy", marketSource);
-
-        SeriesHandle? cpmoHandle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("spy");
-            cpmoHandle = catalog.ComparePriceMomentumOscillator(marketPrice, 20, 35, 10);
-        });
+        var cpmo = new ComparePriceMomentumOscillator("spy", 20, 35);
 
         // Act
-        var runtime = builder.Build();
-        runtime.Start();
+        using var run = await Builder("spy").ConfigureIndicators(cpmo).BuildAsync();
 
         // Assert
-        cpmoHandle.Should().NotBeNull();
-        runtime.Subscribe(cpmoHandle!.Value);
-        var series = runtime.GetSeries(cpmoHandle!.Value);
+        var series = run[cpmo].ToArray();
 
-        series.Count.Should().BeGreaterThan(0);
+        series.Length.Should().BeGreaterThan(0);
         var nonNanCount = series.Count(v => !double.IsNaN(v));
         nonNanCount.Should().BeGreaterThan(0, "CPMO should have valid non-NaN values");
     }
 
     [Fact]
-    public void KaufmanStressIndicator_ShouldComputeValidValues()
+    public async Task KaufmanStressIndicator_ShouldComputeValidValues()
     {
-        // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
+        var stress = new KaufmanStress("market", 60);
 
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
+        using var run = await Builder("market").ConfigureIndicators(stress).BuildAsync();
 
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("market", marketSource);
-
-        SeriesHandle? stressHandle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            stressHandle = catalog.KaufmanStressIndicator(marketPrice, 60);
-        });
-
-        // Act
-        var runtime = builder.Build();
-        runtime.Start();
-
-        // Assert
-        stressHandle.Should().NotBeNull();
-        runtime.Subscribe(stressHandle!.Value);
-        var series = runtime.GetSeries(stressHandle!.Value);
-
-        series.Count.Should().BeGreaterThan(0);
+        run[stress].ToArray().Length.Should().BeGreaterThan(0);
     }
 
     [Fact]
-    public void RelativeNormalizedVolatility_ShouldComputeValidValues()
+    public async Task RelativeNormalizedVolatility_ShouldComputeValidValues()
     {
-        // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
+        var rnv = new RelativeNormalizedVolatility("benchmark", 14);
 
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
+        using var run = await Builder("benchmark").ConfigureIndicators(rnv).BuildAsync();
 
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("benchmark", marketSource);
-
-        SeriesHandle? rnvHandle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("benchmark");
-            rnvHandle = catalog.RelativeNormalizedVolatility(marketPrice, 14);
-        });
-
-        // Act
-        var runtime = builder.Build();
-        runtime.Start();
-
-        // Assert
-        rnvHandle.Should().NotBeNull();
-        runtime.Subscribe(rnvHandle!.Value);
-        var series = runtime.GetSeries(rnvHandle!.Value);
-
-        series.Count.Should().BeGreaterThan(0);
+        run[rnv].ToArray().Length.Should().BeGreaterThan(0);
     }
 
     [Fact]
-    public void RelativeStrength3DIndicator_ShouldComputeValidValues()
+    public async Task RelativeStrength3DIndicator_ShouldComputeValidValues()
     {
-        // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
+        var rs3d = new RelativeStrength3D("market", 4, 7, 10, 15, 30);
 
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
+        using var run = await Builder("market").ConfigureIndicators(rs3d).BuildAsync();
 
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("market", marketSource);
-
-        SeriesHandle? rs3dHandle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            rs3dHandle = catalog.RelativeStrength3DIndicator(marketPrice, 4, 7, 10, 15, 30);
-        });
-
-        // Act
-        var runtime = builder.Build();
-        runtime.Start();
-
-        // Assert
-        rs3dHandle.Should().NotBeNull();
-        runtime.Subscribe(rs3dHandle!.Value);
-        var series = runtime.GetSeries(rs3dHandle!.Value);
-
-        series.Count.Should().BeGreaterThan(0);
+        run[rs3d].ToArray().Length.Should().BeGreaterThan(0);
     }
 
     [Fact]
-    public void SectorRotationModel_ShouldComputeValidValues()
+    public async Task SectorRotationModel_ShouldComputeValidValues()
     {
-        // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
+        var srm = new SectorRotationModel("market", 25, 75);
 
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
+        using var run = await Builder("market").ConfigureIndicators(srm).BuildAsync();
 
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("market", marketSource);
-
-        SeriesHandle? srmHandle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            srmHandle = catalog.SectorRotationModel(marketPrice, 25, 75);
-        });
-
-        // Act
-        var runtime = builder.Build();
-        runtime.Start();
-
-        // Assert
-        srmHandle.Should().NotBeNull();
-        runtime.Subscribe(srmHandle!.Value);
-        var series = runtime.GetSeries(srmHandle!.Value);
-
-        series.Count.Should().BeGreaterThan(0);
+        run[srm.Value].ToArray().Length.Should().BeGreaterThan(0);
     }
 
     [Fact]
-    public void MultipleMultiStockIndicators_ShouldWorkTogether()
+    public async Task MultipleMultiStockIndicators_ShouldWorkTogether()
     {
         // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
-
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
-
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("market", marketSource);
-
-        SeriesHandle? rsmkHandle = null;
-        SeriesHandle? cpmoHandle = null;
-        SeriesHandle? srmHandle = null;
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market");
-            rsmkHandle = catalog.RSMKIndicator(marketPrice);
-            cpmoHandle = catalog.ComparePriceMomentumOscillator(marketPrice);
-            srmHandle = catalog.SectorRotationModel(marketPrice);
-        });
+        var rsmk = new Rsmk("market");
+        var cpmo = new ComparePriceMomentumOscillator("market");
+        var srm = new SectorRotationModel("market");
 
         // Act
-        var runtime = builder.Build();
-        runtime.Start();
+        using var run = await Builder("market").ConfigureIndicators(rsmk, cpmo, srm).BuildAsync();
 
         // Assert - all three indicators should produce output
-        runtime.Subscribe(rsmkHandle!.Value);
-        runtime.Subscribe(cpmoHandle!.Value);
-        runtime.Subscribe(srmHandle!.Value);
-
-        var rsmkSeries = runtime.GetSeries(rsmkHandle!.Value);
-        var cpmoSeries = runtime.GetSeries(cpmoHandle!.Value);
-        var srmSeries = runtime.GetSeries(srmHandle!.Value);
-
-        rsmkSeries.Count.Should().BeGreaterThan(0);
-        cpmoSeries.Count.Should().BeGreaterThan(0);
-        srmSeries.Count.Should().BeGreaterThan(0);
+        run[rsmk].ToArray().Length.Should().BeGreaterThan(0);
+        run[cpmo].ToArray().Length.Should().BeGreaterThan(0);
+        run[srm.Value].ToArray().Length.Should().BeGreaterThan(0);
     }
 
     [Fact]
-    public void MissingDataSource_ShouldThrowClearError()
+    public async Task MissingDataSource_ShouldThrowClearError()
     {
-        // Arrange
-        var stockData = new StockData(StockTestData);
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-
-        var builder = new StockIndicatorBuilder(stockSource);
-        // Note: NOT adding the market data source
+        // Arrange - NOT adding the market data source
+        var builder = new StockIndicatorBuilder().ConfigureSource(StockSource())
+            .ConfigureIndicators(new Rsmk("nonexistent"));
 
         // Act & Assert
-        var action = () => builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("nonexistent"); // This should throw
-        });
+        var action = () => builder.BuildAsync();
 
-        action.Should().Throw<InvalidOperationException>()
+        await action.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*not found*");
     }
 
     [Fact]
-    public void DataSourceNames_ShouldBeCaseInsensitive()
+    public async Task DataSourceNames_ShouldBeCaseInsensitive()
     {
-        // Arrange
-        var stockData = new StockData(StockTestData);
-        var marketData = CreateMarketData(stockData.Count);
-
-        var stockSource = IndicatorDataSource.FromBatch(stockData);
-        var marketSource = IndicatorDataSource.FromBatch(marketData);
-
-        var builder = new StockIndicatorBuilder(stockSource);
-        builder.AddDataSource("MARKET", marketSource); // Uppercase
-
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var marketPrice = catalog.Price("market"); // Lowercase - should work
-            handle = catalog.RSMKIndicator(marketPrice);
-        });
+        // Arrange - uppercase registration, lowercase reference
+        var rsmk = new Rsmk("market");
 
         // Act
-        var runtime = builder.Build();
-        runtime.Start();
+        using var run = await Builder("MARKET").ConfigureIndicators(rsmk).BuildAsync();
 
         // Assert
-        runtime.Subscribe(handle!.Value);
-        var series = runtime.GetSeries(handle!.Value);
-        series.Count.Should().BeGreaterThan(0);
+        run[rsmk].ToArray().Length.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task StrictAlignmentRefusesABarTheSecondSourceDoesNotShare()
+    {
+        var times = Days(4);
+        var market = Bars.From(new[] { Day(times[0], 10), Day(times[1], 11), Day(times[3], 13) });
+        var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(times.Select((t, i) => Day(t, 100 + i))))
+            .AddDataSource("market", market).ConfigureIndicators(new RelativeNormalizedVolatility("market", 2));
+
+        var action = () => builder.BuildAsync();
+
+        (await action.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain(times[2].ToString("O"),
+            "the refusal names the bar that has nothing to pair with");
+    }
+
+    [Fact]
+    public async Task LastKnownAlignmentPairsABarWithTheLatestEarlierSecondSourceBar()
+    {
+        var times = Days(4);
+        var primary = times.Select((t, i) => Day(t, 100 + i)).ToArray();
+        var gapped = new[] { Day(times[0], 10), Day(times[1], 11), Day(times[3], 13) };
+        var lastKnown = new RelativeNormalizedVolatility("market", 2, alignment: SeriesAlignmentPolicy.LastKnown);
+
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(gapped)).ConfigureIndicators(lastKnown).BuildAsync();
+
+        var actual = run[lastKnown].ToArray();
+        actual.Should().HaveCount(primary.Length, "one value per bar of the run's own source");
+        actual.Should().OnlyContain(value => double.IsFinite(value));
+    }
+
+    [Fact]
+    public async Task LastKnownAndStrictAgreeWhereEveryTimestampIsShared()
+    {
+        var times = Days(6);
+        var primary = times.Select((t, i) => Day(t, 100 + i * (i % 2 == 0 ? 1 : -1))).ToArray();
+        var market = times.Select((t, i) => Day(t, 10 + i)).ToArray();
+        var lastKnown = new RelativeNormalizedVolatility("market", 2, alignment: SeriesAlignmentPolicy.LastKnown);
+        var strict = new RelativeNormalizedVolatility("market", 2);
+
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(lastKnown, strict).BuildAsync();
+
+        run[lastKnown].ToArray().Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            run[strict].ToArray().Select(BitConverter.DoubleToInt64Bits));
+    }
+
+    [Fact]
+    public async Task MaximumAgeRefusesASecondSourceBarThatIsTooOld()
+    {
+        var times = Days(4);
+        var primary = times.Select((t, i) => Day(t, 100 + i)).ToArray();
+        var gapped = new[] { Day(times[0], 10), Day(times[1], 11), Day(times[3], 13) };
+        StockIndicatorBuilder Build(TimeSpan age) => new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(gapped)).ConfigureIndicators(new RelativeNormalizedVolatility(
+                "market", 2, alignment: SeriesAlignmentPolicy.LastKnown, maximumSecondSourceAge: age));
+
+        using var withinAge = await Build(TimeSpan.FromDays(1)).BuildAsync();
+        withinAge.BarCount.Should().Be(primary.Length);
+
+        var tooOld = () => Build(TimeSpan.FromHours(12)).BuildAsync();
+        (await tooOld.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain(times[2].ToString("O"));
+    }
+
+    [Fact]
+    public async Task ALiveSecondSourceIsNotSupported()
+    {
+        var builder = new StockIndicatorBuilder().ConfigureSource(StockSource())
+            .AddDataSource("market", new LiveSource()).ConfigureIndicators(new Rsmk("market"));
+
+        var action = () => builder.BuildAsync();
+
+        await action.Should().ThrowAsync<NotSupportedException>();
+    }
+
+    [Fact]
+    public async Task ASecondSourceNestedUnderAnotherIndicatorIsRegisteredForValidation()
+    {
+        // Only the root used to be checked for a second source, so the builder refused the nested Rsmk's
+        // unregistered "bench" and validation reported an execution failure for a valid graph.
+        var report = await OoplesFinance.StockIndicators.Validation.IndicatorValidation.ValidateAsync(
+            new OoplesFinance.StockIndicators.Validation.IndicatorValidationCase(typeof(Sma), "Sma over a nested Rsmk",
+                () => new Sma(2).Of(new Rsmk("bench"))),
+            OoplesFinance.StockIndicators.Validation.IndicatorValidationOptions.Smoke());
+        // Every scenario now executes: the only execution failures left are the scenarios outside Rsmk's positive-price
+        // domain. (Sma's close-price reference does not describe Sma over another indicator; that applies to any
+        // Of() graph and is not what this checks.)
+        var executionFailures = report.Failures.Where(f => f.Rule == "Execution").ToArray();
+        executionFailures.Should().NotBeEmpty().And.OnlyContain(f => f.Message.Contains("must be strictly positive"),
+            "no scenario may fail on an unregistered second source");
+        report.Failures.Should().NotContain(f => f.Message.Contains("bench"));
+    }
+
+    [Fact]
+    public async Task EverySecondSourceIndicatorPassesTheSharedValidationAgainstItsIndependentFormula()
+    {
+        var cases = OoplesFinance.StockIndicators.Validation.IndicatorValidationDiscovery
+            .Discover(new[] { typeof(IIndicator).Assembly })
+            .Where(c => typeof(SecondSourceIndicatorBase).IsAssignableFrom(c.IndicatorType)).ToArray();
+
+        cases.Select(c => c.IndicatorType).Distinct().Should().BeEquivalentTo(new[]
+        {
+            typeof(Rsmk), typeof(ComparePriceMomentumOscillator), typeof(KaufmanStress),
+            typeof(RelativeNormalizedVolatility), typeof(RelativeStrength3D), typeof(SectorRotationModel),
+        });
+        foreach (var testCase in cases)
+        {
+            var coverage = OoplesFinance.StockIndicators.Validation.IndicatorFormulaCoverage.Inspect(testCase);
+            coverage.MissingOutputSlots.Should().BeEmpty(testCase.ToString());
+            await OoplesFinance.StockIndicators.Validation.IndicatorValidation.ValidateAndThrowAsync(testCase,
+                new() { RequireFormulaReference = true });
+        }
+    }
+
+    [Theory]
+    [InlineData("PRIMARY")]
+    [InlineData("primary")]
+    public async Task ASecondSourceNamedLikeTheInternalPrimaryKeyIsStillPairedWithTheRun(string name)
+    {
+        var times = Days(6);
+        var primary = times.Select((t, i) => Day(t, 100 + i * (i % 2 == 0 ? 1 : -1))).ToArray();
+        var market = times.Select((t, i) => Day(t, 10 + i)).ToArray();
+        var named = new RelativeNormalizedVolatility(name, 2);
+        var plain = new RelativeNormalizedVolatility("market", 2);
+
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource(name, Bars.From(market)).AddDataSource("market", Bars.From(market))
+            .ConfigureIndicators(named, plain).BuildAsync();
+
+        run[named].ToArray().Select(BitConverter.DoubleToInt64Bits).Should().Equal(
+            run[plain].ToArray().Select(BitConverter.DoubleToInt64Bits));
+    }
+
+    [Fact]
+    public async Task ASecondSourceIndicatorReadByAnotherIndicatorStillReadsItsSecondSource()
+    {
+        var times = Days(12);
+        var primary = times.Select((t, i) => Day(t, 100 + i * (i % 3 == 0 ? 2 : -1))).ToArray();
+        var market = times.Select((t, i) => Day(t, 10 + (i % 4))).ToArray();
+        var alone = new RelativeNormalizedVolatility("market", 2);
+        var inner = new RelativeNormalizedVolatility("market", 2);
+        var smoothed = new Sma(3).Of(inner);
+
+        using var expected = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(alone).BuildAsync();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(smoothed).BuildAsync();
+
+        var rnv = expected[alone].ToArray();
+        var actual = run[smoothed].ToArray();
+        actual.Should().HaveCount(rnv.Length);
+        for (var i = 2; i < actual.Length; i++)
+            actual[i].Should().BeApproximately((rnv[i - 2] + rnv[i - 1] + rnv[i]) / 3, 1e-12);
+    }
+
+    [Fact]
+    public async Task AnIndicatorThatOnlyClaimsASecondSourceIsRefusedByName()
+    {
+        var builder = new StockIndicatorBuilder().ConfigureSource(StockSource())
+            .AddDataSource("market", Bars.From(CreateMarketData(StockTestData.Count)))
+            .ConfigureIndicators(new ClaimsSecondSource());
+
+        var action = () => builder.BuildAsync();
+
+        (await action.Should().ThrowAsync<NotSupportedException>()).WithMessage("*ClaimsSecondSource*");
+    }
+
+    [Fact]
+    public void AMaximumAgeIsRefusedUnderStrictAlignmentWhereItCannotApply()
+    {
+        var action = () => new Rsmk("market", maximumSecondSourceAge: TimeSpan.FromDays(1));
+
+        action.Should().Throw<ArgumentException>().WithParameterName("maximumSecondSourceAge");
+    }
+
+    [Fact]
+    public void AnUndefinedAverageIsRefusedWhenTheIndicatorIsCreated()
+    {
+        var action = () => new SectorRotationModel("market", maType: (MovingAvgType)(-1));
+
+        action.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("maType");
+    }
+
+    private sealed class ClaimsSecondSource : ISecondSourceIndicator
+    {
+        public ClaimsSecondSource() => Outputs = new IIndicatorOutput[0];
+
+        public string SecondSource => "market";
+
+        public SeriesAlignmentPolicy Alignment => SeriesAlignmentPolicy.Strict;
+
+        public TimeSpan? MaximumSecondSourceAge => null;
+
+        public IIndicator? Source => null;
+
+        public IReadOnlyList<IIndicatorOutput> Outputs { get; }
+
+        public IReadOnlyList<IIndicator> Components => Array.Empty<IIndicator>();
+
+        public int WarmupBars => 0;
+    }
+
+    private static DateTime[] Days(int count) =>
+        Enumerable.Range(0, count).Select(i => new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(i)).ToArray();
+
+    private static Bar Day(DateTime time, double close) => new(time, close, close + 1, close - 1, close, 1000);
+
+    private sealed class LiveSource : IBarSource
+    {
+        public bool IsFinite => false;
+
+        public async IAsyncEnumerable<Bar> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+
+        public async IAsyncEnumerable<Bar> ReadWarmupAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
     }
 }

@@ -46,7 +46,7 @@ public sealed class SharedGeneratedEhlersKaufmanCycleTests
     {
         var bars = ToBars([.01, .02, -.03, .05, -.02, 0, .04]);
         var repeated = new EhlersKaufmanAdaptiveMovingAverage(3);
-        IIndicator[] roots = [new EhlersSimpleCycleIndicator(), new EhlersAllPassPhaseShifter(3), new EhlersChebyshevLowPassFilter(3), repeated, repeated];
+        IIndicator[] roots = [new EhlersSimpleCycleIndicator(), new EhlersAllPassPhaseShifter(3), new EhlersChebyshevLowPassFilter(), repeated, repeated];
         await Compare(roots, bars);
         bars[^1] = new(default, 1, 2, 0, 1, double.NaN);
         await Compare(roots, bars);

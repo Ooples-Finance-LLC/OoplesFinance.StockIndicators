@@ -36,7 +36,7 @@ public sealed class LeadingNumericalTests
     public void RegistryAndSelectedInputUseLeadingFormula()
     {
         var prices = new[] { double.MaxValue, -double.MaxValue, 3d, 0, 9 }; var bars = BarsOf(prices);
-        var expected = BuiltInFormulaReferences.LeadingOutputs(bars, new EhlersLeadingIndicator(14))["Eli"];
+        var expected = BuiltInFormulaReferences.LeadingOutputs(bars, new EhlersLeadingIndicator())["Eli"];
         foreach (var length in new[] { 1, 14, int.MaxValue })
         {
             var core = new double[prices.Length]; OoplesFinance.StockIndicators.Core.Registry.MovingAverageRegistry.Get(MovingAvgType.EhlersLeadingIndicator)!.Compute(prices, core, length); Assert.Equal(expected, core);

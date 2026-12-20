@@ -19,7 +19,7 @@ public class RemainingInheritedCoreBenchmarks : RemainingIndicatorBenchmarkBase
         "Ema" => new Ema(14),
         "HighestHigh" => new HighestHigh(14),
         "LowestLow" => new LowestLow(14),
-        "TrueRange" => new TrueRange(1),
+        "TrueRange" => new TrueRange(),
         "Wma" => new Wma(14),
         "WilliamsR" => new WilliamsR(14),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")

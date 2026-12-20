@@ -29,12 +29,23 @@ public sealed class ExactArithmeticPilotTests
         var indicator = new Rsi(3);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
         var actual = run[indicator.Outputs[0]].ToArray();
-        var gain = Rational.Zero; var loss = Rational.Zero;
+        // Wilder (1978) and TA-Lib ta_RSI.c: the average gain and loss start as the mean of the first 3 changes
+        // (the first close has none), then each later change is weighed in with 1 / 3. Before 3 changes exist the
+        // mean is of those there are. Hand values: 100, 100, 40, 57.142857, 57.142857, 29.090909, 73.913043, ...
+        var gain = Rational.Zero; var loss = Rational.Zero; var gains = Rational.Zero; var losses = Rational.Zero;
         for (var i = 0; i < values.Length; i++)
         {
             var change = i == 0 ? 0 : values[i] - values[i - 1];
-            gain = (gain * new Rational(2) + Rational.FromDouble(Math.Max(0, change))) / new Rational(3);
-            loss = (loss * new Rational(2) + Rational.FromDouble(Math.Max(0, -change))) / new Rational(3);
+            if (i is > 0 and <= 3)
+            {
+                gains += Rational.FromDouble(Math.Max(0, change)); losses += Rational.FromDouble(Math.Max(0, -change));
+                gain = gains / new Rational(i); loss = losses / new Rational(i);
+            }
+            else if (i > 3)
+            {
+                gain = (gain * new Rational(2) + Rational.FromDouble(Math.Max(0, change))) / new Rational(3);
+                loss = (loss * new Rational(2) + Rational.FromDouble(Math.Max(0, -change))) / new Rational(3);
+            }
             var expected = loss.ToDouble() == 0 ? 100 : (new Rational(100) * gain / (gain + loss)).ToDouble();
             Assert.InRange(Math.Abs(expected - actual[i]), 0, 2e-12);
         }

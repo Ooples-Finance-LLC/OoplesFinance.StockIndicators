@@ -17,8 +17,8 @@ namespace OoplesFinance.StockIndicators.SourceGeneration;
 /// <remarks>
 /// <para>
 /// Read from the <c>*SpecOptions</c> constructors rather than from the <c>IndicatorName</c> enum, because the
-/// enum knows only that an indicator exists. <c>IndicatorCatalogGenerator</c> reads the enum and can therefore
-/// only ever offer a single <c>int? length</c>; the options constructors carry the real parameter lists -
+/// enum knows only that an indicator exists: read from it, a type could only ever offer a single
+/// <c>int? length</c>. The options constructors carry the real parameter lists -
 /// <c>BollingerBandsSpecOptions(int, double, MovingAvgType)</c>, <c>MacdSpecOptions(int, int, int)</c> - which
 /// is what makes a faithful typed surface possible at all.
 /// </para>
@@ -76,6 +76,175 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
     // up - measured at default parameters. That is the bar a step input settles by, not a promise for every
     // series: the adaptive ones (Ama, the Kaufman and deviation-scaled filters) slow down or speed up with
     // the data, which is why their multiples are the large ones.
+    // Indicators that declare no length but still need bars before their output means anything, keyed by
+    // IndicatorName. Each is derived from the algorithm and then measured the way WarmupRule's recursions are.
+    //
+    // The remaining entries lost their only length when it was found to have no effect, so their warm-up
+    // cannot come from it. Each is the first bar from which the output no longer depends on history before
+    // the start: the same indicator run over a series and over that series' last half agree, to 1e-6
+    // relative, from this bar on. For a finite window that is exact and the same on every series. For a
+    // nonlinear recursion or an adaptive filter it depends on the data, so it is an empirical figure: the latest
+    // such bar over eight varied series each cut at sixteen points from bar 1000 to 4750, and the four series it
+    // was first measured on, cut at 1500 (ModelsTests/WarmupHistoryIndependenceTests, which checks it exactly).
+    // It covers that sample, not every series: a bound proven from each smoother's decay replaces it where one
+    // has been derived (DerivedWarmup, DerivedStageWarmup).
+    // Types that share an indicator's entry but publish different series, keyed by type name. MAMA and FAMA used
+    // to claim 55, the bar they settle on a constant series. FAMA adapts at half MAMA's alpha and MAMA's alpha
+    // falls to its slow limit when the phase moves, so on moving prices they depend on earlier history far longer:
+    // the MAMA type, which publishes both lines, until bar 230; FAMA alone until bar 168.
+    private static readonly Dictionary<string, int> FixedWarmupByType = new(StringComparer.Ordinal)
+    {
+        ["EhlersMesaAdaptiveMovingAverage"] = 230,
+        ["FollowingAdaptiveMovingAverage"] = 168,
+    };
+
+    private static readonly Dictionary<string, int> FixedWarmup = new(StringComparer.Ordinal)
+    {
+
+        // Read the bar alone.
+        ["TypicalPrice"] = 1,
+        ["MedianPrice"] = 1,
+        ["WeightedClose"] = 1,
+        ["AveragePrice"] = 1,
+        ["FullTypicalPrice"] = 1,
+        ["Range"] = 1,
+        ["MarketFacilitationIndex"] = 1,
+        ["IchimokuChikouSpan"] = 1,
+
+        // Read the previous bar too.
+        ["TrueRange"] = 2,
+        ["NetVolume"] = 2,
+        ["FloorPivotPoints"] = 2,
+        ["DemandIndex"] = 2,
+        ["SupportAndResistanceOscillator"] = 2,
+
+        // Fixed windows inside the calculation.
+        ["MoveTracker"] = 3,
+        ["FractalChaosOscillator"] = 5,
+        ["BelkhayateTiming"] = 5,
+        ["EhlersInverseFisherTransform"] = 14,
+        ["ChandeMomentumOscillatorAbsoluteAverage"] = 21,
+        ["ChandeMomentumOscillatorAverage"] = 21,
+        ["TrendDetectionIndex"] = 60,
+        ["PivotDetectorOscillator"] = 200,
+        ["TFSMboPercentagePriceOscillator"] = 217,
+        ["PringSpecialK"] = 734,
+
+        // Path-dependent or recursive: the latest bar over the four series.
+        ["ChandeCompositeMomentumIndex"] = 48,
+        ["DynamicMomentumIndex"] = 56,
+        ["ParabolicSAR"] = 95,
+        ["EhlersVariableIndexDynamicAverage"] = 127,
+        ["DiNapoliPercentagePriceOscillator"] = 171,
+        ["AdaptiveRelativeStrengthIndex"] = 185,
+        ["DemandOscillator"] = 218,
+        ["DoubleSmoothedRelativeStrengthIndex"] = 218,
+        ["CCTStochRelativeStrengthIndex"] = 216,
+        // Measured on the published oscillator of net advances (#320), the close standing in for them.
+        ["McClellanOscillator"] = 319,
+        ["KurtosisIndicator"] = 472,
+        ["FastandSlowRelativeStrengthIndexOscillator"] = 628,
+        ["FastandSlowStochasticOscillator"] = 556,
+        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 1578,
+
+        // Finite windows, exact: the last tap first reads a real bar at index taps - 1, which is bar number
+        // taps, and WarmupBars counts bars, as an Sma(n) is ready on its n-th.
+        ["EhlersFiniteImpulseResponseFilter"] = 7,
+        ["Spencer15PointMovingAverage"] = 15,
+        ["Spencer21PointMovingAverage"] = 21,
+
+        // Cumulative from the first bar, so never independent of earlier history: the warm-up is the bars the
+        // first defined value reads. VWAP and the step filter start at the first bar's price; CVI and Williams
+        // A/D add nothing until a close can be compared with the one before.
+        ["VolumeWeightedAveragePrice"] = 1,
+        ["SettingLessTrendStepFiltering"] = 1,
+        ["CumulativeVolumeIndex"] = 2,
+        ["WilliamsAccumulationDistribution"] = 2,
+
+        // No bound at all, like the cumulative ones: until the price reverses by the deviation, ZigZag's line
+        // still runs from the last pivot, however far back, and a later pivot rewrites the bars before it. No
+        // number of bars makes it independent of earlier history, so the warm-up is the one bar its first value
+        // reads, not a measured figure. WarmupHistoryIndependenceTests shows the dependence never ends.
+        ["ZigZag"] = 1,
+
+        // Alpha is 2 / (count + 1): 2 on the first bar, which doubles the input, and 1 on the second, so the
+        // average is the input from the second bar. From there alpha keeps falling with the bar count, so every
+        // bar since the start keeps a weight: like the cumulative ones, it never stops depending on earlier
+        // history (WarmupHistoryIndependenceTests), and its warm-up is the bars its first value reads.
+        ["AlphaDecreasingExponentialMovingAverage"] = 2,
+
+        // Recursions at their fixed coefficients, measured as WarmupRule's are: the bar each first stays
+        // within tolerance of a constant series.
+        ["UltimateMovingAverage"] = 47,
+    };
+
+    // Linear recursions at fixed coefficients, whose warm-up is derived rather than sampled (Helpers/LinearWarmup).
+    // The difference between a run and the same run started later is the filter's free response from its state
+    // at the cut, which no later input changes. Each state is at most the l1 norm of its impulse response times
+    // the largest input, and the free response decays with the poles. The warm-up is the bar after which that
+    // bound stays within 1e-6 of the output, for inputs within a factor of two of the output over the filter's
+    // memory. Each is an expression in the type's own coefficients, so a caller's alpha moves it too.
+    // They replace figures measured on a constant series or a few sampled ones, which understated two of them:
+    // Chebyshev claimed 46 and its slowest wave still carried history at bar 611; smoothing claimed 1761 at
+    // the default alpha of 0.01, and a smaller alpha remembers for longer still.
+    private static readonly Dictionary<string, string> DerivedWarmup = new(StringComparer.Ordinal)
+    {
+        ["EhlersChebyshevLowPassFilter"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Chebyshev()",
+        ["EhlersOptimumEllipticFilter"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Elliptic(false)",
+        ["EhlersModifiedOptimumEllipticFilter"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Elliptic(true)",
+        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.Leading(Alpha1, Alpha2)",
+        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.LinearWarmup.DoubleSmoothing(Alpha, Gamma)",
+    };
+
+    // The same measurement with every stage length doubled, for the FixedWarmup entries whose stage lengths are
+    // parameters (#306). A measured warm-up holds only where it was measured; between and beyond the two points it
+    // is carried linearly in the longest stage. Each is the latest bar over the same series and cuts as FixedWarmup.
+    // Neither proportional scaling nor a fixed tail fits: Kurtosis needs 2.05 times its default warm-up at twice
+    // its stages, DMI 1.07 times.
+    private static readonly Dictionary<string, int> FixedWarmupDoubled = new(StringComparer.Ordinal)
+    {
+        ["AdaptiveRelativeStrengthIndex"] = 459,
+        ["ChandeCompositeMomentumIndex"] = 98,
+        ["ChandeMomentumOscillatorAbsoluteAverage"] = 41,
+        ["ChandeMomentumOscillatorAverage"] = 41,
+        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 3386,
+        ["DemandOscillator"] = 428,
+        ["DoubleSmoothedRelativeStrengthIndex"] = 423,
+        ["DynamicMomentumIndex"] = 60,
+        ["EhlersInverseFisherTransform"] = 19,
+        ["EhlersVariableIndexDynamicAverage"] = 151,
+        ["FastandSlowRelativeStrengthIndexOscillator"] = 662,
+        ["FastandSlowStochasticOscillator"] = 585,
+        ["KurtosisIndicator"] = 966,
+        ["McClellanOscillator"] = 614,
+        ["PringSpecialK"] = 1469,
+        ["TrendDetectionIndex"] = 120,
+    };
+
+    // Measured warm-ups that a derivation replaces where it applies (Helpers/LinearWarmup). @ is the indicator's options
+    // and # the measured model, kept for the configurations the derivation does not cover: the McClellan oscillator is
+    // linear at its exponential averages, and any other average type keeps the measured figure.
+    private static readonly Dictionary<string, string> DerivedStageWarmup = new(StringComparer.Ordinal)
+    {
+        ["McClellanOscillator"] = "(@.MaType == MovingAvgType.ExponentialMovingAverage"
+            + " ? OoplesFinance.StockIndicators.Helpers.LinearWarmup.McClellan(@.FastLength, @.SlowLength, @.SignalLength) : #)",
+    };
+
+    // Derived warm-ups of oscillators: they cross zero, so they are compared to an absolute tolerance, and the bound
+    // holds up to an assumed input magnitude (LinearWarmup.OscillatorInputMagnitude). Their WarmupBars says so.
+    private static readonly HashSet<string> OscillatorWarmup = new(StringComparer.Ordinal) { "McClellanOscillator" };
+
+    private static readonly string[] OscillatorWarmupDoc =
+    {
+        "<summary>",
+        "The bars before the output no longer depends on history before the first one: from this bar, a run started",
+        "later agrees to an absolute 1e-6 on every output, for inputs up to 1e4 in magnitude. It is derived from the",
+        "decay of the indicator's exponential averages, not sampled. Above 1e4 about ln(P / 1e4) / -ln(r) more bars are",
+        "needed, where P is the input magnitude and r the slowest average's retention, 1 - 2 / (length + 1).",
+        "With an average type other than exponential it is the figure measured on sample series.",
+        "</summary>",
+    };
+
     private static readonly Dictionary<string, string> WarmupRule = new(StringComparer.Ordinal)
     {
         // Exact. A triangular average spans exactly its length, which the default already says.
@@ -85,6 +254,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["AroonDown"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
         ["FareySequenceWeightedMovingAverage"] = "(int)System.Math.Min(int.MaxValue, System.Math.Max(1L, $) * (System.Math.Max(1L, $) + 1) / 2 - 1)",
         ["HullMovingAverage"] = "$ + (int)System.Math.Ceiling(System.Math.Sqrt($))",
+        // Wilder's RSI averages its first length changes, which take length + 1 closes.
+        ["RelativeStrengthIndex"] = "(int)System.Math.Min(int.MaxValue, $ + 1L)",
 
         // Pole-filter decay: exp(-sqrt(2)*pi*n/period) for two poles and exp(-pi*n/period)
         // for three. Five/eight periods give a conservative tail after removing coefficient clamps.
@@ -124,6 +295,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["RepulsionMovingAverage"] = "$ * 3",
         ["HybridConvolutionFilter"] = "$ * 3",
         ["LinearExtrapolation"] = "$ * 2",
+        // A fractal is confirmed only once length bars follow the candidate and two more precede it.
+        ["WilliamsFractals"] = "(int)System.Math.Min(int.MaxValue, (long)$ + 3)",
         ["ParametricCorrectiveLinearMovingAverage"] = "$ * 2",
         ["EhlersAllPassPhaseShifter"] = "$ * 2",
         ["VolatilityWaveMovingAverage"] = "$ * 2",
@@ -134,14 +307,6 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["CompoundRatioMovingAverage"] = "$ * 2",
         ["VolatilityMovingAverage"] = "$ * 2",
 
-        // Their length has no effect, so the warm-up cannot scale with it. The fixed-weight and fixed-pole
-        // filters settle after a set number of bars; the smoothing recurrences decay at their slowest mode
-        // (|1 - alpha| for the leading filter, the companion matrix's spectral radius for double smoothing,
-        // where gamma matters too), measured to settle within 17.7 and 19 time constants at their defaults.
-        ["Spencer21PointMovingAverage"] = "21",
-        ["EhlersOptimumEllipticFilter"] = "50",
-        ["DoubleExponentialSmoothing"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.DoubleSmoothing(17.7, Alpha, Gamma)",
-        ["EhlersLeadingIndicator"] = "OoplesFinance.StockIndicators.Helpers.RecurrenceWarmup.Leading(19, Alpha1, Alpha2)",
     };
 
     private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
@@ -454,6 +619,13 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 || name.EndsWith(".ObsoleteAttribute", StringComparison.Ordinal);
         }));
 
+    // [Obsolete], [ObsoleteAttribute], [System.Obsolete] and [global::System.ObsoleteAttribute] all name it.
+    private static bool IsObsoleteName(string name)
+    {
+        var simple = name.Substring(name.LastIndexOfAny(new[] { '.', ':' }) + 1);
+        return simple == "Obsolete" || simple == "ObsoleteAttribute";
+    }
+
     /// <summary>
     /// The widest constructor is the canonical one: the narrower overloads exist to default a parameter the
     /// widest one takes, so reading a narrow one would silently drop a knob the caller should have.
@@ -496,6 +668,22 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             }
         }
 
+        // An options property marked [Obsolete("Has no effect ...")] is a parameter the batch calculation
+        // never reads. Offering it on the generated type forced every caller to pass a meaningless value,
+        // so it is left off the constructor and the options receive its default instead.
+        var inert = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var member in declaration.Members)
+        {
+            if (member is PropertyDeclarationSyntax property
+                && property.AttributeLists.SelectMany(list => list.Attributes).Any(attribute =>
+                    IsObsoleteName(attribute.Name.ToString())
+                    && attribute.ArgumentList is not null
+                    && attribute.ArgumentList.ToString().Contains("Has no effect")))
+            {
+                inert.Add(property.Identifier.Text);
+            }
+        }
+
         var parameters = new List<ParameterReading>();
         if (widest is not null)
         {
@@ -509,7 +697,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 parameters.Add(new ParameterReading(
                     parameter.Type.ToString(),
                     parameter.Identifier.Text,
-                    parameter.Default?.Value.ToString()));
+                    parameter.Default?.Value.ToString(),
+                    inert.Contains(parameter.Identifier.Text)));
             }
         }
 
@@ -950,8 +1139,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             // The extra averages follow the average they extend and every parameter the options type requires.
             // A knob the options type defaults for itself is optional and comes after them, so adding one later
             // leaves new Ema(...) handed in by position as the second average meaning the second average.
+            // An inert parameter keeps its place as null until the extras are placed, so positions still line up
+            // with options.Parameters; it is dropped from the signature after.
             var declared = options.Parameters.Select((p, i) =>
-                asComponent[i]
+                p.Inert ? null
+                : asComponent[i]
                     ? "IMovingAverage? " + p.Name + " = null"
                     : p.Type + " " + p.Name + (resolved[i] is null ? string.Empty : " = " + resolved[i]))
                 .ToList();
@@ -961,14 +1153,14 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 extrasAt = Array.FindLastIndex(asComponent, value => value) + 1;
                 for (var i = extrasAt; i < options.Parameters.Count; i++)
                 {
-                    if (options.Parameters[i].Default is null)
+                    if (!options.Parameters[i].Inert && options.Parameters[i].Default is null)
                     {
                         extrasAt = i + 1;
                     }
                 }
             }
             declared.InsertRange(extrasAt, extraAverages.Select(a => "IMovingAverage? " + a + " = null"));
-            var signature = string.Join(", ", declared);
+            var signature = string.Join(", ", declared.Where(text => text is not null));
 
             // Constructors this type had before, kept hidden so code compiled against them still finds them:
             // the extra averages at the end, where they were before knobs could follow them, and each signature
@@ -979,6 +1171,9 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     p.Name, Default: asComponent[i] ? "null" : resolved[i]))
                 .ToList();
             currentSignature.InsertRange(extrasAt, extraAverages.Select(a => (Type: "IMovingAverage?", Name: a, Default: (string?)"null")));
+            // An inert parameter is not on the current constructor, so a kept signature naming it is skipped below;
+            // the error-obsolete constructors further down are the only ones that take it.
+            currentSignature.RemoveAll(c => options.Parameters.Exists(p => p.Inert && p.Name == c.Name));
             var earlier = new List<List<(string Type, string Name, string? Default)>>();
             if (extraAverages.Count > 0 && extrasAt != options.Parameters.Count)
             {
@@ -1007,6 +1202,12 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             {
                 string.Join(",", currentSignature.Select(p => p.Type))
             };
+            // The parameter names behind each emitted signature, so a legacy arity that falls on one can be
+            // checked to mean the same thing there.
+            var emittedNames = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [string.Join(",", currentSignature.Select(p => p.Type))] = string.Join(",", currentSignature.Select(p => p.Name))
+            };
             foreach (var before in earlier)
             {
                 if (before.Any(p => currentSignature.FindIndex(c => c.Name == p.Name) < 0)
@@ -1014,6 +1215,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 {
                     continue;
                 }
+
+                emittedNames[string.Join(",", before.Select(p => p.Type))] = string.Join(",", before.Select(p => p.Name));
 
                 int differs;
                 for (differs = 0; differs < before.Count; differs++)
@@ -1037,11 +1240,93 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 builder.AppendLine();
             }
 
+            // The constructor as it was before inert parameters were dropped, kept so that an existing call
+            // fails to compile rather than binding its arguments to the parameters that moved up. It is emitted
+            // once per argument count that reaches the first dropped parameter, with no defaults: an old call
+            // then matches one exactly and wins over the current constructor, which would need defaults, so
+            // it reports the error and the call to write instead of compiling into another indicator. A call
+            // that never reached a dropped parameter matches none of them. Binaries compiled against the full
+            // signature keep running: it forwards, ignoring what never had an effect.
+            var firstInert = options.Parameters.FindIndex(p => p.Inert);
+            if (firstInert >= 0)
+            {
+                var dropped = string.Join(", ", options.Parameters.Where(p => p.Inert).Select(p => p.Name));
+                var replacement = string.Join(", ", options.Parameters.Where(p => !p.Inert).Select(p => p.Name));
+                var currentTypes = options.Parameters.Select((p, i) => p.Inert ? null : asComponent[i] ? "IMovingAverage?" : p.Type)
+                    .Where(t => t is not null).Concat(extraAverages.Select(_ => "IMovingAverage?"));
+                // Never a signature a kept constructor above already has.
+                var seen = new HashSet<string>(emittedSignatures, StringComparer.Ordinal) { string.Join(",", currentTypes) };
+                if (!emittedNames.ContainsKey(string.Join(",", currentTypes)))
+                {
+                    emittedNames[string.Join(",", currentTypes)] = string.Join(",", options.Parameters
+                        .Where(p => !p.Inert).Select(p => p.Name).Concat(extraAverages));
+                }
+
+                var lists = new List<List<int>>();
+                for (var count = firstInert + 1; count <= options.Parameters.Count; count++)
+                {
+                    lists.Add(Enumerable.Range(0, count).ToList());
+                }
+
+                foreach (var take in lists.Concat(extraAverages.Count > 0
+                    ? new[] { Enumerable.Range(0, options.Parameters.Count).Concat(new[] { -1 }).ToList() }
+                    : Array.Empty<List<int>>()))
+                {
+                    var withExtras = take.Contains(-1);
+                    var indices = take.Where(i => i >= 0).ToList();
+                    var types = indices.Select(i => asComponent[i] ? "IMovingAverage?" : options.Parameters[i].Type)
+                        .Concat(withExtras ? extraAverages.Select(_ => "IMovingAverage?") : Enumerable.Empty<string>());
+                    if (!seen.Add(string.Join(",", types)))
+                    {
+                        // Same types as the current constructor or another kept one: C# cannot overload on
+                        // names, so an old positional call of this arity binds there. That is only safe if it
+                        // names the same parameters in the same places; otherwise an argument meant for a
+                        // dropped parameter would silently land on a live one, so the build stops instead.
+                        var legacyNames = string.Join(",", indices.Select(i => options.Parameters[i].Name)
+                            .Concat(withExtras ? extraAverages : Enumerable.Empty<string>()));
+                        if (emittedNames.TryGetValue(string.Join(",", types), out var boundNames)
+                            && !string.Equals(boundNames, legacyNames, StringComparison.Ordinal))
+                        {
+                            throw new InvalidOperationException(typeName + ": an old call (" + legacyNames
+                                + ") would bind to the constructor (" + boundNames + "), which reads its arguments "
+                                + "as different parameters.");
+                        }
+
+                        continue;
+                    }
+
+                    var legacy = string.Join(", ", indices.Select(i =>
+                            (asComponent[i] ? "IMovingAverage? " : options.Parameters[i].Type + " ") + options.Parameters[i].Name)
+                        .Concat(withExtras ? extraAverages.Select(x => "IMovingAverage? " + x) : Enumerable.Empty<string>()));
+                    // In the current constructor's order, where the extra averages may sit before trailing knobs.
+                    var forwarded = string.Join(", ", currentSignature.Select(c =>
+                    {
+                        var at = options.Parameters.FindIndex(p => p.Name == c.Name);
+                        if (at < 0)
+                        {
+                            return "(IMovingAverage?)(" + (withExtras ? c.Name : "null") + ")";
+                        }
+
+                        return "(" + c.Type + ")(" + (indices.Contains(at) ? c.Name
+                            : asComponent[at] ? "null" : resolved[at] ?? "default") + ")";
+                    }));
+                    builder.AppendLine("    /// <summary>The constructor before " + Escape(dropped) + " was removed.</summary>");
+                    builder.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+                    builder.AppendLine("    [System.Obsolete(\"" + typeName + ": " + dropped + " had no effect and was removed. Call new "
+                        + typeName + "(" + replacement + ") instead, naming the arguments.\", true)]");
+                    builder.AppendLine("    public " + typeName + "(" + legacy + ")");
+                    builder.AppendLine("        : this(" + forwarded + ")");
+                    builder.AppendLine("    {");
+                    builder.AppendLine("    }");
+                    builder.AppendLine();
+                }
+            }
+
             builder.AppendLine("    /// <summary>Creates " + Escape(typeName) + ".</summary>");
             builder.AppendLine("    public " + typeName + "(" + signature + ")"
                 + (isMulti ? "\n        : base(" + outputKeys.Count + ")" : string.Empty));
             builder.AppendLine("    {");
-            foreach (var parameter in options.Parameters)
+            foreach (var parameter in options.Parameters.Where(p => !p.Inert))
             {
                 builder.AppendLine("        " + Capitalise(parameter.Name) + " = " + parameter.Name + ";");
             }
@@ -1143,6 +1428,11 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             for (var i = 0; i < options.Parameters.Count; i++)
             {
                 var parameter = options.Parameters[i];
+                if (parameter.Inert)
+                {
+                    continue;
+                }
+
                 builder.AppendLine();
                 builder.AppendLine("    /// <summary>The " + Escape(parameter.Name) + ".</summary>");
                 builder.AppendLine("    public " + (asComponent[i] ? "IMovingAverage?" : parameter.Type)
@@ -1155,7 +1445,7 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             // A nullable length left unset is derived by the options type, so its warm-up is read from the
             // resolved options rather than from the null the caller passed.
             var lengthParameters = options.Parameters
-                .Where(p => (p.Type == "int" || p.Type == "int?") && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
+                .Where(p => !p.Inert && (p.Type == "int" || p.Type == "int?") && p.Name.IndexOf("ength", StringComparison.Ordinal) >= 0)
                 .ToList();
             var lengthParameter = lengthParameters.Count == 0 ? null : lengthParameters[0];
             if (lengthParameter is not null)
@@ -1180,7 +1470,64 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     warmup = rule.Replace("$", warmup);
                 }
 
+                // A measured warm-up still holds once the indicator's stage lengths are parameters (#306), but only
+                // where it was measured. It is measured at the defaults and at twice them (FixedWarmupDoubled) and
+                // carried linearly in the longest stage between and beyond: DMI's 56 at a longest stage of 30 and
+                // 60 at 60. A type with no constructor at its defaults (CCTStochRSI takes every length) has no
+                // baseline to carry from, so it adds the whole measured figure to its longest stage: more history
+                // than it needs, never less.
+                if (FixedWarmup.TryGetValue(target.IndicatorName, out var measured))
+                {
+                    builder.AppendLine("    private int LongestStage => " + warmup + ";");
+                    builder.AppendLine();
+                    if (currentSignature.TrueForAll(c => c.Default is not null))
+                    {
+                        if (!FixedWarmupDoubled.TryGetValue(target.IndicatorName, out var doubled))
+                        {
+                            throw new InvalidOperationException(target.IndicatorName
+                                + " has a measured warm-up and stage lengths but no measurement at doubled stages.");
+                        }
+
+                        builder.AppendLine("    // The longest stage at the defaults the measured warm-ups were taken at.");
+                        builder.AppendLine("    private static readonly int DefaultLongestStage = new " + typeName + "().LongestStage;");
+                        warmup = "System.Math.Max(" + warmup + ", (int)System.Math.Ceiling(" + measured + "d + "
+                            + (doubled - measured) + "d * (LongestStage - DefaultLongestStage) / System.Math.Max(1, DefaultLongestStage)))";
+                    }
+                    else
+                    {
+                        warmup = measured + " + LongestStage";
+                    }
+
+                    if (DerivedStageWarmup.TryGetValue(target.IndicatorName, out var derivation))
+                    {
+                        warmup = derivation.Replace("@", "((" + options.Name + ")((IBuiltInIndicator)this).CreateOptions())")
+                            .Replace("#", warmup);
+                    }
+
+                    builder.AppendLine();
+                    if (derivation is not null && OscillatorWarmup.Contains(target.IndicatorName))
+                    {
+                        foreach (var line in OscillatorWarmupDoc) builder.AppendLine("    /// " + line);
+                    }
+                    else
+                    {
+                        builder.AppendLine("    /// <inheritdoc/>");
+                    }
+                }
+
                 builder.AppendLine("    public override int WarmupBars => " + warmup + ";");
+            }
+            else if (DerivedWarmup.TryGetValue(target.IndicatorName, out var derived))
+            {
+                builder.AppendLine();
+                builder.AppendLine("    /// <inheritdoc/>");
+                builder.AppendLine("    public override int WarmupBars => " + derived + ";");
+            }
+            else if (FixedWarmupByType.TryGetValue(typeName, out var bars) || FixedWarmup.TryGetValue(target.IndicatorName, out bars))
+            {
+                builder.AppendLine();
+                builder.AppendLine("    /// <inheritdoc/>");
+                builder.AppendLine("    public override int WarmupBars => " + bars + ";");
             }
 
             builder.AppendLine();
@@ -1199,7 +1546,10 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 + (target.OutputKey is null ? "null"
                     : "IndicatorOutput." + IndicatorOutputMapGenerator.MemberName(target.OutputKey)) + ";");
             builder.AppendLine();
-            var arguments = string.Join(", ", options.Parameters.Select((p, i) => asComponent[i]
+            // An inert option still gets the value its own default names, so a dead MaType is not left as
+            // whichever enum member happens to be zero.
+            var arguments = string.Join(", ", options.Parameters.Select((p, i) => p.Inert ? resolved[i] ?? "default"
+                : asComponent[i]
                 ? Capitalise(p.Name) + " is IBuiltInMovingAverage __" + p.Name + " ? __" + p.Name
                     + ".AvgType : " + resolved[i]
                 : Capitalise(p.Name)));
@@ -1358,12 +1708,16 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
 
     private sealed class ParameterReading
     {
-        public ParameterReading(string type, string name, string? defaultValue)
+        public ParameterReading(string type, string name, string? defaultValue, bool inert = false)
         {
             Type = type;
             Name = name;
             Default = defaultValue;
+            Inert = inert;
         }
+
+        /// <summary>The options take it, but the calculation never reads it.</summary>
+        public bool Inert { get; }
 
         public string Type { get; }
 

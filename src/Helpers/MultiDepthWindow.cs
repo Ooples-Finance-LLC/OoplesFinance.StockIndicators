@@ -119,8 +119,10 @@ internal sealed class MultiDepthWindow
                 var relative = (Abs(alpha) - Abs(residual)).Sign >= 0;
                 _anchors[0] = relative ? current : default;
                 // Fixed coefficients allow exact recursive state. Rounding the two
-                // stages separately destroys exact impulse cancellations.
-                _alpha[0] = relative ? residual : alpha; _beta[0] = beta;
+                // stages separately destroys exact impulse cancellations, so each
+                // stays exact until it outgrows Number.StateBits; past that its
+                // denominator would grow every bar and the cost without bound.
+                _alpha[0] = (relative ? residual : alpha).Bounded(Number.StateBits); _beta[0] = beta.Bounded(Number.StateBits);
                 if (_count < _feedback.Length) _count++;
             }
             return result;

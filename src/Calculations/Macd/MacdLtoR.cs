@@ -19,11 +19,16 @@ public static partial class Calculations
         List<Signal>? signalsList = CreateSignalsList(stockData);
         var (inputList, _, _, _, _) = GetInputValuesList(stockData);
 
-        var fastEmaList = GetMovingAverageList(stockData, movingAvgType, fastLength, inputList);
-        var slowEmaList = GetMovingAverageList(stockData, movingAvgType, slowLength, inputList);
+        // The line is the difference of two near-equal averages and the histogram the difference of it and its
+        // own average, so a simple average that is merely within a bound of its window's mean becomes a large
+        // relative error once they cancel. Each simple stage rounds its exact window once instead.
+        var rounded = movingAvgType == MovingAvgType.SimpleMovingAverage;
+        var fastEmaList = rounded ? BollingerArithmetic.Mean(inputList, fastLength) : GetMovingAverageList(stockData, movingAvgType, fastLength, inputList);
+        var slowEmaList = rounded ? BollingerArithmetic.Mean(inputList, slowLength) : GetMovingAverageList(stockData, movingAvgType, slowLength, inputList);
         var macdList = GetDifferenceList(fastEmaList, slowEmaList);
         var finiteInput = FiniteSignalInput.Create(macdList, out var finiteCount);
-        var macdSignalLineList = GetMovingAverageList(stockData, movingAvgType, signalLength, finiteInput);
+        var macdSignalLineList = rounded ? BollingerArithmetic.Mean(finiteInput, signalLength)
+            : GetMovingAverageList(stockData, movingAvgType, signalLength, finiteInput);
         for (var i = finiteCount; i < macdSignalLineList.Count; i++) macdSignalLineList[i] = double.NaN;
         var macdHistogramList = GetDifferenceList(macdList, macdSignalLineList);
         for (var i = 0; i < stockData.Count; i++)

@@ -182,6 +182,68 @@ This guide helps you migrate from OoplesFinance.StockIndicators v1.x to v2.0.
 - Standard Deviation Volatility now reaches its existing batch calculation and streaming state through
   the typed V2 API. Its missing fast arm is no longer incorrectly marked verified.
 
+## The legacy builder runtime is removed
+
+The builder had two execution paths: the typed indicators (`ConfigureIndicators(params IIndicator[])` then
+`BuildAsync()`), and an older lambda catalog compiled into an `IndicatorRuntime` by `Build()`. Every built-in
+indicator now has a typed class, and the shared golden and validation suites run on the typed path, so the
+older path is removed. Code that used it no longer compiles.
+
+**Removed:** `StockIndicatorBuilder.Build()`, both lambda overloads of `ConfigureIndicators`
+(`ConfigureIndicators(Action<IndicatorCatalog>)` and `ConfigureIndicators(IndicatorOptions?, Action<IndicatorCatalog>?)`),
+`ConfigureSymbols`, `ConfigureData`, `ConfigureBenchmarking`,
+`EnableCommonSubexpressionElimination`, the `StockIndicatorBuilder(IndicatorDataSource)` constructor,
+`AddDataSource(string, IndicatorDataSource)`, `IndicatorRuntime`, `IndicatorCatalog`, `IndicatorDataSource`,
+`SeriesHandle`, `IndicatorKey`, `IndicatorNodeKey`, `SeriesNode`, `IndicatorSnapshot`, `MultiSeriesIndicators`,
+the builder's `SeriesKey` and `SymbolId`, `SymbolDefaults`, `SymbolOptions`, `DataOptions`, `BenchmarkOptions`,
+the builder's `IndicatorOptions` and `IndicatorSelection`, `MultiStockIndicatorOptions`,
+`IndicatorSpecs.CreateMultiStock`, and the enums `IndicatorSourceKind` and `SeriesNodeKind`. The typed path
+fuses shared work on its own, so `EnableCommonSubexpressionElimination` has nothing to switch.
+`ConfigureBehavior` stays for now.
+
+**`AddDataSource` takes a bar source.** `AddDataSource(string name, IBarSource source)` registers a second,
+finite source that a second-source indicator names.
+
+```csharp
+// Before
+var builder = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(stockData))
+    .AddDataSource("market", IndicatorDataSource.FromBatch(marketData))
+    .ConfigureIndicators(catalog =>
+    {
+        var sma = catalog.Sma(20);
+        var rsmk = catalog.RSMKIndicator(catalog.Price("market"), 14, 3);
+    });
+using var runtime = builder.Build();
+var values = runtime.GetSeries(smaHandle).ToList();
+
+// After
+var sma = new Sma(20);
+var rsmk = new Rsmk("market", 14, 3);
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(bars))
+    .AddDataSource("market", Bars.From(marketBars))
+    .ConfigureIndicators(sma, rsmk)
+    .BuildAsync();
+ReadOnlySpan<double> values = run[sma];
+```
+
+**Second-source indicators.** The six indicators that compare a run with another series are typed classes
+that take the source's name: `Rsmk`, `ComparePriceMomentumOscillator`, `KaufmanStress`,
+`RelativeNormalizedVolatility`, `RelativeStrength3D` and `SectorRotationModel` (`Value` and `Signal`). Their
+bars are paired by time, not by position. `Alignment` decides the pairing: `SeriesAlignmentPolicy.Strict`, the
+default, needs a second-source bar at exactly the same time, and `SeriesAlignmentPolicy.LastKnown` takes the
+latest one at or before it, no older than `maximumSecondSourceAge` when that is set. A bar with nothing to pair
+with fails the build and names the bar; the old catalog paired bars by index. A `maximumSecondSourceAge` needs
+`LastKnown`: under `Strict` it cannot apply, so the constructor refuses it. A length below one is read as one,
+as the batch calculation reads it. Only these six classes can be paired: a build refuses any other
+`ISecondSourceIndicator`. A name that was never registered
+throws `InvalidOperationException`, and a live primary or second source throws `NotSupportedException`. Where
+both series share every timestamp the values are bit-for-bit those of the batch `Calculate*` methods
+(`GoldenFileTests`).
+
+**`IndicatorRun.HasLegacyRuntime`** keeps its name. It now means the run used the general evaluator rather than
+a direct path.
+
 ## Overview of Changes
 
 ### Why We Made Breaking Changes
@@ -189,7 +251,7 @@ This guide helps you migrate from OoplesFinance.StockIndicators v1.x to v2.0.
 Version 2.0 introduces a new fluent builder API that provides:
 - **Zero-allocation hot paths** using `ArrayPool<T>` for indicator buffers
 - **SIMD-optimized calculations** for math operations
-- **Unified batch/streaming support** through `IndicatorDataSource`
+- **Unified batch/streaming support**: the same build over `Bars.From(...)` or `Bars.Live()`
 - **Signal system** for trading alerts with group conditions
 - **Notification adapters** (Email, SMS, Webhook, Telegram, Discord)
 - **Auto-trading integration** (Console, Alpaca)
@@ -216,15 +278,14 @@ var smaValues = result.OutputValues1.TakeLast(100).ToList();
 
 ## Full Migration
 
-### Step 1: Create an IndicatorDataSource
+### Step 1: Wrap the bars in a source
 
 ```csharp
 // v1.x
 var stockData = new StockData(opens, highs, lows, closes, volumes, dates);
 
 // v2.0
-var stockData = new StockData(opens, highs, lows, closes, volumes, dates);
-var source = IndicatorDataSource.FromBatch(stockData);
+var source = Bars.From(bars);   // a finite history; Bars.Live() for a feed you Publish bars into
 ```
 
 ### Step 2: Use the StockIndicatorBuilder
@@ -235,15 +296,13 @@ var result = stockData
     .CalculateSimpleMovingAverage(20)
     .CalculateRelativeStrengthIndex(14);
 
-// v2.0 - Use builder pattern
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(indicators =>
-    {
-        var sma = indicators.Sma(20);
-        var rsi = indicators.Rsi(14);
-    });
-
-using var runtime = builder.Build();
+// v2.0 - Typed indicators on the builder
+var sma = new Sma(20);
+var rsi = new Rsi(14);
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(bars))
+    .ConfigureIndicators(sma, rsi)
+    .BuildAsync();
 ```
 
 ### Step 3: Access Results
@@ -252,11 +311,9 @@ using var runtime = builder.Build();
 // v1.x
 var smaValues = result.OutputValues1;
 
-// v2.0 - Get typed buffer
-var smaBuffer = runtime.GetSeries(smaHandle);
-var smaSpan = smaBuffer.AsSpan(); // Zero-allocation access
-// Or convert to list when needed:
-var smaValues = smaBuffer.ToList();
+// v2.0 - Index the run by the indicator (or one of its outputs)
+ReadOnlySpan<double> smaSpan = run[sma];   // zero-allocation access
+var smaValues = run[sma].ToArray();        // a copy when one is needed
 ```
 
 ### Step 4: Add Signals (New in v2.0)
@@ -453,7 +510,8 @@ value, and for `VolumeFlowIndicatorSpecOptions`, whose input name no calculation
   They are the only two types that used the Alpaca SDK. `AutoTradingCatalog.Alpaca(...)` and
   `AlpacaTradeAdapter` stay in the core package - they are named for Alpaca but use no part of the
   SDK, so they need no new package reference.
-- `TrixResult` is gone. `IndicatorCatalog.Trix()` now returns a plain `SeriesHandle`.
+- `TrixResult` is gone. `IndicatorCatalog.Trix()` returned a plain `SeriesHandle` until the catalog itself was
+  removed; use `new Trix(...)`.
 - `AroonOscillatorResult.Up`, `.Down` and `.Oscillator` are gone, as are
   `AlligatorIndexResult.Jaw` and `GatorOscillatorResult.Upper` / `.Lower`. The result types
   survive; the members are renamed to the outputs the indicators actually publish.
@@ -564,7 +622,7 @@ rather than hidden.
 ### Changed
 
 - `IndicatorBuffer<T>` is now the primary container for indicator values (replaces raw lists)
-- Results are accessed via `runtime.GetSeries(handle)` instead of `OutputValues*` properties
+- Results are read from the run, `run[indicator]`, instead of `OutputValues*` properties
 - **Output keys are `IndicatorOutput` members, not strings.** `IndicatorOutput` is generated from the keys the
   calculations publish, so `IndicatorKey`, `IndicatorSpec`, `IndicatorSpecs.Create`/`Macd`/`BollingerBands`/
   `Stochastic`/`Aroon`, `IndicatorCatalog.Calculate`, `SectorRotationModel` and `PrimaryOutputAttribute` take
@@ -576,6 +634,8 @@ rather than hidden.
   (`ToKey()` gives each key). The old string signatures are kept, hidden, so compiled binaries still run, and
   marked obsolete as errors, so recompiling an old call fails with a message naming the new one. Note
   `new IndicatorKey(name, null)` is now ambiguous between the two overloads: write `new IndicatorKey(name)`.
+  `IndicatorKey` and `IndicatorCatalog`, and their hidden string overloads, were later removed with the legacy
+  runtime ("The legacy builder runtime is removed").
 - **A typed Builder spec computes its batch indicator.** Each spec ran a fast arm written apart from the
   indicator it names and never compared with it; over half of the comparable arms disagreed. The Builder now
   serves an arm only where `BuilderArmTests` shows it matches, and computes every other spec with its batch
@@ -588,10 +648,71 @@ rather than hidden.
   average is the median value, the ATR percent is the normalized average true range, and both average day
   range specs name the one indicator. Each new indicator has a streaming twin held to it bar by bar, with
   one exception below.
+- **`BayesianOscillatorState`'s value is now SigmaProbsDown**, the series every other route answers for a
+  keyless Bayesian Oscillator request (the indicator's `Value`, `run[bayesian]`, the fast path and the batch's
+  first output). It answered ProbPrime, so a live run read a different series from a finite one. ProbPrime is
+  still published under its own key: read the `ProbPrime` output for the old live value.
+- **Typed indicator constructors no longer take options that have no effect.** 69 generated types dropped a
+  parameter their calculation never read, among them the length of `TrueRange`, `TypicalPrice`, `Vwap`,
+  `ParabolicSar`, `ZigZag` and `KurtosisIndicator`; both lengths of `AdaptiveRsi` and
+  `ChandeCompositeMomentumIndex`; `EhlersDeviationScaledSuperSmoother`'s poles;
+  `EhlersRecursiveMedianFilter`'s alpha; `StandardDeviationVolatility`'s annualization factor; and the average
+  type of `KeltnerChannelWidth` and `EhlersSignalToNoiseRatioV2`. The old signatures are kept, hidden and marked
+  `[Obsolete(error: true)]`, so a call written against them fails to compile (CS0619) with a message naming the
+  new call, instead of binding its later arguments to the parameters that moved up. Remove the argument the
+  message names. Code compiled against the previous version still runs: the hidden constructors forward and
+  ignore the value, as before. The spec options keep the property, marked obsolete, so specs are unchanged.
+- **Five linear filters now derive their `WarmupBars` instead of sampling it.** A run and the same run
+  started later differ only by the filter's free response from its state at the cut. That response is bounded
+  by the l1 norm of each state's impulse response and decays with the poles. The warm-up is the bar after which
+  the bound stays within 1e-6 of the output, for prices within a factor of two over the filter's memory. Each
+  also keeps its zero-seed settling count where that is later. The leading filter and double smoothing now
+  follow a caller's alphas again: a slower smoother remembers for longer, and an alpha of zero, which never
+  forgets, gives `int.MaxValue`. Old to new, at defaults:
+  - `EhlersChebyshevLowPassFilter`: its length, which had no effect, to 730. On moving prices its slowest wave
+    still carried earlier history at bar 611; a constant series settles by 46, which understated it.
+  - `DoubleExponentialSmoothing`: 1761 to 1906.
+  - `EhlersModifiedOptimumEllipticFilter`: its length, which had no effect, to 45.
+  - `EhlersOptimumEllipticFilter`: 50, unchanged. Its history bound is 45, but it still has to settle from
+    its zero seed, which takes 50.
+  - `EhlersLeadingIndicator`: 71, unchanged from the previous release.
+- **`McClellanOscillator.WarmupBars` is derived at its exponential averages: 507, up from 319 at the defaults.**
+  319 was the latest bar sampled series still depended on earlier history. 507 is a bound: from it, a run started
+  later agrees to an absolute 1e-6 on every output for net advances up to 1e4 in magnitude. Above that, add about
+  ln(P / 1e4) / -ln(r) bars, where r = 1 - 2 / (slow length + 1). The bound follows the caller's lengths (1013 at
+  38/78/18). With an average type other than exponential, the measured figure is unchanged.
+- **Sampled warm-ups now cover many cut points, and several rise.** The warm-ups of the nonlinear recursions and
+  adaptive filters are empirical. Each is the latest bar at which a run started later still differed from the full
+  run, by more than 1e-6 relative, over eight series cut at sixteen points each (bars 1000 to 4750) plus the four
+  series they were first measured on. One cut per series understated them. They cover that sample, not every
+  series; proven bounds for them are planned. Old to new, at defaults (at twice the default stage lengths in
+  brackets):
+  - `ParabolicSar`: 77 to 95.
+  - `EhlersMesaAdaptiveMovingAverage`: 161 to 230. `FollowingAdaptiveMovingAverage`: 161 to 168.
+  - `EhlersVariableIndexDynamicAverage`: 112 to 127 (151, unchanged).
+  - `DynamicMomentumIndex`: 48 to 56 (60, unchanged).
+  - `DemandOscillator`: 187 to 218 (401 to 428).
+  - `DoubleSmoothedRelativeStrengthIndex`: 207 to 218 (403 to 423).
+  - `KurtosisIndicator`: 431 to 472 (941 to 966).
+  - `FastSlowRsiOscillator`: 517 to 628 (529 to 662).
+  - `FastSlowStochasticOscillator`: 517 to 556 (561 to 585).
+  - `ChandeMomentumOscillatorAverageDisparityIndex`: 1428 to 1578 (2317 to 3386).
+  - `ChandeCompositeMomentumIndex`: 48, unchanged (96 to 98).
+  - `AdaptiveRelativeStrengthIndex`: 185, unchanged (351 to 459).
+  Between and beyond the two points, the warm-up is carried linearly in the longest stage, as before.
+- **`AlphaDecreasingEma` never stops depending on earlier history.** Its alpha falls
+  as 2 / (bar count + 1), so every bar since the start keeps a weight. Like ZigZag and the cumulative
+  indicators, its `WarmupBars` (2, unchanged) counts the bars its first meaningful value reads. It is not a
+  point after which a later start agrees.
 - **`ZigZag` has no streaming twin, and cannot have one.** A turning point is only known once the price has
   moved far enough past it, and recognising it rewrites the bars back to the previous turning point. A
   streaming engine has already published those bars. `CalculateZigZag` computes it, and the Builder serves
   it from there; there is no `ZigZagState`.
+- **Indicators that read later bars are marked.** `IndicatorName.ZigZag` carries `[NonCausal]`, and
+  `IndicatorCausality.IsNonCausal(name)` and `NonCausalReason(name)` tell a caller which indicators and moving
+  averages are revised as later bars arrive and so must not drive a backtest decision at the bar they report
+  on. Every other indicator and average is held to prefix stability: run on 400 bars and on their first 300,
+  every published series and signal agrees on those 300 bars bit for bit.
 - **Eight more spec options are `[Obsolete]`** as having no effect, for the same reason as the 66 before
   them - their indicator has no parameter to set: the true range, the range, net volume, the cumulative
   volume index, the demand index and the Ichimoku lagging span read one bar or two and take no length; the
@@ -615,7 +736,7 @@ rather than hidden.
   `TrixState`, `AwesomeOscillatorState` and `AcceleratorOscillatorState` take a `maType`, defaulting to the
   average each hard-coded, so no existing value changes.
 - **`ComparePriceMomentumOscillatorSpecOptions` is obsolete.** It compares a stock with a market series, which
-  one series cannot supply; use `IndicatorCatalog.ComparePriceMomentumOscillator`, which passes both.
+  one series cannot supply; use `ComparePriceMomentumOscillator`, which reads a second named source.
 
 ### Corrected values
 
@@ -629,6 +750,14 @@ the indicator's published definition, so **some batch values change**:
 - **Bollinger Bands** use the population standard deviation of the prices, as Bollinger defines them. The
   batch bands were about 55% too wide at steady state and far wider during warmup. %B, Width, the Bayesian
   Oscillator, BB-ATR, the Narrow Sideways Channel and Waddah Attar Explosion's bands follow.
+- **A simple-average MACD rounds each stage once.** With `MovingAvgType.SimpleMovingAverage`, the fast,
+  slow and signal averages are each their window's exact mean rounded once, rather than a running sum held
+  within a bound of it. The line and histogram are differences of near-equal averages, so that bound became
+  a large relative error on large or offset prices: on a 1e12 offset the McClellan histogram was 4% off. The
+  McClellan Oscillator, its breadth proxy and the Ultimate Momentum Indicator follow, on every route. Values
+  move in their last bits on ordinary prices. Like the simple-average Bollinger and absolute price oscillator
+  stages, these exact stages reject a NaN or infinite price with `ArithmeticException` on every route, at
+  every length, where the running sum used to carry it into the output.
 - **Composite indicators read the prices in every component** instead of the previous component's output:
   Pring Special K, Technical Ratings, Technical Rank, Trading Made More Simpler Oscillator, Waddah Attar
   Explosion, Woodie CCI, Ultimate Momentum Indicator, Ultimate Moving Average and its bands, QMA-SMA
@@ -805,6 +934,24 @@ bars with weights 1, 2, 3, 2, 1 over 9 at a length of 3 - a slower, smoother ave
 route, and `MovingAvgType.TriangularMovingAverage` wherever an indicator takes an average type, now uses the split
 lengths; with another `MovingAvgType` the same two lengths are used. Its warm-up is `n` bars, down from `2n - 2`.
 
+### Wilder's RSI
+
+Wilder (*New Concepts in Technical Trading Systems*, 1978), like TA-Lib's `ta_RSI.c`, averages the first
+`length` gains and losses, which takes `length + 1` closes. Each later change is then smoothed into that
+average with weight `1 / length`. The library smoothed from zero and also counted the first bar, which has no
+change, as a zero change. Its early values therefore leaned towards whichever side moved first. For example,
+seven unit losses followed by seven unit gains read 62.69 at the fifteenth close. Wilder's average gain and
+loss are both 0.5 there, so the RSI is 50.
+
+With `MovingAvgType.WildersSmoothingMethod`, the default, the RSI now seeds with that mean on every route. So
+does every indicator that builds on it: Stochastic RSI, Connors RSI, the Constance Brown composite, QQE,
+function candles, the fast and slow RSI oscillator and the other RSI composites. `Rsi.WarmupBars` is now
+`length + 1`. The difference fades only as later price changes move the averages, each with weight
+`1 / length`. Over flat prices both averages shrink by the same factor, so the RSI, and any difference from
+the old values, holds for as long as prices stay flat. For example, RSI(2) on `-1, 1, 0` followed by flat
+prices stays at 50 under the old seed and at 66.67 under the new one, however many bars follow. Other average
+types are unchanged.
+
 ### New Dependencies (net461 only)
 
 - `System.Net.Http` 4.3.4
@@ -824,8 +971,8 @@ No. All v1.x methods remain functional. You'll see deprecation warnings starting
 
 ### Q: How do I get the best performance?
 
-1. Use `IndicatorBuffer<double>.AsSpan()` for zero-allocation access
-2. Dispose `IndicatorRuntime` when done to return buffers to the pool
+1. Read `run[indicator]` as a `ReadOnlySpan<double>` for zero-allocation access
+2. Dispose the run when done to return its buffers to the pool
 
 ### Q: Can I still use LINQ on results?
 
@@ -834,23 +981,20 @@ Yes. `IndicatorBuffer<T>` implements `IReadOnlyList<T>` and works with all LINQ 
 ### Q: How do I handle streaming data?
 
 ```csharp
-// Create streaming source
-var source = IndicatorDataSource.FromStreaming(streamSource);
-
+// The same program as for history: only the source differs.
+var feed = Bars.Live();          // call feed.Publish(bar) as bars arrive
 var sma = new Sma(20);
-var live = Bars.Live();
 using var run = await new StockIndicatorBuilder()
-    .ConfigureSource(live)
+    .ConfigureSource(feed)
     .ConfigureIndicators(sma)
-    .ConfigureSignals(Condition.When(sma).CrossesAbove(100))
+    .ConfigureSignals(Condition.When(sma).CrossesAbove(100).Named("above-100"))
     .BuildAsync();
-
-// Publish bars to `live`; each enumerated bar carries the signals that fired on it
-await foreach (var bar in run)
-    foreach (var fired in bar.Signals) Console.WriteLine(fired.Name);
 ```
 
 ## IndicatorSnapshot takes memory, not lists
+
+`IndicatorSnapshot` and `SeriesHandle` were later removed with the legacy runtime; see "The legacy builder
+runtime is removed". This section applies only to code between those releases.
 
 `IndicatorSnapshot` is constructed from `Dictionary<SeriesHandle, ReadOnlyMemory<double>>` and an optional
 `Func<SeriesHandle, ReadOnlyMemory<double>?>?` resolver. It used to take `double[]` dictionaries and an

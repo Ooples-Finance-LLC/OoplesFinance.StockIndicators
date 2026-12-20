@@ -196,10 +196,16 @@ internal sealed class RocBankAverage : IDisposable
     private ExactMeanAccumulator _sum, _weighted;
     private RocBankValue _previous;
     private long _count;
-    internal RocBankAverage(MovingAvgType kind, int length, int capacityHint, bool observedHistory = false)
+    private readonly bool _wilderMeanSeed;
+    /// <param name="wilderMeanSeed">
+    /// Seed Wilder's smoothing with the mean of its first length values, as Wilder starts the RSI's average gain and
+    /// loss, instead of smoothing from zero. The mean is an expanding one until then.
+    /// </param>
+    internal RocBankAverage(MovingAvgType kind, int length, int capacityHint, bool observedHistory = false, bool wilderMeanSeed = false)
     {
         if (!StrengthWindow.Supports(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
         _kind = kind; _length = Math.Max(1, length);
+        _wilderMeanSeed = wilderMeanSeed && kind == MovingAvgType.WildersSmoothingMethod;
         if (kind is MovingAvgType.SimpleMovingAverage or MovingAvgType.WeightedMovingAverage)
         {
             if (observedHistory) _observedHistory = new();
@@ -219,7 +225,7 @@ internal sealed class RocBankAverage : IDisposable
                 ? RocBankValue.Round(weighted, count: (long)_length * (_length + 1L) / 2)
                 : _count + 1 < _length ? default : RocBankValue.Round(sum, count: _length);
         }
-        else if (_kind == MovingAvgType.ExponentialMovingAverage && _count < _length)
+        else if ((_kind == MovingAvgType.ExponentialMovingAverage || _wilderMeanSeed) && _count < _length)
         {
             value.AddTo(ref sum); result = RocBankValue.Round(sum, count: _count + 1);
         }

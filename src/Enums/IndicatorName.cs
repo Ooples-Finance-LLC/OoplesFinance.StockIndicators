@@ -1670,6 +1670,8 @@ public enum IndicatorName
     [Category(IndicatorType.Trend)]
     ZeroLowLagMovingAverage,
     [Category(IndicatorType.Trend)]
+    [Builder.NonCausal("A turning point is recognised only once the price has moved the deviation past it, and recognising "
+        + "it redraws the line over every bar back to the previous turning point; the last leg is revised by later bars.")]
     ZigZag,
     [Category(IndicatorType.Momentum)]
     ZweigMarketBreadthIndicator,

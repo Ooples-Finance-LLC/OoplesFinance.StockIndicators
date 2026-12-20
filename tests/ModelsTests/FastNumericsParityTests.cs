@@ -253,11 +253,11 @@ public sealed class FastNumericsParityTests
         ("WilliamsR(14)", () => new WilliamsR(14)),
         ("WilliamsR(40)", () => new WilliamsR(40)),
         ("WilliamsR(300)", () => new WilliamsR(300)),
-        ("MedianPrice(1)", () => new MedianPrice(1)),
-        ("TypicalPrice(1)", () => new TypicalPrice(1)),
-        ("WeightedClose(1)", () => new WeightedClose(1)),
-        ("FullTypicalPrice(1)", () => new FullTypicalPrice(1)),
-        ("TrueRange(1)", () => new TrueRange(1)),
+        ("MedianPrice(1)", () => new MedianPrice()),
+        ("TypicalPrice(1)", () => new TypicalPrice()),
+        ("WeightedClose(1)", () => new WeightedClose()),
+        ("FullTypicalPrice(1)", () => new FullTypicalPrice()),
+        ("TrueRange(1)", () => new TrueRange()),
         ("WilderMovingAverage()", () => new WilderMovingAverage()),
         ("WilderMovingAverage(1)", () => new WilderMovingAverage(1)),
         ("WilderMovingAverage(5, false)", () => new WilderMovingAverage(5, false)),
@@ -1321,10 +1321,10 @@ public sealed class FastNumericsParityTests
         // and on one without, which hides the close and the volume from the arithmetic.
         var cases = new (Func<IIndicator> Make, string[] Reads, string FirstFromColumns, string FirstFromBars)[]
         {
-            (() => new MedianPrice(1), ["High", "Low"], "High", "High"),
-            (() => new TypicalPrice(1), ["High", "Low", "Close"], "High", "High"),
-            (() => new WeightedClose(1), ["High", "Low", "Close"], "High", "High"),
-            (() => new FullTypicalPrice(1), ["Open", "High", "Low", "Close"], "High", "High"),
+            (() => new MedianPrice(), ["High", "Low"], "High", "High"),
+            (() => new TypicalPrice(), ["High", "Low", "Close"], "High", "High"),
+            (() => new WeightedClose(), ["High", "Low", "Close"], "High", "High"),
+            (() => new FullTypicalPrice(), ["Open", "High", "Low", "Close"], "High", "High"),
             (() => new Adl(1), ["High", "Low", "Close", "Volume"], "High", "High"),
             (() => new BalanceOfPower(), ["Open", "High", "Low", "Close"], "Open", "High"),
             (() => new LaggedPriceChange(5, PriceChangeKind.Difference), ["Close"], "Close", "Close"),
@@ -1449,17 +1449,17 @@ public sealed class FastNumericsParityTests
     }
 
     [Fact]
-    public async Task ALegacyBuildAfterAFastBuildReadsTheSameSource()
+    public async Task AGeneralBuildAfterAFastBuildReadsTheSameSource()
     {
         var bars = Enumerable.Range(0, 6).Select(i => new Bar(Day(i), i + 1, i + 1, i + 1, i + 1, 1)).ToArray();
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(new Sma(3))
             .ConfigureNumerics(IndicatorNumerics.Fast);
         using var typed = await builder.BuildAsync();
         Assert.True(builder.LastExecution?.Reason.StartsWith("Fast", StringComparison.Ordinal));
-        SeriesHandle average = default;
-        using var legacy = builder.ConfigureIndicators(catalog => average = catalog.Sma(3)).Build();
-        legacy.Start();
-        Assert.Equal(new[] { 0d, 0d, 2d, 3d, 4d, 5d }, legacy.GetSeries(average).ToArray());
+        var average = new Sma(3);
+        using var general = await builder.ConfigureIndicators(average).ConfigureBehavior(_ => { }).BuildAsync();
+        Assert.True(((IndicatorRun)general).HasLegacyRuntime);
+        Assert.Equal(new[] { 0d, 0d, 2d, 3d, 4d, 5d }, general[average].ToArray());
     }
 
     internal static IEnumerable<(string Name, Bar[] Bars)> Fixtures()

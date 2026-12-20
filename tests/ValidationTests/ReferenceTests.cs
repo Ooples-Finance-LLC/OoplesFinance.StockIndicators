@@ -1,6 +1,7 @@
 using FluentAssertions;
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Enums;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 using OoplesFinance.StockIndicators.Streaming;
 
@@ -120,26 +121,15 @@ public sealed class ReferenceTests
     [InlineData(10)]
     [InlineData(14)]
     [InlineData(20)]
-    public void SMA_ShouldMatchMathematicalFormula(int length)
+    public async Task SMA_ShouldMatchMathematicalFormula(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Sma(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Sma(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var expected = CalculateSmaReference(closes, length);
 
         for (var i = length - 1; i < actual.Length; i++)
@@ -160,26 +150,15 @@ public sealed class ReferenceTests
     [InlineData(10)]
     [InlineData(12)]
     [InlineData(26)]
-    public void EMA_ShouldTrackPricesCorrectly(int length)
+    public async Task EMA_ShouldTrackPricesCorrectly(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Ema(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Ema(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
 
         // Skip warmup period (3x length for convergence)
         var startIndex = Math.Min(length * 3, actual.Length - 1);
@@ -214,26 +193,15 @@ public sealed class ReferenceTests
     [InlineData(5)]
     [InlineData(10)]
     [InlineData(14)]
-    public void WMA_ShouldMatchMathematicalFormula(int length)
+    public async Task WMA_ShouldMatchMathematicalFormula(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Wma(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Wma(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var expected = CalculateWmaReference(closes, length);
 
         for (var i = length - 1; i < actual.Length; i++)
@@ -258,25 +226,14 @@ public sealed class ReferenceTests
     [InlineData(14)]
     [InlineData(7)]
     [InlineData(21)]
-    public void RSI_ShouldStayWithinBoundsAndRespondToTrend(int length)
+    public async Task RSI_ShouldStayWithinBoundsAndRespondToTrend(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Rsi(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Rsi(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
 
         // Get valid (non-NaN) RSI values
         var validRsiValues = actual.Where(v => !double.IsNaN(v)).ToArray();
@@ -309,25 +266,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(7)]
-    public void ATR_ShouldMatchWilderFormula(int length)
+    public async Task ATR_ShouldMatchWilderFormula(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Atr(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Atr(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
 
         // Get valid ATR values
         var validAtrValues = actual.Where(v => !double.IsNaN(v)).ToArray();
@@ -369,34 +315,18 @@ public sealed class ReferenceTests
     /// Note: Exact values depend on EMA initialization method.
     /// </summary>
     [Fact]
-    public void MACD_Line_ShouldBeDifferenceOfEMAs()
+    public async Task MACD_Line_ShouldBeDifferenceOfEMAs()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? macdHandle = null;
-        SeriesHandle? ema12Handle = null;
-        SeriesHandle? ema26Handle = null;
+        var macd = new Macd(12, 26, 9);
+        var ema12Indicator = new Ema(12);
+        var ema26Indicator = new Ema(26);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(macd, ema12Indicator, ema26Indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            var macd = catalog.Macd(12, 26, 9);
-            macdHandle = macd.Primary; // MACD Line
-            ema12Handle = catalog.Ema(12);
-            ema26Handle = catalog.Ema(26);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(macdHandle!.Value);
-        runtime.Subscribe(ema12Handle!.Value);
-        runtime.Subscribe(ema26Handle!.Value);
-
-        var macdValues = runtime.GetSeries(macdHandle!.Value).ToArray();
-        var ema12Values = runtime.GetSeries(ema12Handle!.Value).ToArray();
-        var ema26Values = runtime.GetSeries(ema26Handle!.Value).ToArray();
+        var macdValues = run[macd.Value].ToArray();
+        var ema12Values = run[TypedDefaults.Primary(ema12Indicator)].ToArray();
+        var ema26Values = run[TypedDefaults.Primary(ema26Indicator)].ToArray();
 
         // Get valid MACD values
         var validMacdValues = macdValues.Where(v => !double.IsNaN(v)).ToArray();
@@ -434,26 +364,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14, 3)]
     [InlineData(5, 3)]
-    public void Stochastic_K_ShouldMatchFormula(int kLength, int dLength)
+    public async Task Stochastic_K_ShouldMatchFormula(int kLength, int dLength)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var stoch = new Stochastic(kLength, dLength);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(stoch).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            var stoch = catalog.Stochastic(kLength, dLength);
-            handle = stoch.K; // Stochastic %K
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[stoch.Value].ToArray();
         var expected = CalculateStochasticKReference(testData, kLength);
 
         for (var i = kLength; i < actual.Length; i++)
@@ -477,26 +395,15 @@ public sealed class ReferenceTests
     [InlineData(5)]
     [InlineData(10)]
     [InlineData(20)]
-    public void StdDev_ShouldMatchStatisticalFormula(int length)
+    public async Task StdDev_ShouldMatchStatisticalFormula(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new StdDev(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.StdDev(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var expected = CalculateStdDevReference(closes, length);
 
         for (var i = length - 1; i < actual.Length; i++)
@@ -523,37 +430,19 @@ public sealed class ReferenceTests
     /// Lower = SMA(20) - 2 * StdDev(20)
     /// </summary>
     [Fact]
-    public void BollingerBands_ShouldMatchFormula()
+    public async Task BollingerBands_ShouldMatchFormula()
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
         const int length = 20;
         const double stdDevMult = 2.0;
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? upperHandle = null;
-        SeriesHandle? middleHandle = null;
-        SeriesHandle? lowerHandle = null;
+        var bb = new BollingerBands(length, stdDevMult);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(bb).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            var bb = catalog.BollingerBands(length, stdDevMult);
-            upperHandle = bb.Upper;
-            middleHandle = bb.Middle;
-            lowerHandle = bb.Lower;
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(upperHandle!.Value);
-        runtime.Subscribe(middleHandle!.Value);
-        runtime.Subscribe(lowerHandle!.Value);
-
-        var actualMiddle = runtime.GetSeries(middleHandle!.Value).ToArray();
-        var actualUpper = runtime.GetSeries(upperHandle!.Value).ToArray();
-        var actualLower = runtime.GetSeries(lowerHandle!.Value).ToArray();
+        var actualMiddle = run[bb.Middle].ToArray();
+        var actualUpper = run[bb.Upper].ToArray();
+        var actualLower = run[bb.Lower].ToArray();
 
         var expectedSma = CalculateSmaReference(closes, length);
         var expectedStdDev = CalculateStdDevReference(closes, length);
@@ -597,30 +486,17 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(20)]
-    public void DEMA_ShouldTrackPricesAndReduceLag(int length)
+    public async Task DEMA_ShouldTrackPricesAndReduceLag(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? demaHandle = null;
-        SeriesHandle? emaHandle = null;
+        var demaIndicator = new Dema(length);
+        var emaIndicator = new Ema(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(demaIndicator, emaIndicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            demaHandle = catalog.Dema(length);
-            emaHandle = catalog.Ema(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(demaHandle!.Value);
-        runtime.Subscribe(emaHandle!.Value);
-
-        var demaValues = runtime.GetSeries(demaHandle!.Value).ToArray();
-        var emaValues = runtime.GetSeries(emaHandle!.Value).ToArray();
+        var demaValues = run[TypedDefaults.Primary(demaIndicator)].ToArray();
+        var emaValues = run[TypedDefaults.Primary(emaIndicator)].ToArray();
 
         var validDema = demaValues.Where(v => !double.IsNaN(v)).ToArray();
         validDema.Should().NotBeEmpty($"DEMA({length}) should have valid values");
@@ -649,26 +525,15 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(20)]
-    public void TEMA_ShouldTrackPricesWithReducedLag(int length)
+    public async Task TEMA_ShouldTrackPricesWithReducedLag(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Tema(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Tema(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"TEMA({length}) should have valid values");
 
@@ -686,30 +551,17 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(20)]
-    public void TMA_ShouldBeSmoothAndLagging(int length)
+    public async Task TMA_ShouldBeSmoothAndLagging(int length)
     {
         var testData = CreateKnownPriceSeries();
         var closes = testData.Select(t => t.Close).ToArray();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? tmaHandle = null;
-        SeriesHandle? smaHandle = null;
+        var tmaIndicator = new TriangularMovingAverage(length);
+        var smaIndicator = new Sma(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(tmaIndicator, smaIndicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            tmaHandle = catalog.TriangularMovingAverage(length);
-            smaHandle = catalog.Sma(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(tmaHandle!.Value);
-        runtime.Subscribe(smaHandle!.Value);
-
-        var tmaValues = runtime.GetSeries(tmaHandle!.Value).ToArray();
-        var smaValues = runtime.GetSeries(smaHandle!.Value).ToArray();
+        var tmaValues = run[TypedDefaults.Primary(tmaIndicator)].ToArray();
+        var smaValues = run[TypedDefaults.Primary(smaIndicator)].ToArray();
 
         var validTma = tmaValues.Where(v => !double.IsNaN(v)).ToArray();
         validTma.Should().NotBeEmpty($"TMA({length}) should have valid values");
@@ -728,25 +580,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(9)]
     [InlineData(20)]
-    public void HMA_ShouldReduceLagWhileMaintainingSmoothness(int length)
+    public async Task HMA_ShouldReduceLagWhileMaintainingSmoothness(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Hma(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Hma(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"HMA({length}) should have valid values");
 
@@ -769,25 +610,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(20)]
-    public void CCI_ShouldOscillateAroundZero(int length)
+    public async Task CCI_ShouldOscillateAroundZero(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Cci(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Cci(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"CCI({length}) should have valid values");
 
@@ -806,25 +636,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(10)]
-    public void WilliamsR_ShouldBeInvertedStochastic(int length)
+    public async Task WilliamsR_ShouldBeInvertedStochastic(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new WilliamsR(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.WilliamsR(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Williams %R({length}) should have valid values");
 
@@ -843,25 +662,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void ROC_ShouldMeasureMomentum(int length)
+    public async Task ROC_ShouldMeasureMomentum(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Roc(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Roc(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"ROC({length}) should have valid values");
 
@@ -877,25 +685,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void Momentum_ShouldMeasurePriceChange(int length)
+    public async Task Momentum_ShouldMeasurePriceChange(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Momentum(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Momentum(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Momentum({length}) should have valid values");
 
@@ -912,25 +709,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(10)]
-    public void ADX_ShouldMeasureTrendStrength(int length)
+    public async Task ADX_ShouldMeasureTrendStrength(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Adx(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Adx(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"ADX({length}) should have valid values");
 
@@ -952,25 +738,14 @@ public sealed class ReferenceTests
     /// OBV accumulates volume: +volume if close > prev close, -volume if close < prev close
     /// </summary>
     [Fact]
-    public void OBV_ShouldAccumulateVolume()
+    public async Task OBV_ShouldAccumulateVolume()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Obv();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Obv();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("OBV should have valid values");
 
@@ -994,25 +769,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(20)]
     [InlineData(10)]
-    public void CMF_ShouldBeBoundedAndReflectMoneyFlow(int length)
+    public async Task CMF_ShouldBeBoundedAndReflectMoneyFlow(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Cmf(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ChaikinMoneyFlow(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"CMF({length}) should have valid values");
 
@@ -1032,25 +796,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(10)]
-    public void MFI_ShouldBeBoundedLikeRSI(int length)
+    public async Task MFI_ShouldBeBoundedLikeRSI(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Mfi(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Mfi(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"MFI({length}) should have valid values");
 
@@ -1073,25 +826,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(20)]
-    public void KAMA_ShouldAdaptToVolatility(int length)
+    public async Task KAMA_ShouldAdaptToVolatility(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Kama(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.KaufmanAdaptiveMovingAverage(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"KAMA({length}) should have valid values");
 
@@ -1107,26 +849,14 @@ public sealed class ReferenceTests
     /// Range: 0-100
     /// </summary>
     [Fact]
-    public void UltimateOscillator_ShouldBeBounded()
+    public async Task UltimateOscillator_ShouldBeBounded()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new UltimateOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // UltimateOscillator uses single length param (defaults: 7, 14, 28 periods)
-            handle = catalog.UltimateOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Ultimate Oscillator should have valid values");
 
@@ -1144,27 +874,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(12)]
     [InlineData(18)]
-    public void Trix_ShouldOscillateAroundZero(int length)
+    public async Task Trix_ShouldOscillateAroundZero(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Trix(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // Trix publishes one output, so the catalog hands back a plain handle. It previously
-            // returned a result type with a .Signal that the indicator does not compute.
-            handle = catalog.Trix(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Trix({length}) should have valid values");
 
@@ -1182,34 +899,16 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(20)]
     [InlineData(10)]
-    public void KeltnerChannels_ShouldHaveProperOrdering(int length)
+    public async Task KeltnerChannels_ShouldHaveProperOrdering(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? upperHandle = null;
-        SeriesHandle? middleHandle = null;
-        SeriesHandle? lowerHandle = null;
+        var kc = new KeltnerChannels(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(kc).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            var kc = catalog.KeltnerChannels(length);
-            upperHandle = kc.Upper;
-            middleHandle = kc.Middle;
-            lowerHandle = kc.Lower;
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(upperHandle!.Value);
-        runtime.Subscribe(middleHandle!.Value);
-        runtime.Subscribe(lowerHandle!.Value);
-
-        var upper = runtime.GetSeries(upperHandle!.Value).ToArray();
-        var middle = runtime.GetSeries(middleHandle!.Value).ToArray();
-        var lower = runtime.GetSeries(lowerHandle!.Value).ToArray();
+        var upper = run[kc.UpperBand].ToArray();
+        var middle = run[kc.Value].ToArray();
+        var lower = run[kc.LowerBand].ToArray();
 
         for (var i = length * 2; i < upper.Length; i++)
         {
@@ -1226,25 +925,14 @@ public sealed class ReferenceTests
     /// Reference: Marc Chaikin
     /// </summary>
     [Fact]
-    public void AccumulationDistribution_ShouldAccumulate()
+    public async Task AccumulationDistribution_ShouldAccumulate()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new AccumulationDistributionLine();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.AccumulationDistributionLine();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("ADL should have valid values");
 
@@ -1261,25 +949,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(13)]
     [InlineData(2)]
-    public void ForceIndex_ShouldReflectPriceVolume(int length)
+    public async Task ForceIndex_ShouldReflectPriceVolume(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ForceIndex(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ForceIndex(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Force Index({length}) should have valid values");
 
@@ -1299,34 +976,16 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(25)]
-    public void Aroon_ShouldBeBounded(int length)
+    public async Task Aroon_ShouldBeBounded(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? upHandle = null;
-        SeriesHandle? downHandle = null;
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            // These are real series now. Aroon Up and Down were computed and discarded, so the catalog
-            // members that claimed to expose them both resolved to the oscillator instead - which is
-            // why this test passed while reading the same series twice. See #170.
-            var aroon = catalog.AroonOscillator(length);
-            upHandle = aroon.AroonUp;
-            downHandle = aroon.AroonDown;
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(upHandle!.Value);
-        runtime.Subscribe(downHandle!.Value);
+        var aroon = new Aroon(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(aroon).BuildAsync();
 
 
-        var aroonUp = runtime.GetSeries(upHandle!.Value).ToArray();
-        var aroonDown = runtime.GetSeries(downHandle!.Value).ToArray();
+        var aroonUp = run[aroon.AroonUp].ToArray();
+        var aroonDown = run[aroon.AroonDown].ToArray();
 
         var validUp = aroonUp.Where(v => !double.IsNaN(v)).ToArray();
         var validDown = aroonDown.Where(v => !double.IsNaN(v)).ToArray();
@@ -1358,25 +1017,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(20)]
     [InlineData(14)]
-    public void DPO_ShouldOscillate(int length)
+    public async Task DPO_ShouldOscillate(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new DetrendedPriceOscillator(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.DetrendedPriceOscillator(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"DPO({length}) should have valid values");
 
@@ -1391,26 +1039,14 @@ public sealed class ReferenceTests
     /// Range: typically -100 to +100
     /// </summary>
     [Fact]
-    public void TSI_ShouldBeBounded()
+    public async Task TSI_ShouldBeBounded()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Tsi(25, 13);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // TSI method is named Tsi in the catalog
-            handle = catalog.Tsi(25, 13);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("TSI should have valid values");
 
@@ -1426,26 +1062,14 @@ public sealed class ReferenceTests
     /// Similar to MACD but percentage-based
     /// </summary>
     [Fact]
-    public void PPO_ShouldBePercentageBased()
+    public async Task PPO_ShouldBePercentageBased()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new PercentagePriceOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // PPO uses single length parameter (defaults: fast=12, slow=26)
-            handle = catalog.PercentagePriceOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("PPO should have valid values");
 
@@ -1461,26 +1085,14 @@ public sealed class ReferenceTests
     /// APO = Fast EMA - Slow EMA (absolute difference)
     /// </summary>
     [Fact]
-    public void APO_ShouldBeAbsoluteDifference()
+    public async Task APO_ShouldBeAbsoluteDifference()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new AbsolutePriceOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // APO uses single length parameter (defaults: fast=10, slow=20)
-            handle = catalog.AbsolutePriceOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("APO should have valid values");
 
@@ -1495,26 +1107,14 @@ public sealed class ReferenceTests
     /// ChaikinOsc = EMA(3, ADL) - EMA(10, ADL)
     /// </summary>
     [Fact]
-    public void ChaikinOscillator_ShouldOscillate()
+    public async Task ChaikinOscillator_ShouldOscillate()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ChaikinOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // ChaikinOscillator uses single length parameter (defaults: fast=3, slow=10)
-            handle = catalog.ChaikinOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Chaikin Oscillator should have valid values");
 
@@ -1530,26 +1130,14 @@ public sealed class ReferenceTests
     /// far from price during the warmup period.
     /// </summary>
     [Fact]
-    public void ParabolicSAR_ShouldProduceValidValues()
+    public async Task ParabolicSAR_ShouldProduceValidValues()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ParabolicSar(start: 0.02, increment: 0.02, maximum: 0.2);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // Parabolic SAR - method name is Sar()
-            handle = catalog.Sar();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Parabolic SAR should have valid values");
 
@@ -1571,25 +1159,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void SuperTrend_ShouldFollowTrend(int length)
+    public async Task SuperTrend_ShouldFollowTrend(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new SuperTrend(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.SuperTrend(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var closes = testData.Select(t => t.Close).ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"SuperTrend({length}) should have valid values");
@@ -1613,30 +1190,17 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(20)]
     [InlineData(10)]
-    public void DonchianChannels_ShouldHaveProperOrdering(int length)
+    public async Task DonchianChannels_ShouldHaveProperOrdering(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? upperHandle = null;
-        SeriesHandle? lowerHandle = null;
+        var upperChannel = new DonchianChannelUpper(length);
+        var lowerChannel = new DonchianChannelLower(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData))
+            .ConfigureIndicators(upperChannel, lowerChannel).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            var dc = catalog.DonchianChannels(length);
-            upperHandle = dc.Upper;
-            lowerHandle = dc.Lower;
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(upperHandle!.Value);
-        runtime.Subscribe(lowerHandle!.Value);
-
-        var upper = runtime.GetSeries(upperHandle!.Value).ToArray();
-        var lower = runtime.GetSeries(lowerHandle!.Value).ToArray();
+        var upper = run[upperChannel].ToArray();
+        var lower = run[lowerChannel].ToArray();
         var validUpper = upper.Where(v => !double.IsNaN(v)).ToArray();
         var validLower = lower.Where(v => !double.IsNaN(v)).ToArray();
 
@@ -1666,26 +1230,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(21)]
-    public void VortexIndicator_ShouldMeasureTrend(int length)
+    public async Task VortexIndicator_ShouldMeasureTrend(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new VortexPositive(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            // VortexIndicator returns VI+ (positive vortex)
-            handle = catalog.VortexIndicator(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var viValues = runtime.GetSeries(handle!.Value).ToArray();
+        var viValues = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = viValues.Where(v => !double.IsNaN(v)).ToArray();
 
         validValues.Should().NotBeEmpty($"VortexIndicator({length}) should have valid values");
@@ -1707,25 +1259,14 @@ public sealed class ReferenceTests
     /// </summary>
     [Theory]
     [InlineData(14)]
-    public void ChoppinessIndex_ShouldBeBounded(int length)
+    public async Task ChoppinessIndex_ShouldBeBounded(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ChoppinessIndex(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ChoppinessIndex(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Choppiness Index({length}) should have valid values");
 
@@ -1742,25 +1283,14 @@ public sealed class ReferenceTests
     /// AO = SMA(5, Median) - SMA(34, Median)
     /// </summary>
     [Fact]
-    public void AwesomeOscillator_ShouldOscillate()
+    public async Task AwesomeOscillator_ShouldOscillate()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new AwesomeOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.AwesomeOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Awesome Oscillator should have valid values");
 
@@ -1777,25 +1307,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void FisherTransform_ShouldBeApproximatelyBounded(int length)
+    public async Task FisherTransform_ShouldBeApproximatelyBounded(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new EhlersFisherTransform(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.EhlersFisherTransform(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v) && !double.IsInfinity(v)).ToArray();
         validValues.Should().NotBeEmpty($"Fisher Transform({length}) should have valid values");
 
@@ -1812,25 +1331,14 @@ public sealed class ReferenceTests
     /// Long-term momentum indicator
     /// </summary>
     [Fact]
-    public void CoppockCurve_ShouldOscillate()
+    public async Task CoppockCurve_ShouldOscillate()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new CoppockCurve();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.CoppockCurve();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Coppock Curve should have valid values");
 
@@ -1845,25 +1353,14 @@ public sealed class ReferenceTests
     /// Bounded [-1, 1]
     /// </summary>
     [Fact]
-    public void BalanceOfPower_ShouldBeBounded()
+    public async Task BalanceOfPower_ShouldBeBounded()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new BalanceOfPower();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.BalanceOfPower();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Balance of Power should have valid values");
 
@@ -1880,25 +1377,14 @@ public sealed class ReferenceTests
     /// Reference: Cumulative volume weighted by price change
     /// </summary>
     [Fact]
-    public void PVT_ShouldAccumulate()
+    public async Task PVT_ShouldAccumulate()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new PriceVolumeTrend();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.PriceVolumeTrend();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("PVT should have valid values");
 
@@ -1913,25 +1399,14 @@ public sealed class ReferenceTests
     /// NVI changes only on down volume days
     /// </summary>
     [Fact]
-    public void NVI_ShouldAccumulateOnDownVolumeDays()
+    public async Task NVI_ShouldAccumulateOnDownVolumeDays()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new NegativeVolumeIndex();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.NegativeVolumeIndex();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("NVI should have valid values");
 
@@ -1948,25 +1423,14 @@ public sealed class ReferenceTests
     /// PVI changes only on up volume days
     /// </summary>
     [Fact]
-    public void PVI_ShouldAccumulateOnUpVolumeDays()
+    public async Task PVI_ShouldAccumulateOnUpVolumeDays()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new PositiveVolumeIndex();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.PositiveVolumeIndex();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("PVI should have valid values");
 
@@ -1983,25 +1447,14 @@ public sealed class ReferenceTests
     /// Measures price/volume relationship
     /// </summary>
     [Fact]
-    public void EMV_ShouldOscillate()
+    public async Task EMV_ShouldOscillate()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new EaseOfMovement();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.EaseOfMovement();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("EMV should have valid values");
 
@@ -2018,25 +1471,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(28)]
-    public void VHF_ShouldBePositive(int length)
+    public async Task VHF_ShouldBePositive(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new VerticalHorizontalFilter(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.VerticalHorizontalFilter(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"VHF({length}) should have valid values");
 
@@ -2054,25 +1496,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(25)]
-    public void LSMA_ShouldProduceValidValues(int length)
+    public async Task LSMA_ShouldProduceValidValues(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Lsma(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.LeastSquaresMovingAverage(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var closes = testData.Select(t => t.Close).ToArray();
         // Skip warmup period - LSMA needs 2*length bars for stable output
         var validValues = actual.Skip(length * 2).Where(v => !double.IsNaN(v)).ToArray();
@@ -2097,25 +1528,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(9)]
     [InlineData(20)]
-    public void ALMA_ShouldFollowTrend(int length)
+    public async Task ALMA_ShouldFollowTrend(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Alma(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ArnaudLegouxMovingAverage(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"ALMA({length}) should have valid values");
 
@@ -2133,25 +1553,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(21)]
-    public void T3_ShouldFollowTrend(int length)
+    public async Task T3_ShouldFollowTrend(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new TillsonT3MovingAverage(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.TillsonT3MovingAverage(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"T3({length}) should have valid values");
 
@@ -2169,25 +1578,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void McGinleyDynamic_ShouldFollowTrend(int length)
+    public async Task McGinleyDynamic_ShouldFollowTrend(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new McGinleyDynamic(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.McGinleyDynamicIndicator(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"McGinley Dynamic({length}) should have valid values");
 
@@ -2243,25 +1641,14 @@ public sealed class ReferenceTests
     /// Session cumulative volume-weighted average price
     /// </summary>
     [Fact]
-    public void VWAP_ShouldBeNearPrice()
+    public async Task VWAP_ShouldBeNearPrice()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new Vwap();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.Vwap();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var closes = testData.Select(t => t.Close).ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("VWAP should have valid values");
@@ -2282,25 +1669,14 @@ public sealed class ReferenceTests
     /// </summary>
     [Theory]
     [InlineData(14, 14)]
-    public void StochasticRSI_ShouldBeBounded(int rsiLength, int stochLength)
+    public async Task StochasticRSI_ShouldBeBounded(int rsiLength, int stochLength)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new StochasticRelativeStrengthIndex();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.StochasticRelativeStrengthIndex();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Stochastic RSI should have valid values");
 
@@ -2318,25 +1694,14 @@ public sealed class ReferenceTests
     /// Bounded [0, 100]
     /// </summary>
     [Fact]
-    public void SchaffTrendCycle_ShouldBeBounded()
+    public async Task SchaffTrendCycle_ShouldBeBounded()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new SchaffTrendCycle();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.SchaffTrendCycle();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Schaff Trend Cycle should have valid values");
 
@@ -2355,25 +1720,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(20)]
-    public void CMO_ShouldBeBounded(int length)
+    public async Task CMO_ShouldBeBounded(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ChandeMomentumOscillator(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ChandeMomentumOscillator(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"CMO({length}) should have valid values");
 
@@ -2392,25 +1746,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(13)]
     [InlineData(21)]
-    public void BullPower_ShouldProduceValidValues(int length)
+    public async Task BullPower_ShouldProduceValidValues(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new BullPowerIndicator(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.BullPowerIndicator(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Bull Power({length}) should have valid values");
 
@@ -2426,25 +1769,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(13)]
     [InlineData(21)]
-    public void BearPower_ShouldProduceValidValues(int length)
+    public async Task BearPower_ShouldProduceValidValues(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new BearPowerIndicator(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.BearPowerIndicator(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Bear Power({length}) should have valid values");
 
@@ -2460,25 +1792,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(25)]
-    public void LinearRegression_ShouldTrackPrice(int length)
+    public async Task LinearRegression_ShouldTrackPrice(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new LinearRegressionLine(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.LinearRegressionLine(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var closes = testData.Select(t => t.Close).ToArray();
         // Skip warmup period
         var validValues = actual.Skip(length).Where(v => !double.IsNaN(v)).ToArray();
@@ -2500,25 +1821,14 @@ public sealed class ReferenceTests
     /// Similar to PPO but for volume
     /// </summary>
     [Fact]
-    public void PVO_ShouldProduceValidValues()
+    public async Task PVO_ShouldProduceValidValues()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new PercentageVolumeOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.PercentageVolumeOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("PVO should have valid values");
 
@@ -2536,25 +1846,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void RVI_ShouldProduceValidValues(int length)
+    public async Task RVI_ShouldProduceValidValues(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new RelativeVigorIndex(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.RelativeVigorIndex(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"RVI({length}) should have valid values");
 
@@ -2568,25 +1867,14 @@ public sealed class ReferenceTests
     /// Identifies trend reversals based on range expansion
     /// </summary>
     [Fact]
-    public void MassIndex_ShouldProduceValidValues()
+    public async Task MassIndex_ShouldProduceValidValues()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new MassIndex();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.MassIndex();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v) && v > 0).ToArray();
         validValues.Should().NotBeEmpty("Mass Index should have valid positive values");
 
@@ -2602,25 +1890,14 @@ public sealed class ReferenceTests
     /// Combines price, volume, and accumulation/distribution
     /// </summary>
     [Fact]
-    public void KVO_ShouldProduceValidValues()
+    public async Task KVO_ShouldProduceValidValues()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new KlingerVolumeOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.KlingerVolumeOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("KVO should have valid values");
 
@@ -2634,25 +1911,14 @@ public sealed class ReferenceTests
     /// Derivative of Awesome Oscillator
     /// </summary>
     [Fact]
-    public void AccelerationOscillator_ShouldOscillate()
+    public async Task AccelerationOscillator_ShouldOscillate()
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new AcceleratorOscillator();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.AcceleratorOscillator();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Acceleration Oscillator should have valid values");
 
@@ -2669,25 +1935,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(14)]
     [InlineData(20)]
-    public void UlcerIndex_ShouldBeNonNegative(int length)
+    public async Task UlcerIndex_ShouldBeNonNegative(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new UlcerIndex(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.UlcerIndex(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Ulcer Index({length}) should have valid values");
 
@@ -2706,25 +1961,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void PFE_ShouldProduceValidValues(int length)
+    public async Task PFE_ShouldProduceValidValues(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new PolarizedFractalEfficiency(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.PolarizedFractalEfficiency(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         // Skip warmup values that may be out of normal bounds
         var validValues = actual.Skip(length * 2).Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"PFE({length}) should have valid values after warmup");
@@ -2740,25 +1984,14 @@ public sealed class ReferenceTests
     /// Bounded [0, 100]
     /// </summary>
     [Fact]
-    public void ConnorsRSI_ShouldBeBounded()
+    public async Task ConnorsRSI_ShouldBeBounded()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ConnorsRelativeStrengthIndex();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ConnorsRelativeStrengthIndex();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("Connors RSI should have valid values");
 
@@ -2775,25 +2008,14 @@ public sealed class ReferenceTests
     /// Combines multiple ROC indicators with different periods
     /// </summary>
     [Fact]
-    public void KST_ShouldProduceValidValues()
+    public async Task KST_ShouldProduceValidValues()
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new KnowSureThing();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.KnowSureThing();
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty("KST should have valid values");
 
@@ -2809,25 +2031,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(20)]
-    public void HistoricalVolatility_ShouldBeNonNegative(int length)
+    public async Task HistoricalVolatility_ShouldBeNonNegative(int length)
     {
         var testData = CreateKnownPriceSeries();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new HistoricalVolatility(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.HistoricalVolatility(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v) && !double.IsInfinity(v)).ToArray();
         validValues.Should().NotBeEmpty($"Historical Volatility({length}) should have valid values");
 
@@ -2845,25 +2056,14 @@ public sealed class ReferenceTests
     [Theory]
     [InlineData(10)]
     [InlineData(14)]
-    public void ChaikinVolatility_ShouldProduceValidValues(int length)
+    public async Task ChaikinVolatility_ShouldProduceValidValues(int length)
     {
         var testData = CreateTrueRangeTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
 
-        var builder = new StockIndicatorBuilder(source);
-        SeriesHandle? handle = null;
+        var indicator = new ChaikinVolatility(length);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(TypedDefaults.BarsOf(testData)).ConfigureIndicators(indicator).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            handle = catalog.ChaikinVolatility(length);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle!.Value);
-
-        var actual = runtime.GetSeries(handle!.Value).ToArray();
+        var actual = run[TypedDefaults.Primary(indicator)].ToArray();
         var validValues = actual.Where(v => !double.IsNaN(v)).ToArray();
         validValues.Should().NotBeEmpty($"Chaikin Volatility({length}) should have valid values");
 

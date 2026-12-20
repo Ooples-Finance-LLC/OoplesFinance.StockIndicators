@@ -19,6 +19,7 @@ internal sealed class InstantaneousTrendWindow
     {
         var current = new RocBankValue(price); var sum = new ExactMeanAccumulator();
         RocBankValue line;
+        // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
         if (_startup < 7)
         { current.AddTo(ref sum); _price1.AddTo(ref sum, 2); _price2.AddTo(ref sum); line = RocBankValue.Round(sum, count: 4); }
         else

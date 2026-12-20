@@ -20,7 +20,7 @@ public sealed class SharedGeneratedEhlersPhaseGravityTests
         0 => new EhlersAllPassPhaseShifter(length),
         1 => new EhlersCenterOfGravityOscillator(length),
         2 => new EhlersCenterofGravityOscillator(length),
-        _ => new EhlersChebyshevLowPassFilter(length)
+        _ => new EhlersChebyshevLowPassFilter()
     };
 
     [Theory, MemberData(nameof(Cases))]
@@ -42,7 +42,7 @@ public sealed class SharedGeneratedEhlersPhaseGravityTests
     public async Task SelectedSourcesKeepTheirFallbackContracts()
     {
         var bars = ToBars([.01, .02, -.03, .05, -.02, 0, .04]);
-        foreach (var root in new IIndicator[] { new EhlersAllPassPhaseShifter(3).Of(new Sma(2)), new EhlersCenterOfGravityOscillator(3).Of(new Sma(2)), new EhlersCenterofGravityOscillator(3).Of(new Sma(2)), new EhlersChebyshevLowPassFilter(3).Of(new Sma(2)) })
+        foreach (var root in new IIndicator[] { new EhlersAllPassPhaseShifter(3).Of(new Sma(2)), new EhlersCenterOfGravityOscillator(3).Of(new Sma(2)), new EhlersCenterofGravityOscillator(3).Of(new Sma(2)), new EhlersChebyshevLowPassFilter().Of(new Sma(2)) })
         {
             Assert.False(ValuesBarExecution.SupportsOwned([root]));
             await Compare([root], bars);
@@ -92,12 +92,12 @@ public sealed class SharedGeneratedEhlersPhaseGravityTests
         var bars = ToBars([1, -2, 0, double.Epsilon, 3, 4, -1]);
         foreach (var ripple in new[] { double.NaN, double.NegativeInfinity, double.PositiveInfinity, double.MaxValue, -1, 0, .5 })
         {
-            var root = new EhlersChebyshevLowPassFilter(3, ripple);
+            var root = new EhlersChebyshevLowPassFilter();
             Assert.True(ValuesBarExecution.SupportsOwned([root]));
             Assert.Equal(9, root.Outputs.Count);
             await Compare([root], bars);
         }
-        var selected = new EhlersChebyshevLowPassFilter(3);
+        var selected = new EhlersChebyshevLowPassFilter();
         var consumer = new Sma(2).Of(selected);
         Assert.False(ValuesBarExecution.SupportsOwned([consumer]));
         await Compare([consumer], bars);

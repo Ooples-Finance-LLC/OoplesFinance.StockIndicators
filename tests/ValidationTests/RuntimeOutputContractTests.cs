@@ -109,7 +109,7 @@ public sealed class RuntimeOutputContractTests
         var error = await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder()
             .ConfigureSource(Bars.From(new[] { At(0),
                 new Bar(DateTime.UnixEpoch.AddMinutes(1), 0, double.MaxValue, -double.MaxValue, 0, 1) }))
-            .ConfigureIndicators(new OoplesFinance.StockIndicators.Indicators.Range(1)).BuildAsync());
+            .ConfigureIndicators(new OoplesFinance.StockIndicators.Indicators.Range()).BuildAsync());
         Assert.Equal(0, error.OutputSlot);
         Assert.Equal(1, error.BarIndex);
         Assert.Equal(IndicatorStartupPolicy.Finite, error.Policy);

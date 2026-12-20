@@ -76,7 +76,7 @@ public sealed class TfsOscillatorNumericalTests
     {
         var bars = IndicatorAdversarialCases.Generate(256, 244).Single(f => f.Name.EndsWith("/negative")).Bars;
         var source = new Sma(2);
-        IIndicator indicator = percentage ? new TFSMboPercentagePriceOscillator(2).Of(source)
+        IIndicator indicator = percentage ? new TFSMboPercentagePriceOscillator().Of(source)
             : new TFSMboIndicator(2, 3).Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(source, indicator).BuildAsync();
         var selected = run[source].ToArray();
@@ -127,7 +127,7 @@ public sealed class TfsOscillatorNumericalTests
     public async Task CustomerAveragesReceiveFastSlowSignalOrder(bool percentage)
     {
         var bars = Enumerable.Range(1, 12).Select(i => new Bar(DateTime.UnixEpoch.AddDays(i), i, i, i, i, 1)).ToArray();
-        IIndicator indicator = percentage ? new TFSMboPercentagePriceOscillator(2, new ScaledAverage(2), new ScaledAverage(4), new ScaledAverage(3))
+        IIndicator indicator = percentage ? new TFSMboPercentagePriceOscillator(new ScaledAverage(2), new ScaledAverage(4), new ScaledAverage(3))
             : new TFSMboIndicator(1, 2, 3, new ScaledAverage(2), new ScaledAverage(4), new ScaledAverage(3));
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
         var line = bars.Select(b => percentage ? -50 : -2 * b.Close).ToArray();

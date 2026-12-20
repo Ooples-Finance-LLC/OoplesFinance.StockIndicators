@@ -52,7 +52,7 @@ public sealed class AdoptedInputTests
     }
 
     [Theory]
-    [InlineData("batch")] [InlineData("fast")] [InlineData("builder")]
+    [InlineData("batch")] [InlineData("fast")]
     public void MovingAverageUsesEditedClosesAcrossRoutes(string route)
     {
         var data = Data();
@@ -60,19 +60,11 @@ public sealed class AdoptedInputTests
         double[] actual;
         if (route == "batch")
             actual = data.CalculateSimpleMovingAverage(2).CustomValuesList.ToArray();
-        else if (route == "fast")
+        else
         {
             using var context = new ComputeContext();
             using var buffer = IndicatorCompute.ComputeSmaFast(data, context, 2);
             actual = buffer.ToArray();
-        }
-        else
-        {
-            SeriesHandle handle = default;
-            using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data))
-                .ConfigureIndicators(catalog => handle = catalog.Sma(2)).Build();
-            runtime.Start();
-            actual = runtime.GetSeries(handle).AsSpan().ToArray();
         }
         // Two-bar means of [2, 12, 8], with the public zero warmup.
         Assert.Equal(new[] { 0d, 7, 10 }, actual);
