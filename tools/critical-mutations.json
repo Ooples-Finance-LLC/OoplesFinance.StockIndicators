@@ -2309,7 +2309,7 @@
     "scope": "internal static ComputeBuffer ComputeApoFast(",
     "before": "MovingAverage(data, maType, slowLength, input, slow.WritableSpan);",
     "after": "MovingAverage(data, maType, fastLength, input, slow.WritableSpan);",
-    "filter": "FullyQualifiedName~ApoNumericalTests.SubnormalDifferenceSurvivesAndTrueOverflowIsRejected"
+    "filter": "FullyQualifiedName~ApoNumericalTests.SelectedInputReachesBothAliasesAndLegacyBuilderArms"
   },
   {
     "id": "apo-loses-selected-input",
