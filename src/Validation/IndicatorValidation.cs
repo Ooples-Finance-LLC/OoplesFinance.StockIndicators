@@ -555,6 +555,7 @@ public static class IndicatorValidation
             NaturalMarketCombo or
             NaturalMarketSlope or
             McClellanBreadthProxy or
+            McClellanOscillator or
             DecisionPointBreadthSwenlinTradingOscillator or
             ZweigMarketBreadthIndicator or
             TickLineMomentumOscillator or
