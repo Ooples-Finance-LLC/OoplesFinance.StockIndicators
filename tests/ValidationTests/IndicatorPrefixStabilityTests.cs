@@ -178,23 +178,33 @@ public sealed class IndicatorPrefixStabilityTests
 
             var arguments = kind is { } chosen ? Arguments(parameters, averageSlot, chosen) : Array.Empty<object>();
             var label = kind is { } named ? $"{name} with {named}" : name.ToString();
-            Dictionary<string, List<double>> full, prefix;
-            try
-            {
-                full = AllSeries(IndicatorInvoker.Invoke(Market(LongRun), name, arguments));
-            }
-            catch (InvalidOperationException ex) when (kind is not null && ex.GetBaseException() is NotSupportedException)
+            var full = Run(LongRun, kind, arguments, out var fullRefused);
+            var prefix = Run(ShortRun, kind, arguments, out var prefixRefused);
+            if (fullRefused || prefixRefused)
             {
                 // An average this indicator does not support is refused for every length of history alike.
+                if (fullRefused != prefixRefused)
+                {
+                    failures.Add($"{label}: refused on {(fullRefused ? LongRun : ShortRun)} bars but not on {(fullRefused ? ShortRun : LongRun)}");
+                }
+
                 continue;
             }
 
-            prefix = AllSeries(IndicatorInvoker.Invoke(Market(ShortRun), name, arguments));
+            foreach (var key in prefix.Keys.Except(full.Keys))
+            {
+                failures.Add($"{label}: '{key}' is published on {ShortRun} bars but not on {LongRun}");
+            }
+
+            foreach (var key in full.Keys.Except(prefix.Keys))
+            {
+                failures.Add($"{label}: '{key}' is published on {LongRun} bars but not on {ShortRun}");
+            }
+
             foreach (var series in prefix)
             {
                 if (!full.TryGetValue(series.Key, out var longer))
                 {
-                    failures.Add($"{label}: '{series.Key}' is published on {ShortRun} bars but not on {LongRun}");
                     continue;
                 }
 
@@ -204,6 +214,20 @@ public sealed class IndicatorPrefixStabilityTests
                 }
 
                 Compare(label, series.Key, series.Value, longer, failures);
+            }
+        }
+
+        Dictionary<string, List<double>> Run(int bars, MovingAvgType? kind, object[] arguments, out bool refused)
+        {
+            refused = false;
+            try
+            {
+                return AllSeries(IndicatorInvoker.Invoke(Market(bars), name, arguments));
+            }
+            catch (InvalidOperationException ex) when (kind is not null && ex.GetBaseException() is NotSupportedException)
+            {
+                refused = true;
+                return new Dictionary<string, List<double>>();
             }
         }
     }
@@ -220,8 +244,7 @@ public sealed class IndicatorPrefixStabilityTests
         {
             var early = prefix[i];
             var late = full[i];
-            if (BitConverter.DoubleToInt64Bits(early) != BitConverter.DoubleToInt64Bits(late)
-                && !(double.IsNaN(early) && double.IsNaN(late)))
+            if (BitConverter.DoubleToInt64Bits(early) != BitConverter.DoubleToInt64Bits(late))
             {
                 failures.Add($"{label}: '{key}' at bar {i} is {early:R} on {ShortRun} bars and {late:R} on {LongRun}");
                 return;
