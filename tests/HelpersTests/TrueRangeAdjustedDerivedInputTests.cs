@@ -103,7 +103,7 @@ public sealed class TrueRangeAdjustedDerivedInputTests
     public void TenThousandBarsOnTheExactPathStayLinear()
     {
         // 10k bars of the square wave fall back at bar 81 and run the rest exactly. With state kept to
-        // Number.StateBits this took about 10 s at a 4096-bit cap and takes about 2 s at the 2176-bit cap; the bound fails the former.
+        // Number.StateBits this took about 10 s at a 4096-bit cap and takes about 1 s at the 2176-bit cap; the bound fails the former.
         const int count = 10_000;
         var input = Enumerable.Range(0, count).Select(i => (i / 40) % 2 == 0 ? 0d : 100d + (i % 7)).ToArray();
         var window = new TrueRangeAdjustedWindow(14, 1.5);
