@@ -49,6 +49,7 @@ internal sealed class CyberSineWindow
         var period = _period.Next(price, commit).Period; var count = Math.Max(1, DominantCycleBars(period));
         var sum = new ExactMeanAccumulator(); sum.Add(price); sum.Add(_price1, 2); sum.Add(_price2, 2); sum.Add(_price3); var smooth = Scaled.Round(sum, 6);
         var initial = new ExactMeanAccumulator(); initial.Add(price); initial.Add(_price1, -2); initial.Add(_price2); initial.ScaleByPowerOfTwo(-2);
+        // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
         var cycle = _startup < 7 ? Scaled.Round(initial) : Filter(smooth, _smooth1, _smooth2, _cycle1, _cycle2, _alpha);
         var real = new ExactMeanAccumulator(); var imaginary = new ExactMeanAccumulator(); var scale = new ExactMeanAccumulator();
         for (var lag = 0; lag < count && lag <= _history.Count; lag++)

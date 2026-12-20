@@ -7697,6 +7697,7 @@ internal static class OscillatorCore
                 double prevCycle6 = i >= 6 ? cycle[i - 6] : 0;
 
                 smooth[i] = (currentValue + (2 * prevValue) + (2 * prevValue2) + prevValue3) / 6;
+                // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
                 cycle[i] = i < 7 ? (currentValue - (2 * prevValue) + prevValue2) / 4 :
                     (Math.Pow(1 - (0.5 * alpha), 2) * (smooth[i] - (2 * prevSmooth) + prevSmooth2)) +
                     (2 * (1 - alpha) * prevCycle) - (Math.Pow(1 - alpha, 2) * prevCycle2);
