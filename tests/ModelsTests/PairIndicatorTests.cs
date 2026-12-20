@@ -257,6 +257,35 @@ public sealed class PairIndicatorTests
     }
 
     [Fact]
+    public async Task APairThatStartsUpWithNaNIsFiniteFromItsWarmUpAndNaNBefore()
+    {
+        // LateClose(5) is NaN on indices 0-4 and the spread passes that through, so under its NaN contract the
+        // pair's first finite value, index 5, is its warm-up: NaN before it, finite from it, never a fault.
+        var bars = Walk(30);
+        var spread = new NaNSpread().Of(new LateClose(5), new CandleField(CandlePriceField.Open));
+        spread.WarmupBars.Should().Be(5);
+
+        var live = await LiveAsync(new NaNSpread().Of(new LateClose(5), new CandleField(CandlePriceField.Open)), bars);
+        live.Take(5).Should().OnlyContain(v => double.IsNaN(v));
+        live.Skip(5).Should().Equal(bars.Skip(5).Select(bar => bar.Close - bar.Open));
+    }
+
+    /// <summary>The spread, declaring the NaN startup its NaN-starting inputs give it.</summary>
+    private sealed class NaNSpread : PairIndicatorBase, IIndicatorStartupContract
+    {
+        public IndicatorStartupPolicy StartupPolicy(int outputSlot) => IndicatorStartupPolicy.NaN;
+
+        protected override IPairIndicatorState CreatePairState() => new State();
+
+        private sealed class State : IPairIndicatorState
+        {
+            public void Reset() { }
+
+            public double Update(double first, double second) => first - second;
+        }
+    }
+
+    [Fact]
     public void PairsThatShareInputsMeasureTheirWarmUpOncePerPair()
     {
         // Each pair reads the two before it, so every input is reached along exponentially many paths.

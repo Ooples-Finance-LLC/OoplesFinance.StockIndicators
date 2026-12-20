@@ -58,7 +58,9 @@ public abstract class PairIndicatorBase : IndicatorBase
     /// w-th bar, which is also the first of the bars this indicator needs, so the two overlap by one. An input
     /// whose startup contract lets it publish NaN before its warm-up (<see cref="IndicatorStartupPolicy.NaN"/>
     /// or <see cref="IndicatorStartupPolicy.FiniteOrNaN"/>) may still be NaN on its w-th bar, so it is only
-    /// counted meaningful from the bar after, and there is no overlap.
+    /// counted meaningful from the bar after, and there is no overlap. A pair that itself declares such a
+    /// startup contract reports the index of its first meaningful bar, as the contract requires, rather than
+    /// the count of bars up to and including it.
     /// </remarks>
     public sealed override int WarmupBars
     {
@@ -104,18 +106,28 @@ public abstract class PairIndicatorBase : IndicatorBase
         // One input read twice is walked once, so a pair built from itself does not double the walk.
         if (second is not null && !ReferenceEquals(first, second)) inputs = Math.Max(inputs, MeaningfulFrom(second));
         var own = Math.Max(0, OwnWarmupBars);
-        if (own == 0) return (int)Math.Min(int.MaxValue, Math.Max(0L, inputs));
-        // Saturates rather than overflowing, as other composites do.
-        return (int)Math.Min(int.MaxValue, Math.Max(1L, inputs) + own - 1);
+        // Bars until this pair's own value is meaningful: from the later input on, its own window overlaps
+        // that input's first meaningful bar. Saturates rather than overflowing, as other composites do.
+        var needed = own == 0 ? Math.Max(0L, inputs) : Math.Max(1L, inputs) + own - 1;
+        // A pair whose own startup contract publishes NaN until then must be finite from WarmupBars on and
+        // NaN before it, so its warm-up is the index of that first meaningful bar, one less than the count.
+        if (needed > 0 && StartsUpWithNaN(this)) needed--;
+        return (int)Math.Min(int.MaxValue, needed);
+    }
+
+    /// <summary>Whether an indicator's startup contract lets its primary series be NaN before its warm-up.</summary>
+    private static bool StartsUpWithNaN(IIndicator indicator)
+    {
+        if (indicator is not IIndicatorStartupContract startup) return false;
+        var primary = indicator is IPrimaryOutputIndicator named ? named.PrimaryOutput : indicator.Outputs[0];
+        return startup.StartupPolicy(primary.Slot) != IndicatorStartupPolicy.Finite;
     }
 
     /// <summary>How many bars an input needs before its primary series is certainly meaningful.</summary>
     private static long MeaningfulFrom(IIndicator input)
     {
         long warmup = Math.Max(0, input.WarmupBars);
-        if (warmup == 0 || input is not IIndicatorStartupContract startup) return warmup;
-        var primary = input is IPrimaryOutputIndicator named ? named.PrimaryOutput : input.Outputs[0];
-        return startup.StartupPolicy(primary.Slot) == IndicatorStartupPolicy.Finite ? warmup : warmup + 1;
+        return warmup > 0 && StartsUpWithNaN(input) ? warmup + 1 : warmup;
     }
 
     /// <summary>Bars of meaningful input this indicator needs before its own value is meaningful.</summary>
