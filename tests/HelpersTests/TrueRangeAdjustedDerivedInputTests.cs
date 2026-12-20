@@ -99,6 +99,39 @@ public sealed class TrueRangeAdjustedDerivedInputTests
         ShouldMatch(line, Reference(input, input, input, 14, 1.5), "TREMA of a square wave on the exact path");
     }
 
+    [Fact]
+    public void TenThousandBarsOnTheExactPathStayLinear()
+    {
+        // 10k bars of the square wave fall back at bar 81 and run the rest exactly. With state kept to
+        // Number.StateBits this took about 10 s at a 4096-bit cap and takes about 1.2 s now; the bound fails the former.
+        const int count = 10_000;
+        var input = Enumerable.Range(0, count).Select(i => (i / 40) % 2 == 0 ? 0d : 100d + (i % 7)).ToArray();
+        var window = new TrueRangeAdjustedWindow(14, 1.5);
+        var watch = Stopwatch.StartNew();
+        for (var i = 0; i < count; i++) window.Next(input[i], input[i], input[i], true);
+        watch.Stop();
+
+        window.FallbackCount.Should().Be(1, "the exact path carries the run");
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5), "the exact path costs a small constant per bar");
+    }
+
+    [Fact]
+    public void TheReviewedAutoFilterCellFinishesAtTenThousandBars()
+    {
+        // The cell reported at 10+ minutes over 10.5k bars: AutoFilter with a 100-bar true range adjusted average.
+        var close = Enumerable.Range(0, 10_500).Select(i => 100 + (7 * Math.Sin(i * .173)) + (3 * Math.Cos(i * .041)) + (.02 * i)).ToArray();
+        var start = new DateTime(2000, 1, 4, 0, 0, 0, DateTimeKind.Utc);
+        var data = new StockData(close, close.Select((c, i) => c + 0.5 + (0.25 * Math.Abs(Math.Sin(i * .7)))),
+            close.Select((c, i) => c - 0.5 - (0.25 * Math.Abs(Math.Cos(i * .9)))), close, close.Select(_ => 1000d),
+            close.Select((_, i) => start.AddDays(i)));
+        var watch = Stopwatch.StartNew();
+        var result = data.CalculateAutoFilter(MovingAvgType.TrueRangeAdjustedExponentialMovingAverage, 100);
+        watch.Stop();
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
+        result.CustomValuesList.Should().HaveCount(10_500).And.OnlyContain(v => !double.IsNaN(v) && !double.IsInfinity(v));
+    }
+
     public static TheoryData<string, int, double> Hosts() => new()
     {
         { "RSI", 14, 1.5 }, { "Stochastic", 9, 1.5 }, { "CCI", 21, 1 }, { "WilliamsR", 14, 2 }, { "MACD", 5, 1.5 }, { "MFI", 30, .5 },

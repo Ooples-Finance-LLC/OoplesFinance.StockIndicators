@@ -69,8 +69,8 @@ internal sealed class SwamiWindow : IDisposable
             : slope.Sign > 0 ? Signal.Buy : slope.Sign < 0 ? Signal.Sell : Signal.None;
         // line divides by the stochastic denominator, which is not dyadic, so carrying it exactly grew its denominator
         // every bar and the cost per bar without bound. The recursive line and slope stay exact until they outgrow
-        // Number.StateBits bits and are then rounded to that many, far wider than the 2098-bit binary64 span, so
-        // published values and signal signs are unchanged.
+        // Number.StateBits bits and are then rounded to that many (see MacZWindow.Number.StateBits for what that
+        // can change).
         if (final) { _numerator = numerator; _denominator = denominator; _previous = line.BoundedAround(ratio); _previousSlope = slope.Bounded(Number.StateBits); _index++; }
         return (line.Publish(), trade);
     }

@@ -46,10 +46,8 @@ internal sealed class PeriodicChannelWindow : IDisposable
             return this * new Number(value.Sign * value.Denominator, BigInteger.Abs(value.Numerator));
         }
         // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one.
-        // The precision a recursive state keeps once its exact form outgrows it: far wider than the 2098-bit span between
-        // the largest and smallest binary64 magnitudes, so every increment a double input can make is kept and published
-        // values and signal signs match the exact recurrence, while each step costs O(1).
-        internal const int StateBits = 4096;
+        // The precision a non-dyadic recursive state keeps once its exact form outgrows it; see MacZWindow.Number.StateBits.
+        internal const int StateBits = 1280;
         // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
         // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
         // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
@@ -156,7 +154,7 @@ internal sealed class PeriodicChannelWindow : IDisposable
         {
             // The error sums add quotients by the bar count and by the sine error sum, so their exact denominators grew
             // every bar and the cost per bar without bound. They stay exact until they outgrow Number.StateBits bits and
-            // are then rounded to that many, far wider than the 2098-bit binary64 span, so published values and signal signs are unchanged.
+            // are then rounded to that many (see MacZWindow.Number.StateBits for what that can change).
             _prices = prices; _sines = sines; _sineErrors = sineErrors.Bounded(Number.StateBits); _priceErrors = priceErrors.Bounded(Number.StateBits);
             _lineErrors = lineErrors.Bounded(Number.StateBits); _previousMargin = margin.Bounded(Number.StateBits); _count++;
         }

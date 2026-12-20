@@ -145,10 +145,13 @@ internal sealed class MacZWindow : IDisposable
         }
         // Leaves a value whose exact form fits in the given number of bits untouched, and rounds a larger one to that
         // many significant bits, ties to even: a recurrence keeps exact values until its denominator would outgrow them.
-        // The precision a recursive state keeps once its exact form outgrows it: far wider than the 2098-bit span between
-        // the largest and smallest binary64 magnitudes, so every increment a double input can make is kept and published
-        // values and signal signs match the exact recurrence, while each step costs O(1).
-        internal const int StateBits = 4096;
+        // The precision a non-dyadic recursive state keeps once its exact form outgrows it. Each step's slope is taken
+        // from the unbounded step, so its sign is exact; the stored state then loses at most 2^-1280 of its residual
+        // from the input, which can change a published value or a signal only when two consecutive slopes, or a value
+        // and a binary64 rounding boundary, agree to 1280 bits. 1280 keeps the increment of a gain as small as the
+        // smallest subnormal (the extreme-multiplier references), and keeps each step a small constant: at 10k bars
+        // a 4096-bit cap cost about 10 s on the exact path and this costs about 1 s.
+        internal const int StateBits = 1280;
         // Bounds a recursive state that tracks the step's input. The residual from the exact anchor keeps StateBits
         // significant bits, so a state converging on its input (1 - 2^-n towards 1) never rounds onto it: signs,
         // orderings and ratios read from that residual are unchanged, where rounding the absolute value would erase it.
