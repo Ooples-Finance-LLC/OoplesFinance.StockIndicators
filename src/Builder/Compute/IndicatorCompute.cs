@@ -9455,20 +9455,54 @@ internal static partial class IndicatorCompute
 
         var buffer = context.Rent(count);
         var output = buffer.WritableSpan;
+        ConvergenceDivergence(data, context, maType, fastLength, slowLength, 9, input, output, outputKey);
+        return buffer;
+    }
+
+    /// <summary>
+    /// Writes the convergence divergence of <paramref name="input"/> - the fast average less the slow one, or with
+    /// <see cref="IndicatorOutput.Signal"/> or <see cref="IndicatorOutput.Histogram"/> its signal line or their
+    /// difference - as the batch convergence divergence does.
+    /// </summary>
+    /// <remarks>
+    /// The outputs are differences of near-equal averages, so a simple average that is merely within a bound of
+    /// its window's mean becomes a large relative error once they cancel; each simple stage rounds its exact
+    /// window once instead, unless a caller's own average stands in for one. The signal then averages only the
+    /// finite prefix of the line and is undefined from its first unrepresentable value on.
+    /// </remarks>
+    private static void ConvergenceDivergence(StockData data, ComputeContext context, MovingAvgType maType, int fastLength,
+        int slowLength, int signalLength, ReadOnlySpan<double> input, Span<double> output, IndicatorOutput? outputKey)
+    {
+        var count = output.Length;
         using var fast = context.Rent(count);
         using var slow = context.Rent(count);
-        MovingAverage(data, maType, fastLength, input, fast.WritableSpan);
-        MovingAverage(data, maType, slowLength, input, slow.WritableSpan);
+        var rounded = maType == MovingAvgType.SimpleMovingAverage && !ComponentAverage.HasOverrides;
+        if (rounded)
+        {
+            BollingerArithmetic.Mean(input, fast.WritableSpan, fastLength);
+            BollingerArithmetic.Mean(input, slow.WritableSpan, slowLength);
+        }
+        else
+        {
+            MovingAverage(data, maType, fastLength, input, fast.WritableSpan);
+            MovingAverage(data, maType, slowLength, input, slow.WritableSpan);
+        }
         for (var i = 0; i < count; i++) output[i] = fast.Span[i] - slow.Span[i];
 
-        if (outputKey is IndicatorOutput.Signal or IndicatorOutput.Histogram)
+        if (outputKey is not (IndicatorOutput.Signal or IndicatorOutput.Histogram)) return;
+        using var smoothed = context.Rent(count);
+        if (rounded)
         {
-            using var smoothed = context.Rent(count);
-            MovingAverage(data, maType, 9, buffer.Span, smoothed.WritableSpan);
-            for (var i = 0; i < count; i++) output[i] = outputKey == IndicatorOutput.Signal ? smoothed.Span[i] : output[i] - smoothed.Span[i];
+            var finite = 0;
+            while (finite < count && !double.IsNaN(output[finite]) && !double.IsInfinity(output[finite])) finite++;
+            BollingerArithmetic.Mean(output.Slice(0, finite), smoothed.WritableSpan, signalLength);
+            for (var i = finite; i < count; i++) smoothed.WritableSpan[i] = double.NaN;
         }
-
-        return buffer;
+        else
+        {
+            MovingAverage(data, maType, signalLength, output, smoothed.WritableSpan);
+        }
+        for (var i = 0; i < count; i++) output[i] = outputKey == IndicatorOutput.Signal ? smoothed.Span[i] : output[i] - smoothed.Span[i];
     }
 
     /// <summary>
@@ -9506,19 +9540,8 @@ internal static partial class IndicatorCompute
 
         if (outputKey is IndicatorOutput.AdvSum or IndicatorOutput.DecSum) return buffer;
 
-        using var fast = context.Rent(count);
-        using var slow = context.Rent(count);
-        MovingAverage(data, maType, fastLength, netAdvances.Span, fast.WritableSpan);
-        MovingAverage(data, maType, Math.Max(1, slowLength), netAdvances.Span, slow.WritableSpan);
-        for (var i = 0; i < count; i++) output[i] = fast.Span[i] - slow.Span[i];
-
-        if (outputKey is IndicatorOutput.Signal or IndicatorOutput.Histogram)
-        {
-            using var smoothed = context.Rent(count);
-            MovingAverage(data, maType, Math.Max(1, signalLength), buffer.Span, smoothed.WritableSpan);
-            for (var i = 0; i < count; i++) output[i] = outputKey == IndicatorOutput.Signal ? smoothed.Span[i] : output[i] - smoothed.Span[i];
-        }
-
+        ConvergenceDivergence(data, context, maType, fastLength, Math.Max(1, slowLength), Math.Max(1, signalLength),
+            netAdvances.Span, output, outputKey);
         return buffer;
     }
 
