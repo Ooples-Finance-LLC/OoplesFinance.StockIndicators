@@ -21,6 +21,19 @@ public sealed class IndicatorRouteParityTests
 {
     private const double Tolerance_ = 1e-8;
 
+    // The McClellan Oscillator reads daily net advances and refuses an instrument's own prices, so every route is
+    // handed the walk's closes as that series, as in the validation and benchmark fixtures.
+    private static StockData DataFor(IndicatorSpec spec)
+    {
+        var data = Walk();
+        if (spec.Name == IndicatorName.McClellanOscillator)
+        {
+            data.CustomValuesList = data.ClosePrices.ToList();
+        }
+
+        return data;
+    }
+
     private static StockData Walk(int count = 200)
     {
         var random = new Random(31);
@@ -129,7 +142,7 @@ public sealed class IndicatorRouteParityTests
             try
             {
                 using var context = new ComputeContext();
-                var buffer = IndicatorCompute.TryComputeFast(Walk(), spec, context);
+                var buffer = IndicatorCompute.TryComputeFast(DataFor(spec), spec, context);
                 if (buffer is null)
                 {
                     noFastPath.Add(name.Split(' ')[0]);
@@ -156,7 +169,7 @@ public sealed class IndicatorRouteParityTests
                 // whatever was requested, so a named output reads as its sibling - VortexNegative reported
                 // ViPlus under the ViMinus key, which looked like a defect in the library rather than in
                 // the question being asked of it.
-                viaState = BatchCompute.ComputeAll(Walk(), state, spec.Output);
+                viaState = BatchCompute.ComputeAll(DataFor(spec), state, spec.Output);
             }
             catch (Exception ex)
             {
@@ -172,7 +185,7 @@ public sealed class IndicatorRouteParityTests
                 if (live is not null)
                 {
                     using var lifetime = live as IDisposable;
-                    viaLive = BatchCompute.ComputeAll(Walk(), live, spec.Output);
+                    viaLive = BatchCompute.ComputeAll(DataFor(spec), live, spec.Output);
                 }
             }
             catch (Exception ex)

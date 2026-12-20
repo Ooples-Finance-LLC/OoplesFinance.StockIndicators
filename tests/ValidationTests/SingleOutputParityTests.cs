@@ -135,6 +135,26 @@ public sealed class SingleOutputParityTests
                         values[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value);
                     }
                 }
+
+                // An argument the constructor does not name is still carried by the options (Laguerre RSI's gamma
+                // derives from its length), and the builder hands the batch that value. A constructor parameter
+                // the options hold reaches the batch through those arguments, so it needs no batch counterpart.
+                var options = builtIn.CreateOptions();
+                foreach (var argument in target.Arguments)
+                {
+                    if (supplied.ContainsKey(argument.Parameter) || defaults.ContainsKey(argument.Parameter)) { continue; }
+                    var value = options.GetType().GetProperty(argument.Property)?.GetValue(options);
+                    if (value is not null) { supplied[argument.Parameter] = argument.Convert is null ? value : argument.Convert(value); }
+                }
+
+                foreach (var name in supplied.Keys.ToList())
+                {
+                    if (method.GetParameters().All(p => p.Name != name)
+                        && options.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase) is not null)
+                    {
+                        supplied.Remove(name);
+                    }
+                }
             }
 
             foreach (var option in defaults)
