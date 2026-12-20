@@ -116,6 +116,34 @@ class MutationEvidenceTests(unittest.TestCase):
                 mutations.stop_compiler_server(worktree)
                 self.assertIn("could not stop the compiler server", output.call_args.args[0])
 
+    def test_installing_waits_for_a_test_host_to_release_the_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "source").write_bytes(b"library")
+            real_copy = mutations.shutil.copy2
+            calls = []
+
+            def held_twice(source, target):
+                calls.append(source)
+                if len(calls) <= 2:
+                    raise PermissionError(32, "The process cannot access the file because it is being used")
+                return real_copy(source, target)
+
+            with patch.object(mutations.shutil, "copy2", side_effect=held_twice), patch.object(mutations.time, "sleep") as sleep:
+                mutations.copy_when_released(root / "source", root / "target")
+            self.assertEqual(3, len(calls))
+            self.assertEqual(2, sleep.call_count)
+            self.assertEqual(b"library", (root / "target").read_bytes())
+
+    def test_installing_still_fails_when_the_library_is_never_released(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "source").write_bytes(b"library")
+            with patch.object(mutations.shutil, "copy2", side_effect=PermissionError(32, "held")), \
+                    patch.object(mutations.time, "sleep"):
+                with self.assertRaises(PermissionError):
+                    mutations.copy_when_released(root / "source", root / "target", attempts=3)
+
     def test_a_changed_pdb_alone_is_not_a_changed_library(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

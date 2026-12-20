@@ -155,11 +155,28 @@ def library_digest(directory):
     return hashlib.sha256((directory / LIBRARY_FILES[0]).read_bytes()).hexdigest()
 
 
+# A test host can hold the library for a moment after dotnet test returns; Windows then refuses to overwrite it
+# (WinError 32). The copy waits that out instead of failing the shard.
+INSTALL_ATTEMPTS = 20
+INSTALL_DELAY_SECONDS = 1.5
+
+
+def copy_when_released(source, target, attempts=INSTALL_ATTEMPTS, delay=INSTALL_DELAY_SECONDS):
+    for attempt in range(attempts):
+        try:
+            shutil.copy2(source, target)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+
+
 def install_library(worktree, source):
     """Copy a built library over the one the test project loads, and return its digest."""
     target = worktree / TEST_OUTPUT
     for name in LIBRARY_FILES:
-        shutil.copy2(source / name, target / name)
+        copy_when_released(source / name, target / name)
     return library_digest(target)
 
 
