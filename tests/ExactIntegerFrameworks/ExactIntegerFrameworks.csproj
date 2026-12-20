@@ -33,6 +33,9 @@
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Numerics" />
+    <!-- Named outright: the SDK adds it on its own only where no .NET Framework targeting pack is installed, so a
+         lock file restored on Windows lacked it and the locked restore on Linux refused the graph (NU1004). -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
