@@ -634,7 +634,9 @@ the indicator's published definition, so **some batch values change**:
   within a bound of it. The line and histogram are differences of near-equal averages, so that bound became
   a large relative error on large or offset prices: on a 1e12 offset the McClellan histogram was 4% off. The
   McClellan Oscillator, its breadth proxy and the Ultimate Momentum Indicator follow, on every route. Values
-  move in their last bits on ordinary prices.
+  move in their last bits on ordinary prices. Like the simple-average Bollinger and absolute price oscillator
+  stages, these exact stages reject a NaN or infinite price with `ArithmeticException` on every route, at
+  every length, where the running sum used to carry it into the output.
 - **Composite indicators read the prices in every component** instead of the previous component's output:
   Pring Special K, Technical Ratings, Technical Rank, Trading Made More Simpler Oscillator, Waddah Attar
   Explosion, Woodie CCI, Ultimate Momentum Indicator, Ultimate Moving Average and its bands, QMA-SMA
