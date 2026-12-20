@@ -33,7 +33,7 @@ public sealed class EhlersSimpleWindowNumericalTests
         var expected = BuiltInFormulaReferences.EhlersSimpleWindowOutputs(bars, length, Kind(kind)); var batch = Data(bars).CalculateEhlersSimpleWindowIndicator(kind, length);
         foreach (var key in expected.Keys) Assert.Equal(expected[key], batch.OutputValues[key]);
         using var context = new ComputeContext();
-        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeEhlersSimpleWindowIndicatorFast(Data(bars), context, length, kind, key); Assert.Equal(expected[key], raw.ToArray()); }
+        foreach (var key in expected.Keys) { using var raw = IndicatorCompute.ComputeEhlersSimpleWindowIndicatorFast(Data(bars), context, length, kind, Output(key)); Assert.Equal(expected[key], raw.ToArray()); }
         using var state = new EhlersSimpleWindowIndicatorState(kind, length);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -76,8 +76,8 @@ public sealed class EhlersSimpleWindowNumericalTests
         foreach (var key in expected.Keys)
         {
             Assert.Contains(expected[key], value => value != 0); var direct = Data(bars); direct.SetCustomValues(selected.ToList());
-            using var raw = IndicatorCompute.ComputeEhlersSimpleWindowIndicatorFast(direct, context, outputKey: key); Assert.Equal(expected[key], raw.ToArray());
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersSimpleWindowIndicator, new EhlersSimpleWindowIndicatorSpecOptions(), key), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
+            using var raw = IndicatorCompute.ComputeEhlersSimpleWindowIndicatorFast(direct, context, outputKey: Output(key)); Assert.Equal(expected[key], raw.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersSimpleWindowIndicator, new EhlersSimpleWindowIndicatorSpecOptions(), Output(key)), context); Assert.NotNull(arm); Assert.Equal(expected[key], arm.Value.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); var result = batch.CalculateEhlersSimpleWindowIndicator(); foreach (var key in expected.Keys) Assert.Equal(expected[key], result.OutputValues[key]);
     }
@@ -93,7 +93,7 @@ public sealed class EhlersSimpleWindowNumericalTests
                 (input, period) => { Assert.Equal(2, period); Assert.All(input, v => Assert.Equal(29d, v)); return Enumerable.Repeat(42d, input.Count).ToArray(); } });
             using var context = new ComputeContext(); var output = key == "Etwi" ? Enumerable.Repeat(17d, bars.Length).ToArray() : new[] { 42 * Math.PI, 0, 0, 0 };
             if (batch) Assert.Equal(output, Data(bars).CalculateEhlersSimpleWindowIndicator(length: 2).OutputValues[key]);
-            else { using var raw = IndicatorCompute.ComputeEhlersSimpleWindowIndicatorFast(Data(bars), context, 2, outputKey: key); Assert.Equal(output, raw.ToArray()); }
+            else { using var raw = IndicatorCompute.ComputeEhlersSimpleWindowIndicatorFast(Data(bars), context, 2, outputKey: Output(key)); Assert.Equal(output, raw.ToArray()); }
             Assert.Equal(3, ComponentAverage.Substitutions);
         }
     }

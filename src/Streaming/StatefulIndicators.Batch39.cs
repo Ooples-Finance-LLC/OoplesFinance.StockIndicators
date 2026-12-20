@@ -53,7 +53,7 @@ internal sealed class RelativeVolatilityIndexCore : IDisposable
 /// <remarks>
 /// The streaming twin of <c>Calculations.CalculateRelativeVolatilityIndexHigh</c>.
 /// </remarks>
-[PrimaryOutput("RviHigh")]
+[PrimaryOutput(IndicatorOutput.RviHigh)]
 public sealed class RelativeVolatilityIndexHighState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -102,7 +102,7 @@ public sealed class RelativeVolatilityIndexHighState : IStreamingIndicatorState,
 /// The streaming twin of <c>Calculations.CalculateRelativeVolatilityIndexLow</c>, and the mirror of
 /// <see cref="RelativeVolatilityIndexHighState"/>.
 /// </remarks>
-[PrimaryOutput("RviLow")]
+[PrimaryOutput(IndicatorOutput.RviLow)]
 public sealed class RelativeVolatilityIndexLowState : IStreamingIndicatorState, IDisposable, ICustomInputRangePolicy
 {
     bool ICustomInputRangePolicy.PreserveOriginalRange => true;
@@ -151,7 +151,7 @@ public sealed class RelativeVolatilityIndexLowState : IStreamingIndicatorState, 
 /// The streaming twin of <c>Calculations.CalculateIchimokuChikouSpan</c>: the close itself, published at the
 /// bar that carries it, with the backward shift left to whatever draws the chart.
 /// </remarks>
-[PrimaryOutput("ChikouSpan")]
+[PrimaryOutput(IndicatorOutput.ChikouSpan)]
 public sealed class IchimokuChikouSpanState : IStreamingIndicatorState
 {
     private readonly StreamingInputResolver _input;
@@ -188,7 +188,7 @@ public sealed class IchimokuChikouSpanState : IStreamingIndicatorState
 /// The streaming twin of <c>Calculations.CalculateSmoothedWilliamsR</c>. Both the bars before the window
 /// fills and a window with no range read the midpoint of minus fifty, as the batch engine reads them.
 /// </remarks>
-[PrimaryOutput("Swr")]
+[PrimaryOutput(IndicatorOutput.Swr)]
 public sealed class SmoothedWilliamsRState : IStreamingIndicatorState, IDisposable
 {
     private readonly SmoothedWilliamsWindow _window;
@@ -210,7 +210,7 @@ public sealed class SmoothedWilliamsRState : IStreamingIndicatorState, IDisposab
 /// The streaming twin of <c>Calculations.CalculateNormalizedMacd</c>. Both averages start at the first
 /// bar's value rather than warming up, and that first bar, having no change behind it, publishes zero.
 /// </remarks>
-[PrimaryOutput("NormalizedMacd")]
+[PrimaryOutput(IndicatorOutput.NormalizedMacd)]
 public sealed class NormalizedMacdState : IStreamingIndicatorState
 {
     private readonly int _fastLength;

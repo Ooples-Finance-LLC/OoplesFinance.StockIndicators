@@ -3,6 +3,7 @@ using OoplesFinance.StockIndicators.Builder.Catalogs;
 using OoplesFinance.StockIndicators.Builder.Notifications;
 using OoplesFinance.StockIndicators.Builder.Signals;
 using OoplesFinance.StockIndicators.Builder.Trading;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 using Xunit;
 
@@ -85,247 +86,139 @@ public class EndToEndIntegrationTests
     }
 
     [Fact]
-    public void FullWorkflow_IndicatorsAndSignals_BuildsSuccessfully()
+    public async Task FullWorkflow_IndicatorsAndSignals_BuildsSuccessfully()
     {
         // Arrange
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
-        SeriesHandle rsi = default;
-        SeriesHandle macdLine = default;
-        SeriesHandle macdSignal = default;
+        var rsi = new Rsi(14);
+        var macd = new Macd(12, 26, 9);
+        var oversoldExit = Condition.When(rsi).CrossesAbove(30).Named("RSI Oversold Exit");
+        var overboughtExit = Condition.When(rsi).CrossesBelow(70).Named("RSI Overbought Exit");
+        var strongBuy = Condition.All(Condition.When(rsi).IsBelow(30), Condition.When(macd.Value).CrossesAbove(macd.Signal))
+            .Named("Strong Buy Signal");
 
         // Act
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-            var macd = catalog.Macd(12, 26, 9);
-            macdLine = macd.Primary;
-            macdSignal = macd.Signal;
-        });
+        using var run = await Builder().ConfigureIndicators(rsi, macd)
+            .ConfigureSignals(oversoldExit, overboughtExit, strongBuy).BuildAsync();
 
-        builder.ConfigureSignals(signals =>
-        {
-            // Simple threshold signals
-            signals.When(rsi).CrossesAbove(30).Emit("RSI Oversold Exit");
-            signals.When(rsi).CrossesBelow(70).Emit("RSI Overbought Exit");
-
-            // Compound signal with series-to-series comparison
-            signals.Signal(rsi).IsBelow(30)
-                   .And(macdLine).CrossesAbove(macdSignal)
-                   .Named("Strong Buy Signal");
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        // Assert - every firing is one of ours, in bar order, at a bar the run read
+        Assert.Equal(252, run.BarCount);
+        Assert.All(run.Signals, fired => Assert.Contains(fired.Signal, new[] { oversoldExit, overboughtExit, strongBuy }));
+        Assert.Equal(run.Signals.Select(fired => fired.Index).OrderBy(i => i), run.Signals.Select(fired => fired.Index));
+        Assert.Contains(run.Signals, fired => ReferenceEquals(fired.Signal, oversoldExit) || ReferenceEquals(fired.Signal, overboughtExit));
     }
 
     [Fact]
-    public void FullWorkflow_SignalsAndNotifications_BuildsSuccessfully()
+    public async Task FullWorkflow_SignalsAndNotifications_BuildsSuccessfully()
     {
         // Arrange
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
-        SeriesHandle rsi = default;
+        var rsi = new Rsi(14);
+        var buy = Condition.When(rsi).CrossesAbove(30).Named("Buy Signal");
+        var sell = Condition.When(rsi).CrossesBelow(70).Named("Sell Signal");
+        var buyRoute = new RecordingChannel();
+        var sellRoute = new RecordingChannel();
+        var everything = new RecordingChannel();
 
         // Act
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(buy, sell)
+            .ConfigureNotifications(notify =>
+            {
+                notify.Console();
+                notify.OnSignal("Buy Signal").SendConsole().SendTo(buyRoute);
+                notify.OnSignal("Sell Signal").SendConsole().SendTo(sellRoute);
+                notify.OnSignal("*").SendTo(everything);
+            })
+            .BuildAsync();
 
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("Buy Signal");
-            signals.When(rsi).CrossesBelow(70).Emit("Sell Signal");
-        });
-
-        builder.ConfigureNotifications(notify =>
-        {
-            // Console output for all signals
-            notify.Console();
-
-            // Route specific signals
-            notify.OnSignal("Buy Signal")
-                  .SendConsole()
-                  .SendWebhook("https://example.com/webhook/buy");
-
-            notify.OnSignal("Sell Signal")
-                  .SendConsole()
-                  .SendWebhook("https://example.com/webhook/sell");
-
-            // Wildcard pattern for all signals
-            notify.OnSignal("*")
-                  .SendWebSocket("ws://localhost:8080/signals");
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        // Assert - a history notifies what fired on its last bar, through every route that matches it
+        var last = run.Signals.Where(fired => fired.Index == run.BarCount - 1).ToArray();
+        Assert.Equal(last.Select(fired => fired.Name), everything.Received.Select(sent => sent.Name));
+        Assert.Equal(last.Count(fired => fired.Name == "Buy Signal"), buyRoute.Received.Count);
+        Assert.Equal(last.Count(fired => fired.Name == "Sell Signal"), sellRoute.Received.Count);
     }
 
     [Fact]
-    public void FullWorkflow_SignalsAndAutoTrading_BuildsSuccessfully()
+    public async Task FullWorkflow_SignalsAndAutoTrading_BuildsSuccessfully()
     {
         // Arrange
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
-
-        SeriesHandle rsi = default;
-        SeriesHandle macdLine = default;
-        SeriesHandle macdSignal = default;
+        var rsi = new Rsi(14);
+        var macd = new Macd(12, 26, 9);
+        var rsiBuy = Condition.When(rsi).CrossesAbove(30).Named("RSI Buy");
+        var rsiSell = Condition.When(rsi).CrossesBelow(70).Named("RSI Sell");
+        var macdBullish = Condition.When(macd.Value).CrossesAbove(macd.Signal).Named("MACD Bullish");
 
         // Act
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-            var macd = catalog.Macd(12, 26, 9);
-            macdLine = macd.Primary;
-            macdSignal = macd.Signal;
-        });
+        using var run = await Builder().ConfigureIndicators(rsi, macd).ConfigureSignals(rsiBuy, rsiSell, macdBullish)
+            .ConfigureAutoTrading(trading =>
+            {
+                trading.MaxPositions = 5;
+                trading.MaxPositionSize = 10m;
+                trading.DailyLossLimit = 0.02m;
+                trading.DefaultSymbol = "AAPL";
+                trading.OnSignal("RSI Buy").Buy().WithSize(PositionSize.Fixed(100)).WithStopLoss(StopLoss.Percent(2)).Execute();
+                trading.OnSignal(macdBullish).Buy().WithSize(PositionSize.PercentOfEquity(5))
+                    .WithStopLoss(StopLoss.TrailingPercent(3)).WithTakeProfit(TakeProfit.Percent(10)).Execute();
+                trading.OnSignal("RSI Sell").Sell().AllPositions();
+            })
+            .BuildAsync();
 
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("RSI Buy");
-            signals.When(rsi).CrossesBelow(70).Emit("RSI Sell");
-            signals.Signal(macdLine).CrossesAbove(macdSignal).Named("MACD Bullish");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            // Global settings
-            trading.MaxPositions = 5;
-            trading.MaxPositionSize = 10m;
-            trading.DailyLossLimit = 0.02m;
-            trading.DefaultSymbol = "AAPL";
-
-            // Map signals to trading actions
-            trading.OnSignal("RSI Buy")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .WithStopLoss(StopLoss.Percent(2))
-                   .Execute();
-
-            trading.OnSignal("MACD Bullish")
-                   .Buy()
-                   .WithSize(PositionSize.PercentOfEquity(5))
-                   .WithStopLoss(StopLoss.TrailingPercent(3))
-                   .WithTakeProfit(TakeProfit.Percent(10))
-                   .Execute();
-
-            trading.OnSignal("RSI Sell")
-                   .Sell()
-                   .AllPositions();
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        // Assert - no broker was configured, so nothing could fail to dispatch
+        Assert.NotEmpty(run.Signals);
+        Assert.All(run.Signals, fired => Assert.Empty(fired.DispatchFailures));
     }
 
     [Fact]
-    public void FullWorkflow_CompleteIntegration_AllFeatures()
+    public async Task FullWorkflow_CompleteIntegration_AllFeatures()
     {
-        // Arrange - This is the full workflow from the plan
-        var testData = CreateRealisticTestData(365); // One year of data
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange
+        var rsi = new Rsi(14);
+        var macd = new Macd(12, 26, 9);
+        var atr = new Atr(14);
+        var sma = new Sma(50);
+        var oversoldExit = Condition.When(rsi).CrossesAbove(30).Named("RSI Oversold Exit");
+        var overboughtExit = Condition.When(rsi).CrossesBelow(70).Named("RSI Overbought Exit");
+        var strongBuy = Condition.All(Condition.When(rsi).IsBelow(30), Condition.When(macd.Value).CrossesAbove(macd.Signal))
+            .Named("Strong Buy Signal");
+        var macdBuy = Condition.When(macd.Value).CrossesAbove(macd.Signal).Named("MACD Buy");
+        var macdSell = Condition.When(macd.Value).CrossesBelow(macd.Signal).Named("MACD Sell");
+        var strongRoute = new RecordingChannel();
+        var macdRoute = new RecordingChannel();
 
-        SeriesHandle rsi = default;
-        SeriesHandle macdLine = default;
-        SeriesHandle macdSignal = default;
-        SeriesHandle atr = default;
-        SeriesHandle sma = default;
+        // Act
+        using var run = await Builder().ConfigureIndicators(rsi, macd, atr, sma)
+            .ConfigureSignals(oversoldExit, overboughtExit, strongBuy, macdBuy, macdSell)
+            .ConfigureNotifications(notify =>
+            {
+                notify.Console();
+                notify.OnSignal("Strong Buy Signal").SendConsole().SendTo(strongRoute);
+                notify.OnSignal("MACD*").SendTo(macdRoute);
+            })
+            .ConfigureBacktesting(new BacktestOptions
+            {
+                InitialCapital = 100000,
+                SlippageModel = SlippageModel.Percent,
+                SlippagePercent = 0.05
+            })
+            .ConfigureAutoTrading(trading =>
+            {
+                trading.MaxPositions = 10;
+                trading.MaxPositionSize = 5m;
+                trading.DailyLossLimit = 0.02m;
+                trading.RequireConfirmation = false;
+                trading.OnSignal("Strong Buy Signal").Buy().WithSize(PositionSize.Fixed(100))
+                    .WithStopLoss(StopLoss.Percent(2)).WithTakeProfit(TakeProfit.Percent(6)).Execute();
+                trading.OnSignal("RSI Overbought Exit").Sell().AllPositions();
+            })
+            .BuildAsync();
 
-        // Act - Step 1: Configure Indicators
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-            var macd = catalog.Macd(12, 26, 9);
-            macdLine = macd.Primary;
-            macdSignal = macd.Signal;
-            atr = catalog.Atr(14);
-            sma = catalog.Sma(50);
-        });
-
-        // Step 2: Configure Signals
-        builder.ConfigureSignals(signals =>
-        {
-            // Simple signals
-            signals.When(rsi).CrossesAbove(30).Emit("RSI Oversold Exit");
-            signals.When(rsi).CrossesBelow(70).Emit("RSI Overbought Exit");
-
-            // Compound signals using extended builder
-            signals.Signal(rsi).IsBelow(30)
-                   .And(macdLine).CrossesAbove(macdSignal)
-                   .Named("Strong Buy Signal");
-
-            // MACD crossover
-            signals.Signal(macdLine).CrossesAbove(macdSignal).Named("MACD Buy");
-            signals.Signal(macdLine).CrossesBelow(macdSignal).Named("MACD Sell");
-        });
-
-        // Step 3: Configure Notifications
-        builder.ConfigureNotifications(notify =>
-        {
-            notify.Console();
-
-            // Route buy signals
-            notify.OnSignal("Strong Buy Signal")
-                  .SendConsole()
-                  .SendWebhook("https://example.com/strong-buy");
-
-            notify.OnSignal("MACD*")
-                  .SendWebSocket("ws://localhost:8080/macd-signals");
-        });
-
-        // Step 4: Configure Backtesting
-        builder.ConfigureBacktesting(new BacktestOptions
-        {
-            InitialCapital = 100000,
-            SlippageModel = SlippageModel.Percent,
-            SlippagePercent = 0.05
-        });
-
-        // Step 5: Configure Auto Trading
-        builder.ConfigureAutoTrading(trading =>
-        {
-            trading.MaxPositions = 10;
-            trading.MaxPositionSize = 5m;
-            trading.DailyLossLimit = 0.02m;
-            trading.RequireConfirmation = false;
-
-            // Buy on strong signals
-            trading.OnSignal("Strong Buy Signal")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .WithStopLoss(StopLoss.Percent(2))
-                   .WithTakeProfit(TakeProfit.Percent(6))
-                   .Execute();
-
-            // Sell on overbought
-            trading.OnSignal("RSI Overbought Exit")
-                   .Sell()
-                   .AllPositions();
-        });
-
-        // Step 6: Build Runtime
-        using var runtime = builder.Build();
-
-        // Assert - Full integration builds successfully
-        Assert.NotNull(runtime);
+        // Assert - the backtest acted on exactly the firings of the two traded signals
+        var results = run.Backtest;
+        Assert.Equal(100000, results.InitialCapital);
+        Assert.Equal(252, results.EquityCurve.Count);
+        var traded = run.Signals.Count(fired => fired.Name is "Strong Buy Signal" or "RSI Overbought Exit");
+        Assert.True(results.TotalTrades <= traded, "every simulated trade is opened by a firing");
+        Assert.All(results.Trades, trade => Assert.Contains(trade.EntrySignal, new[] { "Strong Buy Signal", "RSI Overbought Exit" }));
+        Assert.All(macdRoute.Received, sent => Assert.StartsWith("MACD", sent.Name));
+        Assert.All(strongRoute.Received, sent => Assert.Equal("Strong Buy Signal", sent.Name));
     }
 
     [Fact]
@@ -371,262 +264,146 @@ public class EndToEndIntegrationTests
     }
 
     [Fact]
-    public void FullWorkflow_CompoundSignals_AllOperators()
+    public async Task FullWorkflow_CompoundSignals_AllOperators()
     {
-        // Test all compound signal operators
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange
+        var rsi = new Rsi(14);
+        var sma = new Sma(20);
+        var ema = new Ema(9);
+        ISignal[] signals =
+        [
+            Condition.All(Condition.When(rsi).IsAbove(50), Condition.When(sma).IsAbove(100)).Named("Bull Market"),
+            Condition.All(Condition.When(rsi).IsBelow(50), Condition.When(sma).IsAbove(100)).Named("Bearish RSI Bullish Price"),
+            Condition.When(rsi).CrossesAbove(30).Named("RSI Recovery"),
+            Condition.When(ema).CrossesAbove(sma).Named("Golden Cross"),
+            Condition.When(rsi).CrossesBelow(70).Named("RSI Peak"),
+            Condition.Any(Condition.When(rsi).IsBelow(30), Condition.When(sma).CrossesAbove(100)).Named("Entry Conditions"),
+            Condition.All(Condition.When(rsi).IsAbove(50), Condition.When(sma).CrossesAbove(100)).Named("Bullish Confluence"),
+            Condition.Any(Condition.When(rsi).IsBelow(30), Condition.When(sma).IsBelow(90)).Named("Potential Bottom")
+        ];
 
-        SeriesHandle rsi = default;
-        SeriesHandle sma = default;
-        SeriesHandle ema = default;
+        // Act
+        using var run = await Builder().ConfigureIndicators(rsi, sma, ema).ConfigureSignals(signals).BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-            sma = catalog.Sma(20);
-            ema = catalog.Ema(9);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            // IsAbove + And + Above (chained compound signals)
-            signals.Signal(rsi).IsAbove(50)
-                   .And(sma).Above(100)
-                   .Named("Bull Market");
-
-            // IsBelow + And
-            signals.Signal(rsi).IsBelow(50)
-                   .AndAbove(sma, 100)
-                   .Named("Bearish RSI Bullish Price");
-
-            // CrossesAbove with threshold
-            signals.Signal(rsi).CrossesAbove(30).Named("RSI Recovery");
-
-            // CrossesAbove with series
-            signals.Signal(ema).CrossesAbove(sma).Named("Golden Cross");
-
-            // CrossesBelow with threshold
-            signals.Signal(rsi).CrossesBelow(70).Named("RSI Peak");
-
-            // OrCrossesAbove
-            signals.Signal(rsi).IsBelow(30)
-                   .OrCrossesAbove(sma, 100)
-                   .Named("Entry Conditions");
-
-            // Group with All()
-            signals.Group(
-                SignalCondition.Above(rsi, 50),
-                SignalCondition.CrossesAbove(sma, 100)
-            ).All().Emit("Bullish Confluence");
-
-            // Group with Any()
-            signals.Group(
-                SignalCondition.Below(rsi, 30),
-                SignalCondition.Below(sma, 90)
-            ).Any().Emit("Potential Bottom");
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        // Assert - a golden cross fires exactly where the averages cross
+        var golden = run.Signals.Where(fired => fired.Name == "Golden Cross").Select(fired => fired.Index).ToArray();
+        var fast = run[ema];
+        var slow = run[sma];
+        foreach (var i in golden)
+            Assert.True(fast[i - 1] <= slow[i - 1] && fast[i] > slow[i]);
+        Assert.All(run.Signals, fired => Assert.Contains(fired.Signal, signals));
     }
 
     [Fact]
-    public void FullWorkflow_TradingRules_AllPositionSizes()
+    public async Task FullWorkflow_TradingRules_AllPositionSizes()
     {
-        // Test all position sizing methods
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange
+        var rsi = new Rsi(14);
+        ISignal[] signals =
+        [
+            Condition.When(rsi).CrossesAbove(30).Named("Signal1"),
+            Condition.When(rsi).CrossesBelow(70).Named("Signal2"),
+            Condition.When(rsi).IsAbove(50).Named("Signal3"),
+            Condition.When(rsi).IsBelow(50).Named("Signal4")
+        ];
 
-        SeriesHandle rsi = default;
+        // Act
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(signals)
+            .ConfigureAutoTrading(trading =>
+            {
+                trading.OnSignal("Signal1").Buy().WithSize(PositionSize.Fixed(100)).Execute();
+                trading.OnSignal("Signal2").Buy().WithSize(PositionSize.PercentOfEquity(5)).Execute();
+                trading.OnSignal("Signal3").Buy().WithSize(PositionSize.RiskBased(500)).WithStopLoss(StopLoss.Percent(2)).Execute();
+                trading.OnSignal("Signal4").Sell().AllPositions();
+            })
+            .BuildAsync();
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("Signal1");
-            signals.When(rsi).CrossesBelow(70).Emit("Signal2");
-            signals.When(rsi).Above(50).Emit("Signal3");
-            signals.When(rsi).Below(50).Emit("Signal4");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            // Fixed size
-            trading.OnSignal("Signal1")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .Execute();
-
-            // Percent of equity
-            trading.OnSignal("Signal2")
-                   .Buy()
-                   .WithSize(PositionSize.PercentOfEquity(5))
-                   .Execute();
-
-            // Risk-based
-            trading.OnSignal("Signal3")
-                   .Buy()
-                   .WithSize(PositionSize.RiskBased(500))
-                   .WithStopLoss(StopLoss.Percent(2))
-                   .Execute();
-
-            // All positions close
-            trading.OnSignal("Signal4")
-                   .Sell()
-                   .AllPositions();
-        });
-
-        using var runtime = builder.Build();
-
-        // Assert
-        Assert.NotNull(runtime);
+        // Assert - Signal3 and Signal4 are complements, so they alternate
+        var levels = run.Signals.Where(fired => fired.Name is "Signal3" or "Signal4").Select(fired => fired.Name).ToArray();
+        for (var i = 1; i < levels.Length; i++) Assert.NotEqual(levels[i - 1], levels[i]);
     }
 
     [Fact]
-    public void FullWorkflow_TradingRules_AllStopLossTypes()
+    public async Task FullWorkflow_TradingRules_AllStopLossTypes()
     {
-        // Test all stop loss types
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange
+        var rsi = new Rsi(14);
+        ISignal[] signals =
+        [
+            Condition.When(rsi).CrossesAbove(20).Named("StopLossPercent"),
+            Condition.When(rsi).CrossesAbove(25).Named("StopLossDollars"),
+            Condition.When(rsi).CrossesAbove(30).Named("TrailingPercent"),
+            Condition.When(rsi).CrossesAbove(35).Named("TrailingDollars")
+        ];
 
-        SeriesHandle rsi = default;
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(20).Emit("StopLossPercent");
-            signals.When(rsi).CrossesAbove(25).Emit("StopLossDollars");
-            signals.When(rsi).CrossesAbove(30).Emit("TrailingPercent");
-            signals.When(rsi).CrossesAbove(35).Emit("TrailingDollars");
-        });
-
-        builder.ConfigureAutoTrading(trading =>
-        {
-            // Percent stop loss
-            trading.OnSignal("StopLossPercent")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .WithStopLoss(StopLoss.Percent(2))
-                   .Execute();
-
-            // Dollar stop loss
-            trading.OnSignal("StopLossDollars")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .WithStopLoss(StopLoss.Dollars(50))
-                   .Execute();
-
-            // Trailing percent
-            trading.OnSignal("TrailingPercent")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .WithStopLoss(StopLoss.TrailingPercent(3))
-                   .Execute();
-
-            // Trailing dollars
-            trading.OnSignal("TrailingDollars")
-                   .Buy()
-                   .WithSize(PositionSize.Fixed(100))
-                   .WithStopLoss(StopLoss.TrailingDollars(25))
-                   .Execute();
-        });
-
-        using var runtime = builder.Build();
+        // Act
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(signals)
+            .ConfigureAutoTrading(trading =>
+            {
+                trading.OnSignal("StopLossPercent").Buy().WithSize(PositionSize.Fixed(100)).WithStopLoss(StopLoss.Percent(2)).Execute();
+                trading.OnSignal("StopLossDollars").Buy().WithSize(PositionSize.Fixed(100)).WithStopLoss(StopLoss.Dollars(50)).Execute();
+                trading.OnSignal("TrailingPercent").Buy().WithSize(PositionSize.Fixed(100)).WithStopLoss(StopLoss.TrailingPercent(3)).Execute();
+                trading.OnSignal("TrailingDollars").Buy().WithSize(PositionSize.Fixed(100)).WithStopLoss(StopLoss.TrailingDollars(25)).Execute();
+            })
+            .BuildAsync();
 
         // Assert
-        Assert.NotNull(runtime);
+        Assert.All(run.Signals, fired => Assert.Contains(fired.Signal, signals));
+        Assert.All(run.Signals, fired => Assert.Empty(fired.DispatchFailures));
     }
 
     [Fact]
-    public void FullWorkflow_NotificationRouting_AllPatterns()
+    public async Task FullWorkflow_NotificationRouting_AllPatterns()
     {
-        // Test all notification routing patterns
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange
+        var rsi = new Rsi(14);
+        var close = new Sma(1);
+        var buy = Condition.When(rsi).CrossesAbove(30).Named("RSI Buy Signal");
+        var sell = Condition.When(rsi).CrossesBelow(70).Named("RSI Sell Signal");
+        var extreme = Condition.When(rsi).IsAbove(80).Named("Extreme Overbought");
+        var everyBar = Condition.When(close).IsAbove(0).Named("Heartbeat");
+        var buyRoute = new RecordingChannel();
+        var rsiRoute = new RecordingChannel();
+        var allRoute = new RecordingChannel();
 
-        SeriesHandle rsi = default;
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("RSI Buy Signal");
-            signals.When(rsi).CrossesBelow(70).Emit("RSI Sell Signal");
-            signals.When(rsi).Above(80).Emit("Extreme Overbought");
-        });
-
-        builder.ConfigureNotifications(notify =>
-        {
-            // Global console
-            notify.Console();
-
-            // Exact match
-            notify.OnSignal("RSI Buy Signal")
-                  .SendConsole()
-                  .SendWebhook("https://example.com/buy");
-
-            // Wildcard prefix
-            notify.OnSignal("RSI*")
-                  .SendWebSocket("ws://localhost:8080/rsi");
-
-            // Star wildcard (all signals)
-            notify.OnSignal("*")
-                  .SendWebhook("https://example.com/all-signals");
-        });
-
-        using var runtime = builder.Build();
+        // Act
+        using var run = await Builder().ConfigureIndicators(rsi).ConfigureSignals(buy, sell, extreme, everyBar)
+            .ConfigureNotifications(notify =>
+            {
+                notify.Console();
+                notify.OnSignal("RSI Buy Signal").SendConsole().SendTo(buyRoute);
+                notify.OnSignal("RSI*").SendTo(rsiRoute);
+                notify.OnSignal("*").SendTo(allRoute);
+            })
+            .BuildAsync();
 
         // Assert
-        Assert.NotNull(runtime);
+        var last = run.Signals.Where(fired => fired.Index == run.BarCount - 1).Select(fired => fired.Name).ToArray();
+        Assert.Equal(last, allRoute.Received.Select(sent => sent.Name));
+        Assert.Equal(last.Where(name => name.StartsWith("RSI", StringComparison.Ordinal)), rsiRoute.Received.Select(sent => sent.Name));
+        Assert.Equal(last.Where(name => name == "RSI Buy Signal"), buyRoute.Received.Select(sent => sent.Name));
     }
 
     [Fact]
-    public void FullWorkflow_BacktestOptions_AllSettings()
+    public async Task FullWorkflow_BacktestOptions_AllSettings()
     {
-        // Test all backtest configuration options
-        var testData = CreateRealisticTestData();
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange
+        var rsi = new Rsi(14);
 
-        builder.ConfigureIndicators(catalog =>
-        {
-            catalog.Rsi(14);
-        });
-
-        builder.ConfigureBacktesting(new BacktestOptions
-        {
-            InitialCapital = 50000,
-            SlippageModel = SlippageModel.Percent,
-            SlippagePercent = 0.05,
-            WarmupBars = 30
-        });
-
-        using var runtime = builder.Build();
+        // Act
+        using var run = await Builder().ConfigureIndicators(rsi)
+            .ConfigureBacktesting(new BacktestOptions
+            {
+                InitialCapital = 50000,
+                SlippageModel = SlippageModel.Percent,
+                SlippagePercent = 0.05,
+                WarmupBars = 30
+            })
+            .BuildAsync();
 
         // Assert
-        Assert.NotNull(runtime);
+        Assert.Equal(50000, run.Backtest.InitialCapital);
+        Assert.Equal(50000, run.Backtest.FinalCapital);
     }
 
     [Fact]
@@ -646,29 +423,31 @@ public class EndToEndIntegrationTests
     }
 
     [Fact]
-    public void FullWorkflow_MinimalData_HandlesEdgeCases()
+    public async Task FullWorkflow_MinimalData_HandlesEdgeCases()
     {
-        // Test with minimal data
-        var testData = CreateRealisticTestData(30); // Just enough for warmup
-        var stockData = new StockData(testData);
-        var source = IndicatorDataSource.FromBatch(stockData);
-        var builder = new StockIndicatorBuilder(source);
+        // Arrange - minimal data, just enough to warm up
+        var rsi = new Rsi(14);
+        var buy = Condition.When(rsi).CrossesAbove(30).Named("Buy");
 
-        SeriesHandle rsi = default;
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            rsi = catalog.Rsi(14);
-        });
-
-        builder.ConfigureSignals(signals =>
-        {
-            signals.When(rsi).CrossesAbove(30).Emit("Buy");
-        });
-
-        using var runtime = builder.Build();
+        // Act
+        using var run = await Builder(30).ConfigureIndicators(rsi).ConfigureSignals(buy).BuildAsync();
 
         // Assert
-        Assert.NotNull(runtime);
+        Assert.Equal(30, run.BarCount);
+        Assert.All(run.Signals, fired => Assert.Same(buy, fired.Signal));
+    }
+
+    private static StockIndicatorBuilder Builder(int bars = 252) => new StockIndicatorBuilder()
+        .ConfigureSource(Bars.From(CreateRealisticTestData(bars), t => new Bar(t.Date, t.Open, t.High, t.Low, t.Close, t.Volume)));
+
+    private sealed class RecordingChannel : INotificationChannel
+    {
+        public List<NotificationEvent> Received { get; } = new();
+
+        public Task NotifyAsync(NotificationEvent notification, CancellationToken cancellationToken = default)
+        {
+            Received.Add(notification);
+            return Task.CompletedTask;
+        }
     }
 }

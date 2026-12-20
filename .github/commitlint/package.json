@@ -1,0 +1,9 @@
+{
+  "name": "commitlint-ci",
+  "private": true,
+  "description": "Pinned commitlint for .github/workflows/commitlint.yml. Installed with npm ci from the committed lock file.",
+  "devDependencies": {
+    "@commitlint/cli": "19.8.1",
+    "@commitlint/config-conventional": "19.8.1"
+  }
+}

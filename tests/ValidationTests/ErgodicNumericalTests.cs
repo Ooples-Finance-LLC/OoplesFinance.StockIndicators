@@ -44,7 +44,7 @@ public sealed class ErgodicNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             data.CustomValuesList = selected.ToList();
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected[key], buffer.Value.ToArray());
         }
@@ -63,7 +63,7 @@ public sealed class ErgodicNumericalTests
             var expected = key == "Ppo" ? double.NegativeInfinity : double.NaN;
             Assert.Equal(expected, legacy.OutputValues[key][1]);
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.ErgodicPercentagePriceOscillator, options, key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.ErgodicPercentagePriceOscillator, options, Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected, buffer.Value.ToArray()[1]);
         }
@@ -91,7 +91,7 @@ public sealed class ErgodicNumericalTests
             var expected = key == "Macd" ? double.PositiveInfinity : double.NaN;
             Assert.Equal(expected, legacy.OutputValues[key][2]);
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.ErgodicMovingAverageConvergenceDivergence, options, key), context);
+            using var buffer = IndicatorCompute.TryComputeFast(Data(), new IndicatorSpec(Enums.IndicatorName.ErgodicMovingAverageConvergenceDivergence, options, Output(key)), context);
             Assert.NotNull(buffer);
             Assert.Equal(expected, buffer.Value.ToArray()[2]);
         }
@@ -137,7 +137,7 @@ public sealed class ErgodicNumericalTests
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             foreach (var key in expected.Keys)
             {
-                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, key);
+                var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(key));
                 Assert.Equal(expected[key].Take(count), BuilderArmBinding.Compute(Data(), outputSpec, target));
                 using var context = new ComputeContext();
                 using var buffer = IndicatorCompute.TryComputeFast(Data(), outputSpec, context);

@@ -35,7 +35,7 @@ public sealed class DecyclerOscillatorNumericalTests
             var options = ((IBuiltInIndicator)new EhlersDecyclerOscillatorV1(length)).CreateOptions();
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target));
             foreach (var key in expected.Keys)
-                Assert.Equal(expected[key], BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(target.Name, options, key), target));
+                Assert.Equal(expected[key], BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(target.Name, options, Output(key)), target));
             using var context = new ComputeContext();
             using var fast = IndicatorCompute.ComputeEhlersDecyclerOscillatorV1Fast(Data(bars), context, length);
             using var slow = IndicatorCompute.ComputeEhlersDecyclerOscillatorV1Fast(Data(bars), context, length, 1, 2);

@@ -29,7 +29,7 @@ public sealed class ThermometerNumericalTests
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target)); using var context = new ComputeContext();
             foreach (var pair in expected)
             {
-                var spec = new IndicatorSpec(indicator.BatchName, options, pair.Key);
+                var spec = new IndicatorSpec(indicator.BatchName, options, Output(pair.Key));
                 Assert.Equal(pair.Value, BuilderArmBinding.Compute(Data(bars), spec, target).ToArray());
                 using var arm = IndicatorCompute.ComputeArm(Data(bars), spec, context); Assert.NotNull(arm); Assert.Equal(pair.Value, arm.Value.ToArray());
                 var selected = Data(bars); selected.CustomValuesList = bars.Select(_ => 42d).ToList();
@@ -80,7 +80,7 @@ public sealed class ThermometerNumericalTests
         {
             using var armed = ComponentAverage.Arm(new[] { 2d, 7 }.Select(v => (Func<IReadOnlyList<double>, int, IReadOnlyList<double>>)((input, _) => input.Select(_ => v).ToArray())).ToArray());
             using var context = new ComputeContext();
-            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), key), context);
+            using var raw = IndicatorCompute.ComputeArm(Data(bars), new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions(), Output(key)), context);
             Assert.NotNull(raw); Assert.Equal(2, ComponentAverage.Substitutions);
             if (key == "Signal") Assert.All(raw.Value.ToArray(), v => Assert.Equal(7, v));
             else Assert.Equal(BuiltInFormulaReferences.ThermometerOutputs(bars, new ElderMarketThermometer(3))[key], raw.Value.ToArray());

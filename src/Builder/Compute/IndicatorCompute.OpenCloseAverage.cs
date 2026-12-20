@@ -4,7 +4,7 @@ namespace OoplesFinance.StockIndicators.Builder.Compute;
 
 internal static partial class IndicatorCompute
 {
-    private static ComputeBuffer ComputeOpenCloseAverageFast(StockData data, ComputeContext context, int length, MovingAvgType maType, int lag, string outputKey)
+    private static ComputeBuffer ComputeOpenCloseAverageFast(StockData data, ComputeContext context, int length, MovingAvgType maType, int lag, IndicatorOutput outputKey)
     {
         var input = data.ChainedValues.Count > 0 ? data.ChainedValues : data.InputValues;
         var custom = ComponentAverage.HasOverrides || !StrengthWindow.Supports(maType);
@@ -19,7 +19,7 @@ internal static partial class IndicatorCompute
         for (var i = 0; i < input.Count; i++)
         {
             var value = window.Next(data.OpenPrices[i], input[i], true, custom ? customer.Span[i] : null);
-            result.WritableSpan[i] = outputKey == "Histogram" ? value.Histogram : outputKey == "Delta" ? value.Line : value.Signal;
+            result.WritableSpan[i] = outputKey == IndicatorOutput.Histogram ? value.Histogram : outputKey == IndicatorOutput.Delta ? value.Line : value.Signal;
         }
         return result;
     }

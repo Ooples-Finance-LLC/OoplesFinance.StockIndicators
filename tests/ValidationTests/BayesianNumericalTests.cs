@@ -31,7 +31,7 @@ public sealed class BayesianNumericalTests
     {
         var expected = BuiltInFormulaReferences.BayesianValues(bars, length, Kind(kind), multiplier, threshold); var batch = Data(bars).CalculateBayesianOscillator(kind, length, multiplier, threshold);
         foreach (var key in Keys) Assert.Equal(expected.Outputs[key], batch.OutputValues[key]); Assert.Empty(batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
-        using var context = new ComputeContext(); foreach (var key in Keys) { using var output = IndicatorCompute.ComputeBayesianOscillatorFast(Data(bars), context, length, kind, multiplier, key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+        using var context = new ComputeContext(); foreach (var key in Keys) { using var output = IndicatorCompute.ComputeBayesianOscillatorFast(Data(bars), context, length, kind, multiplier, Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
         using var state = new BayesianOscillatorState(kind, length, multiplier, threshold);
         for (var replay = 0; replay < 2; replay++)
         {
@@ -49,7 +49,7 @@ public sealed class BayesianNumericalTests
         Assert.Equal(0, expected["ProbPrime"][0]);
         var indicator = new BayesianOscillator();
         var builtIn = (IBuiltInIndicator)indicator;
-        Assert.Equal("SigmaProbsDown", GeneratedIndicatorOutputs.KeysFor(builtIn.BatchName)[0]);
+        Assert.Equal("SigmaProbsDown", PublishedKeys(builtIn.BatchName)[0]);
         using var context = new ComputeContext();
         using var fast = IndicatorCompute.TryComputeFast(Data(bars),
             new IndicatorSpec(builtIn.BatchName, builtIn.CreateOptions()), context);
@@ -110,7 +110,7 @@ public sealed class BayesianNumericalTests
             var expected = BuiltInFormulaReferences.BayesianValues(effective, 2, Kind(kind), externalMean: callbackEnabled ? supplied : null); var calls = 0;
             Func<IReadOnlyList<double>, int, IReadOnlyList<double>> callback = (values, period) => { Assert.Equal(2, period); Assert.Equal(selected, values); calls++; return supplied; };
             using var armed = callbackEnabled ? ComponentAverage.Arm(new[] { callback }) : null; using var context = new ComputeContext(); var data = Data(bars); data.SetCustomValues(selected.ToList());
-            if (fast) { using var output = IndicatorCompute.ComputeBayesianOscillatorFast(data, context, 2, kind, key: key); Assert.Equal(expected.Outputs[key], output.ToArray()); }
+            if (fast) { using var output = IndicatorCompute.ComputeBayesianOscillatorFast(data, context, 2, kind, key: Output(key)); Assert.Equal(expected.Outputs[key], output.ToArray()); }
             else { data.CalculateBayesianOscillator(kind, 2); Assert.Equal(expected.Outputs[key], data.OutputValues[key]); Assert.Equal(expected.Signals, data.SignalsList); }
             Assert.Equal(callbackEnabled ? 1 : 0, calls); if (callbackEnabled) { Assert.Equal(1, ComponentAverage.Requests); Assert.Equal(1, ComponentAverage.Substitutions); }
         }
@@ -119,7 +119,7 @@ public sealed class BayesianNumericalTests
     public void LegacyMeansRetainBatchFastAndNativeProbabilityParity()
     {
         var bars = Bars(new[] { 2d, -4, 7, -2, 1, 8, -3 }); var kind = MovingAvgType.DoubleExponentialMovingAverage; var batch = Data(bars).CalculateBayesianOscillator(kind, 3); using var context = new ComputeContext(); using var state = new BayesianOscillatorState(kind, 3);
-        foreach (var key in Keys) { using var output = IndicatorCompute.ComputeBayesianOscillatorFast(Data(bars), context, 3, kind, key: key); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
+        foreach (var key in Keys) { using var output = IndicatorCompute.ComputeBayesianOscillatorFast(Data(bars), context, 3, kind, key: Output(key)); Assert.Equal(batch.OutputValues[key], output.ToArray()); }
         for (var i = 0; i < bars.Length; i++) { var point = state.Update(Native(bars[i]), true, true); foreach (var key in Keys) Assert.Equal(batch.OutputValues[key][i], point.Outputs![key]); }
     }
     [Fact]

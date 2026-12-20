@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Supply-chain lock. Every project restores against its committed packages.lock.json, so a restore
+    cannot silently pick up a different transitive version. CI (GitHub sets CI=true) restores in
+    locked mode: a lock file that does not match the project fails the build instead of being
+    rewritten. To change a dependency locally, edit the PackageReference and run `dotnet restore`
+    (without CI=true) to regenerate the lock file, then commit both.
+  -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

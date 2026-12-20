@@ -39,15 +39,8 @@ public sealed class FastSnapshotParityTests
         ("ZigZag(1, high/low)", (bars, numerics) => Swings(ZigZagSnapshot.Calculate(bars, 1, true, numerics))),
         ("ZigZag(3, high/low)", (bars, numerics) => Swings(ZigZagSnapshot.Calculate(bars, 3, true, numerics))),
         ("ZigZag(50, high/low)", (bars, numerics) => Swings(ZigZagSnapshot.Calculate(bars, 50, true, numerics))),
-        ("Renko()", (bars, numerics) => Bricks(RenkoSnapshot.Calculate(bars, numerics: numerics))),
-        ("Renko(0.5)", (bars, numerics) => Bricks(RenkoSnapshot.Calculate(bars, .5, false, numerics))),
-        ("Renko(0.01)", (bars, numerics) => Bricks(RenkoSnapshot.Calculate(bars, .01, false, numerics))),
-        ("Renko(0.37)", (bars, numerics) => Bricks(RenkoSnapshot.Calculate(bars, .37, false, numerics))),
-        ("Renko(2.5, high/low)", (bars, numerics) => Bricks(RenkoSnapshot.Calculate(bars, 2.5, true, numerics))),
-        ("Renko(0.25, high/low)", (bars, numerics) => Bricks(RenkoSnapshot.Calculate(bars, .25, true, numerics))),
-        ("RenkoAtr()", (bars, numerics) => Bricks(RenkoSnapshot.CalculateAtr(bars, numerics: numerics))),
-        ("RenkoAtr(2)", (bars, numerics) => Bricks(RenkoSnapshot.CalculateAtr(bars, 2, false, numerics))),
-        ("RenkoAtr(50, high/low)", (bars, numerics) => Bricks(RenkoSnapshot.CalculateAtr(bars, 50, true, numerics))),
+        .. BrickCases.Select(brick => (brick.Name,
+            (Func<IReadOnlyList<Bar>, IndicatorNumerics, double?[][]>)((bars, numerics) => Bricks(brick.Chart(bars, numerics))))),
         ("Fwma()", (bars, numerics) => Plain(FibonacciWeightedSnapshot.Calculate(bars, numerics: numerics))),
         ("Fwma(1)", (bars, numerics) => Plain(FibonacciWeightedSnapshot.Calculate(bars, 1, numerics))),
         ("Fwma(2)", (bars, numerics) => Plain(FibonacciWeightedSnapshot.Calculate(bars, 2, numerics))),
@@ -88,15 +81,45 @@ public sealed class FastSnapshotParityTests
         return names;
     }
 
+    /// <summary>A Renko chart: how to draw it, and the brick size the fast route draws it with.</summary>
+    private sealed record BrickCase(string Name, Func<IReadOnlyList<Bar>, IndicatorNumerics, IEnumerable<RenkoBrick>> Chart,
+        Func<IReadOnlyList<Bar>, double?> FastSize, bool HighLow);
+
+    private static readonly BrickCase[] BrickCases =
+    [
+        Fixed("Renko()", 1, false), Fixed("Renko(0.5)", .5, false), Fixed("Renko(0.01)", .01, false),
+        Fixed("Renko(0.37)", .37, false), Fixed("Renko(2.5, high/low)", 2.5, true), Fixed("Renko(0.25, high/low)", .25, true),
+        Atr("RenkoAtr()", 14, false), Atr("RenkoAtr(2)", 2, false), Atr("RenkoAtr(50, high/low)", 50, true),
+    ];
+
+    private static BrickCase Fixed(string name, double size, bool highLow) =>
+        new(name, (bars, numerics) => RenkoSnapshot.Calculate(bars, size, highLow, numerics), _ => size, highLow);
+
+    private static BrickCase Atr(string name, int period, bool highLow) =>
+        new(name, (bars, numerics) => RenkoSnapshot.CalculateAtr(bars, period, highLow, numerics),
+            bars => Indicators.Fast.FastSnapshots.RenkoAtrSize(bars, period), highLow);
+
+    // Bricks the exact chart is checked to keep drawing past the bar the fast chart could not hold.
+    private const int BricksPastTheLimit = 1000;
+
     [Theory]
     [MemberData(nameof(CaseNames))]
     public void FastAgreesWithExact(string name)
     {
         var run = Cases().Single(c => c.Name == name).Run;
+        var brick = BrickCases.SingleOrDefault(c => c.Name == name);
         var compared = 0;
         foreach (var (fixture, bars) in FastNumericsParityTests.Fixtures())
         {
             var where = $"{name} / {fixture}";
+            // The exact chart is lazy and unbounded by design; the fast one is a list. Where a bar asks for more bricks
+            // than a list can hold, materializing the exact chart would never end, so it is compared bar by bar up
+            // to that bar and checked to go on past it.
+            if (brick is not null && FastBrickLimit(brick, bars) is int limit)
+            {
+                compared += CompareBeforeTheLimit(brick, bars, limit, where);
+                continue;
+            }
             double? brickSize = null;
             var highLow = false;
             if (RenkoCharts.TryGetValue(name, out var chart))
@@ -107,7 +130,7 @@ public sealed class FastSnapshotParityTests
             // A chart longer than one list can hold has no materialized form to compare. The fast route
             // must refuse exactly those, and the exact route's lazily reachable ends are checked instead.
             if (brickSize is double size && RenkoSnapshot.ExactBrickCount(bars, size, highLow).Big() is var bricks
-                && bricks > RenkoSnapshot.MaxMaterializedBricks)
+                && bricks > RenkoSnapshot.MaxBricks)
             {
                 Assert.Throws<OverflowException>(() => run(bars, IndicatorNumerics.Fast));
                 compared += CompareChartEnds(where, bars, size, highLow, bricks);
@@ -126,23 +149,7 @@ public sealed class FastSnapshotParityTests
                 continue;
             }
             var fast = run(bars, IndicatorNumerics.Fast);
-            Assert.Equal(exact.Length, fast.Length);
-            for (var slot = 0; slot < exact.Length; slot++)
-            {
-                Assert.Equal(exact[slot].Length, fast[slot].Length);
-                for (var i = 0; i < exact[slot].Length; i++)
-                {
-                    double? expected = exact[slot][i], actual = fast[slot][i];
-                    Assert.True(expected.HasValue == actual.HasValue,
-                        $"{where}: slot {slot}, bar {i} expected {Show(expected)}, was {Show(actual)}");
-                    if (expected is not double value || actual is not double other) continue;
-                    compared++;
-                    // Bricks outnumber or undershoot the bars, so a row may have no bar to take a scale from.
-                    var scale = Math.Max(Math.Abs(value), i < bars.Length ? Math.Abs(bars[i].Close) : 0);
-                    Assert.True(Math.Abs(value - other) <= Tolerance * Math.Max(scale, 1e-300),
-                        $"{where}: slot {slot}, bar {i} expected {value:R}, was {other:R}");
-                }
-            }
+            compared += Compare(exact, fast, bars, where);
             if (brickSize is double fitting) CheckLatticeSkips(where, bars, fitting, highLow);
         }
         // A case that publishes nothing on any fixture would pass without comparing anything.
@@ -190,8 +197,8 @@ public sealed class FastSnapshotParityTests
     public void TheFastRouteRefusesABudgetPastTheLargestListTheRuntimeAllocates()
     {
         Bar[] bars = [Candle(0, 0, 0), Candle(1, 10, 20)];
-        Assert.Equal(10, FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxMaterializedBricks).Count);
-        Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxMaterializedBricks + 1));
+        Assert.Equal(10, FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxBricks).Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxBricks + 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, int.MaxValue));
     }
 
@@ -251,7 +258,7 @@ public sealed class FastSnapshotParityTests
     [Fact]
     public void AChartOneBrickPastTheListLimitFailsFastAndStaysLazilyExact()
     {
-        var limit = RenkoSnapshot.MaxMaterializedBricks;
+        var limit = RenkoSnapshot.MaxBricks;
         Bar[] atLimit = [Candle(0, 0, 0), Candle(1, limit, 1)];
         Bar[] pastLimit = [Candle(0, 0, 0), Candle(1, limit + 1, 1)];
         Assert.True(RenkoSnapshot.ExactBrickCount(atLimit, 1, false).Big() == limit);
@@ -268,6 +275,101 @@ public sealed class FastSnapshotParityTests
 
     private static Bar Candle(int day, double close, double volume) =>
         new(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(day), close, close, close, close, volume);
+
+    private static int Compare(double?[][] exact, double?[][] fast, IReadOnlyList<Bar> bars, string where)
+    {
+        var compared = 0;
+        Assert.Equal(exact.Length, fast.Length);
+        for (var slot = 0; slot < exact.Length; slot++)
+        {
+            Assert.Equal(exact[slot].Length, fast[slot].Length);
+            for (var i = 0; i < exact[slot].Length; i++)
+            {
+                double? expected = exact[slot][i], actual = fast[slot][i];
+                Assert.True(expected.HasValue == actual.HasValue,
+                    $"{where}: slot {slot}, bar {i} expected {Show(expected)}, was {Show(actual)}");
+                if (expected is not double value || actual is not double other) continue;
+                compared++;
+                // Bricks outnumber or undershoot the bars, so a row may have no bar to take a scale from.
+                var scale = Math.Max(Math.Abs(value), i < bars.Count ? Math.Abs(bars[i].Close) : 0);
+                Assert.True(Math.Abs(value - other) <= Tolerance * Math.Max(scale, 1e-300),
+                    $"{where}: slot {slot}, bar {i} expected {value:R}, was {other:R}");
+            }
+        }
+        return compared;
+    }
+
+    /// <summary>The bar whose bricks the fast chart could not hold, or null when it holds them all.</summary>
+    private static int? FastBrickLimit(BrickCase brick, IReadOnlyList<Bar> bars)
+    {
+        try
+        {
+            _ = brick.Chart(bars, IndicatorNumerics.Fast);
+            return null;
+        }
+        catch (OverflowException overflow) when (overflow.Data[RenkoSnapshot.BrickBarKey] is int bar)
+        {
+            return bar;
+        }
+        catch (Exception failure) when (failure is OverflowException or ArgumentException)
+        {
+            // Any other failure is compared with the exact route's below, as before.
+            return null;
+        }
+    }
+
+    // Every brick of the bars before the limit, fast and exact, then the exact chart's next bricks, all of the limit bar.
+    private static int CompareBeforeTheLimit(BrickCase brick, IReadOnlyList<Bar> bars, int limit, string where)
+    {
+        var time = bars[limit].Time;
+        var size = brick.FastSize(bars);
+        Assert.True(size is double, $"{where}: the fast chart overflowed without a brick size");
+        var before = bars.Take(limit).ToArray();
+        // A chart's bricks for a bar depend only on the bars up to it and the size, so the fast chart of the bars before
+        // the limit is the fast chart's prefix.
+        var fast = Bricks(Indicators.Fast.FastSnapshots.Renko(before, size ?? 0, brick.HighLow));
+        var exactBricks = brick.Chart(bars, IndicatorNumerics.Exact);
+        var exact = Bricks(exactBricks.TakeWhile(row => row.Date < time));
+        var compared = Compare(exact, fast, bars, where + $" (bars before {limit})");
+        var past = exactBricks.SkipWhile(row => row.Date < time).Take(BricksPastTheLimit).ToArray();
+        Assert.True(past.Length == BricksPastTheLimit && past.All(row => row.Date == time),
+            $"{where}: the fast chart could not hold bar {limit}'s bricks, but the exact chart drew only {past.Length} for it");
+        return compared;
+    }
+
+    [Fact]
+    public void FastRenkoRefusesABarWhoseBricksNoListCanHold()
+    {
+        // After the impulse an ATR(2) decays toward zero, so the next move asks for trillions of bricks.
+        var bars = FastNumericsParityTests.Fixtures().Single(f => f.Name == "impulse 93").Bars;
+        var overflow = Assert.Throws<OverflowException>(() => RenkoSnapshot.CalculateAtr(bars, 2, false, IndicatorNumerics.Fast));
+        Assert.StartsWith("Renko brick count is not representable", overflow.Message, StringComparison.Ordinal);
+        var bar = Assert.IsType<int>(overflow.Data[RenkoSnapshot.BrickBarKey]);
+        Assert.InRange(bar, 1, bars.Length - 1);
+        // The exact chart is lazy and keeps drawing that bar's bricks.
+        var exact = RenkoSnapshot.CalculateAtr(bars, 2).SkipWhile(row => row.Date < bars[bar].Time).Take(3).ToArray();
+        Assert.Equal(3, exact.Length);
+        Assert.All(exact, row => Assert.Equal(bars[bar].Time, row.Date));
+    }
+
+    [Fact]
+    public void FastRenkoRefusesAChartThatOnlyOverflowsLaterBeforeAllocatingIt()
+    {
+        // Bar 1 asks for a billion one-dollar bricks, which a list can hold; bar 2 asks for two billion more, which
+        // takes the chart past the largest array. Counted from the closes, not from the implementation.
+        var bars = new[] { 1d, 1_000_000_001d, 3_000_000_001d }
+            .Select((close, i) => new Bar(new DateTime(2024, 1, 1).AddDays(i), close, close, close, close, 1))
+            .ToArray();
+        Assert.True(1_000_000_000L <= RenkoSnapshot.MaxBricks && 3_000_000_000L - 2 > RenkoSnapshot.MaxBricks);
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var overflow = Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(bars, 1, false, IndicatorNumerics.Fast));
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+
+        Assert.Equal(2, Assert.IsType<int>(overflow.Data[RenkoSnapshot.BrickBarKey]));
+        // A billion bricks would be tens of gigabytes; the refusal is decided before any of them exist.
+        Assert.True(allocated < 16 * 1024 * 1024, $"allocated {allocated} bytes before refusing");
+    }
 
     private static string Show(double? value) => value is double present ? present.ToString("R") : "absent";
 

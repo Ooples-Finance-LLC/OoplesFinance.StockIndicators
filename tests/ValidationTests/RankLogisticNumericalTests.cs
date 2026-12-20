@@ -28,7 +28,7 @@ public sealed class RankLogisticNumericalTests
             new LogisticCorrelation(period, 10), new LogisticCorrelation(period, 1000), new LogisticCorrelation(period, double.MaxValue) })
         {
             var bars = BarsOf(prices); var expected = BuiltInFormulaReferences.RankLogisticOutputs(bars, indicator).Single();
-            var options = indicator.CreateOptions(); var spec = new IndicatorSpec(indicator.BatchName, options, expected.Key);
+            var options = indicator.CreateOptions(); var spec = new IndicatorSpec(indicator.BatchName, options, Output(expected.Key));
             var budget = indicator.BatchName == IndicatorName.LogisticCorrelation ? BuiltInFormulaReferences.LogisticCorrelationBudget : IndicatorErrorBudget.Exact;
             void Check(double value, double actual) => Assert.True(budget.Accepts(value, actual), $"{indicator.BatchName}/{period}: {value:R} != {actual:R}");
             Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target)); using var context = new ComputeContext();

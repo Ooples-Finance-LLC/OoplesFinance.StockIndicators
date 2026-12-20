@@ -45,7 +45,7 @@ public sealed class NarrowChannelNumericalTests
     public void ObsoletePercentageDoesNotReplaceTheThreeDeviationContract()
     {
         var bars=Bars(new[] {2d,4,6});var expected=BuiltInFormulaReferences.RoundedBollinger(bars,2,1,3);using var context=new ComputeContext();
-        foreach(var pct in new[] {0d,.03,10}) {var spec=new IndicatorSpec(IndicatorName.NarrowSidewaysChannel,new NarrowSidewaysChannelSpecOptions(2,pct),"UpperBand");using var raw=IndicatorCompute.TryComputeFast(Data(bars),spec,context);Assert.NotNull(raw);Assert.Equal(expected["UpperBand"],raw.Value.Span.ToArray());using var state=(NarrowSidewaysChannelState)StatefulIndicatorFactory.Create(spec);for(var i=0;i<bars.Length;i++)Assert.Equal(expected["UpperBand"][i],state.Update(Native(bars[i]),true,true).Outputs!["UpperBand"]);}
+        foreach(var pct in new[] {0d,.03,10}) {var spec=new IndicatorSpec(IndicatorName.NarrowSidewaysChannel,new NarrowSidewaysChannelSpecOptions(2,pct),IndicatorOutput.UpperBand);using var raw=IndicatorCompute.TryComputeFast(Data(bars),spec,context);Assert.NotNull(raw);Assert.Equal(expected["UpperBand"],raw.Value.Span.ToArray());using var state=(NarrowSidewaysChannelState)StatefulIndicatorFactory.Create(spec);for(var i=0;i<bars.Length;i++)Assert.Equal(expected["UpperBand"][i],state.Update(Native(bars[i]),true,true).Outputs!["UpperBand"]);}
     }
     [Fact]
     public void InvalidFieldsAndMultipliersAreRejectedBeforeStateChanges()

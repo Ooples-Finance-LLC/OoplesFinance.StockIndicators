@@ -79,7 +79,7 @@ public sealed class ReverseEmaNumericalTests
         using var context = new ComputeContext();
         foreach (var key in new[] { "EremaTrend", "EremaCycle" })
         {
-            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersReverseExponentialMovingAverageIndicatorV2, new EhlersReverseEmaIndicatorV2SpecOptions(.05, .3), key), context); Assert.NotNull(arm); Assert.Equal(key == "EremaTrend" ? expected : cycle, arm.Value.ToArray());
+            var data = Data(bars); data.SetCustomValues(selected.ToList()); using var arm = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.EhlersReverseExponentialMovingAverageIndicatorV2, new EhlersReverseEmaIndicatorV2SpecOptions(.05, .3), Output(key)), context); Assert.NotNull(arm); Assert.Equal(key == "EremaTrend" ? expected : cycle, arm.Value.ToArray());
         }
         var batch = Data(bars); batch.SetCustomValues(selected.ToList()); batch.CalculateEhlersReverseExponentialMovingAverageIndicatorV2(); Assert.Equal(expected, batch.OutputValues["EremaTrend"]); Assert.Equal(cycle, batch.OutputValues["EremaCycle"]);
         var single = Data(bars); single.SetCustomValues(selected.ToList()); using var raw = IndicatorCompute.ComputeEhlersReverseEmaIndicatorV1Fast(single, context, .05); Assert.Equal(expected, raw.ToArray());

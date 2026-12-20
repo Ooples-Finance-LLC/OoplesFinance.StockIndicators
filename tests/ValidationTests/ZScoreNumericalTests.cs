@@ -29,7 +29,7 @@ public sealed class ZScoreNumericalTests
             var name = indicator.BatchName; var expected = BuiltInFormulaReferences.ZScoreOutputs(bars, indicator).Single();
             using var context = new ComputeContext();
             var selected = Data(BarsOf(Enumerable.Repeat(42d, prices.Length).ToArray())); selected.CustomValuesList = prices.ToList();
-            var spec = new IndicatorSpec(name, indicator.CreateOptions(), expected.Key);
+            var spec = new IndicatorSpec(name, indicator.CreateOptions(), Output(expected.Key));
             using var raw = IndicatorCompute.TryComputeFast(selected, spec, context); Assert.NotNull(raw);
             Assert.True(BuilderArmBinding.TryGetTarget(spec.Options.GetType(), out var target));
             var batch = BuilderArmBinding.Compute(Data(bars), spec, target).ToArray();

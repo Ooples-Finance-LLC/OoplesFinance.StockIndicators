@@ -10,58 +10,42 @@ internal static partial class FastSnapshots
     /// brick edge is counted exactly, since on prices quoted to a few decimals that is an everyday event.
     /// The bricks are built at once, so an unrepresentable one fails the call rather than its enumeration.
     /// The bricks are counted before any is built: a chart with more than
-    /// <see cref="RenkoSnapshot.MaxMaterializedBricks"/> bricks cannot be held in one list and fails with an
+    /// <see cref="RenkoSnapshot.MaxBricks"/> bricks cannot be held in one list and fails with an
     /// <see cref="OverflowException"/> instead of exhausting memory.
     /// </summary>
     internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow) =>
-        Renko(bars, brickSize, highLow, RenkoSnapshot.MaxMaterializedBricks);
+        Renko(bars, brickSize, highLow, RenkoSnapshot.MaxBricks);
 
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
     internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow, long maxBricks)
     {
         // The bricks are held in one list, so the budget can never exceed the largest list the runtime allocates. Bounding it
         // here also keeps maxBricks - total below overflow for every total the loop can reach.
-        if (maxBricks < 0 || maxBricks > RenkoSnapshot.MaxMaterializedBricks) throw new ArgumentOutOfRangeException(nameof(maxBricks));
+        if (maxBricks < 0 || maxBricks > RenkoSnapshot.MaxBricks) throw new ArgumentOutOfRangeException(nameof(maxBricks));
         if (bars.Count == 0) return new List<RenkoBrick>();
         var rows = Rows(bars);
         var grid = RenkoSnapshot.Grid(rows[0].Close, brickSize);
-        double scale = (double)grid.Scale, origin = (double)grid.Origin, step = brickSize * scale;
-        // The counts depend only on the lattice position, so they are all found first.
-        var counts = new long[rows.Length];
-        long total = 0, open = 0, close = 0;
-        // The volume shares are checked here too, so a chart with an unrepresentable one fails before the
-        // list is allocated rather than after.
-        double pending = 0;
-        var fresh = true;
-        for (var i = 1; i < rows.Length; i++)
-        {
-            ref readonly var bar = ref rows[i];
-            pending = fresh ? bar.Volume : pending + bar.Volume;
-            long upper = Math.Max(open, close), lower = Math.Min(open, close);
-            var count = highLow
-                ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
-                : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
-            counts[i] = count;
-            fresh = count != 0;
-            if (count == 0) continue;
-            // long.MinValue has no positive magnitude; it exceeds every budget, so it fails before Math.Abs.
-            if (count == long.MinValue || Math.Abs(count) > maxBricks - total)
-                throw new OverflowException("Renko brick count is not representable.");
-            var pendingShare = pending / Math.Abs(count);
-            if (double.IsNaN(pendingShare) || double.IsInfinity(pendingShare)) throw new OverflowException("Renko volume is not representable.");
-            total += Math.Abs(count);
-            var direction = Math.Sign(count);
-            var first = direction > 0 ? Math.Max(open, close) : Math.Min(open, close);
-            // The bar's bricks run from its first open to its last close, and every edge between lies between
-            // those two, so checking both prices here fails an unrepresentable chart before the list exists.
-            RenkoPrice(origin, first, step, scale);
-            RenkoPrice(origin, first + count, step, scale);
-            close = first + count;
-            open = close - direction;
-        }
+
+        // Counted first, built second: a chart that only overflows on a later bar is refused at that bar before
+        // a single brick is allocated, rather than after growing the list by the billion bricks before it.
+        var total = RenkoPass(rows, grid, brickSize, highLow, maxBricks, null);
         var bricks = new List<RenkoBrick>((int)total);
-        open = 0;
-        close = 0;
+        RenkoPass(rows, grid, brickSize, highLow, maxBricks, bricks);
+        return bricks;
+    }
+
+    /// <summary>
+    /// Walks the bars once, adding each brick to <paramref name="bricks"/> when it is given, and returns how many
+    /// bricks the whole chart has. Throws at the first bar that takes the chart past
+    /// <paramref name="maxBricks"/>.
+    /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
+    private static long RenkoPass(ReadOnlySpan<Bar> rows, RenkoSnapshot.BrickGrid grid, double brickSize, bool highLow,
+        long maxBricks, List<RenkoBrick>? bricks)
+    {
+        double scale = (double)grid.Scale, origin = (double)grid.Origin, step = brickSize * scale;
+        long total = 0;
+        long open = 0, close = 0;
         double high = 0, low = 0, volume = 0;
         var reset = true;
         for (var i = 1; i < rows.Length; i++)
@@ -70,15 +54,45 @@ internal static partial class FastSnapshots
             high = reset ? bar.High : Math.Max(high, bar.High);
             low = reset ? bar.Low : Math.Min(low, bar.Low);
             volume = reset ? bar.Volume : volume + bar.Volume;
-            var count = counts[i];
+            long upper = Math.Max(open, close), lower = Math.Min(open, close);
+            // The fast chart is one list, which cannot hold more than maxBricks bricks. A brick size far
+            // below the price moves (an ATR that has decayed toward zero, say) asks for trillions, or for more than a
+            // long counts; growing the list toward that only runs out of memory, so it is refused at the bar that asks,
+            // before any of its bricks.
+            long count;
+            try
+            {
+                count = highLow
+                    ? RangeBricks(bar.High, bar.Low, upper, lower, origin, step, scale, grid)
+                    : CloseBricks(bar.Close, upper, lower, origin, step, scale, grid);
+            }
+            catch (OverflowException)
+            {
+                throw RenkoSnapshot.TooManyBricks(bar.Time, i);
+            }
             reset = count != 0;
             if (count == 0) continue;
+            var room = maxBricks - total;
+            if (count > room || count < -room) throw RenkoSnapshot.TooManyBricks(bar.Time, i);
             var quantity = Math.Abs(count);
-            // Checked finite in the counting pass, from the same sums.
+            total += quantity;
             var share = volume / quantity;
+            if (double.IsNaN(share) || double.IsInfinity(share)) throw new OverflowException("Renko volume is not representable.");
             var direction = Math.Sign(count);
             var up = direction > 0;
             open = up ? Math.Max(open, close) : Math.Min(open, close);
+            if (bricks is null)
+            {
+                // Counting only: where the bar's last brick closes is all the next bar needs. Its first and last
+                // edges are priced too: prices move one way within a bar, so if both are representable every
+                // brick between is, and a chart that would overflow fails here, before the list is allocated.
+                RenkoPrice(origin, open, step, scale);
+                close = open + (direction * quantity);
+                RenkoPrice(origin, close, step, scale);
+                open = close - direction;
+                continue;
+            }
+
             // Each brick opens where the one before closed, so that price is worked out once.
             var from = RenkoPrice(origin, open, step, scale);
             for (long j = 0; j < quantity; j++)
@@ -92,7 +106,7 @@ internal static partial class FastSnapshots
             // The last brick's own open, as the next bar measures from both of its edges.
             open = close - direction;
         }
-        return bricks;
+        return total;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]

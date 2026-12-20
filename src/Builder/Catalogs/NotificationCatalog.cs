@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Builder.Notifications;
+using OoplesFinance.StockIndicators.Builder.Signals;
 
 namespace OoplesFinance.StockIndicators.Builder.Catalogs;
 
@@ -70,7 +71,7 @@ public sealed class NotificationCatalog
     /// </summary>
     public NotificationCatalog WebSocket(WebSocketOptions options)
     {
-        _channels.Add(new WebSocketNotificationChannel(options));
+        _channels.Add(new WebSocketNotificationChannel(options) { CreatedByBuilder = true });
         return this;
     }
 
@@ -121,13 +122,19 @@ public sealed class NotificationCatalog
         return _currentRouteBuilder;
     }
 
+    /// <summary>The v1.1.0 overload that took a signal handle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    [System.Obsolete(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle, true)]
+    public NotificationRouteBuilder OnSignal(OoplesFinance.StockIndicators.Builder.SignalHandle signal) => throw OoplesFinance.StockIndicators.Builder.LegacySignalApi.Removed(OoplesFinance.StockIndicators.Builder.LegacySignalApi.Handle);
+
     /// <summary>
     /// Starts a notification route for a specific signal handle.
     /// </summary>
     /// <param name="signal">The signal handle.</param>
     /// <returns>A route builder for configuring notification channels.</returns>
-    public NotificationRouteBuilder OnSignal(SignalHandle signal)
+    public NotificationRouteBuilder OnSignal(ISignal signal)
     {
+        if (signal is null) throw new ArgumentNullException(nameof(signal));
         // Complete any previous route builder
         _currentRouteBuilder?.Complete();
 

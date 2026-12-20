@@ -25,7 +25,7 @@ public sealed class MotionAttractionNumericalTests
     private static void Check(Bar[] bars,int length)
     {
         var expected=BuiltInFormulaReferences.MotionAttractionOutputs(bars,length);var batch=Data(bars).CalculateMotionToAttractionChannels(length);var stop=Data(bars).CalculateMotionToAttractionTrailingStop(length);using var context=new ComputeContext();
-        foreach(var key in expected.Keys) {Assert.Equal(expected[key],key=="Ts"?stop.CustomValuesList:batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeMotionAttractionFast(Data(bars),context,length,key);Assert.Equal(expected[key],raw.Span.ToArray());}
+        foreach(var key in expected.Keys) {Assert.Equal(expected[key],key=="Ts"?stop.CustomValuesList:batch.OutputValues[key]);using var raw=IndicatorCompute.ComputeMotionAttractionFast(Data(bars),context,length,Output(key));Assert.Equal(expected[key],raw.Span.ToArray());}
         var state=new MotionToAttractionChannelsState(length);var stopState=new MotionToAttractionTrailingStopState(length);
         for(var replay=0;replay<2;replay++) {state.Reset();stopState.Reset();for(var i=0;i<bars.Length;i++) {var alternate=Native(new Bar(bars[i].Time,3,4,-2,-1,7));state.Update(alternate,false,true);stopState.Update(alternate,false,true);foreach(var final in new[] {false,false,true}) {var actual=state.Update(Native(bars[i]),final,true);var actualStop=stopState.Update(Native(bars[i]),final,true);foreach(var key in expected.Keys)Assert.Equal(expected[key][i],key=="Ts"?actualStop.Value:actual.Outputs![key]);Assert.Equal(actualStop.Value,actualStop.Outputs!["Ts"]);Assert.InRange(actual.Value,actual.Outputs!["LowerBand"],actual.Outputs["UpperBand"]);}}}
     }
@@ -33,7 +33,7 @@ public sealed class MotionAttractionNumericalTests
     public void SelectedClosesDriveBothChannelsAndStopDirection()
     {
         var prices=new[] {1d,2,3,0,2.25};var data=Data(Bars(new[] {4d,4,4,4,4}));data.SetCustomValues(prices.ToList());var expected=BuiltInFormulaReferences.MotionAttractionOutputs(Bars(prices),2);using var context=new ComputeContext();
-        using var raw=IndicatorCompute.ComputeMotionAttractionFast(data,context,2,"Ts");Assert.Equal(expected["Ts"],raw.Span.ToArray());Assert.Equal(expected["UpperBand"],data.CalculateMotionToAttractionChannels(2).OutputValues["UpperBand"]);
+        using var raw=IndicatorCompute.ComputeMotionAttractionFast(data,context,2,IndicatorOutput.Ts);Assert.Equal(expected["Ts"],raw.Span.ToArray());Assert.Equal(expected["UpperBand"],data.CalculateMotionToAttractionChannels(2).OutputValues["UpperBand"]);
         data=Data(Bars(new[] {4d,4,4,4,4}));data.SetCustomValues(prices.ToList());Assert.Equal(expected["Ts"],data.CalculateMotionToAttractionTrailingStop(2).CustomValuesList);
     }
     [Fact]

@@ -3,7 +3,9 @@ namespace OoplesFinance.StockIndicators.Validation;
 internal static partial class BuiltInFormulaReferences
 {
     internal static IReadOnlyDictionary<string, double[]> DynamicMomentumOutputs(IReadOnlyList<Bar> bars, IBuiltInIndicator indicator)
-        => DynamicMomentumValues(bars, AverageKind(indicator.CreateOptions(), 1), 5, 10, 14, 5, 30).Outputs;
+        => DynamicMomentumValues(bars, AverageKind(indicator.CreateOptions(), 1),
+            Integer(indicator.CreateOptions(), "Length1", 5), Integer(indicator.CreateOptions(), "Length2", 10), Integer(indicator.CreateOptions(), "Length3", 14),
+            Integer(indicator.CreateOptions(), "DnLimit", 5), Integer(indicator.CreateOptions(), "UpLimit", 30)).Outputs;
     internal static (Dictionary<string, double[]> Outputs, Signal[] Signals, int[] Periods, double[] Deviations) DynamicMomentumValues(IReadOnlyList<Bar> bars, int kind, int deviationLength, int averageLength, int baseline, int minimum, int maximum, double[]? external = null)
     {
         deviationLength = Math.Max(1, deviationLength); averageLength = Math.Max(1, averageLength); baseline = Math.Max(1, baseline); minimum = Math.Max(1, minimum); maximum = Math.Max(minimum, maximum);
