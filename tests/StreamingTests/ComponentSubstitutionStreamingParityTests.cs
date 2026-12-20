@@ -108,6 +108,48 @@ public sealed class ComponentSubstitutionStreamingParityTests
         AssertSame(indicator, expected, streamed, warmup);
     }
 
+    public static TheoryData<string> ChainedCases() => new()
+    {
+        "Atr chained to a rate of change",
+        "Atr with a caller's average, chained to a rate of change",
+        "StochasticOscillator with two stages, chained to a rate of change",
+    };
+
+    // A rate of change is a few percent, far outside every candle's range near 100, so the chained series is
+    // its own scale and its range comes from it rather than from the candle.
+    private static IIndicator CreateChained(string name) => name switch
+    {
+        "Atr chained to a rate of change" => new Atr(14).Of(new Roc(1)),
+        "Atr with a caller's average, chained to a rate of change" => new Atr(14, new CallerEma(14)).Of(new Roc(1)),
+        "StochasticOscillator with two stages, chained to a rate of change" =>
+            new StochasticOscillator(14, 3, 3, new Sma(3), new CallerEma(3)).Of(new Roc(1)),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such case."),
+    };
+
+    [Theory]
+    [MemberData(nameof(ChainedCases))]
+    public async Task AChainedParentStreamsTheBatchValues(string name)
+    {
+        var indicator = CreateChained(name);
+        var bars = Walk(160);
+        var expected = await BatchAsync(indicator, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        AssertSame(indicator, expected, streamed, 0);
+    }
+
+    [Fact]
+    public async Task DistinctDidiStagesBindToTheSameRolesLiveAsInBatch()
+    {
+        // Three different averages, so a live run that hands the short stage the medium average's role
+        // publishes different numbers from the batch. The first is not a simple average: Didi keeps its own
+        // rounded window for that type and would refuse the substitution live instead.
+        var indicator = new DidiIndex(3, 8, 20, new Ema(3), new CallerEma(8), new Sma(20));
+        var bars = Walk(160);
+        var expected = await BatchAsync(indicator, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        AssertSame(indicator, expected, streamed, 0);
+    }
+
     [Fact]
     public async Task TheCallersAverageChangesTheAnswer()
     {

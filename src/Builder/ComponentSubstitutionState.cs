@@ -24,6 +24,9 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
     private readonly IStreamingIndicatorState _parent;
     private readonly ComponentSmoother[] _components;
     private readonly CurrentBar _current;
+    private readonly bool _preserveRange;
+    private CustomInputRange _range;
+    private bool _chained;
     private long _bars;
 
     private ComponentSubstitutionState(IStreamingIndicatorState parent, ComponentSmoother[] components,
@@ -32,6 +35,7 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
         _parent = parent;
         _components = components;
         _current = current;
+        _preserveRange = parent is ICustomInputRangePolicy policy && policy.PreserveOriginalRange;
     }
 
     /// <summary>
@@ -129,6 +133,7 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
         // one from carrying a component's history across.
         _parent.Reset();
         foreach (var component in _components) component.Reset();
+        _range.Reset();
         _bars = 0;
     }
 
@@ -141,10 +146,14 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
         }
 
         _current.Bar = bar;
+        // A chained parent reads a series that may lie outside the candle. The finite route then takes the
+        // parent's high and low from that series (CalculationsHelper.GetCustomRangeLists), so the parent here
+        // does too; the components still read the bar as given, as they do there.
+        var parentBar = _chained ? _range.Next(bar, bar.Close, isFinal, _preserveRange) : bar;
         StreamingIndicatorStateResult result;
         try
         {
-            result = _parent.Update(bar, isFinal, includeOutputs);
+            result = _parent.Update(parentBar, isFinal, includeOutputs);
         }
         finally
         {
@@ -170,6 +179,8 @@ internal sealed class ComponentSubstitutionState : IStreamingIndicatorState, ICu
 
     public void ReadCloseAsInput()
     {
+        // Only a chained run asks this, so from here on the close is a selected series, not the candle's.
+        _chained = true;
         // The same as an unwrapped state: one that reads the close already sees the chained series in it, since
         // the run replaces the close with that series; only a state that chooses its input is told to switch.
         if (_parent is ICustomInputConsumer consumer) consumer.ReadCloseAsInput();
