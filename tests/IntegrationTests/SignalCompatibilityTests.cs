@@ -50,15 +50,11 @@ public sealed class SignalCompatibilityTests
     // Every v1.1.0 member signature, by declaring type, name and parameter types.
     public static TheoryData<string, string, string[]> RemovedMembers() => new()
     {
-        { Root + "Backtest.BacktestEngine", ".ctor", new[] { Root + "IndicatorRuntime", "OoplesFinance.StockIndicators.Models.StockData", Root + "BacktestOptions", Root + "Backtest.PositionSizingOptions", Root + "Backtest.RiskManagementOptions" } },
         { Root + "Backtest.BacktestEngine", "Run", Array.Empty<string>() },
         { Root + "StockIndicatorBuilder", "Backtest", Array.Empty<string>() },
         { Root + "StockIndicatorBuilder", "Backtest", new[] { "System.Action`1[" + Root + "BacktestOptions]" } },
         { Root + "StockIndicatorBuilder", "ConfigureSignals", new[] { Root + "SignalOptions", "System.Action`1[" + Root + "Catalogs.SignalCatalog]" } },
         { Root + "StockIndicatorBuilder", "ConfigureSignals", new[] { "System.Action`1[" + Root + "Catalogs.SignalCatalog]" } },
-        { Root + "Catalogs.SignalCatalog", "When", new[] { Root + "SeriesHandle" } },
-        { Root + "Catalogs.SignalCatalog", "When", new[] { Root + "IndicatorKey" } },
-        { Root + "Catalogs.SignalCatalog", "Signal", new[] { Root + "SeriesHandle" } },
         { Root + "Catalogs.SignalCatalog", "Group", new[] { Root + "Signals.SignalCondition[]" } },
         { Root + "SignalHandle", ".ctor", new[] { "System.Int32" } },
         { Root + "SignalHandle", "get_Id", Array.Empty<string>() },
@@ -150,16 +146,14 @@ public sealed class SignalCompatibilityTests
     }
 
     [Fact]
-    public async Task BuildRefusesSignalsItWouldDropAndBuildAsyncRunsThem()
+    public async Task BuildAsyncRunsTheSignalsTheRemovedBuildWouldHaveDropped()
     {
         var bars = Enumerable.Range(0, 5).Select(i => new Bar(new DateTime(2024, 1, 1).AddDays(i), 1 + i, 1 + i, 1 + i, 1 + i, 1)).ToArray();
         var close = new Sma(1);
         var up = Condition.When(close).CrossesAbove(2);
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureSignals(up);
 
-        var refused = Assert.Throws<InvalidOperationException>(() => builder.Build());
-        Assert.Contains("BuildAsync", refused.Message);
-
+        Assert.Null(typeof(StockIndicatorBuilder).GetMethod("Build", Type.EmptyTypes));
         using var run = await builder.BuildAsync();
         Assert.Single(run.Signals);
     }

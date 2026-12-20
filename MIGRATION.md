@@ -182,6 +182,68 @@ This guide helps you migrate from OoplesFinance.StockIndicators v1.x to v2.0.
 - Standard Deviation Volatility now reaches its existing batch calculation and streaming state through
   the typed V2 API. Its missing fast arm is no longer incorrectly marked verified.
 
+## The legacy builder runtime is removed
+
+The builder had two execution paths: the typed indicators (`ConfigureIndicators(params IIndicator[])` then
+`BuildAsync()`), and an older lambda catalog compiled into an `IndicatorRuntime` by `Build()`. Every built-in
+indicator now has a typed class, and the shared golden and validation suites run on the typed path, so the
+older path is removed. Code that used it no longer compiles.
+
+**Removed:** `StockIndicatorBuilder.Build()`, both lambda overloads of `ConfigureIndicators`
+(`ConfigureIndicators(Action<IndicatorCatalog>)` and `ConfigureIndicators(IndicatorOptions?, Action<IndicatorCatalog>?)`),
+`ConfigureSymbols`, `ConfigureData`, `ConfigureBenchmarking`,
+`EnableCommonSubexpressionElimination`, the `StockIndicatorBuilder(IndicatorDataSource)` constructor,
+`AddDataSource(string, IndicatorDataSource)`, `IndicatorRuntime`, `IndicatorCatalog`, `IndicatorDataSource`,
+`SeriesHandle`, `IndicatorKey`, `IndicatorNodeKey`, `SeriesNode`, `IndicatorSnapshot`, `MultiSeriesIndicators`,
+the builder's `SeriesKey` and `SymbolId`, `SymbolDefaults`, `SymbolOptions`, `DataOptions`, `BenchmarkOptions`,
+the builder's `IndicatorOptions` and `IndicatorSelection`, `MultiStockIndicatorOptions`,
+`IndicatorSpecs.CreateMultiStock`, and the enums `IndicatorSourceKind` and `SeriesNodeKind`. The typed path
+fuses shared work on its own, so `EnableCommonSubexpressionElimination` has nothing to switch.
+`ConfigureBehavior` stays for now.
+
+**`AddDataSource` takes a bar source.** `AddDataSource(string name, IBarSource source)` registers a second,
+finite source that a second-source indicator names.
+
+```csharp
+// Before
+var builder = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(stockData))
+    .AddDataSource("market", IndicatorDataSource.FromBatch(marketData))
+    .ConfigureIndicators(catalog =>
+    {
+        var sma = catalog.Sma(20);
+        var rsmk = catalog.RSMKIndicator(catalog.Price("market"), 14, 3);
+    });
+using var runtime = builder.Build();
+var values = runtime.GetSeries(smaHandle).ToList();
+
+// After
+var sma = new Sma(20);
+var rsmk = new Rsmk("market", 14, 3);
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(bars))
+    .AddDataSource("market", Bars.From(marketBars))
+    .ConfigureIndicators(sma, rsmk)
+    .BuildAsync();
+ReadOnlySpan<double> values = run[sma];
+```
+
+**Second-source indicators.** The six indicators that compare a run with another series are typed classes
+that take the source's name: `Rsmk`, `ComparePriceMomentumOscillator`, `KaufmanStress`,
+`RelativeNormalizedVolatility`, `RelativeStrength3D` and `SectorRotationModel` (`Value` and `Signal`). Their
+bars are paired by time, not by position. `Alignment` decides the pairing: `SeriesAlignmentPolicy.Strict`, the
+default, needs a second-source bar at exactly the same time, and `SeriesAlignmentPolicy.LastKnown` takes the
+latest one at or before it, no older than `maximumSecondSourceAge` when that is set. A bar with nothing to pair
+with fails the build and names the bar; the old catalog paired bars by index. A `maximumSecondSourceAge` needs
+`LastKnown`: under `Strict` it cannot apply, so the constructor refuses it. A length below one is read as one,
+as the batch calculation reads it. Only these six classes can be paired: a build refuses any other
+`ISecondSourceIndicator`. A name that was never registered
+throws `InvalidOperationException`, and a live primary or second source throws `NotSupportedException`. Where
+both series share every timestamp the values are bit-for-bit those of the batch `Calculate*` methods
+(`GoldenFileTests`).
+
+**`IndicatorRun.HasLegacyRuntime`** keeps its name. It now means the run used the general evaluator rather than
+a direct path.
+
 ## Overview of Changes
 
 ### Why We Made Breaking Changes
@@ -189,7 +251,7 @@ This guide helps you migrate from OoplesFinance.StockIndicators v1.x to v2.0.
 Version 2.0 introduces a new fluent builder API that provides:
 - **Zero-allocation hot paths** using `ArrayPool<T>` for indicator buffers
 - **SIMD-optimized calculations** for math operations
-- **Unified batch/streaming support** through `IndicatorDataSource`
+- **Unified batch/streaming support**: the same build over `Bars.From(...)` or `Bars.Live()`
 - **Signal system** for trading alerts with group conditions
 - **Notification adapters** (Email, SMS, Webhook, Telegram, Discord)
 - **Auto-trading integration** (Console, Alpaca)
@@ -216,15 +278,14 @@ var smaValues = result.OutputValues1.TakeLast(100).ToList();
 
 ## Full Migration
 
-### Step 1: Create an IndicatorDataSource
+### Step 1: Wrap the bars in a source
 
 ```csharp
 // v1.x
 var stockData = new StockData(opens, highs, lows, closes, volumes, dates);
 
 // v2.0
-var stockData = new StockData(opens, highs, lows, closes, volumes, dates);
-var source = IndicatorDataSource.FromBatch(stockData);
+var source = Bars.From(bars);   // a finite history; Bars.Live() for a feed you Publish bars into
 ```
 
 ### Step 2: Use the StockIndicatorBuilder
@@ -235,15 +296,13 @@ var result = stockData
     .CalculateSimpleMovingAverage(20)
     .CalculateRelativeStrengthIndex(14);
 
-// v2.0 - Use builder pattern
-var builder = new StockIndicatorBuilder(source)
-    .ConfigureIndicators(indicators =>
-    {
-        var sma = indicators.Sma(20);
-        var rsi = indicators.Rsi(14);
-    });
-
-using var runtime = builder.Build();
+// v2.0 - Typed indicators on the builder
+var sma = new Sma(20);
+var rsi = new Rsi(14);
+using var run = await new StockIndicatorBuilder()
+    .ConfigureSource(Bars.From(bars))
+    .ConfigureIndicators(sma, rsi)
+    .BuildAsync();
 ```
 
 ### Step 3: Access Results
@@ -252,11 +311,9 @@ using var runtime = builder.Build();
 // v1.x
 var smaValues = result.OutputValues1;
 
-// v2.0 - Get typed buffer
-var smaBuffer = runtime.GetSeries(smaHandle);
-var smaSpan = smaBuffer.AsSpan(); // Zero-allocation access
-// Or convert to list when needed:
-var smaValues = smaBuffer.ToList();
+// v2.0 - Index the run by the indicator (or one of its outputs)
+ReadOnlySpan<double> smaSpan = run[sma];   // zero-allocation access
+var smaValues = run[sma].ToArray();        // a copy when one is needed
 ```
 
 ### Step 4: Add Signals (New in v2.0)
@@ -453,7 +510,8 @@ value, and for `VolumeFlowIndicatorSpecOptions`, whose input name no calculation
   They are the only two types that used the Alpaca SDK. `AutoTradingCatalog.Alpaca(...)` and
   `AlpacaTradeAdapter` stay in the core package - they are named for Alpaca but use no part of the
   SDK, so they need no new package reference.
-- `TrixResult` is gone. `IndicatorCatalog.Trix()` now returns a plain `SeriesHandle`.
+- `TrixResult` is gone. `IndicatorCatalog.Trix()` returned a plain `SeriesHandle` until the catalog itself was
+  removed; use `new Trix(...)`.
 - `AroonOscillatorResult.Up`, `.Down` and `.Oscillator` are gone, as are
   `AlligatorIndexResult.Jaw` and `GatorOscillatorResult.Upper` / `.Lower`. The result types
   survive; the members are renamed to the outputs the indicators actually publish.
@@ -564,7 +622,7 @@ rather than hidden.
 ### Changed
 
 - `IndicatorBuffer<T>` is now the primary container for indicator values (replaces raw lists)
-- Results are accessed via `runtime.GetSeries(handle)` instead of `OutputValues*` properties
+- Results are read from the run, `run[indicator]`, instead of `OutputValues*` properties
 - **Output keys are `IndicatorOutput` members, not strings.** `IndicatorOutput` is generated from the keys the
   calculations publish, so `IndicatorKey`, `IndicatorSpec`, `IndicatorSpecs.Create`/`Macd`/`BollingerBands`/
   `Stochastic`/`Aroon`, `IndicatorCatalog.Calculate`, `SectorRotationModel` and `PrimaryOutputAttribute` take
@@ -576,6 +634,8 @@ rather than hidden.
   (`ToKey()` gives each key). The old string signatures are kept, hidden, so compiled binaries still run, and
   marked obsolete as errors, so recompiling an old call fails with a message naming the new one. Note
   `new IndicatorKey(name, null)` is now ambiguous between the two overloads: write `new IndicatorKey(name)`.
+  `IndicatorKey` and `IndicatorCatalog`, and their hidden string overloads, were later removed with the legacy
+  runtime ("The legacy builder runtime is removed").
 - **A typed Builder spec computes its batch indicator.** Each spec ran a fast arm written apart from the
   indicator it names and never compared with it; over half of the comparable arms disagreed. The Builder now
   serves an arm only where `BuilderArmTests` shows it matches, and computes every other spec with its batch
@@ -615,7 +675,7 @@ rather than hidden.
   `TrixState`, `AwesomeOscillatorState` and `AcceleratorOscillatorState` take a `maType`, defaulting to the
   average each hard-coded, so no existing value changes.
 - **`ComparePriceMomentumOscillatorSpecOptions` is obsolete.** It compares a stock with a market series, which
-  one series cannot supply; use `IndicatorCatalog.ComparePriceMomentumOscillator`, which passes both.
+  one series cannot supply; use `ComparePriceMomentumOscillator`, which reads a second named source.
 
 ### Corrected values
 
@@ -824,8 +884,8 @@ No. All v1.x methods remain functional. You'll see deprecation warnings starting
 
 ### Q: How do I get the best performance?
 
-1. Use `IndicatorBuffer<double>.AsSpan()` for zero-allocation access
-2. Dispose `IndicatorRuntime` when done to return buffers to the pool
+1. Read `run[indicator]` as a `ReadOnlySpan<double>` for zero-allocation access
+2. Dispose the run when done to return its buffers to the pool
 
 ### Q: Can I still use LINQ on results?
 
@@ -834,23 +894,20 @@ Yes. `IndicatorBuffer<T>` implements `IReadOnlyList<T>` and works with all LINQ 
 ### Q: How do I handle streaming data?
 
 ```csharp
-// Create streaming source
-var source = IndicatorDataSource.FromStreaming(streamSource);
-
+// The same program as for history: only the source differs.
+var feed = Bars.Live();          // call feed.Publish(bar) as bars arrive
 var sma = new Sma(20);
-var live = Bars.Live();
 using var run = await new StockIndicatorBuilder()
-    .ConfigureSource(live)
+    .ConfigureSource(feed)
     .ConfigureIndicators(sma)
-    .ConfigureSignals(Condition.When(sma).CrossesAbove(100))
+    .ConfigureSignals(Condition.When(sma).CrossesAbove(100).Named("above-100"))
     .BuildAsync();
-
-// Publish bars to `live`; each enumerated bar carries the signals that fired on it
-await foreach (var bar in run)
-    foreach (var fired in bar.Signals) Console.WriteLine(fired.Name);
 ```
 
 ## IndicatorSnapshot takes memory, not lists
+
+`IndicatorSnapshot` and `SeriesHandle` were later removed with the legacy runtime; see "The legacy builder
+runtime is removed". This section applies only to code between those releases.
 
 `IndicatorSnapshot` is constructed from `Dictionary<SeriesHandle, ReadOnlyMemory<double>>` and an optional
 `Func<SeriesHandle, ReadOnlyMemory<double>?>?` resolver. It used to take `double[]` dictionaries and an

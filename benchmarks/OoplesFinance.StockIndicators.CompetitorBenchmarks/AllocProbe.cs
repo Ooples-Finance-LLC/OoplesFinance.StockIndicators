@@ -1,3 +1,5 @@
+using Range = System.Range;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Builder;
 using TALib;
 
@@ -45,20 +47,10 @@ internal static class AllocProbe
                 var a = System.Buffers.ArrayPool<double>.Shared.Rent(bars);
                 System.Buffers.ArrayPool<double>.Shared.Return(a);
             }) + " B");
-            output.WriteLine("    of which: build only     " + Measure(() =>
+            // TypedRun.Over builds a finite run, which evaluates eagerly, so configuration and evaluation are one row.
+            output.WriteLine("    of which: build + evaluate " + Measure(() =>
             {
-                using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromColumns(
-                        data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates))
-                    .ConfigureIndicators(indicators => _ = indicators.Ema(20))
-                    .Build();
-            }) + " B");
-            output.WriteLine("    of which: build + start  " + Measure(() =>
-            {
-                using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromColumns(
-                        data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates))
-                    .ConfigureIndicators(indicators => _ = indicators.Ema(20))
-                    .Build();
-                runtime.Start();
+                using var runtime = TypedRun.Over(Bars.FromColumns(data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates), new Ema(20));
             }) + " B");
             output.WriteLine("  TA-Lib EMA into own buffer " + Measure(() =>
             {
@@ -74,23 +66,16 @@ internal static class AllocProbe
 
     private static int EmaV2(CompetitorData data)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(data.NewStockData()))
-            .ConfigureIndicators(indicators => handle = indicators.Ema(20))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Ema(20);
+        using var runtime = TypedRun.Over(data.NewStockData(), handle);
+        return runtime[handle].Length;
     }
 
     private static int EmaV2Columns(CompetitorData data)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(IndicatorDataSource.FromColumns(
-                data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates))
-            .ConfigureIndicators(indicators => handle = indicators.Ema(20))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().Length;
+        var handle = new Ema(20);
+        using var runtime = TypedRun.Over(Bars.FromColumns( data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates), handle);
+        return runtime[handle].Length;
     }
 
     private static long Measure(Action action)

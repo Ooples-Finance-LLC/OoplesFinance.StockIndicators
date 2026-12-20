@@ -1,23 +1,22 @@
-using System.Reflection;
 using FluentAssertions;
 using OoplesFinance.StockIndicators.Builder;
-using OoplesFinance.StockIndicators.Builder.Catalogs;
+using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Models;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 
 /// <summary>
-/// <see cref="IndicatorDataSource.FromColumns"/> must compute exactly what
-/// <see cref="IndicatorDataSource.FromBatch(StockData, IDataProviderDefaults?)"/> computes.
+/// <see cref="Indicators.Bars.FromColumns"/> must compute exactly what <see cref="Indicators.Bars.From(IEnumerable{Bar})"/>
+/// computes.
 ///
-/// <para><b>Why bit for bit and not within a tolerance.</b> FromColumns exists to skip the copy FromBatch
+/// <para><b>Why bit for bit and not within a tolerance.</b> FromColumns exists to skip the copy From
 /// makes, not to take a different route through the arithmetic. Two entry points that agree closely are two
 /// engines, and the difference surfaces as a number a caller cannot reconcile with the documentation, on
 /// whichever overload they did not test with. A tolerance here would hide exactly the class of mistake this
 /// change can introduce - reading a stale view, an off-by-one slice, a column materialised from the wrong
 /// source - because all of those produce values that are close on a random walk.</para>
 ///
-/// <para><b>Why the whole catalog.</b> The seven benchmarked indicators are the ones that motivated the
+/// <para><b>Why every typed indicator.</b> The seven benchmarked indicators are the ones that motivated the
 /// change, so they are the ones least likely to be wrong. The risk lives in the 800 that were never looked at,
 /// particularly the ones reading columns other than the close.</para>
 /// </summary>
@@ -26,28 +25,26 @@ public sealed class ColumnSourceParityTests
     private const int BarCount = 300;
 
     [Fact]
-    public void EveryCatalogIndicatorAgreesBetweenTheTwoBatchSources()
+    public async Task EveryTypedIndicatorAgreesBetweenTheTwoBatchSources()
     {
         var bars = Bars(BarCount);
-        var methods = SingleSeriesCatalogMethods();
-
-        methods.Should().NotBeEmpty("the generated catalog is what this sweep covers");
+        var names = TypedDefaults.PrimaryTypes.Keys.OrderBy(name => name.ToString(), StringComparer.Ordinal).ToList();
+        names.Should().NotBeEmpty("the typed indicators are what this sweep covers");
 
         var disagreed = new List<string>();
         var reached = 0;
 
-        foreach (var method in methods)
+        foreach (var name in names)
         {
-            var fromBatch = TryCompute(method, () => IndicatorDataSource.FromBatch(bars.NewStockData()));
-            var fromColumns = TryCompute(method, () => IndicatorDataSource.FromColumns(
-                bars.Opens, bars.Highs, bars.Lows, bars.Closes, bars.Volumes, bars.Dates));
+            var fromBatch = await TryCompute(name, bars.FromBars);
+            var fromColumns = await TryCompute(name, bars.FromColumns);
 
             if (fromBatch.Failed || fromColumns.Failed)
             {
                 // An indicator that rejects this fixture must reject it identically through both sources.
                 if (fromBatch.Failed != fromColumns.Failed)
                 {
-                    disagreed.Add(method.Name + ": one source threw and the other did not");
+                    disagreed.Add(name + ": one source threw and the other did not");
                 }
 
                 continue;
@@ -57,7 +54,7 @@ public sealed class ColumnSourceParityTests
 
             if (fromBatch.Values.Length != fromColumns.Values.Length)
             {
-                disagreed.Add(method.Name + ": " + fromBatch.Values.Length + " values against "
+                disagreed.Add(name + ": " + fromBatch.Values.Length + " values against "
                     + fromColumns.Values.Length);
                 continue;
             }
@@ -70,7 +67,7 @@ public sealed class ColumnSourceParityTests
                 if (BitConverter.DoubleToInt64Bits(fromBatch.Values[i])
                     != BitConverter.DoubleToInt64Bits(fromColumns.Values[i]))
                 {
-                    disagreed.Add(method.Name + "[" + i + "]: " + fromBatch.Values[i].ToString("R") + " against "
+                    disagreed.Add(name + "[" + i + "]: " + fromBatch.Values[i].ToString("R") + " against "
                         + fromColumns.Values[i].ToString("R"));
                     break;
                 }
@@ -78,24 +75,29 @@ public sealed class ColumnSourceParityTests
         }
 
         // A sweep that reached nothing passes silently, which is the failure mode this guards against: the
-        // catalog is generated, so a change to its shape can empty this test without emptying its assertion.
+        // typed indicators are generated, so a change to their shape can empty this test without emptying its
+        // assertion.
         reached.Should().BeGreaterThan(400, "the sweep must actually compute indicators, not just skip them");
         disagreed.Should().BeEmpty();
     }
     [Fact]
-    public void TheMultiOutputIndicatorsAgreeOnEveryPublishedSeries()
+    public async Task TheMultiOutputIndicatorsAgreeOnEveryPublishedSeries()
     {
         var bars = Bars(BarCount);
+        var bands = new BollingerBands(20, 2);
+        var macd = new Macd(12, 26, 9);
+        var stochastic = new Stochastic(14, 3);
+        var atr = new Atr(14);
 
-        AssertAgrees(bars, catalog => catalog.BollingerBands(20, 2).Upper);
-        AssertAgrees(bars, catalog => catalog.BollingerBands(20, 2).Middle);
-        AssertAgrees(bars, catalog => catalog.BollingerBands(20, 2).Lower);
-        AssertAgrees(bars, catalog => catalog.Macd(12, 26, 9).Primary);
-        AssertAgrees(bars, catalog => catalog.Macd(12, 26, 9).Signal);
-        AssertAgrees(bars, catalog => catalog.Macd(12, 26, 9).Histogram);
-        AssertAgrees(bars, catalog => catalog.Stochastic(14, 3).K);
-        AssertAgrees(bars, catalog => catalog.Stochastic(14, 3).D);
-        AssertAgrees(bars, catalog => catalog.Atr(14));
+        await AssertAgrees(bars, bands, bands.Upper);
+        await AssertAgrees(bars, bands, bands.Middle);
+        await AssertAgrees(bars, bands, bands.Lower);
+        await AssertAgrees(bars, macd, macd.Value);
+        await AssertAgrees(bars, macd, macd.Signal);
+        await AssertAgrees(bars, macd, macd.Histogram);
+        await AssertAgrees(bars, stochastic, stochastic.Value);
+        await AssertAgrees(bars, stochastic, stochastic.FastD);
+        await AssertAgrees(bars, atr, TypedDefaults.Primary(atr));
     }
 
     /// <summary>
@@ -106,11 +108,9 @@ public sealed class ColumnSourceParityTests
     public void AnAdoptedColumnStillAnswersAsAList()
     {
         var bars = Bars(BarCount);
-        var source = IndicatorDataSource.FromColumns(
+        var data = StockData.FromColumns(
             bars.Opens, bars.Highs, bars.Lows, bars.Closes, bars.Volumes, bars.Dates);
 
-        source.BatchData.Should().NotBeNull();
-        var data = source.BatchData!;
 
         data.Count.Should().Be(BarCount);
         data.ClosePrices.Should().Equal(bars.Closes);
@@ -127,63 +127,40 @@ public sealed class ColumnSourceParityTests
     {
         var bars = Bars(BarCount);
 
-        var act = () => IndicatorDataSource.FromColumns(
+        var act = () => StockData.FromColumns(
             bars.Opens, bars.Highs, bars.Lows, bars.Closes.AsMemory(0, BarCount - 1), bars.Volumes, bars.Dates);
 
         act.Should().Throw<ArgumentException>()
             .WithMessage("*same length*", "a slicing mistake must be reported here, not become a count of 0");
     }
-    private static void AssertAgrees(BarSet bars, Func<IndicatorCatalog, SeriesHandle> configure)
+    private static async Task AssertAgrees(BarSet bars, IIndicator indicator, IIndicatorOutput output)
     {
-        var fromBatch = Compute(IndicatorDataSource.FromBatch(bars.NewStockData()), configure);
-        var fromColumns = Compute(
-            IndicatorDataSource.FromColumns(bars.Opens, bars.Highs, bars.Lows, bars.Closes, bars.Volumes,
-                bars.Dates),
-            configure);
+        var fromBatch = await Compute(bars.FromBars(), indicator, output);
+        var fromColumns = await Compute(bars.FromColumns(), indicator, output);
 
         fromColumns.Should().Equal(fromBatch);
     }
 
-    private static double[] Compute(IndicatorDataSource source, Func<IndicatorCatalog, SeriesHandle> configure)
+    private static async Task<double[]> Compute(IBarSource source, IIndicator indicator, IIndicatorOutput output)
     {
-        var handle = default(SeriesHandle);
-        using var runtime = new StockIndicatorBuilder(source)
-            .ConfigureIndicators(catalog => handle = configure(catalog))
-            .Build();
-        runtime.Start();
-        return runtime.GetSeries(handle).AsSpan().ToArray();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(source).ConfigureIndicators(indicator)
+            .BuildAsync();
+        return run[output].ToArray();
     }
 
-    private static Computation TryCompute(MethodInfo method, Func<IndicatorDataSource> source)
+    private static async Task<Computation> TryCompute(IndicatorName name, Func<IBarSource> source)
     {
         try
         {
-            var values = Compute(source(),
-                catalog => (SeriesHandle)method.Invoke(catalog, [null, null, null])!);
-            return new Computation(values, false);
+            var values = await TypedDefaults.RunDefaultAsync(name, source());
+            return values is null ? new Computation([], true) : new Computation(values, false);
         }
         catch (Exception)
         {
-            // Some catalog entries reject a 300-bar fixture, need a longer history, or are obsolete. What
-            // matters here is only that both sources behave the same way, which the caller checks.
+            // Some indicators reject a 300-bar fixture or need a longer history. What matters here is only
+            // that both sources behave the same way, which the caller checks.
             return new Computation([], true);
         }
-    }
-
-    private static List<MethodInfo> SingleSeriesCatalogMethods()
-    {
-        return [.. typeof(IndicatorCatalog)
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(m => m.ReturnType == typeof(SeriesHandle))
-            .Where(m =>
-            {
-                var parameters = m.GetParameters();
-                return parameters.Length == 3
-                    && parameters[0].ParameterType == typeof(int?)
-                    && parameters[1].ParameterType == typeof(SeriesHandle?)
-                    && parameters[2].ParameterType == typeof(IndicatorKey?);
-            })
-            .OrderBy(m => m.Name, StringComparer.Ordinal)];
     }
 
     private readonly record struct Computation(double[] Values, bool Failed);
@@ -225,8 +202,12 @@ public sealed class ColumnSourceParityTests
         double[] Volumes,
         DateTime[] Dates)
     {
-        /// <summary>A fresh one per arm: the batch API writes its results back into what it is handed.</summary>
-        public StockData NewStockData() => new(
+        /// <summary>The bars one at a time, as an enumerable source reads them.</summary>
+        public IBarSource FromBars() => Indicators.Bars.From(Enumerable.Range(0, Closes.Length)
+            .Select(i => new Bar(Dates[i], Opens[i], Highs[i], Lows[i], Closes[i], Volumes[i])).ToArray());
+
+        /// <summary>A fresh copy of the columns per arm, so neither arm can see what the other did.</summary>
+        public IBarSource FromColumns() => Indicators.Bars.FromColumns(
             [.. Opens], [.. Highs], [.. Lows], [.. Closes], [.. Volumes], [.. Dates]);
     }
 }

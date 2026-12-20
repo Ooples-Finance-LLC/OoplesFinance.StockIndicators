@@ -171,7 +171,7 @@ public sealed class UseInputTests : GlobalTestData
         actualRsi.Should().Equal(expectedRsi);
         actualRsi.Should().NotEqual(closeRsi);
 
-        // Named-input indicators (e.g., CCI defaults to TypicalPrice) and V2 StockIndicatorBuilder must also honor
+        // Named-input indicators (e.g., CCI defaults to TypicalPrice) must also honor
         // WithBaseInput(InputSeries.Open) across ResetOutputs() without materializing zero-copy column views.
         var adoptedBaseOpen = StockData.FromColumns(opens, highs, lows, closes, volumes, dates)
             .WithBaseInput(InputSeries.Open);
@@ -185,32 +185,9 @@ public sealed class UseInputTests : GlobalTestData
             .CalculateCommodityChannelIndex().CustomValuesList.ToArray();
         var expectedOpenSma = new StockData(tickers).UseInput(InputSeries.Open)
             .CalculateSimpleMovingAverage(20).CustomValuesList.ToArray();
-        var closeSma = new StockData(tickers)
-            .CalculateSimpleMovingAverage(20).CustomValuesList.ToArray();
-
-        var builder = new OoplesFinance.StockIndicators.Builder.StockIndicatorBuilder(
-            OoplesFinance.StockIndicators.Builder.IndicatorDataSource.FromBatch(adoptedBaseOpen));
-        OoplesFinance.StockIndicators.Builder.SeriesHandle smaHandle = default;
-        OoplesFinance.StockIndicators.Builder.SeriesHandle cciHandle = default;
-        builder.ConfigureIndicators(c =>
-        {
-            smaHandle = c.Sma(20);
-            cciHandle = c.Cci(20);
-        });
-        using (var runtime = builder.Build())
-        {
-            runtime.Start();
-            runtime.Subscribe(smaHandle);
-            runtime.Subscribe(cciHandle);
-            runtime.GetSeries(smaHandle).ToArray().Should().Equal(expectedOpenSma);
-            runtime.GetSeries(smaHandle).ToArray().Should().NotEqual(closeSma);
-            runtime.GetSeries(cciHandle).ToArray().Should().Equal(expectedOpenCci);
-            runtime.GetSeries(cciHandle).ToArray().Should().NotEqual(defaultTypicalCci);
-            runtime.GetSeries(cciHandle).ToArray().Should().NotEqual(closeCci);
-        }
 
         adoptedBaseOpen.HasAnyMaterializedColumn.Should().BeFalse(
-            "V2 StockIndicatorBuilder evaluation over FromColumns + WithBaseInput must not materialize OHLCV+Date lists");
+            "FromColumns + WithBaseInput must not materialize OHLCV+Date lists");
 
         adoptedBaseOpen.CalculateSimpleMovingAverage(20).CustomValuesList.Should().Equal(expectedOpenSma);
         adoptedBaseOpen.ResetOutputs();

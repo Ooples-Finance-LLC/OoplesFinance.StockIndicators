@@ -25,7 +25,7 @@ internal static partial class ValuesBarExecution
         if (history is not null)
         {
             owned!.TransferTo(history);
-            return new IndicatorRun(null, published, history, 0, warmup);
+            return new IndicatorRun(published, history, 0, warmup);
         }
         IBarSnapshot? snapshot = source.Length == 0 ? null
             : new BarSnapshot(latest, source.Length - 1, published, source.Length >= warmup);

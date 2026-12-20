@@ -14,9 +14,10 @@ internal static class CustomerStateValidation
         {
             var current = pending.Pop();
             if (!visited.Add(current)) continue;
-            // Complete-history indicators have no streaming state to reset.
+            // Complete-history indicators have no streaming state to reset, and a second-source indicator's
+            // state is a built-in multi-series state, whose reset MultiSeriesIndicatorValidation checks.
             // Their dependencies still participate in lifecycle validation.
-            if (current is not (IBuiltInIndicator or IHistoricalIndicator)) return true;
+            if (current is not (IBuiltInIndicator or IHistoricalIndicator or SecondSourceIndicatorBase)) return true;
             foreach (var component in current.Components) pending.Push(component);
             if (current.Source is not null) pending.Push(current.Source);
         }
@@ -40,13 +41,14 @@ internal static class CustomerStateValidation
         var dependencies = indicator.Components.Concat(indicator.Source is null
             ? Array.Empty<IIndicator>() : new[] { indicator.Source }).ToArray();
         using var dependencyRun = dependencies.Length == 0 ? null : await new StockIndicatorBuilder()
-            .ConfigureSource(Bars.From(bars)).ConfigureIndicators(dependencies)
+            .ConfigureSource(Bars.From(bars)).AddSecondSources(dependencies, bars).ConfigureIndicators(dependencies)
             .ConfigureNumerics(IndicatorNumerics.Exact).BuildAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var dependency in dependencies)
-            if (RequiresCheck(dependency))
-                await CheckResetAsync(dependency, bars, dependency.Outputs.Select(output =>
-                    (IReadOnlyList<double>)dependencyRun![output].ToArray()).ToArray(), cancellationToken, visited).ConfigureAwait(false);
-        if (indicator is IBuiltInIndicator or IHistoricalIndicator) return;
+        if (dependencyRun is not null)
+            foreach (var dependency in dependencies)
+                if (RequiresCheck(dependency))
+                    await CheckResetAsync(dependency, bars, dependency.Outputs.Select(output =>
+                        (IReadOnlyList<double>)dependencyRun[output].ToArray()).ToArray(), cancellationToken, visited).ConfigureAwait(false);
+        if (indicator is IBuiltInIndicator or IHistoricalIndicator or SecondSourceIndicatorBase) return;
         var components = indicator.Components.Select(component => dependencyRun![component].ToArray()).ToArray();
         var source = indicator.Source is null ? null : dependencyRun![indicator.Source].ToArray();
         var inputs = new double[components.Length];

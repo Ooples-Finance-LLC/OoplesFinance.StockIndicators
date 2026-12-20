@@ -77,12 +77,10 @@ public sealed class CorrectnessAssuranceTests
     public void BatchRejectsAlignmentBeforeTouchingState()
     {
         var dates = new[] { DateTime.UnixEpoch, DateTime.UnixEpoch.AddDays(1) };
-        var primary = Stock(new[] { 100d, 110 }, dates);
-        var benchmark = Stock(new[] { 100d, 200 }, dates.Select(t => t.AddDays(1)).ToArray());
+        var primary = BarsOf(new[] { 100d, 110 }, dates);
+        var benchmark = BarsOf(new[] { 100d, 200 }, dates.Select(t => t.AddDays(1)).ToArray());
         var state = new CountingPair();
-        var key = new OoplesFinance.StockIndicators.Streaming.SeriesKey("P", OoplesFinance.StockIndicators.Streaming.BarTimeframe.Days(1));
-        var market = new OoplesFinance.StockIndicators.Streaming.SeriesKey("M", key.Timeframe);
-        Assert.Throws<ArgumentException>(() => BatchCompute.ComputeAllMultiSeries(primary, benchmark, state, key, market));
+        Assert.Throws<ArgumentException>(() => ComputePaired(state, primary, benchmark));
         Assert.Equal(0, state.Calls);
     }
 
@@ -97,9 +95,8 @@ public sealed class CorrectnessAssuranceTests
         var primary = Stock(new[] { 100d, invalid }, dates);
         var benchmark = Stock(new[] { 100d, 110 }, dates);
         var state = new CountingPair();
-        var key = new OoplesFinance.StockIndicators.Streaming.SeriesKey("P", OoplesFinance.StockIndicators.Streaming.BarTimeframe.Days(1));
-        var market = new OoplesFinance.StockIndicators.Streaming.SeriesKey("M", key.Timeframe);
-        Assert.Throws<ArgumentOutOfRangeException>(() => BatchCompute.ComputeAllMultiSeries(primary, benchmark, state, key, market));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => ComputePaired(state, BarsOf(new[] { 100d, invalid }, dates), BarsOf(new[] { 100d, 110 }, dates)));
         Assert.Equal(0, state.Calls);
         Assert.Throws<ArgumentOutOfRangeException>(() => primary.CalculateRSMKIndicator(benchmark));
         Assert.Throws<ArgumentOutOfRangeException>(() => benchmark.CalculateRSMKIndicator(primary));
@@ -210,16 +207,28 @@ public sealed class CorrectnessAssuranceTests
     private static StockData Stock(double[] values, DateTime[] times) => new(values.ToList(), values.ToList(),
         values.ToList(), values.ToList(), values.Select(_ => 1d).ToList(), times.ToList());
 
+    private static Bar[] BarsOf(double[] values, DateTime[] times) =>
+        values.Select((value, i) => new Bar(times[i], value, value, value, value, 1)).ToArray();
+
+    // The batch pairing every second-source indicator runs through, with a state that counts what reaches it.
+    private static double[][] ComputePaired(CountingPair state, Bar[] primary, Bar[] benchmark)
+    {
+        var key = new OoplesFinance.StockIndicators.Streaming.SeriesKey("P", OoplesFinance.StockIndicators.Streaming.BarTimeframe.Days(1));
+        var market = new OoplesFinance.StockIndicators.Streaming.SeriesKey("M", key.Timeframe);
+        return SecondSourceHistory.Compute(state, key, market, primary, benchmark,
+            OoplesFinance.StockIndicators.Streaming.SeriesAlignmentPolicy.Strict, null,
+            new[] { "Value" }, nameof(CountingPair));
+    }
+
     private static double[] Evaluate(StockData primary, StockData benchmark)
     {
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(primary));
-        builder.AddDataSource("market", IndicatorDataSource.FromBatch(benchmark));
-        SeriesHandle handle = default;
-        builder.ConfigureIndicators(c => handle = c.RSMKIndicator(c.Price("market"), 1, 1));
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle);
-        return runtime.GetSeries(handle).ToArray();
+        static Bar[] Of(StockData data) => Enumerable.Range(0, data.Count).Select(i => new Bar(data.Dates[i],
+            data.OpenPrices[i], data.HighPrices[i], data.LowPrices[i], data.ClosePrices[i], data.Volumes[i])).ToArray();
+        var indicator = new Rsmk("market", 1, 1);
+        using var run = new StockIndicatorBuilder().ConfigureSource(Bars.From(Of(primary)))
+            .AddDataSource("market", Bars.From(Of(benchmark))).ConfigureIndicators(indicator)
+            .BuildAsync().GetAwaiter().GetResult();
+        return run[indicator].ToArray();
     }
 
     public sealed class Probe(int mode) : IndicatorBase, IIndicatorValidationContract

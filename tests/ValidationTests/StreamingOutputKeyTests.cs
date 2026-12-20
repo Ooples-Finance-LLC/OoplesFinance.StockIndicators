@@ -9,14 +9,15 @@ using OoplesFinance.StockIndicators.Streaming;
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 
 /// <summary>
-/// A streaming runtime can never be started with an output the indicator does not publish.
+/// A streaming state can never be created for an output the indicator does not publish.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Since output keys became <see cref="IndicatorOutput"/> members, such a request is refused one step earlier
-/// than the history below describes: constructing the spec raises, so it never reaches <c>Start</c>. Both arms
+/// than the history below describes: constructing the spec raises, so it never reaches a state. Both arms
 /// still go through the same path, and the refusal still has to name the indicator, the output and what it
-/// does publish.
+/// does publish. The streaming runtime the history names is gone; the path is now the spec and the stateful
+/// factory every streaming state comes from.
 /// </para>
 /// <para>
 /// <c>IndicatorRuntime.StartStreaming</c> registered the state without looking at <c>spec.OutputKey</c>, and the
@@ -83,9 +84,9 @@ public sealed class StreamingOutputKeyTests
     [InlineData(IndicatorName.MovingAverageConvergenceDivergence)]
     [InlineData(IndicatorName.RelativeStrengthIndex)]
     [InlineData(IndicatorName.SimpleMovingAverage)]
-    public void ACatalogRequestByNameStreamsEveryOutputItsBatchPublishes(IndicatorName name)
+    public void ARequestByNameStreamsEveryOutputItsBatchPublishes(IndicatorName name)
     {
-        // IndicatorCatalog.Calculate(name, output, parameters) carries positional parameters, not a typed options
+        // A request by name carries positional parameters (GenericIndicatorOptions), not a typed options
         // class. The streaming factory matched none of them: Bollinger Bands and MACD registered no state and the
         // series stayed empty, while RSI and SMA threw InvalidCastException on Start.
         var closes = Enumerable.Range(0, 120).Select(i => 100 + (5 * Math.Sin(i * .37)) + (.25 * i)).ToArray();
@@ -113,43 +114,11 @@ public sealed class StreamingOutputKeyTests
         }
     }
 
-    /// <summary>Builds a streaming runtime over a stub stream and starts it, which is what registers.</summary>
+    /// <summary>Makes the spec and the streaming state it stands for, which is where a key is checked.</summary>
     private static void Start(IndicatorOutput output)
     {
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromStreaming(new StubStreamSource()));
-
-        builder.ConfigureIndicators(catalog =>
-        {
-            var spec = new IndicatorSpec(
-                IndicatorName.BollingerBands, new BollingerBandsSpecOptions(20, 2.0), output);
-            var price = catalog.Price();
-            builder.AddIndicator(spec, price, builder.ResolveSeriesKey(price), key: null);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-    }
-
-    /// <summary>A stream that yields nothing: the registration is what is under test, not any bar.</summary>
-    private sealed class StubStreamSource : IStreamSource
-    {
-        public IStreamSubscription Subscribe(StreamSubscriptionRequest request, IStreamObserver observer) =>
-            new StubSubscription();
-    }
-
-    private sealed class StubSubscription : IStreamSubscription
-    {
-        public void Start()
-        {
-            // Nothing to deliver: no bar has to arrive for a registration to be refused.
-        }
-
-        public void Stop()
-        {
-        }
-
-        public void Dispose()
-        {
-        }
+        var spec = new IndicatorSpec(
+            IndicatorName.BollingerBands, new BollingerBandsSpecOptions(20, 2.0), output);
+        (StatefulIndicatorFactory.Create(spec) as IDisposable)?.Dispose();
     }
 }

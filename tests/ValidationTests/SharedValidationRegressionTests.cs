@@ -954,15 +954,12 @@ public sealed class SharedValidationRegressionTests
     }
 
     [Fact]
-    public void SarCatalogMapsMaximumToTheAccelerationCap()
+    public async Task ParabolicSarMapsMaximumToTheAccelerationCap()
     {
         var bars = Market(90);
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(Stock(bars)));
-        SeriesHandle? handle = null;
-        builder.ConfigureIndicators(catalog => handle = catalog.Sar(.03, .09));
-        using var runtime = builder.Build();
-        runtime.Start(); runtime.Subscribe(handle!.Value);
-        var actual = runtime.GetSeries(handle.Value).ToArray();
+        var sar = new ParabolicSar(start: .03, increment: .03, maximum: .09);
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(sar).BuildAsync();
+        var actual = run[TypedDefaults.Primary(sar)].ToArray();
         var expected = Stock(bars).CalculateParabolicSAR(.03, .03, .09).CustomValuesList;
         Assert.Equal(expected.Count, actual.Length);
         for (var i = 0; i < actual.Length; i++) Close(expected[i], actual[i]);
@@ -3323,7 +3320,7 @@ public sealed class SharedValidationRegressionTests
     }
 
     [Fact]
-    public void MultiMarketBuilderAndBatchPublishIndependentFormulaOutputs()
+    public async Task MultiMarketBuilderAndBatchPublishIndependentFormulaOutputs()
     {
         var primary = Market(180);
         var market = primary.Select((bar, i) => new Bar(bar.Time, 60+Math.Sin(i*.17), 64+Math.Sin(i*.17),
@@ -3346,30 +3343,24 @@ public sealed class SharedValidationRegressionTests
             };
             foreach (var key in expected.Keys)
                 for (var i = 0; i < primary.Length; i++) Close(expected[key][i], batch.OutputValues[key][i], name+"/batch/"+key+"/"+i);
-            var builder = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(Stock(primary)));
-            builder.AddDataSource("benchmark", IndicatorDataSource.FromBatch(Stock(market)));
-            var handles = new Dictionary<string, SeriesHandle>();
-            builder.ConfigureIndicators(catalog =>
+            SecondSourceIndicatorBase paired = name switch
             {
-                var marketPrice = catalog.Price("benchmark");
-                var handle = name switch
-                {
-                    IndicatorName.ComparePriceMomentumOscillator => catalog.ComparePriceMomentumOscillator(marketPrice),
-                    IndicatorName.KaufmanStressIndicator => catalog.KaufmanStressIndicator(marketPrice),
-                    IndicatorName.RSMKIndicator => catalog.RSMKIndicator(marketPrice),
-                    IndicatorName.RelativeNormalizedVolatility => catalog.RelativeNormalizedVolatility(marketPrice),
-                    IndicatorName.RelativeStrength3DIndicator => catalog.RelativeStrength3DIndicator(marketPrice),
-                    IndicatorName.SectorRotationModel => catalog.SectorRotationModel(marketPrice),
-                    _ => throw new InvalidOperationException()
-                };
-                handles.Add(testCase.OutputKeys[0], handle);
-                if (name == IndicatorName.SectorRotationModel) handles.Add("Signal", catalog.SectorRotationModel(marketPrice, IndicatorOutput.Signal));
-            });
-            using var runtime = builder.Build(); runtime.Start();
-            foreach (var pair in handles)
+                IndicatorName.ComparePriceMomentumOscillator => new ComparePriceMomentumOscillator("benchmark"),
+                IndicatorName.KaufmanStressIndicator => new KaufmanStress("benchmark"),
+                IndicatorName.RSMKIndicator => new Rsmk("benchmark"),
+                IndicatorName.RelativeNormalizedVolatility => new RelativeNormalizedVolatility("benchmark"),
+                IndicatorName.RelativeStrength3DIndicator => new RelativeStrength3D("benchmark"),
+                IndicatorName.SectorRotationModel => new SectorRotationModel("benchmark"),
+                _ => throw new InvalidOperationException()
+            };
+            var outputs = new Dictionary<string, IIndicatorOutput> { [testCase.OutputKeys[0]] = paired.PrimaryOutput };
+            if (paired is SectorRotationModel rotation) outputs.Add("Signal", rotation.Signal);
+            using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+                .AddDataSource("benchmark", Bars.From(market)).ConfigureIndicators(paired).BuildAsync();
+            foreach (var pair in outputs)
             {
-                runtime.Subscribe(pair.Value); var actual = runtime.GetSeries(pair.Value);
-                Assert.Equal(primary.Length, actual.Count);
+                var actual = run[pair.Value].ToArray();
+                Assert.Equal(primary.Length, actual.Length);
                 for (var i = 0; i < primary.Length; i++) Close(expected[pair.Key][i], actual[i], name+"/builder/"+pair.Key+"/"+i);
             }
         }

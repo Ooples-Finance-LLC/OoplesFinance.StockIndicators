@@ -102,7 +102,7 @@ public sealed class SharedPriceProjectionTests
     }
 
     [Fact]
-    public async Task MixedRequestsAndLaterLegacyBuildPreserveOwnedData()
+    public async Task MixedRequestsPreserveOwnedData()
     {
         var bars = Enumerable.Range(0, 40).Select(i => new Bar(default, i, i + 2, i - 1, i + 1, 1)).ToArray();
         var indicators = new IIndicator[] { new MedianPrice(3), new TypicalPrice(3), new CandleArithmetic(CandleArithmeticOperation.Add),
@@ -116,10 +116,6 @@ public sealed class SharedPriceProjectionTests
         using var saved = await builder.BuildAsync();
         var snapshot = saved.Latest;
         Array.Clear(bars);
-        SeriesHandle median = default;
-        using var legacy = builder.ConfigureIndicators(catalog => median = catalog.MedianPrice(3)).Build();
-        legacy.Start();
-        Bits(expected[indicators[0]].ToArray(), legacy.GetSeries(median).ToArray());
         Assert.Equal(40d, snapshot.Bar.Close);
     }
 

@@ -100,14 +100,9 @@ public sealed class OutputEnumReviewTests
         new object[] { typeof(IndicatorSpecs), nameof(IndicatorSpecs.Stochastic), new[] { typeof(int), typeof(int), typeof(string) } },
         new object[] { typeof(IndicatorSpecs), nameof(IndicatorSpecs.Aroon), new[] { typeof(int), typeof(string) } },
         new object[] { typeof(IndicatorSpecs), nameof(IndicatorSpecs.Create), new[] { typeof(IndicatorName), typeof(IIndicatorSpecOptions), typeof(string) } },
-        new object[] { typeof(IndicatorCatalog), nameof(IndicatorCatalog.Calculate), new[] { typeof(IndicatorName), typeof(string), typeof(object[]), typeof(SeriesHandle?), typeof(IndicatorKey?) } },
-        new object[] { typeof(IndicatorCatalog), nameof(IndicatorCatalog.SectorRotationModel), new[] { typeof(SeriesHandle), typeof(string), typeof(int), typeof(int), typeof(SeriesHandle?), typeof(IndicatorKey?) } },
         new object[] { typeof(PrimaryOutputAttribute), ".ctor", new[] { typeof(string) } },
         new object[] { typeof(IndicatorSpec), "get_OutputKey", Type.EmptyTypes },
-        new object[] { typeof(IndicatorKey), "get_OutputKey", Type.EmptyTypes },
         new object[] { typeof(PrimaryOutputAttribute), "get_OutputKey", Type.EmptyTypes },
-        new object[] { typeof(IndicatorKey), ".ctor", new[] { typeof(IndicatorName), typeof(string) } },
-        new object[] { typeof(IndicatorKey), nameof(IndicatorKey.From), new[] { typeof(IndicatorName), typeof(string) } },
         new object[] { typeof(GeneratedIndicatorOutputs), "Publishes", new[] { typeof(IndicatorName), typeof(string) } },
         new object[] { typeof(GeneratedIndicatorOutputs), "KeysFor", new[] { typeof(IndicatorName) } },
     };
@@ -190,25 +185,6 @@ public sealed class OutputEnumReviewTests
         var generated = string.Join("\n", result.GeneratedTrees.Select(t => t.GetText().ToString()));
         generated.Should().Contain("\"K459e\"").And.Contain("\"Other\"", "the keys that did not collide are still emitted");
         generated.Should().NotContain("K9458", "the second key is refused, not written as a member sharing a value");
-    }
-
-    [Fact]
-    public void ABinaryCallingTheStringKeyLabelStillGetsTheSameLabel()
-    {
-        var ctor = typeof(IndicatorKey).GetConstructor(new[] { typeof(IndicatorName), typeof(string) });
-        var from = typeof(IndicatorKey).GetMethod(nameof(IndicatorKey.From), new[] { typeof(IndicatorName), typeof(string) });
-        var macd = IndicatorName.MovingAverageConvergenceDivergence;
-
-        // An old caller that omitted the key passed the default, null: the indicator's own series.
-        var primary = (IndicatorKey?)ctor?.Invoke(new object?[] { macd, null });
-        primary.Should().Be(new IndicatorKey(macd));
-        var signal = (IndicatorKey?)from?.Invoke(null, new object?[] { macd, IndicatorOutput.Signal.ToKey() });
-        signal.Should().Be(IndicatorKey.MacdSignal);
-
-        var unpublished = () => ctor?.Invoke(new object?[] { macd, IndicatorOutput.UpperBand.ToKey() });
-        unpublished.Should().Throw<TargetInvocationException>().WithInnerException<ArgumentException>();
-        var unknown = () => from?.Invoke(null, new object?[] { macd, "NoSuchOutput" });
-        unknown.Should().Throw<TargetInvocationException>().WithInnerException<ArgumentException>();
     }
 
     [Fact]

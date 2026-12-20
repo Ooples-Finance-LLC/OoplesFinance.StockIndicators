@@ -211,13 +211,8 @@ public sealed class MissingOutputTests : GlobalTestData
     /// keys give two genuinely different series rather than one series answered twice.
     /// </para>
     /// <para>
-    /// It is deliberately NOT the guard against node collision, and cannot be: each call to
-    /// <c>Evaluate</c> builds its own <c>StockIndicatorBuilder</c>, so the two specs live in separate node
-    /// graphs and no node could be shared between them whatever the identity said. That guard is
-    /// <c>CommonSubexpressionEliminationTests.DifferentNamedOutputsOfOneIndicatorAreDifferentNodes</c>, which
-    /// asks one builder for both. Measured rather than assumed: with the output key removed from
-    /// <c>IndicatorNodeKey.TryCreate</c>, that test fails with both handles resolving to Series:2 and this
-    /// one still passes.
+    /// Each call to <c>Evaluate</c> computes its spec on its own, so nothing could be shared between the two
+    /// whatever the spec's identity said; this checks resolution only.
     /// </para>
     /// </remarks>
     [Fact]
@@ -250,7 +245,7 @@ public sealed class MissingOutputTests : GlobalTestData
     private static double[] EvaluateSingleOutput(string outputKey) =>
         Evaluate(SingleOutput, new object[] { 14 }, outputKey);
 
-    /// <summary>The whole Builder path, for a spec that names no output of its own.</summary>
+    /// <summary>The builder's batch path, for a spec that names no output of its own.</summary>
     private static double[] Evaluate(IndicatorName indicator, object[] parameters) =>
         Evaluate(indicator, parameters, outputKey: null);
 
@@ -258,23 +253,12 @@ public sealed class MissingOutputTests : GlobalTestData
     private static double[] Evaluate(IndicatorName indicator, object[] parameters, string? outputKey)
     {
         var stockData = new StockData(StockTestData.Take(200));
-        var builder = new StockIndicatorBuilder(IndicatorDataSource.FromBatch(stockData));
+        var options = new GenericIndicatorOptions(parameters);
+        var spec = outputKey is null
+            ? IndicatorSpecs.Create(indicator, options)
+            : IndicatorSpecs.Create(indicator, options, Output(outputKey));
 
-        SeriesHandle handle = default;
-        builder.ConfigureIndicators(catalog =>
-        {
-            var options = new GenericIndicatorOptions(parameters);
-            var spec = outputKey is null
-                ? IndicatorSpecs.Create(indicator, options)
-                : IndicatorSpecs.Create(indicator, options, Output(outputKey));
-            var price = catalog.Price();
-            handle = builder.AddIndicator(spec, price, builder.ResolveSeriesKey(price), key: null);
-        });
-
-        using var runtime = builder.Build();
-        runtime.Start();
-        runtime.Subscribe(handle);
-
-        return runtime.GetSeries(handle).ToArray();
+        using var executor = new BuiltInBatchExecutor(new Lazy<StockData>(() => stockData));
+        return executor.Compute(spec);
     }
 }
