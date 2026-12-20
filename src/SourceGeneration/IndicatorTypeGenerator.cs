@@ -173,6 +173,32 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
         ["DoubleExponentialSmoothing"] = 1761,
     };
 
+    // The same measurement with every stage length doubled, for the FixedWarmup entries whose stage lengths are
+    // parameters (#306). A measured warm-up holds only where it was measured; between and beyond the two points it
+    // is carried linearly in the longest stage. Each is the latest bar over the four series of
+    // WarmupHistoryIndependenceTests, taken with 1,500 and 4,000 bars of earlier history, whichever was later.
+    // Neither proportional scaling nor a fixed tail fits: Kurtosis needs 2.2 times its default warm-up at twice
+    // its stages, DMI 1.25 times.
+    private static readonly Dictionary<string, int> FixedWarmupDoubled = new(StringComparer.Ordinal)
+    {
+        ["AdaptiveRelativeStrengthIndex"] = 351,
+        ["ChandeCompositeMomentumIndex"] = 96,
+        ["ChandeMomentumOscillatorAbsoluteAverage"] = 41,
+        ["ChandeMomentumOscillatorAverage"] = 41,
+        ["ChandeMomentumOscillatorAverageDisparityIndex"] = 2317,
+        ["DemandOscillator"] = 401,
+        ["DoubleSmoothedRelativeStrengthIndex"] = 403,
+        ["DynamicMomentumIndex"] = 60,
+        ["EhlersInverseFisherTransform"] = 19,
+        ["EhlersVariableIndexDynamicAverage"] = 151,
+        ["FastandSlowRelativeStrengthIndexOscillator"] = 529,
+        ["FastandSlowStochasticOscillator"] = 561,
+        ["KurtosisIndicator"] = 941,
+        ["McClellanOscillator"] = 614,
+        ["PringSpecialK"] = 1469,
+        ["TrendDetectionIndex"] = 120,
+    };
+
     private static readonly Dictionary<string, string> WarmupRule = new(StringComparer.Ordinal)
     {
         // Exact. A triangular average spans exactly its length, which the default already says.
@@ -1136,6 +1162,12 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
             {
                 string.Join(",", currentSignature.Select(p => p.Type))
             };
+            // The parameter names behind each emitted signature, so a legacy arity that falls on one can be
+            // checked to mean the same thing there.
+            var emittedNames = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [string.Join(",", currentSignature.Select(p => p.Type))] = string.Join(",", currentSignature.Select(p => p.Name))
+            };
             foreach (var before in earlier)
             {
                 if (before.Any(p => currentSignature.FindIndex(c => c.Name == p.Name) < 0)
@@ -1143,6 +1175,8 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                 {
                     continue;
                 }
+
+                emittedNames[string.Join(",", before.Select(p => p.Type))] = string.Join(",", before.Select(p => p.Name));
 
                 int differs;
                 for (differs = 0; differs < before.Count; differs++)
@@ -1182,6 +1216,12 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     .Where(t => t is not null).Concat(extraAverages.Select(_ => "IMovingAverage?"));
                 // Never a signature a kept constructor above already has.
                 var seen = new HashSet<string>(emittedSignatures, StringComparer.Ordinal) { string.Join(",", currentTypes) };
+                if (!emittedNames.ContainsKey(string.Join(",", currentTypes)))
+                {
+                    emittedNames[string.Join(",", currentTypes)] = string.Join(",", options.Parameters
+                        .Where(p => !p.Inert).Select(p => p.Name).Concat(extraAverages));
+                }
+
                 var lists = new List<List<int>>();
                 for (var count = firstInert + 1; count <= options.Parameters.Count; count++)
                 {
@@ -1199,7 +1239,19 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     if (!seen.Add(string.Join(",", types)))
                     {
                         // Same types as the current constructor or another kept one: C# cannot overload on
-                        // names, so this arity stays with the current constructor.
+                        // names, so an old positional call of this arity binds there. That is only safe if it
+                        // names the same parameters in the same places; otherwise an argument meant for a
+                        // dropped parameter would silently land on a live one, so the build stops instead.
+                        var legacyNames = string.Join(",", indices.Select(i => options.Parameters[i].Name)
+                            .Concat(withExtras ? extraAverages : Enumerable.Empty<string>()));
+                        if (emittedNames.TryGetValue(string.Join(",", types), out var boundNames)
+                            && !string.Equals(boundNames, legacyNames, StringComparison.Ordinal))
+                        {
+                            throw new InvalidOperationException(typeName + ": an old call (" + legacyNames
+                                + ") would bind to the constructor (" + boundNames + "), which reads its arguments "
+                                + "as different parameters.");
+                        }
+
                         continue;
                     }
 
@@ -1378,12 +1430,36 @@ public class IndicatorTypeGenerator : IIncrementalGenerator
                     warmup = rule.Replace("$", warmup);
                 }
 
-                // A measured warm-up still holds once the indicator's stage lengths are parameters (#306): the
-                // recursion it measured outlasts the longest stage at the defaults, and a longer stage a caller
-                // asks for can only need more, so neither figure is allowed to understate the other.
+                // A measured warm-up still holds once the indicator's stage lengths are parameters (#306), but only
+                // where it was measured. It is measured at the defaults and at twice them (FixedWarmupDoubled) and
+                // carried linearly in the longest stage between and beyond: DMI's 48 at a longest stage of 30 and
+                // 60 at 60. A type with no constructor at its defaults (CCTStochRSI takes every length) has no
+                // baseline to carry from, so it adds the whole measured figure to its longest stage: more history
+                // than it needs, never less.
                 if (FixedWarmup.TryGetValue(target.IndicatorName, out var measured))
                 {
-                    warmup = "System.Math.Max(" + measured + ", " + warmup + ")";
+                    builder.AppendLine("    private int LongestStage => " + warmup + ";");
+                    builder.AppendLine();
+                    if (currentSignature.TrueForAll(c => c.Default is not null))
+                    {
+                        if (!FixedWarmupDoubled.TryGetValue(target.IndicatorName, out var doubled))
+                        {
+                            throw new InvalidOperationException(target.IndicatorName
+                                + " has a measured warm-up and stage lengths but no measurement at doubled stages.");
+                        }
+
+                        builder.AppendLine("    // The longest stage at the defaults the measured warm-ups were taken at.");
+                        builder.AppendLine("    private static readonly int DefaultLongestStage = new " + typeName + "().LongestStage;");
+                        warmup = "System.Math.Max(" + warmup + ", (int)System.Math.Ceiling(" + measured + "d + "
+                            + (doubled - measured) + "d * (LongestStage - DefaultLongestStage) / System.Math.Max(1, DefaultLongestStage)))";
+                    }
+                    else
+                    {
+                        warmup = measured + " + LongestStage";
+                    }
+
+                    builder.AppendLine();
+                    builder.AppendLine("    /// <inheritdoc/>");
                 }
 
                 builder.AppendLine("    public override int WarmupBars => " + warmup + ";");
