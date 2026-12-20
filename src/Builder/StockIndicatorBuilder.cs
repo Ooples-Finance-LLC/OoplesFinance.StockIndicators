@@ -652,8 +652,18 @@ public sealed class StockIndicatorBuilder
             CollectReachable(indicator, seen, reachable);
         }
 
+        // The bars are validated for what reads them. An average that only stands in for a built-in's own
+        // smoothing reads the series that built-in hands it, never the bars, so the bars are not held to its
+        // domain - the set a live run validates too. One also configured or read elsewhere is still reached.
+        var readsBars = new List<Indicators.IIndicator>();
+        var readsBarsSeen = new HashSet<Indicators.IIndicator>(Indicators.IndicatorIdentity.Comparer);
+        foreach (var indicator in _configuredIndicators)
+        {
+            CollectReachable(indicator, readsBarsSeen, readsBars, SubstitutesComponents);
+        }
+
         var handles = new Dictionary<Indicators.IIndicator, SeriesHandle[]>(Indicators.IndicatorIdentity.Comparer);
-        foreach (var indicator in reachable)
+        foreach (var indicator in readsBars)
         {
             if (indicator.Source is not null) continue;
             var domain = Validation.IndicatorInputDomain.StableFor(indicator);

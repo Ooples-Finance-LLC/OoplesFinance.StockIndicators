@@ -150,6 +150,52 @@ public sealed class ComponentSubstitutionStreamingParityTests
         AssertSame(indicator, expected, streamed, 0);
     }
 
+    /// <summary>An identity average that, standing alone, only accepts a positive close.</summary>
+    private sealed class PositiveIdentity : IndicatorBase, IMovingAverage,
+        OoplesFinance.StockIndicators.Validation.IIndicatorInputDomainContract
+    {
+        public override int WarmupBars => 1;
+
+        public OoplesFinance.StockIndicators.Validation.IndicatorInputDomain InputDomain =>
+            OoplesFinance.StockIndicators.Validation.IndicatorInputDomain.PositiveClose;
+
+        protected internal override object? CreateState() => new State();
+
+        private sealed class State : IIndicatorState
+        {
+            public void Reset() { }
+
+            public double Update(in Bar bar) => bar.Close;
+        }
+    }
+
+    [Fact]
+    public async Task APrivateSubstituteIsValidatedOnTheSeriesItSmoothsNotOnTheBars()
+    {
+        // Prices below zero, true ranges of two: the average only ever sees the true range, which is positive,
+        // so both routes accept these bars and agree.
+        var bars = Enumerable.Range(0, 40).Select(i =>
+        {
+            var close = -10 - Math.Sin(i * .4);
+            return new Bar(DateTime.UnixEpoch.AddMinutes(i), close, close + 1, close - 1, close, 1000);
+        }).ToArray();
+        var indicator = new Atr(14, new PositiveIdentity());
+        var expected = await BatchAsync(indicator, bars);
+        var streamed = await LiveAsync(indicator, bars);
+        AssertSame(indicator, expected, streamed, 0);
+    }
+
+    [Fact]
+    public async Task AnAverageAlsoConfiguredAloneIsStillValidatedOnTheBars()
+    {
+        var bars = Enumerable.Range(0, 40).Select(i =>
+            new Bar(DateTime.UnixEpoch.AddMinutes(i), -10, -9, -11, -10, 1000)).ToArray();
+        var average = new PositiveIdentity();
+        var build = () => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
+            .ConfigureIndicators(new Atr(14, average), average).BuildAsync();
+        await build.Should().ThrowAsync<ArgumentException>();
+    }
+
     [Fact]
     public async Task TheCallersAverageChangesTheAnswer()
     {
