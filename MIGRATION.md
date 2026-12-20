@@ -605,15 +605,16 @@ rather than hidden.
 - **Five linear filters now derive their `WarmupBars` instead of sampling it.** A run and the same run
   started later differ only by the filter's free response from its state at the cut. That response is bounded
   by the l1 norm of each state's impulse response and decays with the poles. The warm-up is the bar after which
-  the bound stays within 1e-6 of the output, for prices within a factor of two over the filter's memory. The
-  leading filter and double smoothing also keep their zero-seed settling counts where those are later, and both
-  now follow a caller's alphas again: a slower smoother remembers for longer, and an alpha of zero, which never
+  the bound stays within 1e-6 of the output, for prices within a factor of two over the filter's memory. Each
+  also keeps its zero-seed settling count where that is later. The leading filter and double smoothing now
+  follow a caller's alphas again: a slower smoother remembers for longer, and an alpha of zero, which never
   forgets, gives `int.MaxValue`. Old to new, at defaults:
   - `EhlersChebyshevLowPassFilter`: its length, which had no effect, to 730. On moving prices its slowest wave
     still carried earlier history at bar 611; a constant series settles by 46, which understated it.
   - `DoubleExponentialSmoothing`: 1761 to 1906.
   - `EhlersModifiedOptimumEllipticFilter`: its length, which had no effect, to 45.
-  - `EhlersOptimumEllipticFilter`: 50 to 45. The bound is proven, and no sampled series needed more than 41.
+  - `EhlersOptimumEllipticFilter`: 50, unchanged. Its history bound is 45, but it still has to settle from
+    its zero seed, which takes 50.
   - `EhlersLeadingIndicator`: 71, unchanged from the previous release.
 - **`AlphaDecreasingEma` never stops depending on earlier history.** Its alpha falls
   as 2 / (bar count + 1), so every bar since the start keeps a weight. Like ZigZag and the cumulative

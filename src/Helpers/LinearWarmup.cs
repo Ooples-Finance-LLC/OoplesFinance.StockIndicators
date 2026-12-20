@@ -37,11 +37,15 @@ internal static class LinearWarmup
         {
             var w = wave;
             bound = Math.Max(bound, Bound(6, (x, u) => ChebyshevWaveWindow.Step(w, x, u), ChebyshevWaveWindow.Radius(w)));
+            bound = Math.Max(bound, Settling(6, (x, u) => ChebyshevWaveWindow.Step(w, x, u), ChebyshevWaveWindow.Radius(w)));
         }
 
         return bound;
     });
-    private static readonly Lazy<int> EllipticBound = new(() => Bound(5, (x, u) => EllipticStep(false, x, u), EllipticRadius));
+    // The plain filter starts from zero, so it also has to settle from that seed; the modified one is seeded with
+    // its first prices, which a constant series already settles.
+    private static readonly Lazy<int> EllipticBound = new(() => Math.Max(
+        Bound(5, (x, u) => EllipticStep(false, x, u), EllipticRadius), Settling(5, (x, u) => EllipticStep(false, x, u), EllipticRadius)));
     private static readonly Lazy<int> ModifiedEllipticBound = new(() => Bound(5, (x, u) => EllipticStep(true, x, u), EllipticRadius));
 
     /// <summary>The Chebyshev low-pass filter, which publishes every wave and so waits for the slowest.</summary>
@@ -110,10 +114,34 @@ internal static class LinearWarmup
     }
 
     /// <summary>
-    /// The 1-based bar from which the free response of <paramref name="step"/> stays within tolerance, for a
-    /// recursion of <paramref name="states"/> states whose slowest pole has magnitude <paramref name="radius"/>.
+    /// The 1-based bar from which <paramref name="step"/>, started from zero on a constant price of
+    /// <see cref="SettlingPrice"/>, stays within <see cref="SettlingTolerance"/> of where it settles: the convention
+    /// the recursions' WarmupRule multiples and the warm-up sweep use.
     /// </summary>
-    internal static int Bound(int states, Step step, double radius)
+    internal static int Settling(int states, Step step, double radius)
+    {
+        var bars = Horizon(radius);
+        if (bars == int.MaxValue)
+        {
+            return int.MaxValue;
+        }
+
+        var x = new double[states];
+        var outputs = new double[bars];
+        for (var n = 0; n < bars; n++) outputs[n] = step(x, SettlingPrice);
+        var settled = outputs[bars - 1];
+        var last = -1;
+        for (var n = 0; n < bars; n++) if (Math.Abs(outputs[n] - settled) > SettlingTolerance) last = n;
+        // A caller discards this many bars: every one before the last unsettled output, and that one.
+        return Math.Max(1, last + 1);
+    }
+
+    internal const double SettlingPrice = 50;
+    internal const double SettlingTolerance = 1e-6;
+
+    // Enough bars for the slowest pole to decay by EFolds, or int.MaxValue for one that does not decay or that
+    // would take longer than LongestHorizon.
+    private static int Horizon(double radius)
     {
         if (double.IsNaN(radius) || radius >= 1)
         {
@@ -121,12 +149,20 @@ internal static class LinearWarmup
         }
 
         var horizon = radius <= 0 ? 64d : Math.Ceiling(EFolds / -Math.Log(radius)) + 64;
-        if (horizon > LongestHorizon)
+        return horizon > LongestHorizon ? int.MaxValue : (int)horizon;
+    }
+
+    /// <summary>
+    /// The 1-based bar from which the free response of <paramref name="step"/> stays within tolerance, for a
+    /// recursion of <paramref name="states"/> states whose slowest pole has magnitude <paramref name="radius"/>.
+    /// </summary>
+    internal static int Bound(int states, Step step, double radius)
+    {
+        var bars = Horizon(radius);
+        if (bars == int.MaxValue)
         {
             return int.MaxValue;
         }
-
-        var bars = (int)horizon;
 
         // The l1 norm of each state's impulse response bounds that state for inputs bounded by one.
         var norm = new double[states];

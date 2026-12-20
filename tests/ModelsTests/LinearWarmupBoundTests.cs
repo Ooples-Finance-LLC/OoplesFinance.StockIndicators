@@ -11,15 +11,16 @@ namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 /// <remarks>
 /// The expected figures were computed independently, in numpy, from the same impulse-response bound: the l1 norm of
 /// each state's impulse response times the free response from that state, against 1e-6 of the settled output over an
-/// input-to-output ratio of two. The leading filter and double smoothing also keep their zero-seed settling counts
-/// (RecurrenceWarmup's 71 and 1761) where those are later.
+/// input-to-output ratio of two. Each also keeps its zero-seed settling count where that is later: the plain elliptic
+/// filter its 50 (numpy again), and the leading filter and double smoothing RecurrenceWarmup's 71 and 1761.
 /// </remarks>
 public sealed class LinearWarmupBoundTests
 {
     public static TheoryData<string, int> Derived() => new()
     {
         { nameof(EhlersChebyshevLowPassFilter), 730 },
-        { nameof(EhlersOptimumEllipticFilter), 45 },
+        // Its history bound is 45, but from its zero seed it settles on a constant 50 only by 50.
+        { nameof(EhlersOptimumEllipticFilter), 50 },
         { nameof(EhlersModifiedOptimumEllipticFilter), 45 },
         { nameof(EhlersLeadingIndicator), 71 },
         { nameof(DoubleExponentialSmoothing), 1906 },
