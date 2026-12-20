@@ -375,9 +375,7 @@ public static class IndicatorValidation
             var indicator = Create();
             if (indicator.WarmupBars != warmup) throw new InvalidOperationException("Declared warmup changed between instances.");
             var input = bars.ToArray();
-            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(input));
-            if (indicator is SecondSourceIndicatorBase paired)
-                builder.AddDataSource(paired.SecondSource, Bars.From(SecondSourceValidation.SecondSeries(input)));
+            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(input)).AddSecondSources(new[] { indicator }, input);
             using var run = await builder
                 .ConfigureIndicators(indicator).ConfigureNumerics(IndicatorNumerics.Exact)
                 .BuildAsync(cancellationToken).ConfigureAwait(false);

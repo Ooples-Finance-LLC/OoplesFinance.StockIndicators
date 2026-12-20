@@ -855,36 +855,47 @@ public sealed class StockIndicatorBuilder
         var outputKeys = new Dictionary<Indicators.IIndicator, IReadOnlyList<IndicatorOutput>>(
             Indicators.IndicatorIdentity.Comparer);
 
+        // Refuse a second-source graph before any live state exists, so a refusal leaves nothing to dispose.
         foreach (var indicator in reachable)
-        {
-            Indicators.IndicatorContract.RequireComputable(indicator);
-
             if (indicator is Indicators.ISecondSourceIndicator)
                 throw new NotSupportedException(indicator.GetType().Name + " pairs the run's bars with a second "
                     + "source by time, which a live source cannot offer yet. Use a finite source.");
 
-            if (indicator is Indicators.IBuiltInIndicator builtIn)
+        try
+        {
+            foreach (var indicator in reachable)
             {
-                var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
-                var streaming = StreamingIndicatorFactory.CreateState(spec)
-                    ?? throw new NotSupportedException(
-                        indicator.GetType().Name + " has no streaming state, so it cannot run against a live "
-                        + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
+                Indicators.IndicatorContract.RequireComputable(indicator);
 
-                states[indicator] = streaming;
-                outputKeys[indicator] = GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName);
-                continue;
+                if (indicator is Indicators.IBuiltInIndicator builtIn)
+                {
+                    var spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions());
+                    var streaming = StreamingIndicatorFactory.CreateState(spec)
+                        ?? throw new NotSupportedException(
+                            indicator.GetType().Name + " has no streaming state, so it cannot run against a live "
+                            + "source. Use a finite source, or an indicator that can be computed a bar at a time.");
+
+                    states[indicator] = streaming;
+                    outputKeys[indicator] = GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName);
+                    continue;
+                }
+
+                var own = indicator switch
+                {
+                    Indicators.IndicatorBase single => single.CreateState(),
+                    Indicators.MultiOutputIndicatorBase multi => multi.CreateState(),
+                    _ => null
+                };
+
+                states[indicator] = own ?? throw new NotSupportedException(
+                    indicator.GetType().Name + " supplies no arithmetic.");
             }
-
-            var own = indicator switch
-            {
-                Indicators.IndicatorBase single => single.CreateState(),
-                Indicators.MultiOutputIndicatorBase multi => multi.CreateState(),
-                _ => null
-            };
-
-            states[indicator] = own ?? throw new NotSupportedException(
-                indicator.GetType().Name + " supplies no arithmetic.");
+        }
+        catch
+        {
+            // No run owns these yet: a later refusal must not leave the states built before it undisposed.
+            foreach (var state in states.Values) (state as IDisposable)?.Dispose();
+            throw;
         }
 
         var run = new Indicators.LiveIndicatorRun(source, reachable, states, outputKeys, _configuredIndicators)

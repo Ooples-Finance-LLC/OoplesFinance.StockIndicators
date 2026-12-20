@@ -231,6 +231,24 @@ public sealed class MultiStockIndicatorTests : GlobalTestData
     }
 
     [Fact]
+    public async Task ASecondSourceNestedUnderAnotherIndicatorIsRegisteredForValidation()
+    {
+        // Only the root used to be checked for a second source, so the builder refused the nested Rsmk's
+        // unregistered "bench" and validation reported an execution failure for a valid graph.
+        var report = await OoplesFinance.StockIndicators.Validation.IndicatorValidation.ValidateAsync(
+            new OoplesFinance.StockIndicators.Validation.IndicatorValidationCase(typeof(Sma), "Sma over a nested Rsmk",
+                () => new Sma(2).Of(new Rsmk("bench"))),
+            OoplesFinance.StockIndicators.Validation.IndicatorValidationOptions.Smoke());
+        // Every scenario now executes: the only execution failures left are the scenarios outside Rsmk's positive-price
+        // domain. (Sma's close-price reference does not describe Sma over another indicator; that applies to any
+        // Of() graph and is not what this checks.)
+        var executionFailures = report.Failures.Where(f => f.Rule == "Execution").ToArray();
+        executionFailures.Should().NotBeEmpty().And.OnlyContain(f => f.Message.Contains("must be strictly positive"),
+            "no scenario may fail on an unregistered second source");
+        report.Failures.Should().NotContain(f => f.Message.Contains("bench"));
+    }
+
+    [Fact]
     public async Task EverySecondSourceIndicatorPassesTheSharedValidationAgainstItsIndependentFormula()
     {
         var cases = OoplesFinance.StockIndicators.Validation.IndicatorValidationDiscovery

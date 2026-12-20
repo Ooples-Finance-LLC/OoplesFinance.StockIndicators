@@ -1,3 +1,4 @@
+using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Streaming;
 
@@ -31,6 +32,27 @@ internal static class SecondSourceValidation
     private static readonly SeriesKey SecondKey = new(SourceName, BarTimeframe.Days(1));
 
     /// <summary>The second series paired with <paramref name="bars"/>.</summary>
+    /// <summary>
+    /// Registers the validation second series under every second-source name the graphs reach, through components
+    /// and sources at any depth, so a paired indicator nested under another (Sma(2).Of(new Rsmk("bench"))) runs too.
+    /// </summary>
+    internal static StockIndicatorBuilder AddSecondSources(this StockIndicatorBuilder builder, IEnumerable<IIndicator> roots, IReadOnlyList<Bar> bars)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<IIndicator>(IndicatorIdentity.Comparer);
+        var pending = new Stack<IIndicator>(roots);
+        while (pending.Count > 0)
+        {
+            var indicator = pending.Pop();
+            if (!visited.Add(indicator)) continue;
+            if (indicator is SecondSourceIndicatorBase paired && names.Add(paired.SecondSource))
+                builder.AddDataSource(paired.SecondSource, Bars.From(SecondSeries(bars)));
+            foreach (var component in indicator.Components) pending.Push(component);
+            if (indicator.Source is { } source) pending.Push(source);
+        }
+        return builder;
+    }
+
     internal static Bar[] SecondSeries(IReadOnlyList<Bar> bars)
     {
         if (bars is null) throw new ArgumentNullException(nameof(bars));

@@ -47,11 +47,8 @@ internal static class AllocProbe
                 var a = System.Buffers.ArrayPool<double>.Shared.Rent(bars);
                 System.Buffers.ArrayPool<double>.Shared.Return(a);
             }) + " B");
-            output.WriteLine("    of which: build only     " + Measure(() =>
-            {
-                using var runtime = TypedRun.Over(Bars.FromColumns(data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates), new Ema(20));
-            }) + " B");
-            output.WriteLine("    of which: build + start  " + Measure(() =>
+            // TypedRun.Over builds a finite run, which evaluates eagerly, so configuration and evaluation are one row.
+            output.WriteLine("    of which: build + evaluate " + Measure(() =>
             {
                 using var runtime = TypedRun.Over(Bars.FromColumns(data.Opens, data.Highs, data.Lows, data.Closes, data.Volumes, data.Dates), new Ema(20));
             }) + " B");

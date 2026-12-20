@@ -41,12 +41,13 @@ internal static class CustomerStateValidation
         var dependencies = indicator.Components.Concat(indicator.Source is null
             ? Array.Empty<IIndicator>() : new[] { indicator.Source }).ToArray();
         using var dependencyRun = dependencies.Length == 0 ? null : await new StockIndicatorBuilder()
-            .ConfigureSource(Bars.From(bars)).ConfigureIndicators(dependencies)
+            .ConfigureSource(Bars.From(bars)).AddSecondSources(dependencies, bars).ConfigureIndicators(dependencies)
             .ConfigureNumerics(IndicatorNumerics.Exact).BuildAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var dependency in dependencies)
-            if (RequiresCheck(dependency))
-                await CheckResetAsync(dependency, bars, dependency.Outputs.Select(output =>
-                    (IReadOnlyList<double>)dependencyRun![output].ToArray()).ToArray(), cancellationToken, visited).ConfigureAwait(false);
+        if (dependencyRun is not null)
+            foreach (var dependency in dependencies)
+                if (RequiresCheck(dependency))
+                    await CheckResetAsync(dependency, bars, dependency.Outputs.Select(output =>
+                        (IReadOnlyList<double>)dependencyRun[output].ToArray()).ToArray(), cancellationToken, visited).ConfigureAwait(false);
         if (indicator is IBuiltInIndicator or IHistoricalIndicator or SecondSourceIndicatorBase) return;
         var components = indicator.Components.Select(component => dependencyRun![component].ToArray()).ToArray();
         var source = indicator.Source is null ? null : dependencyRun![indicator.Source].ToArray();
