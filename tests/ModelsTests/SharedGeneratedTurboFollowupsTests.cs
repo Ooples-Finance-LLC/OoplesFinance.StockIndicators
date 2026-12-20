@@ -6,7 +6,7 @@ public sealed class SharedGeneratedTurboFollowupsTests
 {
     private static MultiOutputIndicatorBase Create(int kind, int length) => kind switch
     {
-        0 => new TurboTrigger(length, 1), 1 => new TurboStochasticsFast(length, 7, 2),
+        0 => new TurboTrigger(length), 1 => new TurboStochasticsFast(length, 7, 2),
         _ => new TurboStochasticsSlow(length, 7, 2)
     };
     public static IEnumerable<object[]> Cases => from kind in Enumerable.Range(0, 3) from length in new[] { int.MinValue, 0, 1, 2, 14, 32 } select new object[] { kind, length };
@@ -63,7 +63,7 @@ public sealed class SharedGeneratedTurboFollowupsTests
     {
         await Compare([new TurboStochasticsFast(3, 7, int.MinValue), new TurboStochasticsSlow(4, 8, int.MaxValue)],
             BarsOf(Enumerable.Range(0, 65).Select(i => 5 + Math.Sin(i * .7)).ToArray()));
-        IIndicator[] custom = [new TurboTrigger(3, 1, new Wma()),
+        IIndicator[] custom = [new TurboTrigger(3, new Wma()),
             new TurboStochasticsFast(3, 7, 2, new Ema()), new TurboStochasticsSlow(3, 7, 2, new Ema())];
         foreach (var root in custom)
         {
@@ -97,8 +97,13 @@ public sealed class SharedGeneratedTurboFollowupsTests
     [Fact]
     public async Task DeprecatedTriggerMultiplierRetainsLegacyBehavior()
     {
-        foreach (var factor in new[] { -1d, 0, double.MaxValue, double.NaN, double.PositiveInfinity })
-            await Compare([new TurboTrigger(3, factor)], BarsOf([1, 3, 3, 1, 2]));
+        var factors = new[] { -1d, 0, double.MaxValue, double.NaN, double.PositiveInfinity };
+        var bars = BarsOf([1, 3, 3, 1, 2]);
+        await Compare([new TurboTrigger(3)], bars);
+        await InertOptionCheck.RemovedSignatureMatchesCurrent(new TurboTrigger(3), [typeof(int), typeof(double)],
+            factors.Select(factor => new object?[] { 3, factor }), bars);
+        InertOptionCheck.OptionsAgree(OoplesFinance.StockIndicators.Enums.IndicatorName.TurboTrigger,
+            factors.Select(factor => (OoplesFinance.StockIndicators.Builder.Specs.IIndicatorSpecOptions)new OoplesFinance.StockIndicators.Builder.Specs.TurboTriggerSpecOptions(3, factor)).ToArray(), bars);
     }
     private static Bar[] BarsOf(double[] prices) => prices.Select(v => new Bar(default, v / 2, Math.Abs(v) + 1, -Math.Abs(v) - 2, v, 1)).ToArray();
     private static async Task Compare(IIndicator[] roots, Bar[] bars)

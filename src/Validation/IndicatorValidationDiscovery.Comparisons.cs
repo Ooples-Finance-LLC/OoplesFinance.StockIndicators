@@ -24,6 +24,10 @@ public static partial class IndicatorValidationDiscovery
 
     private static object? ComparisonRequiredArgument(Type type, ParameterInfo parameter)
     {
+        // A second-source indicator names the source it pairs with; the validation registers its own under this name.
+        if (typeof(SecondSourceIndicatorBase).IsAssignableFrom(type) && parameter.ParameterType == typeof(string)
+            && parameter.Name == "secondSource")
+            return SecondSourceValidation.SourceName;
         if (type == typeof(CandleArithmetic) || type == typeof(PriceCircularTransform)
             || type == typeof(PriceRoundingTransform) || type == typeof(PriceTranscendentalTransform)
             || type == typeof(PriorSeededDirectionalMeasure) || type == typeof(WindowDirectionalMeasure))
@@ -85,8 +89,8 @@ public static partial class IndicatorValidationDiscovery
         if (type == typeof(McClellanOscillator))
         {
             // The published oscillator reads a net-advances series, never the bars; the close stands in for one here.
-            yield return new(type, "default", () => new McClellanOscillator(19).Of(new Sma(1)));
-            yield return new(type, "simple-average", () => new McClellanOscillator(19, new Sma(19)).Of(new Sma(1)));
+            yield return new(type, "default", () => new McClellanOscillator().Of(new Sma(1)));
+            yield return new(type, "simple-average", () => new McClellanOscillator(new Sma(19)).Of(new Sma(1)));
         }
         if (type == typeof(VariablePeriodClassicAverage))
         {

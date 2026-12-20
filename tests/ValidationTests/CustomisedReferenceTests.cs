@@ -35,12 +35,12 @@ public sealed class CustomisedReferenceTests
 
     private static IIndicator Create(string name) => name switch
     {
-        "double smoothing alpha 1 gamma 0" => new DoubleExponentialSmoothing(14, alpha: 1, gamma: 0),
-        "double smoothing alpha .2 gamma .5" => new DoubleExponentialSmoothing(14, alpha: .2, gamma: .5),
-        "leading .6 .2" => new EhlersLeadingIndicator(14, alpha1: .6, alpha2: .2),
+        "double smoothing alpha 1 gamma 0" => new DoubleExponentialSmoothing(alpha: 1, gamma: 0),
+        "double smoothing alpha .2 gamma .5" => new DoubleExponentialSmoothing(alpha: .2, gamma: .5),
+        "leading .6 .2" => new EhlersLeadingIndicator(alpha1: .6, alpha2: .2),
         "laguerre gamma .3" => new EhlersLaguerreRsi(14, gamma: .3),
         "ama fast 3 slow 30" => new Ama(10, fastLength: 3, slowLength: 30),
-        "deviation super smoother rms 20" => new EhlersDeviationScaledSuperSmoother(12, 2, new Ema(), length2: 20),
+        "deviation super smoother rms 20" => new EhlersDeviationScaledSuperSmoother(12, new Ema(), length2: 20),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 

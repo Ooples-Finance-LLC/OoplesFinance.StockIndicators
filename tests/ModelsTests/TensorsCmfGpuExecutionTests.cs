@@ -48,7 +48,7 @@ public sealed class TensorsCmfGpuExecutionTests
         {
             new SeededOnBalanceVolume(averagePeriod: 14), cmf, new AccumulationDistributionWithAverage(14), cmf, new SeededForceIndex(13), cmf, new WindowVortex(14), cmf,
             new WindowUltimateOscillator(), cmf, new WindowMoneyFlowIndex(14, minimumTotalOne: true), cmf,
-            new Sma(14), cmf, new TrueRange(1), cmf, new BullishCandle(), cmf
+            new Sma(14), cmf, new TrueRange(), cmf, new BullishCandle(), cmf
         }) await Check(bars, indicator);
         retained.Dispose();
         Equal(cmf, expected, retained);

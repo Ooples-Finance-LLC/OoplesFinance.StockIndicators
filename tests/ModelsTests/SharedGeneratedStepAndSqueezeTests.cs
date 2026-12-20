@@ -11,7 +11,7 @@ public sealed class SharedGeneratedStepAndSqueezeTests
     [Theory, MemberData(nameof(NumericalCases))]
     public Task IndependentNumericalContracts(IndicatorValidationCase testCase) =>
         new OoplesFinance.StockIndicators.Tests.Unit.ValidationTests.OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(testCase);
-    private static IIndicator Create(int kind, int length) => kind == 0 ? new SettingLessTrendStepFiltering(length) : new SqueezeMomentumIndicator(length);
+    private static IIndicator Create(int kind, int length) => kind == 0 ? new SettingLessTrendStepFiltering() : new SqueezeMomentumIndicator(length);
     public static IEnumerable<object[]> Cases => from kind in new[] { 0, 1 } from length in new[] { int.MinValue, 1, 2, 3, 14, 65, int.MaxValue } select new object[] { kind, length };
 
     [Theory, MemberData(nameof(Cases))]
@@ -32,7 +32,7 @@ public sealed class SharedGeneratedStepAndSqueezeTests
     [Fact]
     public async Task StepHoldsOnExactThreshold()
     {
-        var root=new SettingLessTrendStepFiltering(14);var bars=ToBars([1,3]);await Compare([root],bars);
+        var root=new SettingLessTrendStepFiltering();var bars=ToBars([1,3]);await Compare([root],bars);
         using var run=await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();Bits([1,1],run[root.Value].ToArray());
     }
     [Fact]
@@ -48,7 +48,7 @@ public sealed class SharedGeneratedStepAndSqueezeTests
         using var run=await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(root).BuildAsync();Bits([.5,2,7d/12],run[root.Value].ToArray());
     }
     [Fact]
-    public void OutputsRemainScalar(){Assert.Single(new SettingLessTrendStepFiltering(14).Outputs);Assert.Single(new SqueezeMomentumIndicator().Outputs);}
+    public void OutputsRemainScalar(){Assert.Single(new SettingLessTrendStepFiltering().Outputs);Assert.Single(new SqueezeMomentumIndicator().Outputs);}
     [Theory] [InlineData(0)] [InlineData(1)]
     public async Task SourcesRepeatedRootsErrorsAndCancellationKeepContracts(int kind)
     {

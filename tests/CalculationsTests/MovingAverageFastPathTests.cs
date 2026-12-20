@@ -27,6 +27,24 @@ public sealed class MovingAverageFastPathTests : GlobalTestData
     public static IEnumerable<object[]> AllTypes =>
         Enum.GetValues(typeof(MovingAvgType)).Cast<MovingAvgType>().Select(type => new object[] { type });
 
+    /// <summary>
+    /// An average that runs its whole indicator with signals off clears the signal list it finds; the caller's
+    /// list must come back as it was, the same object with the same elements.
+    /// </summary>
+    [Fact]
+    public void AnAverageRunWithSignalsOffLeavesTheCallersSignalsInPlace()
+    {
+        var data = new StockData(StockTestData);
+        data.Options.IncludeSignals = false;
+        var signals = new List<Signal> { Signal.Buy, Signal.Sell, Signal.None };
+        data.SignalsList = signals;
+
+        CalculationsHelper.GetMovingAverageList(data, MovingAvgType.HullMovingAverage, Length);
+
+        data.SignalsList.Should().BeSameAs(signals);
+        signals.Should().Equal(Signal.Buy, Signal.Sell, Signal.None);
+    }
+
     [Theory]
     [MemberData(nameof(AllTypes))]
     public void TheFastPathComputesTheIndicatorOfTheSameName(MovingAvgType type)

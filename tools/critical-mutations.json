@@ -62,9 +62,9 @@
   {
     "id": "future-batch-data",
     "module": "alignment",
-    "file": "src/Builder/Evaluation/BatchCompute.cs",
-    "before": "if (primaryDates[i] != marketDates[i] || primaryDates[i].Kind != marketDates[i].Kind)",
-    "after": "if (stockData.ChainedValues.Count < 0)",
+    "file": "src/Indicators/SecondSourceIndicators.cs",
+    "before": "RequirePairing(bars[i], i, next == 0 ? null : second[next - 1].Time, secondKey.Symbol, alignment, maximumAge);",
+    "after": "_ = secondKey;",
     "filter": "FullyQualifiedName~BatchRejectsAlignmentBeforeTouchingState"
   },
   {
@@ -199,14 +199,6 @@
     "before": "throw new ArgumentOutOfRangeException(parameter, value, \"Streaming input must be finite.\");",
     "after": "return;",
     "filter": "FullyQualifiedName~StreamingInputContractTests"
-  },
-  {
-    "id": "catalog-input-guard-bypass",
-    "module": "input-domain",
-    "file": "src/Builder/IndicatorRuntime.cs",
-    "before": "Validation.BatchInputValidation.Validate(source);",
-    "after": "_ = source;",
-    "filter": "FullyQualifiedName~CatalogInputContractTests"
   },
   {
     "id": "quote-midpoint-overflow",
@@ -49603,8 +49595,8 @@
     "module": "numerical",
     "file": "src/Helpers/FastSlowCompositeWindow.cs",
     "scope": "internal sealed class FastSlowCompositeWindow",
-    "before": "_gains = new(kind, _levelLength)",
-    "after": "_gains = new(kind, 1)",
+    "before": "_gains = new(kind, _levelLength, true)",
+    "after": "_gains = new(kind, 1, true)",
     "filter": "FullyQualifiedName~FastSlowCompositeNumericalTests.WideMomentumBothLevelsAndSignalMeansMatchRationalStages"
   },
   {
@@ -49612,8 +49604,8 @@
     "module": "numerical",
     "file": "src/Helpers/FastSlowCompositeWindow.cs",
     "scope": "internal sealed class FastSlowCompositeWindow",
-    "before": "_losses = new(kind, _levelLength)",
-    "after": "_losses = new(kind, 1)",
+    "before": "_losses = new(kind, _levelLength, true)",
+    "after": "_losses = new(kind, 1, true)",
     "filter": "FullyQualifiedName~FastSlowCompositeNumericalTests.WideMomentumBothLevelsAndSignalMeansMatchRationalStages"
   },
   {
@@ -61168,8 +61160,8 @@
     "module": "numerical",
     "file": "src/Helpers/FunctionCandleRsi.cs",
     "scope": "internal sealed class FunctionCandleRsi",
-    "before": "length = Math.Max(1, length); _gains",
-    "after": "length = 1; _gains",
+    "before": "length = Math.Max(1, length); _wilder",
+    "after": "length = 1; _wilder",
     "filter": "FullyQualifiedName~FunctionCandlesNumericalTests.HandCandleFieldsRemainIndependentAndSignalsUseTheirMean"
   },
   {
@@ -67369,7 +67361,7 @@
     "module": "numerical",
     "file": "src/Helpers/MacZWindow.cs",
     "scope": "internal sealed class MacZWindow",
-    "before": "_previous = result;",
+    "before": "_previous = result.BoundedAround(value);",
     "after": "_previous = default;",
     "filter": "FullyQualifiedName~MacZNumericalTests.HandValuesIncludeSignalHistogramAndWarmup"
   },
@@ -70203,7 +70195,7 @@
     "module": "numerical",
     "file": "src/Helpers/MultiDepthWindow.cs",
     "scope": "internal sealed class MultiDepthWindow",
-    "before": "_beta[0] = beta;",
+    "before": "_beta[0] = beta.Bounded(Number.StateBits);",
     "after": "_beta[0] = default;",
     "filter": "FullyQualifiedName~MultiDepthNumericalTests.OnePoleHasIndependentDyadicHandValues"
   },
@@ -70338,7 +70330,7 @@
     "module": "numerical",
     "file": "src/Helpers/MultiDepthWindow.cs",
     "scope": "internal sealed class MultiDepthWindow",
-    "before": "_alpha[0] = relative ? residual : alpha;",
+    "before": "_alpha[0] = (relative ? residual : alpha).Bounded(Number.StateBits);",
     "after": "_alpha[0] = (relative ? residual : alpha).Round();",
     "filter": "FullyQualifiedName~MultiDepthNumericalTests.IsolatedSpikeCancelsExactlyAtTheClosedFormZero"
   },
@@ -70347,7 +70339,7 @@
     "module": "numerical",
     "file": "src/Helpers/MultiDepthWindow.cs",
     "scope": "internal sealed class MultiDepthWindow",
-    "before": "_beta[0] = beta;",
+    "before": "_beta[0] = beta.Bounded(Number.StateBits);",
     "after": "_beta[0] = beta.Round();",
     "filter": "FullyQualifiedName~MultiDepthNumericalTests.IsolatedSpikeCancelsExactlyAtTheClosedFormZero"
   },
@@ -71877,7 +71869,7 @@
     "module": "numerical",
     "file": "src/Helpers/PeriodicChannelWindow.cs",
     "scope": "internal sealed class PeriodicChannelWindow",
-    "before": "_previousMargin = margin;",
+    "before": "_previousMargin = margin.Bounded(Number.StateBits);",
     "after": "_previousMargin = default;",
     "filter": "FullyQualifiedName~PeriodicChannelNumericalTests.OppositeRadicalsCancelExactlyAndSubnormalPerturbationsChooseBothDirections"
   },
@@ -77622,8 +77614,8 @@
     "module": "numerical",
     "file": "src/Helpers/SwamiWindow.cs",
     "scope": "internal sealed class SwamiWindow",
-    "before": "denominator.Sign == 0 ? default :",
-    "after": "denominator.Sign == 0 ? _previous :",
+    "before": "denominator.Sign == 0 ? default : (ratio +",
+    "after": "denominator.Sign == 0 ? _previous : (ratio +",
     "filter": "FullyQualifiedName~SwamiNumericalTests.ZeroDenominatorResetsPublishedStochasticWhileNumeratorCarries"
   },
   {
@@ -77676,7 +77668,7 @@
     "module": "numerical",
     "file": "src/Helpers/SwamiWindow.cs",
     "scope": "internal sealed class SwamiWindow",
-    "before": "_previous = line;",
+    "before": "_previous = line.BoundedAround(ratio);",
     "after": "_previous = Number.Of(line.Publish());",
     "filter": "FullyQualifiedName~SwamiNumericalTests.EqualPublishedTailValuesStillHavePositiveExactSlopes"
   },
@@ -78104,7 +78096,7 @@
     "id": "tops-bottoms-wide-mean-state-rounding",
     "module": "numerical",
     "file": "src/Helpers/UnroundedMovingAverage.cs",
-    "before": "_previous = result;",
+    "before": "_previous = result.BoundedAround(value);",
     "after": "_previous = Number.Of(result.Publish());",
     "filter": "FullyQualifiedName~TopsBottomsNumericalTests.RoundedMovingAverageTiesCannotCreateFalseEndpoints"
   },
@@ -78955,7 +78947,7 @@
     "module": "numerical",
     "file": "src/Helpers/TrueRangeAdjustedWindow.cs",
     "scope": "internal sealed class TrueRangeAdjustedWindow",
-    "before": "_average = average;",
+    "before": "_average = average.BoundedAround(range);",
     "after": "_average = default;",
     "filter": "FullyQualifiedName~TrueRangeAdjustedNumericalTests.IndependentGainAndSignalHands"
   },
@@ -78973,7 +78965,7 @@
     "module": "numerical",
     "file": "src/Helpers/TrueRangeAdjustedWindow.cs",
     "scope": "internal sealed class TrueRangeAdjustedWindow",
-    "before": "_line = line;",
+    "before": "_line = line.BoundedAround(current);",
     "after": "_line = default;",
     "filter": "FullyQualifiedName~TrueRangeAdjustedNumericalTests.IndependentGainAndSignalHands"
   },
@@ -78982,7 +78974,7 @@
     "module": "numerical",
     "file": "src/Helpers/TrueRangeAdjustedWindow.cs",
     "scope": "internal sealed class TrueRangeAdjustedWindow",
-    "before": "_previousSlope = slope;",
+    "before": "_previousSlope = slope.Bounded(Number.StateBits);",
     "after": "_previousSlope = default;",
     "filter": "FullyQualifiedName~TrueRangeAdjustedNumericalTests.IndependentGainAndSignalHands"
   },
@@ -85741,7 +85733,7 @@
     "module": "numerical",
     "file": "src/Helpers/HampelWindow.cs",
     "scope": "internal sealed class HampelWindow",
-    "before": "_previous = result;",
+    "before": "_previous = result.BoundedAround(filtered);",
     "after": "_previous = default;",
     "filter": "FullyQualifiedName~HampelNumericalTests.IndependentOutlierWarmupAndSignalHands"
   },
@@ -86527,24 +86519,6 @@
     "before": "StreamingInputValidation.Validate(bar); var value",
     "after": "var value",
     "filter": "FullyQualifiedName~KalmanSmootherNumericalTests.InvalidCandlesDoNotAdvance"
-  },
-  {
-    "id": "upstream-747-deferred-named-source",
-    "module": "integration",
-    "file": "src/Builder/IndicatorRuntime.cs",
-    "scope": "private static IndicatorSnapshot CreateBatchSnapshot(",
-    "before": "new SeriesEvaluator(batchSources, data, nodes, context)",
-    "after": "new SeriesEvaluator(data, nodes, context)",
-    "filter": "FullyQualifiedName~SnapshotLifetimeTests.DeferredNamedSourceSurvivesRuntimeDisposal"
-  },
-  {
-    "id": "upstream-747-snapshot-pool-ownership",
-    "module": "integration",
-    "file": "src/Builder/IndicatorRuntime.cs",
-    "scope": "private void StartBatch()",
-    "before": "series[handle] = series[handle].ToArray();",
-    "after": "series[handle] = series[handle];",
-    "filter": "FullyQualifiedName~SnapshotLifetimeTests.ASnapshotKeepsItsValuesAfterTheRuntimeIsDisposed"
   },
   {
     "id": "adopted-default-input-list",

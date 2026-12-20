@@ -47,8 +47,11 @@ public sealed class FunctionCandlesNumericalTests
     public void HandCandleFieldsRemainIndependentAndSignalsUseTheirMean()
     {
         var bars = new[] { new Bar(DateTime.UnixEpoch, 2, 5, -2, 1, 1), new Bar(DateTime.UnixEpoch, 1, 8, -4, 4, 1), new Bar(DateTime.UnixEpoch, 3, 7, -3, 3, 1) };
-        var result = Check(bars, 2); Assert.Equal(new[] { 100d, 100, 60 }, result["Close"]); Assert.Equal(new[] { 100d, 0, 80 }, result["Open"]);
-        Assert.Equal(new[] { 100d, 100, 60 }, result["High"]); Assert.Equal(new[] { 100d, 0, 50 }, result["Low"]);
+        // Wilder's RSI(2) (1978; TA-Lib ta_RSI.c) averages the first two changes: close 1, 4, 3 has +3 then -1, so
+        // bar 1 reads 100 (gain 3, loss 0) and bar 2 gain 3 / 2, loss 1 / 2, RSI 75. Open 2, 1, 3: -1, +2 gives
+        // 0 then 100 * 1 / 1.5. High 5, 8, 7 is +3, -1 like the close; low -2, -4, -3 is -2, +1: 0, then 100 / 3.
+        var result = Check(bars, 2); Assert.Equal(new[] { 100d, 100, 75 }, result["Close"]); Assert.Equal(new[] { 100d, 0, 200d / 3 }, result["Open"]);
+        Assert.Equal(new[] { 100d, 100, 75 }, result["High"]); Assert.Equal(new[] { 100d, 0, 100d / 3 }, result["Low"]);
         Assert.Equal(new[] { Signal.StrongBuy, Signal.StrongSell, Signal.StrongBuy }, Data(bars).CalculateFunctionToCandles(length: 2).SignalsList);
         var flat = Check(Bars(4, 4, 4, 4), 2); foreach (var key in Keys) Assert.All(flat[key], v => Assert.Equal(100, v));
     }

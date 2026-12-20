@@ -48,11 +48,6 @@ public sealed class SharedStateExecutionTests
         foreach (var output in indicator.Outputs)
             AssertBits(reference[output].ToArray(), direct[output].ToArray());
         if (count != 0) Assert.Equal(Input(count)[count - 1], direct.Latest.Bar);
-        // The lazy legacy bridge must use the owned bars, even after disposal.
-        SeriesHandle price = default;
-        using var legacy = builder.ConfigureIndicators(catalog => price = catalog.Price()).Build();
-        legacy.Start();
-        AssertBits(Input(count).Select(b => b.Close).ToArray(), legacy.GetSeries(price).ToArray());
     }
 
     [Theory]
@@ -84,13 +79,11 @@ public sealed class SharedStateExecutionTests
     }
 
     [Fact]
-    public async Task EveryLegacyConfigurationKeepsRuntime()
+    public async Task BehaviorConfigurationKeepsTheEvaluator()
     {
         var configurations = new Action<StockIndicatorBuilder>[]
         {
-            b => b.ConfigureBehavior(_ => { }), b => b.ConfigureIndicators(new Builder.IndicatorOptions()),
-            b => b.ConfigureData(new DataOptions()), b => b.ConfigureSymbols(new SymbolOptions()),
-            b => b.ConfigureBenchmarking()
+            b => b.ConfigureBehavior(_ => { })
         };
         foreach (var configure in configurations)
         {
@@ -195,7 +188,7 @@ public sealed class SharedStateExecutionTests
             new Bar(default, 0, 1, -1, double.MaxValue, 1),
             new Bar(default, 0, 1, -1, 0, invalidTail ? double.NaN : 1)
         };
-        IIndicator[] roots = [new RollingPriceSum(2), new TrueRange(1)];
+        IIndicator[] roots = [new RollingPriceSum(2), new TrueRange()];
         if (reverseRoots) Array.Reverse(roots);
         foreach (var history in Enum.GetValues<IndicatorHistoryMode>())
         {

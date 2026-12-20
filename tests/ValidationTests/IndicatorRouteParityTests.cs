@@ -21,6 +21,33 @@ public sealed class IndicatorRouteParityTests
 {
     private const double Tolerance_ = 1e-8;
 
+    // A state that refuses the bars unless it is handed a selected series (the McClellan Oscillator reads daily net
+    // advances, not an instrument's prices) is handed the walk's closes as that series on every route, as in the
+    // validation and benchmark fixtures.
+    private static StockData DataFor(IndicatorSpec spec)
+    {
+        var data = Walk();
+        if (NeedsSelectedInput(spec))
+        {
+            data.CustomValuesList = data.ClosePrices.ToList();
+        }
+
+        return data;
+    }
+
+    private static bool NeedsSelectedInput(IndicatorSpec spec)
+    {
+        try
+        {
+            return StatefulIndicatorFactory.Create(spec) is OoplesFinance.StockIndicators.Streaming.McClellanOscillatorState { RequiresSelectedInput: true };
+        }
+        catch (NotSupportedException)
+        {
+            // No state for this spec: nothing asks for a selected series, and the routes report the gap themselves.
+            return false;
+        }
+    }
+
     private static StockData Walk(int count = 200)
     {
         var random = new Random(31);
@@ -50,49 +77,90 @@ public sealed class IndicatorRouteParityTests
         var disagreed = new List<string>();
         var failed = new List<string>();
         var noTwin = new List<string>();
-        var compared = 0;
+        var noFastPath = new List<string>();
+        var compared = new HashSet<string>(StringComparer.Ordinal);
+        var comparedVaried = new HashSet<string>(StringComparer.Ordinal);
+        var comparedLive = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var type in typeof(IIndicator).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false, IsPublic: true })
             .Where(t => t.Namespace == "OoplesFinance.StockIndicators.Indicators")
             .OrderBy(t => t.Name, StringComparer.Ordinal))
         {
+            // Defaults, the same defaults asked for with no output key, and a second option set. Defaults alone
+            // let a twin that ignores an option, or answers a different series when no key is named, agree
+            // with the fast path by coincidence: BayesianOscillatorState answered ProbPrime for a keyless
+            // request where the fast path and the indicator's own Value answer SigmaProbsDown.
             var ctor = type.GetConstructors().FirstOrDefault(x => x.GetParameters().All(p => p.IsOptional));
-            if (ctor is null)
+            if (ctor is not null)
             {
-                continue;
+                var defaults = ctor.GetParameters().Select(p => p.DefaultValue).ToArray();
+                Check(type.Name, () => ctor.Invoke(defaults), keyed: true);
+                Check(type.Name + " (no key)", () => ctor.Invoke(defaults), keyed: false);
             }
 
+            var varied = type.GetConstructors()
+                .Where(c => !c.IsDefined(typeof(ObsoleteAttribute), false))
+                .Where(c => c.GetParameters().Length > 0 && c.GetParameters().All(p => !ReferenceEquals(Vary(p), Unsupplied)))
+                .OrderByDescending(c => c.GetParameters().Length)
+                .FirstOrDefault();
+            if (varied is not null)
+            {
+                var arguments = varied.GetParameters().Select(Vary).ToArray();
+                Check(type.Name + " (" + string.Join(", ", arguments) + ")", () => varied.Invoke(arguments),
+                    keyed: true, rejectsArguments: true, varied: true);
+            }
+        }
+
+        void Check(string name, Func<object> create, bool keyed, bool rejectsArguments = false, bool varied = false)
+        {
             IBuiltInIndicator builtIn;
             IndicatorSpec spec;
             try
             {
-                if (ctor.Invoke(ctor.GetParameters().Select(p => p.DefaultValue).ToArray())
-                    is not IBuiltInIndicator instance)
+                if (create() is not IBuiltInIndicator instance)
                 {
-                    continue;
+                    return;
                 }
 
                 builtIn = instance;
-                var key = builtIn.BatchOutput ?? GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName)[0];
-                spec = IndicatorSpecs.Create(builtIn.BatchName, builtIn.CreateOptions(), key);
+
+                // Keyless only where the indicator binds to no named output: a type that stands for one
+                // output of a wider calculation is always asked for by its key.
+                if (!keyed && builtIn.BatchOutput is not null)
+                {
+                    return;
+                }
+
+                var options = builtIn.CreateOptions();
+                spec = keyed
+                    ? IndicatorSpecs.Create(builtIn.BatchName, options,
+                        builtIn.BatchOutput ?? GeneratedIndicatorOutputs.OutputsFor(builtIn.BatchName)[0])
+                    : IndicatorSpecs.Create(builtIn.BatchName, options);
+            }
+            catch (Exception ex) when (rejectsArguments
+                && (ex.InnerException ?? ex) is ArgumentException)
+            {
+                // The varied option set is a value this indicator refuses - a configuration, not a route.
+                return;
             }
             catch (Exception ex)
             {
                 // A route that THROWS is a failure, not an indicator out of scope. Swallowing it removed the
                 // indicator before it was counted, so the sweep could stay green while a route was broken.
-                if (ex is NotSupportedException) { noTwin.Add(type.Name); } else { failed.Add(type.Name + ": " + ex.GetType().Name + " - " + ex.Message); }
-                continue;
+                if (ex is NotSupportedException) { noTwin.Add(name); } else { failed.Add(name + ": " + ex.GetType().Name + " - " + ex.Message); }
+                return;
             }
 
             double[] viaFastPath;
             try
             {
                 using var context = new ComputeContext();
-                var buffer = IndicatorCompute.TryComputeFast(Walk(), spec, context);
+                var buffer = IndicatorCompute.TryComputeFast(DataFor(spec), spec, context);
                 if (buffer is null)
                 {
-                    continue;
+                    noFastPath.Add(name.Split(' ')[0]);
+                    return;
                 }
 
                 using (buffer.Value)
@@ -102,56 +170,88 @@ public sealed class IndicatorRouteParityTests
             }
             catch (Exception ex)
             {
-                // A route that THROWS is a failure, not an indicator out of scope. Swallowing it removed the
-                // indicator before it was counted, so the sweep could stay green while a route was broken.
-                if (ex is NotSupportedException) { noTwin.Add(type.Name); } else { failed.Add(type.Name + ": " + ex.GetType().Name + " - " + ex.Message); }
-                continue;
+                if (ex is NotSupportedException) { noTwin.Add(name); } else { failed.Add(name + ": " + ex.GetType().Name + " - " + ex.Message); }
+                return;
             }
 
             double[] viaState;
             try
             {
                 var state = StatefulIndicatorFactory.Create(spec);
-                if (state is null)
-                {
-                    continue;
-                }
 
                 // The slot the spec asks for. Without the key, ComputeAll answers with the primary series
                 // whatever was requested, so a named output reads as its sibling - VortexNegative reported
                 // ViPlus under the ViMinus key, which looked like a defect in the library rather than in
                 // the question being asked of it.
-                viaState = BatchCompute.ComputeAll(Walk(), state, spec.Output);
+                viaState = BatchCompute.ComputeAll(DataFor(spec), state, spec.Output);
             }
             catch (Exception ex)
             {
-                // A route that THROWS is a failure, not an indicator out of scope. Swallowing it removed the
-                // indicator before it was counted, so the sweep could stay green while a route was broken.
-                if (ex is NotSupportedException) { noTwin.Add(type.Name); } else { failed.Add(type.Name + ": " + ex.GetType().Name + " - " + ex.Message); }
-                continue;
+                if (ex is NotSupportedException) { noTwin.Add(name); } else { failed.Add(name + ": " + ex.GetType().Name + " - " + ex.Message); }
+                return;
             }
 
-            if (viaState is null || viaFastPath.Length != viaState.Length)
+            // The live builder's dispatch, which picks a state per spec and is the route a live source runs.
+            double[]? viaLive = null;
+            try
             {
-                continue;
+                var live = StreamingIndicatorFactory.CreateState(spec);
+                if (live is not null)
+                {
+                    using var lifetime = live as IDisposable;
+                    viaLive = BatchCompute.ComputeAll(DataFor(spec), live, spec.Output);
+                }
+            }
+            catch (Exception ex)
+            {
+                failed.Add(name + ": the live state threw " + ex.GetType().Name + " - " + ex.Message);
+                return;
             }
 
-            compared++;
-            for (var i = 0; i < viaFastPath.Length; i++)
+            var indicatorName = name.Split(' ')[0];
+            if (!Agree(viaState, "its state"))
             {
-                if (!double.IsFinite(viaFastPath[i]) || !double.IsFinite(viaState[i]))
+                return;
+            }
+
+            compared.Add(indicatorName);
+            if (varied)
+            {
+                comparedVaried.Add(indicatorName);
+            }
+
+            if (viaLive is not null && Agree(viaLive, "its live state"))
+            {
+                comparedLive.Add(indicatorName);
+            }
+
+            bool Agree(double[] other, string route)
+            {
+                if (viaFastPath.Length != other.Length)
                 {
-                    disagreed.Add(type.Name + ": bar " + i + " is " + viaFastPath[i] + " by the fast path and "
-                        + viaState[i] + " by its state");
-                    break;
+                    failed.Add(name + ": the fast path answered " + viaFastPath.Length + " bars and " + route + " "
+                        + other.Length);
+                    return false;
                 }
 
-                if (Math.Abs(viaFastPath[i] - viaState[i]) > Tolerance_)
+                for (var i = 0; i < viaFastPath.Length; i++)
                 {
-                    disagreed.Add(type.Name + ": bar " + i + " is " + viaFastPath[i].ToString("G8")
-                        + " by the fast path and " + viaState[i].ToString("G8") + " by its state");
-                    break;
+                    if (!double.IsFinite(viaFastPath[i]) || !double.IsFinite(other[i]))
+                    {
+                        disagreed.Add(name + ": bar " + i + " is " + viaFastPath[i] + " by the fast path and "
+                            + other[i] + " by " + route);
+                        return false;
+                    }
+
+                    if (Math.Abs(viaFastPath[i] - other[i]) > Tolerance_)
+                    {
+                        disagreed.Add(name + ": bar " + i + " is " + viaFastPath[i].ToString("G8")
+                            + " by the fast path and " + other[i].ToString("G8") + " by " + route);
+                        return false;
+                    }
                 }
+
+                return true;
             }
         }
 
@@ -161,12 +261,46 @@ public sealed class IndicatorRouteParityTests
 
         // The out-of-scope count is asserted too: an indicator that quietly stops having a stateful twin
         // would otherwise leave the sweep smaller without anything saying so.
-        noTwin.Should().HaveCountLessThanOrEqualTo(635,
-            "635 indicators have no stateful twin and so are not compared here at all - this sweep covers "
-            + "the ones that do, and the ceiling is a ratchet so the covered set cannot quietly shrink");
+        // Exactly the indicators that cannot have a stateful twin, and no others. ZigZag redraws earlier bars
+        // once a later extreme confirms a pivot, so no bar-at-a-time state can reproduce its series. (The
+        // ComparePriceMomentumOscillator also has none - it needs a second, market series - but it has no
+        // all-optional constructor, so it is not reached here.) Inverted: one that gains a twin fails too.
+        noTwin.Select(n => n.Split(' ')[0]).Distinct().Should().BeEquivalentTo(new[] { "ZigZag" }, "an indicator with no stateful twin is never "
+            + "compared here, and only ZigZag cannot have one: " + string.Join(", ", noTwin));
 
-        compared.Should().BeGreaterThan(100, "the indicators with both routes are what this exists to check");
-        disagreed.Should().BeEmpty("which route runs is not something a caller chooses; " + compared
-            + " indicators compared, " + disagreed.Count + " disagree: " + string.Join(" | ", disagreed.Take(12)));
+        // Counted by indicator, not by configuration: three option sets of one indicator are one indicator.
+        compared.Count.Should().BeGreaterThan(100, "the indicators with both routes are what this exists to check");
+        comparedVaried.Count.Should().BeGreaterThan(100, "non-default options are where an ignored one shows");
+        comparedLive.Count.Should().BeGreaterThan(100, "the live dispatch is a route of its own");
+        noFastPath.Distinct().Should().BeEmpty("every built-in has a fast path, so one without is a route that went "
+            + "missing rather than an indicator out of scope");
+        disagreed.Should().BeEmpty("which route runs is not something a caller chooses; " + compared.Count
+            + " indicators compared, " + disagreed.Count + " disagree: " + string.Join(" | ", disagreed.Take(40)));
+    }
+
+    private static readonly object Unsupplied = new();
+
+    /// <summary>A value for a parameter that differs from its default, so an ignored option shows.</summary>
+    private static object? Vary(System.Reflection.ParameterInfo parameter)
+    {
+        var type = parameter.ParameterType;
+        var given = parameter.HasDefaultValue ? parameter.DefaultValue : null;
+        if (type == typeof(int)) { return given is int n ? n + 3 : 11; }
+        if (type == typeof(double)) { return given is double d && d != 0 ? d * 1.5 : 1.5; }
+        if (type == typeof(bool)) { return given is not true; }
+        // A required average is given an ordinary one; the first member is an exotic average most twins
+        // decline, which would test that rather than the route.
+        if (type == typeof(OoplesFinance.StockIndicators.Enums.MovingAvgType))
+        {
+            return given ?? OoplesFinance.StockIndicators.Enums.MovingAvgType.ExponentialMovingAverage;
+        }
+
+        if (type.IsEnum) { return given ?? Enum.GetValues(type).GetValue(0); }
+        if (parameter.HasDefaultValue && (Nullable.GetUnderlyingType(type) is not null || !type.IsValueType))
+        {
+            return given;
+        }
+
+        return Unsupplied;
     }
 }

@@ -141,7 +141,7 @@ internal static partial class ValuesBarExecution
             if (history is not null)
             {
                 owned!.TransferTo(history);
-                return new IndicatorRun(null, published, history, 0, warmup);
+                return new IndicatorRun(published, history, 0, warmup);
             }
             IBarSnapshot? snapshot = count == 0 ? null : new BarSnapshot(latest, count - 1, published, count >= warmup);
             return new LatestOnlyIndicatorRun(published, count, snapshot);

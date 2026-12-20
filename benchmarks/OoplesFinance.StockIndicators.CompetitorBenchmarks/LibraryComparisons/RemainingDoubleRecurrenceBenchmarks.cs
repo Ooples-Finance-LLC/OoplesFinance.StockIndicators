@@ -17,7 +17,7 @@ public class RemainingDoubleRecurrenceBenchmarks : RemainingIndicatorBenchmarkBa
     {
         "GeneralizedDoubleEma" => new GeneralizedDoubleEma(20),
         "GeneralizedDoubleExponentialMovingAverage" => new GeneralizedDoubleExponentialMovingAverage(20),
-        "DoubleExponentialSmoothing" => new DoubleExponentialSmoothing(20),
+        "DoubleExponentialSmoothing" => new DoubleExponentialSmoothing(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

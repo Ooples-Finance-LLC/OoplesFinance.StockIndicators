@@ -196,12 +196,11 @@ public sealed class TensorsGpuExecutionTests
     }
 
     [Fact]
-    public async Task RequiredGpuRejectsEmptyRunsAndLegacyBuild()
+    public async Task RequiredGpuRejectsEmptyRuns()
     {
         var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(Array.Empty<Bar>()))
             .ConfigureIndicators(new Sma(20)).ConfigureExecution(IndicatorExecutionBackend.Gpu);
         await Assert.ThrowsAsync<NotSupportedException>(() => builder.BuildAsync());
-        Assert.Throws<NotSupportedException>(() => builder.Build());
         Assert.Null(builder.LastExecution);
     }
 

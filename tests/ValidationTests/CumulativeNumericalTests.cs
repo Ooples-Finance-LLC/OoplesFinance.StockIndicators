@@ -46,7 +46,7 @@ public sealed class CumulativeNumericalTests
             var core = new double[bars.Count];
             if (volume) VolumeCore.CumulativeVolumeIndex(bars.Select(b => b.Close).ToArray(), values, core); else OscillatorCore.CumulativeSum(values, core);
             Assert.Equal(expected, core);
-            IIndicator indicator = volume ? new CumulativeVolumeIndex(14) : new CumulativeSum();
+            IIndicator indicator = volume ? new CumulativeVolumeIndex() : new CumulativeSum();
             if (expected.Any(double.IsInfinity))
                 await Assert.ThrowsAsync<IndicatorOutputException>(() => new StockIndicatorBuilder()
                     .ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync());
@@ -83,7 +83,7 @@ public sealed class CumulativeNumericalTests
             new Bar(DateTime.UnixEpoch.AddMinutes(i), v, v, v, v, Math.Pow(2, i))).ToArray();
         var source = new Sma(2);
         var price = new CumulativeSum().Of(source);
-        var volume = new CumulativeVolumeIndex(14).Of(source);
+        var volume = new CumulativeVolumeIndex().Of(source);
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators(source, price, volume).BuildAsync();
         var projected = run[source].ToArray().Select((v, i) => new Bar(bars[i].Time, v, v, v, v, 1)).ToArray();

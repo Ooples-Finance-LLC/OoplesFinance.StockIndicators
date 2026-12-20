@@ -375,7 +375,8 @@ public static class IndicatorValidation
             var indicator = Create();
             if (indicator.WarmupBars != warmup) throw new InvalidOperationException("Declared warmup changed between instances.");
             var input = bars.ToArray();
-            using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(input))
+            var builder = new StockIndicatorBuilder().ConfigureSource(Bars.From(input)).AddSecondSources(new[] { indicator }, input);
+            using var run = await builder
                 .ConfigureIndicators(indicator).ConfigureNumerics(IndicatorNumerics.Exact)
                 .BuildAsync(cancellationToken).ConfigureAwait(false);
             if (!input.SequenceEqual(bars)) throw new InvalidOperationException("The calculation modified its input bars.");
@@ -555,6 +556,7 @@ public static class IndicatorValidation
             NaturalMarketCombo or
             NaturalMarketSlope or
             McClellanBreadthProxy or
+            McClellanOscillator or
             DecisionPointBreadthSwenlinTradingOscillator or
             ZweigMarketBreadthIndicator or
             TickLineMomentumOscillator or

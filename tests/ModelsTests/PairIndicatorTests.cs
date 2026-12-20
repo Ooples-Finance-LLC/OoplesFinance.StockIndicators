@@ -227,11 +227,112 @@ public sealed class PairIndicatorTests
         history.Should().OnlyContain(v => double.IsFinite(v));
         history.Take(14).Should().OnlyContain(v => v == 0, "five bars have no close and nine more fill the window");
         history[14].Should().NotBe(0, "the fifteenth bar completes the first ten-pair window");
-        // The output contract holds bars before WarmupBars to the startup policy and every bar from it to a
-        // finite value, so WarmupBars = 14 makes bar index 14 the first that must be meaningful, which it is.
-        new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open)).WarmupBars.Should().Be(14);
+        // LateClose(5) declares five warm-up bars but, as its NaN startup contract allows, is NaN on all five
+        // (indices 0-4), so its first value is index 5, not index 4 as an input meaningful on its fifth bar would
+        // be. Ten pairs from index 5 end at index 14, the fifteenth bar: WarmupBars = 15. A warm-up of 14 would
+        // mark index 13, whose window holds nine pairs and reads the startup zero, as warmed up.
+        new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open)).WarmupBars.Should().Be(15);
         history.Skip(5).Should().Equal(reference);
         live.Should().Equal(history);
+    }
+
+    [Fact]
+    public async Task ALiveRunPublishesNothingBeforeTheFirstFullWindowOfAnInputThatStartsUpWithNaN()
+    {
+        var bars = Walk(60);
+        var correlation = new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open));
+        var history = History(new Correlation(10).Of(new LateClose(5), new CandleField(CandlePriceField.Open)), bars);
+        var feed = Bars.Live();
+        using var run = await new StockIndicatorBuilder().ConfigureSource(feed).ConfigureIndicators(correlation).BuildAsync();
+        foreach (var bar in bars) feed.Publish(bar);
+        feed.Complete();
+
+        var published = new List<IBarSnapshot>();
+        await foreach (var snapshot in run) published.Add(snapshot);
+
+        // Without PublishBeforeWarmup the first bar out is the fifteenth (index 14), whose window is full.
+        published.Should().HaveCount(bars.Count - 14);
+        published.Should().OnlyContain(snapshot => snapshot.IsWarmedUp);
+        published[0][correlation].Should().Be(history[14]).And.NotBe(0);
+    }
+
+    [Fact]
+    public async Task APairThatStartsUpWithNaNIsFiniteFromItsWarmUpAndNaNBefore()
+    {
+        // LateClose(5) is NaN on indices 0-4 and the spread passes that through, so under its NaN contract the
+        // pair's first finite value, index 5, is its warm-up: NaN before it, finite from it, never a fault.
+        var bars = Walk(30);
+        var spread = new NaNSpread().Of(new LateClose(5), new CandleField(CandlePriceField.Open));
+        spread.WarmupBars.Should().Be(5);
+
+        var live = await LiveAsync(new NaNSpread().Of(new LateClose(5), new CandleField(CandlePriceField.Open)), bars);
+        live.Take(5).Should().OnlyContain(v => double.IsNaN(v));
+        live.Skip(5).Should().Equal(bars.Skip(5).Select(bar => bar.Close - bar.Open));
+    }
+
+    /// <summary>The spread, declaring the NaN startup its NaN-starting inputs give it.</summary>
+    private sealed class NaNSpread : PairIndicatorBase, IIndicatorStartupContract
+    {
+        public IndicatorStartupPolicy StartupPolicy(int outputSlot) => IndicatorStartupPolicy.NaN;
+
+        protected override IPairIndicatorState CreatePairState() => new State();
+
+        private sealed class State : IPairIndicatorState
+        {
+            public void Reset() { }
+
+            public double Update(double first, double second) => first - second;
+        }
+    }
+
+    [Fact]
+    public void PairsThatShareInputsMeasureTheirWarmUpOncePerPair()
+    {
+        // Each pair reads the two before it, so every input is reached along exponentially many paths.
+        var counted = new List<CountingWarmup> { new(3), new(4) };
+        IIndicator previous = counted[1], beforeThat = counted[0];
+        for (var i = 0; i < 30; i++)
+        {
+            var next = new Correlation(2).Of(previous, beforeThat);
+            beforeThat = previous;
+            previous = next;
+        }
+
+        // Each step adds one bar to the deeper input: 4 + 30 * (2 - 1).
+        previous.WarmupBars.Should().Be(34);
+        // The first input is read by the first pair only, the second by the first two; every pair is measured
+        // once, so nothing is read along the exponentially many paths through the pairs above.
+        counted[0].Reads.Should().Be(1);
+        counted[1].Reads.Should().Be(2);
+
+        // The memory belongs to one walk: a second read walks again rather than reusing a stale answer.
+        previous.WarmupBars.Should().Be(34);
+        counted[0].Reads.Should().Be(2);
+        counted[1].Reads.Should().Be(4);
+    }
+
+    /// <summary>The close, counting how often its warm-up is read.</summary>
+    private sealed class CountingWarmup(int warmup) : IndicatorBase
+    {
+        public int Reads { get; private set; }
+
+        public override int WarmupBars
+        {
+            get
+            {
+                Reads++;
+                return warmup;
+            }
+        }
+
+        protected internal override object? CreateState() => new State();
+
+        private sealed class State : IIndicatorState
+        {
+            public void Reset() { }
+
+            public double Update(in Bar bar) => bar.Close;
+        }
     }
 
     [Fact]

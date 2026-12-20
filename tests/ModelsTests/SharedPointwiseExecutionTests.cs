@@ -106,7 +106,7 @@ public sealed class SharedPointwiseExecutionTests
     }
 
     [Fact]
-    public async Task LaterLegacyBuildUsesOwnedPointwiseHistory()
+    public async Task DisposedPointwiseRunKeepsItsLatestSnapshot()
     {
         var input = Enumerable.Range(0, 25).Select(i => (double)i).ToArray();
         var bars = input.Select(v => new Bar(default, v, v, v, v, 1)).ToArray();
@@ -115,12 +115,6 @@ public sealed class SharedPointwiseExecutionTests
         var snapshot = run.Latest;
         run.Dispose();
         Array.Clear(bars);
-        SeriesHandle average = default;
-        using var legacy = builder.ConfigureIndicators(catalog => average = catalog.Ema(3)).Build();
-        legacy.Start();
-        var expected = new double[input.Length];
-        OoplesFinance.StockIndicators.Core.MovingAverageCore.ExponentialMovingAverage(input, expected, 3);
-        Bits(expected, legacy.GetSeries(average).ToArray());
         Assert.Equal(24d, snapshot.Bar.Close);
     }
 

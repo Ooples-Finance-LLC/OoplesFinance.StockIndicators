@@ -49,7 +49,7 @@ public sealed class SharedGeneratedMedianTests
     {
         var bars = ToBars([1, 3, -2, 4, 0, 2]);
         foreach (var alpha in new[] { -1d, -0d, .5, double.MaxValue, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
-            await Compare([new EhlersRecursiveMedianFilter(3, alpha)], bars);
+            await Compare([new EhlersRecursiveMedianFilter(3)], bars);
         foreach (var root in new IIndicator[] { new EhlersRecursiveMedianOscillator(2, 3, 4), new EhlersRecursiveMedianOscillator(3, 2, 1), new EhlersRecursiveMedianOscillator(int.MaxValue, 2, 3), new EhlersRecursiveMedianOscillator(2, int.MaxValue, 3), new EhlersRecursiveMedianOscillator(2, 3, int.MaxValue) })
             await Compare([root], bars);
         foreach (var threshold in new[] { -double.MaxValue, -1d, -0d, 0d, .002, 1d, double.MaxValue, double.NaN, double.PositiveInfinity, double.NegativeInfinity })

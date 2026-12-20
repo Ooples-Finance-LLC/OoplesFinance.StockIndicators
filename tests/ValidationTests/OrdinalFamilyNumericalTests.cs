@@ -31,7 +31,7 @@ public sealed class OrdinalFamilyNumericalTests
             new Bar(DateTime.UnixEpoch.AddMinutes(i), 10 + i % 5, 16 + i % 7, 2 + i % 3, 10 + i % 4, i % 3)).ToArray();
         var options = builtIn.CreateOptions();
         Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target));
-        var output = keys.Select(k => BuilderArmBinding.Compute(Data(bars), new IndicatorSpec(builtIn.BatchName, options, Output(k)), target).ToArray()).ToArray();
+        var output = keys.Select(k => BuilderArmBinding.Compute(Data(bars, indicator), new IndicatorSpec(builtIn.BatchName, options, Output(k)), target).ToArray()).ToArray();
         var rules = BuiltInFormulaReferences.For(indicator).ToArray();
         foreach (var rule in rules) rule.Check(new IndicatorValidationContext("fault-baseline", bars, output, 0));
         for (var slot = 0; slot < keys.Length; slot++)
@@ -47,6 +47,21 @@ public sealed class OrdinalFamilyNumericalTests
 
     private static StockData Data(IReadOnlyList<Bar> bars) => new(bars.Select(b => b.Open), bars.Select(b => b.High),
         bars.Select(b => b.Low), bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
+
+    /// <summary>
+    /// Whether the indicator reads a selected series rather than the bars. The McClellan Oscillator must: it reads
+    /// daily net advances and refuses an instrument's own prices on every route. Its validation cases select the
+    /// close through Sma(1), whose values are the closes exactly, so the close stands in for net advances.
+    /// </summary>
+    private static bool ReadsSelectedClose(IIndicator indicator) => indicator.Source is Sma { Length: 1, Source: null };
+
+    /// <summary>The bars, with the close handed over as the selected series when the indicator reads one.</summary>
+    private static StockData Data(IReadOnlyList<Bar> bars, IIndicator indicator)
+    {
+        var data = Data(bars);
+        if (ReadsSelectedClose(indicator)) data.CustomValuesList = bars.Select(b => b.Close).ToList();
+        return data;
+    }
     private static OhlcvBar Native(Bar b) => new("ORDINAL", BarTimeframe.Minutes(1), b.Time, b.Time,
         b.Open, b.High, b.Low, b.Close, b.Volume, true);
 
@@ -157,12 +172,12 @@ public sealed class OrdinalFamilyNumericalTests
                 for (var slot = 0; slot < keys.Length; slot++)
                 {
                     var outputSpec = new IndicatorSpec(builtIn.BatchName, options, Output(keys[slot]));
-                    if (route == "batch") output[slot] = BuilderArmBinding.Compute(Data(bars), outputSpec, target).ToArray();
+                    if (route == "batch") output[slot] = BuilderArmBinding.Compute(Data(bars, indicator), outputSpec, target).ToArray();
                     else
                     {
                         using var context = new ComputeContext();
-                        using var buffer = route == "arm" ? IndicatorCompute.ComputeArm(Data(bars), outputSpec, context)
-                            : IndicatorCompute.TryComputeFast(Data(bars), outputSpec, context);
+                        using var buffer = route == "arm" ? IndicatorCompute.ComputeArm(Data(bars, indicator), outputSpec, context)
+                            : IndicatorCompute.TryComputeFast(Data(bars, indicator), outputSpec, context);
                         Assert.NotNull(buffer);
                         output[slot] = buffer.Value.ToArray();
                     }
@@ -174,6 +189,8 @@ public sealed class OrdinalFamilyNumericalTests
                 var state = route == "native" ? StatefulIndicatorFactory.Create(spec) : StreamingIndicatorFactory.CreateState(spec);
                 Assert.NotNull(state);
                 using var lifetime = state as IDisposable;
+                // A state that reads a selected series reads each bar's close as it once told so.
+                if (ReadsSelectedClose(indicator)) Assert.IsAssignableFrom<ICustomInputConsumer>(state).ReadCloseAsInput();
                 for (var replay = 0; replay < 2; replay++)
                 {
                     state.Reset();

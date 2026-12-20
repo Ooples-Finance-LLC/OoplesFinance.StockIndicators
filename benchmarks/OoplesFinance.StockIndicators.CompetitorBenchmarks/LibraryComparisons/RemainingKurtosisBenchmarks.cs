@@ -12,7 +12,7 @@ public class RemainingKurtosisBenchmarks : RemainingIndicatorBenchmarkBase
     [Benchmark] public double Shared() => Run(legacy: false);
     protected override IIndicator Create() => Operation switch
     {
-        "KurtosisIndicator" => new KurtosisIndicator(14),
+        "KurtosisIndicator" => new KurtosisIndicator(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

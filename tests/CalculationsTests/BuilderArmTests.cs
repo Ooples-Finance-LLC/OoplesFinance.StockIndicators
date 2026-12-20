@@ -30,13 +30,12 @@ public sealed class BuilderArmTests : GlobalTestData
     /// Every typed spec a caller can still use: a spec marked obsolete stands for nothing this can hold it to.
     /// </summary>
     /// <remarks>
-    /// <c>MultiStockIndicatorOptions</c> names no single indicator - it carries the parameters of whichever
-    /// two-series indicator a caller builds with it - and the Compare Price Momentum Oscillator's own spec is
-    /// obsolete for the same reason: its batch indicator takes a market series this path cannot pass.
+    /// The Compare Price Momentum Oscillator's own spec is obsolete: its batch indicator takes a market series
+    /// this path cannot pass.
     /// </remarks>
     internal static readonly List<Type> OptionTypes = typeof(IIndicatorSpecOptions).Assembly.GetTypes()
         .Where(t => t.IsClass && !t.IsAbstract && typeof(IIndicatorSpecOptions).IsAssignableFrom(t)
-            && t != typeof(GenericIndicatorOptions) && t != typeof(MultiStockIndicatorOptions)
+            && t != typeof(GenericIndicatorOptions)
             && t.GetCustomAttribute<ObsoleteAttribute>() is null)
         .OrderBy(t => t.Name, StringComparer.Ordinal)
         .ToList();
@@ -160,7 +159,11 @@ public sealed class BuilderArmTests : GlobalTestData
                         arm = outputKey is null ? Array.Empty<double>() : null;
                     }
 
-                    if (arm is null || (outputKey is not null && primary is not null && Same(primary, arm)))
+                    // A named key whose arm repeats the primary series used to be skipped here as "nothing new". For a
+                    // served arm that is the trap itself: an arm answering a key it does not compute with the primary
+                    // would pass unseen. Only an unserved arm may be skipped, since its served path is the batch call.
+                    if (arm is null || (outputKey is not null && primary is not null && Same(primary, arm)
+                        && !BuilderVerifiedArms.Arms.Contains(type)))
                     {
                         continue;
                     }
@@ -592,5 +595,127 @@ public sealed class BuilderArmTests : GlobalTestData
         }
 
         return declared;
+    }
+    /// <summary>
+    /// A verified arm that computes one line whatever key it is handed must not answer a key its indicator does
+    /// not publish: the batch call refuses it, and the served path must refuse it the same way.
+    /// </summary>
+    [Fact]
+    public void VerifiedArmRefusesAKeyItsIndicatorDoesNotPublish()
+    {
+        // Jaws is an Alligator line, never a Hurst band. Since outputs are typed (#306) the spec itself refuses
+        // it, so no arm or batch call is ever handed one; the served route stays guarded for a spec built
+        // around that check.
+        var act = () => new IndicatorSpec(IndicatorName.HurstBands, new HurstBandsSpecOptions(), IndicatorOutput.Jaws);
+        act.Should().Throw<ArgumentException>().WithMessage("HurstBands does not publish an output named 'Jaws'*");
+    }
+
+    /// <summary>
+    /// The volume positive negative arm carries only the averages its exact window has; any other is left to the
+    /// batch call. Both published keys must still come back, and agree with batch, through that fallback.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(IndicatorOutput.Vpni)]
+    [InlineData(IndicatorOutput.Signal)]
+    public void VolumePositiveNegativeFallsBackToBatchForAnAverageItsWindowLacks(IndicatorOutput? key)
+    {
+        var options = new VolumePositiveNegativeIndicatorSpecOptions(maType: MovingAvgType.HullMovingAverage);
+        var spec = key is null
+            ? new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options)
+            : new IndicatorSpec(IndicatorName.VolumePositiveNegativeIndicator, options, key.Value);
+        var tickers = StockTestData.ToList();
+        var served = Run(IndicatorCompute.TryComputeFast, tickers, spec);
+        BuilderArmTargets.Targets.TryGetValue(typeof(VolumePositiveNegativeIndicatorSpecOptions), out var target).Should().BeTrue();
+        var expected = BuilderArmBinding.Compute(new StockData(tickers), spec, target);
+        served.Should().NotBeNull();
+        served.Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// An average with no span path runs its indicator on the caller's data. Its signals, named outputs and name
+    /// must not stay behind, or the next calculation on the same data reads them as its own.
+    /// </summary>
+    [Fact]
+    public void AnArmsAverageLeavesTheCallersDataAsItFoundIt()
+    {
+        var data = new StockData(StockTestData.ToList());
+        var outputs = data.OutputValues;
+        var signals = data.SignalsList;
+        var name = data.IndicatorName;
+        var spec = new IndicatorSpec(IndicatorName.RangeBands,
+            new RangeBandsSpecOptions(maType: MovingAvgType.HullMovingAverage), IndicatorOutput.UpperBand);
+        using var context = new ComputeContext();
+        using (var first = IndicatorCompute.TryComputeFast(data, spec, context))
+        {
+            first.Should().NotBeNull();
+        }
+
+        data.OutputValues.Should().BeSameAs(outputs);
+        data.SignalsList.Should().BeSameAs(signals);
+        data.IndicatorName.Should().Be(name);
+        var sma = new IndicatorSpec(IndicatorName.SimpleMovingAverage, new SmaSpecOptions(14));
+        using var after = IndicatorCompute.TryComputeFast(data, sma, context);
+        after.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// On a bar whose close lies outside its own high and low, the batch Kase serial dependency index still reads
+    /// the bar's high and low when its input is the close. The served arm must do the same.
+    /// </summary>
+    [Theory]
+    [InlineData(IndicatorOutput.KsdiUp)]
+    [InlineData(IndicatorOutput.KsdiDn)]
+    public void KaseSerialDependencyReadsTheBarsRangeForCloseInput(IndicatorOutput key)
+    {
+        double[] closes = [10, 20, 20, 25, 18, 22];
+        double[] highs = [11, 21, 23, 26, 19, 24];
+        double[] lows = [9, 19, 22, 24, 17, 21];
+        StockData Data() => new(closes, highs, lows, closes, Enumerable.Repeat(1000d, closes.Length),
+            Enumerable.Range(0, closes.Length).Select(i => new DateTime(2024, 1, 1).AddDays(i)));
+        var spec = new IndicatorSpec(IndicatorName.KaseSerialDependencyIndex, new KaseSerialDependencyIndexSpecOptions(2), key);
+        using var context = new ComputeContext();
+        using var served = IndicatorCompute.TryComputeFast(Data(), spec, context);
+        BuilderArmTargets.Targets.TryGetValue(typeof(KaseSerialDependencyIndexSpecOptions), out var target).Should().BeTrue();
+        var expected = BuilderArmBinding.Compute(Data(), spec, target);
+        served.Should().NotBeNull();
+        served.GetValueOrDefault().Span.ToArray().Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// The band and breadth arms take an average with no span path by running its indicator. They do it on a scratch
+    /// copy, so several threads computing on one StockData each get the serial answer and leave it as it was.
+    /// </summary>
+    [Fact]
+    public void ArmsWithAnIndicatorAverageDoNotWriteTheSharedStockData()
+    {
+        var closes = Enumerable.Range(0, 300).Select(i => 100 + 10 * Math.Sin(i * .21) + 3 * Math.Sin(i * 1.7)).ToArray();
+        var data = new StockData(closes, closes.Select(c => c + 1), closes.Select(c => c - 1), closes,
+            Enumerable.Repeat(1000d, closes.Length), Enumerable.Range(0, closes.Length).Select(i => new DateTime(2021, 1, 4).AddDays(i)));
+        const MovingAvgType average = MovingAvgType.ArnaudLegouxMovingAverage;
+        Func<ComputeContext, ComputeBuffer?>[] arms =
+        [
+            c => IndicatorCompute.ComputeMeanAbsoluteDeviationBandsFast(data, c, 20, 2, average, null),
+            c => IndicatorCompute.ComputeMeanAbsoluteErrorBandsFast(data, c, 20, 2, average, null),
+            c => IndicatorCompute.ComputeMovingAverageDisplacedEnvelopeFast(data, c, 9, 13, .5, average, null),
+            c => IndicatorCompute.ComputeRangeBandsFast(data, c, 20, 1, average, null),
+            c => IndicatorCompute.ComputeZweigMarketBreadthFast(data, c, 10, average, null),
+        ];
+        double[] Run(Func<ComputeContext, ComputeBuffer?> arm)
+        {
+            using var context = new ComputeContext();
+            var buffer = arm(context) ?? throw new InvalidOperationException("arm declined");
+            using (buffer) return buffer.Span.ToArray();
+        }
+
+        var published = data.CustomValuesList; var name = data.IndicatorName; var outputs = data.OutputValues;
+        var serial = arms.Select(Run).ToArray();
+        var parallel = new double[arms.Length * 16][];
+        Parallel.For(0, parallel.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i => parallel[i] = Run(arms[i % arms.Length]));
+
+        for (var i = 0; i < parallel.Length; i++) parallel[i].Should().Equal(serial[i % arms.Length]);
+        data.CustomValuesList.Should().BeSameAs(published);
+        data.IndicatorName.Should().Be(name);
+        data.OutputValues.Should().BeSameAs(outputs);
     }
 }

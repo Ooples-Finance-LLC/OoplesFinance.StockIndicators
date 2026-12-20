@@ -50,7 +50,7 @@ public sealed class RsiInverseFisherNumericalTests
         var prices = new[] { double.MaxValue, -double.MaxValue, 0d, double.Epsilon, 1, 4, 2, 5, 3, 8, 1, 1, 6 }; var bars = BarsOf(prices);
         using var context = new ComputeContext();
         var data = Data(Enumerable.Repeat(9d, prices.Length).ToArray()); data.CustomValuesList = prices.ToList();
-        foreach (var indicator in new IBuiltInIndicator[] { new EhlersInverseFisherTransform(3), new InverseFisherTransformCore(2),
+        foreach (var indicator in new IBuiltInIndicator[] { new EhlersInverseFisherTransform(3), new InverseFisherTransformCore(),
             new EhlersRelativeStrengthIndexInverseFisherTransform(3, 4) })
         {
             var expected = BuiltInFormulaReferences.RsiInverseFisherOutputs(bars, indicator).Single().Value;
@@ -63,7 +63,7 @@ public sealed class RsiInverseFisherNumericalTests
             using var nativeLifetime = native as IDisposable; using var liveLifetime = live as IDisposable;
             Replay(native, bars, expected); Replay(live!, bars, expected);
         }
-        var baseline = BuiltInFormulaReferences.RsiInverseFisherOutputs(bars, new InverseFisherTransformCore(2))["Eift"];
+        var baseline = BuiltInFormulaReferences.RsiInverseFisherOutputs(bars, new InverseFisherTransformCore())["Eift"];
         var core = new double[prices.Length]; OscillatorCore.InverseFisherTransform(prices, core); Equal(baseline, core);
         OscillatorCore.InverseFisherTransform(Array.Empty<double>(), Array.Empty<double>());
         Assert.Throws<ArgumentException>(() => OscillatorCore.InverseFisherTransform(prices, Array.Empty<double>()));

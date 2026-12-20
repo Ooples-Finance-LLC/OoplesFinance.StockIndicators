@@ -196,26 +196,16 @@ namespace OoplesFinance.StockIndicators.Builder.Catalogs
     /// <summary>The v1.1.0 signal catalog, replaced by <see cref="ISignal"/> values.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     [Obsolete(LegacySignalApi.Signals, true)]
+    // Its members that took a SeriesHandle or an IndicatorKey went with those types (MIGRATION.md, "The legacy
+    // builder runtime is removed"): a call through them fails to compile on the missing type.
     public sealed class SignalCatalog
     {
         private SignalCatalog()
         {
         }
 
-        /// <summary>Removed.</summary>
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Obsolete(LegacySignalApi.Signals, true)]
-        public SignalRuleBuilder When(SeriesHandle handle) => throw LegacySignalApi.Removed(LegacySignalApi.Signals);
 
-        /// <summary>Removed.</summary>
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Obsolete(LegacySignalApi.Signals, true)]
-        public SignalRuleBuilder When(IndicatorKey key) => throw LegacySignalApi.Removed(LegacySignalApi.Signals);
 
-        /// <summary>Removed.</summary>
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Obsolete(LegacySignalApi.Signals, true)]
-        public ExtendedSignalRuleBuilder Signal(SeriesHandle handle) => throw LegacySignalApi.Removed(LegacySignalApi.Signals);
 
         /// <summary>Removed.</summary>
         [EditorBrowsable(EditorBrowsableState.Never)]
@@ -376,19 +366,9 @@ namespace OoplesFinance.StockIndicators.Builder.Backtest
     /// <summary>The v1.1.0 backtest engine, replaced by a backtest configured on the run.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     [Obsolete(LegacySignalApi.Backtest, true)]
+    // Its constructor took the removed IndicatorRuntime, so a call to it fails to compile on that type.
     public sealed class BacktestEngine
     {
-        /// <summary>Removed.</summary>
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        [Obsolete(LegacySignalApi.Backtest, true)]
-        public BacktestEngine(
-            IndicatorRuntime runtime,
-            StockData data,
-            BacktestOptions? options = null,
-            PositionSizingOptions? positionSizing = null,
-            RiskManagementOptions? riskManagement = null) =>
-            throw LegacySignalApi.Removed(LegacySignalApi.Backtest);
-
         /// <summary>Removed.</summary>
         [EditorBrowsable(EditorBrowsableState.Never)]
         [Obsolete(LegacySignalApi.Backtest, true)]

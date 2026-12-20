@@ -1,4 +1,17 @@
 namespace OoplesFinance.StockIndicators.Helpers;
+/// <summary>
+/// Ehlers' Cyber Cycle (Cybernetic Analysis for Stocks and Futures, 2004, Fig. 4.2), one bar at a time.
+/// </summary>
+/// <remarks>
+/// Ehlers seeds the filter with <c>If CurrentBar &lt; 7 Then Cycle = (Price - 2*Price[1] + Price[2]) / 4</c>.
+/// TradeStation numbers CurrentBar from 1 at the first bar after MaxBarsBack (TradeStation EasyLanguage
+/// reference, CurrentBar: "if your MaxBarsBack is set to 10, the 11th bar is CurrentBar number 1"), and this code
+/// reads Price[3], so it never runs on the first three data bars and its seed covers data bars MaxBarsBack to
+/// MaxBarsBack + 5. A port that starts at bar 0 over zero history has no MaxBarsBack, so no reading of the source
+/// gives a unique index. The library uses i &lt; 7 (0-based) for this and for every other Ehlers
+/// <c>CurrentBar &lt; 7</c> seed: Cyber Sine, Adaptive Cyber Cycle, Instantaneous Trend, Simple Cycle, Spectrum, the
+/// Ehlers high-pass state and their references. The choice only shifts a startup transient that the filter decays.
+/// </remarks>
 internal sealed class CyberCycleWindow
 {
     private readonly RocBankValue _lead, _retention, _square; private int _startup;

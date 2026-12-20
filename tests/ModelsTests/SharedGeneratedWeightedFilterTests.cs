@@ -10,7 +10,7 @@ public sealed class SharedGeneratedWeightedFilterTests
         from period in new[] { int.MinValue, -3, 1, 2, 3, 20, 512 }
         select new object[] { family, period };
 
-    private static IIndicator Create(int family, int period) => family switch { 0 => new Spencer15PointMovingAverage(period), 1 => new Spencer21PointMovingAverage(period), 2 => new DampedSineWaveWeightedFilter(period), 3 => new HendersonWeightedMovingAverage(period), _ => new RightSidedRickerMovingAverage(period) };
+    private static IIndicator Create(int family, int period) => family switch { 0 => new Spencer15PointMovingAverage(), 1 => new Spencer21PointMovingAverage(), 2 => new DampedSineWaveWeightedFilter(period), 3 => new HendersonWeightedMovingAverage(period), _ => new RightSidedRickerMovingAverage(period) };
 
     [Theory, MemberData(nameof(Cases))]
     public async Task StagedRoundingOwnershipAndExceptionalValuesMatchLegacy(int family, int period)
@@ -60,7 +60,7 @@ public sealed class SharedGeneratedWeightedFilterTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new Spencer15PointMovingAverage(2), new Spencer21PointMovingAverage(3), new DampedSineWaveWeightedFilter(4), new HendersonWeightedMovingAverage(5), new RightSidedRickerMovingAverage(6), new Wwma(3)];
+        IIndicator[] roots = [new Spencer15PointMovingAverage(), new Spencer21PointMovingAverage(), new DampedSineWaveWeightedFilter(4), new HendersonWeightedMovingAverage(5), new RightSidedRickerMovingAverage(6), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);

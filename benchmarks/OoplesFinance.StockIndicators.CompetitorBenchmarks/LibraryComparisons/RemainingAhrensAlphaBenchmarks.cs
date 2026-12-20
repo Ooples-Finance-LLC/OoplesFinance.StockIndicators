@@ -16,7 +16,7 @@ public class RemainingAhrensAlphaBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "AhrensMovingAverage" => new AhrensMovingAverage(20),
-        "AlphaDecreasingEma" => new AlphaDecreasingEma(20),
+        "AlphaDecreasingEma" => new AlphaDecreasingEma(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

@@ -12,8 +12,8 @@ public sealed class SharedGeneratedValueChartTests
 
     private static IIndicator Create(int family, int period) => family switch
     {
-        0 => new ValueChartIndicator(period, 5),
-        _ => new ValueChartIndicator(5, period)
+        0 => new ValueChartIndicator(period),
+        _ => new ValueChartIndicator(5)
     };
 
     [Theory, MemberData(nameof(Cases))]
@@ -65,7 +65,7 @@ public sealed class SharedGeneratedValueChartTests
     [Fact]
     public async Task MixedRootsRepeatedBuildsAndInvalidTailPreserveStateAndValidationPriority()
     {
-        IIndicator[] roots = [new ValueChartIndicator(2, 3), new VolumeFlowIndicator(2, 3, 2, 2), new Wwma(3)];
+        IIndicator[] roots = [new ValueChartIndicator(2), new VolumeFlowIndicator(2, 3, 2, 2), new Wwma(3)];
         var bars = Enumerable.Range(0, 65).Select(i => new Bar(default, 0, 1, -1, i % 11 - 5d, 1)).ToArray();
         StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars))
             .ConfigureIndicators([.. roots, roots[0]]);
@@ -102,7 +102,7 @@ public sealed class SharedGeneratedValueChartTests
         foreach (var bars in new[] { equal, late })
         foreach (var history in Enum.GetValues<IndicatorHistoryMode>())
         {
-            IIndicator[] roots = mixed ? [new ValueChartIndicator(3, 5), new VolumeFlowIndicator(2, 3, 2, 2)] : [new ValueChartIndicator(3, 5)];
+            IIndicator[] roots = mixed ? [new ValueChartIndicator(3), new VolumeFlowIndicator(2, 3, 2, 2)] : [new ValueChartIndicator(3)];
             StockIndicatorBuilder Builder() => new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(roots).ConfigureHistory(history);
             using var expected = await Builder().ConfigureBehavior(_ => { }).BuildAsync();
             using var actual = await Builder().BuildAsync();

@@ -14,7 +14,7 @@ public class RemainingCctRsiBenchmarks : RemainingIndicatorBenchmarkBase
     protected override IIndicator Create() => Operation switch
     {
         "CCTStochRSI" => new CCTStochRSI(5, 8, 13, 14, 21, 3, 8, MovingAvgType.ExponentialMovingAverage),
-        "CCTStochRelativeStrengthIndex" => new CCTStochRelativeStrengthIndex(14),
+        "CCTStochRelativeStrengthIndex" => new CCTStochRelativeStrengthIndex(),
         _ => throw new InvalidOperationException($"Unknown benchmark operation: {Operation}.")
     };
 }

@@ -57,6 +57,7 @@ internal sealed class AdaptiveCyberWindow
     {
         var sum = new ExactMeanAccumulator(); sum.Add(price); sum.Add(_prices[0], 2); sum.Add(_prices[1], 2); sum.Add(_prices[2]); var six = new ExactMeanAccumulator(); six.Add(6); var smooth = Ratio(sum, six);
         var startup = new ExactMeanAccumulator(); startup.Add(price); startup.Add(_prices[0], -2); startup.Add(_prices[1]); startup.ScaleByPowerOfTwo(-2); var initial = Scaled.Round(startup);
+        // Ehlers' CurrentBar < 7 seed, mapped to 0-based i < 7 as everywhere in the library; see CyberCycleWindow's remarks.
         var cycle = _startup < 7 ? initial : Filter(smooth, _smooth[0], _smooth[1], _cycle[0], _cycle[1], _alpha);
         var dot = new ExactMeanAccumulator(); cycle.Add(ref dot, .0962); _cycle[1].Add(ref dot, .5769); _cycle[3].Add(ref dot, -.5769); _cycle[5].Add(ref dot, -.0962);
         var quadratureSum = new ExactMeanAccumulator(); Scaled.Round(dot).Add(ref quadratureSum, .5 + .08 * _instant); var quadrature = Scaled.Round(quadratureSum); var inPhase = _cycle[2];

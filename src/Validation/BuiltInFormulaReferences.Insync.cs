@@ -42,7 +42,7 @@ internal static partial class BuiltInFormulaReferences
             ? b.High : Math.Max(selected[i], selected[Math.Max(0, i - 1)])).ToArray();
         var low = bars.Select((b, i) => selected is null || (selected[i] >= b.Low && selected[i] <= b.High)
             ? b.Low : Math.Min(selected[i], selected[Math.Max(0, i - 1)])).ToArray();
-        var gain = zero; var loss = zero; var divisor = R(Number(options, 10000, "Divisor"));
+        var gain = zero; var loss = zero; var gainSum = zero; var lossSum = zero; var divisor = R(Number(options, 10000, "Divisor"));
         var mult = R(Number(options, 2, "StdDevMult"));
         var delay = (int)Math.Max(2, Math.Min(530, (P("DpoLength") + 1L) / 2 + 1));
         for (var i = 0; i < count; i++)
@@ -59,8 +59,15 @@ internal static partial class BuiltInFormulaReferences
             mfi[i] = down.Sign == 0 ? hundred : up.Sign == 0 || (up + down).Sign == 0 ? zero : ClampPercent(Round(hundred * up / (up + down)));
 
             var change = i == 0 ? zero : Round(price[i] - price[i - 1]);
-            gain = Round((gain * R(P("RsiLength") - 1L) + (change.Sign > 0 ? change : zero)) / R(P("RsiLength")));
-            loss = Round((loss * R(P("RsiLength") - 1L) + (change.Sign < 0 ? change.Abs() : zero)) / R(P("RsiLength")));
+            // Wilder's RSI (1978; TA-Lib ta_RSI.c): the first averages are the mean of the first RsiLength changes,
+            // with no change at the first price; later changes are weighed in with 1 / RsiLength.
+            var rise = change.Sign > 0 ? change : zero; var fall = change.Sign < 0 ? change.Abs() : zero;
+            if (i > 0 && i <= P("RsiLength")) { gainSum += rise; lossSum += fall; gain = Round(gainSum / R(i)); loss = Round(lossSum / R(i)); }
+            else if (i > 0)
+            {
+                gain = Round((gain * R(P("RsiLength") - 1L) + rise) / R(P("RsiLength")));
+                loss = Round((loss * R(P("RsiLength") - 1L) + fall) / R(P("RsiLength")));
+            }
             rsi[i] = i > 0 && P("RsiLength") > 1 && price[i].CompareTo(price[i - 1]) == 0 ? rsi[i - 1]
                 : (gain + loss).Sign == 0 ? hundred : Round(hundred * gain / (gain + loss));
             var highs = high.Skip(Math.Max(0, i - P("StochLength") + 1)).Take(Math.Min(P("StochLength"), i + 1));
