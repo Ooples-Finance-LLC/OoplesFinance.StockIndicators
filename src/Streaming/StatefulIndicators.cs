@@ -1813,13 +1813,17 @@ public sealed class RelativeStrengthIndexState : IStreamingIndicatorState, IDisp
     public RelativeStrengthIndexState(int length = 14, int signalLength = 3,
         MovingAvgType maType = MovingAvgType.WildersSmoothingMethod)
     {
-        if (StrengthWindow.Supports(maType))
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides)
         {
             _wide = new PriceRsiWindow(maType, length);
             _wideSignal = new StrengthAverage(maType, signalLength);
         }
         var resolved = Math.Max(1, length);
-        _preserveFlatRatio = resolved > 1 && (maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
+        // The batch holds the previous index on an unchanged price for these kinds only. With supplied
+        // averages the batch takes its general route, which holds it for the exponential kind alone.
+        _preserveFlatRatio = resolved > 1 && (MovingAverageSmootherFactory.HasOverrides
+            ? maType == MovingAvgType.ExponentialMovingAverage
+            : maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
         _avgGain = MovingAverageSmootherFactory.Create(maType, resolved);
         _avgLoss = MovingAverageSmootherFactory.Create(maType, resolved);
         _signal = MovingAverageSmootherFactory.Create(maType, Math.Max(1, signalLength));
@@ -1911,10 +1915,11 @@ public sealed class StochasticOscillatorState : IStreamingIndicatorState, IDispo
         _length = Math.Max(1, length);
         _highWindow = new RollingWindowMax(_length);
         _lowWindow = new RollingWindowMin(_length);
-        _fastSmoother = maType == MovingAvgType.SimpleMovingAverage
+        var rounded = maType == MovingAvgType.SimpleMovingAverage && !MovingAverageSmootherFactory.HasOverrides;
+        _fastSmoother = rounded
             ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, smoothLength1))
             : MovingAverageSmootherFactory.Create(maType, Math.Max(1, smoothLength1));
-        _slowSmoother = maType == MovingAvgType.SimpleMovingAverage
+        _slowSmoother = rounded
             ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, smoothLength2))
             : MovingAverageSmootherFactory.Create(maType, Math.Max(1, smoothLength2));
         _input = new StreamingInputResolver(InputName.Close, null);
@@ -2970,7 +2975,7 @@ public sealed class AverageTrueRangeState : IStreamingIndicatorState, IDisposabl
     // who asks the batch method for another average gets it here too.
     public AverageTrueRangeState(int length = 14, MovingAvgType maType = MovingAvgType.WildersSmoothingMethod)
     {
-        if (StrengthWindow.Supports(maType)) _exact = new(maType, 1, length, maType);
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides) _exact = new(maType, 1, length, maType);
         _atr = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length));
     }
 
@@ -3542,12 +3547,13 @@ public sealed class TrueStrengthIndexState : IStreamingIndicatorState, IDisposab
     public TrueStrengthIndexState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length1 = 25,
         int length2 = 13, int signalLength = 7)
     {
-        if (StrengthWindow.Supports(maType)) _strength = new StrengthWindow(maType, new[] { length1, length2 });
+        var specialised = StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides;
+        if (specialised) _strength = new StrengthWindow(maType, new[] { length1, length2 });
         _pcSmoother1 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _pcSmoother2 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length2));
         _absSmoother1 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _absSmoother2 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length2));
-        if (StrengthWindow.Supports(maType)) _stableSignal = new StrengthAverage(maType, signalLength);
+        if (specialised) _stableSignal = new StrengthAverage(maType, signalLength);
         _signalSmoother = MovingAverageSmootherFactory.Create(maType, Math.Max(1, signalLength));
         _input = new StreamingInputResolver(InputName.Close, null);
     }
@@ -4383,7 +4389,7 @@ public sealed class DoubleSmoothedMomentaState : IStreamingIndicatorState, IDisp
     public DoubleSmoothedMomentaState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length1 = 2, int length2 = 5,
         int length3 = 25)
     {
-        if (StrengthWindow.Supports(maType)) _wide = new MomentaRangeWindow(maType, length1, length2, length3);
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides) _wide = new MomentaRangeWindow(maType, length1, length2, length3);
         var resolved1 = Math.Max(2, length1);
         _maxWindow = new RollingWindowMax(resolved1);
         _minWindow = new RollingWindowMin(resolved1);
@@ -4465,8 +4471,10 @@ public sealed class DidiIndexState : IStreamingIndicatorState, IDisposable
 
     public DidiIndexState(MovingAvgType maType = MovingAvgType.SimpleMovingAverage, int length1 = 3, int length2 = 8, int length3 = 20)
     {
-        _shortSma = maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, length1)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
+        // Asked for in the published medium, short, long order, the order the batch calculation asks in, so a
+        // substituted component takes the same role a bar at a time as it does on a finite source.
         _mediumSma = maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, length2)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, length2));
+        _shortSma = maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, length1)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _longSma = maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, length3)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, length3));
         _input = new StreamingInputResolver(InputName.Close, null);
     }
@@ -4587,7 +4595,7 @@ public sealed class DirectionalTrendIndexState : IStreamingIndicatorState, IDisp
 
     public DirectionalTrendIndexState(MovingAvgType maType = MovingAvgType.ExponentialMovingAverage, int length1 = 14, int length2 = 10, int length3 = 5)
     {
-        if (StrengthWindow.Supports(maType)) _wide = new DirectionalStrengthWindow(maType, length1, length2, length3);
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides) _wide = new DirectionalStrengthWindow(maType, length1, length2, length3);
         _diffEma1 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _absDiffEma1 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length1));
         _diffEma2 = MovingAverageSmootherFactory.Create(maType, Math.Max(1, length2));
@@ -4784,8 +4792,9 @@ public sealed class AwesomeOscillatorState : IStreamingIndicatorState, IDisposab
     public AwesomeOscillatorState(int fastLength = 5, int slowLength = 34,
         MovingAvgType maType = MovingAvgType.SimpleMovingAverage)
     {
-        _fast = maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, fastLength)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, fastLength));
-        _slow = maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, slowLength)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, slowLength));
+        var rounded = maType == MovingAvgType.SimpleMovingAverage && !MovingAverageSmootherFactory.HasOverrides;
+        _fast = rounded ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, fastLength)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, fastLength));
+        _slow = rounded ? new RoundedSimpleMovingAverageSmoother(Math.Max(1, slowLength)) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, slowLength));
         _input = new StreamingInputResolver(InputName.MedianPrice, null);
     }
 
@@ -7483,12 +7492,95 @@ internal sealed class KaufmanMovingAverageSmoother : IMovingAverageSmoother
     public void Dispose() => _mean.Dispose();
 }
 
+/// <summary>Hull's average, a bar at a time: the same window the HullMovingAverage indicator streams with.</summary>
+internal sealed class HullMovingAverageSmoother : IMovingAverageSmoother
+{
+    private readonly HullWindow _window;
+
+    public HullMovingAverageSmoother(int length) => _window = new HullWindow(MovingAvgType.WeightedMovingAverage, length);
+
+    public double Next(double value, bool isFinal) => _window.Next(value, isFinal);
+
+    public void Reset() => _window.Reset();
+
+    public void Dispose() => _window.Dispose();
+}
+
 internal static class MovingAverageSmootherFactory
 {
+    [ThreadStatic]
+    private static Queue<IMovingAverageSmoother>? _overrides;
+
+    [ThreadStatic]
+    private static int _unanswered;
+
+    /// <summary>Whether averages are being answered by supplied smoothers rather than by kind.</summary>
+    /// <remarks>
+    /// A state that takes a specialised path for one MovingAvgType checks this first: the specialisation is
+    /// the enum's average, and a supplied smoother is not the enum's average.
+    /// </remarks>
+    internal static bool HasOverrides => _overrides is not null;
+
+    /// <summary>
+    /// Answers each average a state asks for while constructing, in the order it asks, with the next of
+    /// <paramref name="smoothers"/>, until the returned scope is disposed.
+    /// </summary>
+    internal static OverrideScope Override(IEnumerable<IMovingAverageSmoother> smoothers)
+    {
+        // A scope opened inside another (a state built while an outer one is armed) answers its own requests
+        // and hands the outer supply back when it closes.
+        var scope = new OverrideScope(_overrides, _unanswered);
+        _overrides = new Queue<IMovingAverageSmoother>(smoothers);
+        _unanswered = 0;
+        return scope;
+    }
+
+    /// <summary>The span of one <see cref="Override"/>, reporting how the requests matched the supply.</summary>
+    internal sealed class OverrideScope : IDisposable
+    {
+        private readonly Queue<IMovingAverageSmoother>? _outer;
+        private readonly int _outerUnanswered;
+        private bool _disposed;
+
+        internal OverrideScope(Queue<IMovingAverageSmoother>? outer, int outerUnanswered)
+        {
+            _outer = outer;
+            _outerUnanswered = outerUnanswered;
+        }
+
+        /// <summary>Supplied smoothers nobody asked for.</summary>
+        internal int Unused => _overrides?.Count ?? 0;
+
+        /// <summary>Averages asked for after the supply ran out.</summary>
+        internal int Unanswered => _unanswered;
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _overrides = _outer;
+            _unanswered = _outerUnanswered;
+        }
+    }
+
     public static IMovingAverageSmoother Create(MovingAvgType maType, int length)
     {
+        if (_overrides is not null)
+        {
+            if (_overrides.Count > 0)
+            {
+                return _overrides.Dequeue();
+            }
+
+            // More requests than supplied averages. The caller refuses the state once construction ends, so
+            // this only has to let construction finish; it is never driven.
+            _unanswered++;
+            return new SimpleMovingAverageSmoother(Math.Max(1, length));
+        }
+
         return maType switch
         {
+            MovingAvgType.HullMovingAverage => new HullMovingAverageSmoother(length),
             MovingAvgType.SimpleMovingAverage => new SimpleMovingAverageSmoother(length),
             MovingAvgType.ExponentialMovingAverage => new ExponentialMovingAverageSmoother(length),
             MovingAvgType.DoubleExponentialMovingAverage => new DoubleExponentialMovingAverageSmoother(length),
@@ -7595,12 +7687,16 @@ internal sealed class RsiState : IDisposable
 
     public RsiState(MovingAvgType maType, int length)
     {
-        if (StrengthWindow.Supports(maType))
+        if (StrengthWindow.Supports(maType) && !MovingAverageSmootherFactory.HasOverrides)
         {
             _wide = new PriceRsiWindow(maType, length);
         }
         var resolved = Math.Max(1, length);
-        _preserveFlatRatio = resolved > 1 && (maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
+        // The batch holds the previous index on an unchanged price for these kinds only. With supplied
+        // averages the batch takes its general route, which holds it for the exponential kind alone.
+        _preserveFlatRatio = resolved > 1 && (MovingAverageSmootherFactory.HasOverrides
+            ? maType == MovingAvgType.ExponentialMovingAverage
+            : maType == MovingAvgType.WildersSmoothingMethod || maType == MovingAvgType.ExponentialMovingAverage);
         _avgGain = MovingAverageSmootherFactory.Create(maType, resolved);
         _avgLoss = MovingAverageSmootherFactory.Create(maType, resolved);
     }
