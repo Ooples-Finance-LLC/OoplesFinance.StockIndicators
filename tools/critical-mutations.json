@@ -12506,23 +12506,23 @@
     "id": "elliptic-wrong-input-gain",
     "module": "numerical",
     "file": "src/Helpers/EllipticWindow.cs",
-    "before": "new RocBankValue(price), .13785",
-    "after": "new RocBankValue(price), .1378",
+    "before": "new RocBankValue(price), Tap0)",
+    "after": "new RocBankValue(price), .1378)",
     "filter": "FullyQualifiedName~EllipticNumericalTests.RecurrencesPreserveStartupCancellationPreviewAndReset"
   },
   {
     "id": "elliptic-wrong-middle-gain",
     "module": "numerical",
     "file": "src/Helpers/EllipticWindow.cs",
-    "before": "new RocBankValue(first), .0007",
-    "after": "new RocBankValue(first), .007",
+    "before": "new RocBankValue(first), Tap1)",
+    "after": "new RocBankValue(first), .007)",
     "filter": "FullyQualifiedName~EllipticNumericalTests.RecurrencesPreserveStartupCancellationPreviewAndReset"
   },
   {
     "id": "elliptic-wrong-feedback-gain",
     "module": "numerical",
     "file": "src/Helpers/EllipticWindow.cs",
-    "before": "Product(ref sum, previous, 1.2103)",
+    "before": "Product(ref sum, previous, Feedback1)",
     "after": "Product(ref sum, previous, 1.2)",
     "filter": "FullyQualifiedName~EllipticNumericalTests.RecurrencesPreserveStartupCancellationPreviewAndReset"
   },
@@ -12530,8 +12530,8 @@
     "id": "elliptic-wrong-feedback-sign",
     "module": "numerical",
     "file": "src/Helpers/EllipticWindow.cs",
-    "before": "Product(ref sum, older, -.4867)",
-    "after": "Product(ref sum, older, .4867)",
+    "before": "Product(ref sum, older, -Feedback2)",
+    "after": "Product(ref sum, older, Feedback2)",
     "filter": "FullyQualifiedName~EllipticNumericalTests.RecurrencesPreserveStartupCancellationPreviewAndReset"
   },
   {
@@ -81909,8 +81909,8 @@
     "module": "numerical",
     "file": "src/Helpers/VolumeWeightedRsiWindow.cs",
     "scope": "internal sealed class VolumeWeightedRsiWindow",
-    "before": "down.Sign == 0 ? Number.Integer(100)",
-    "after": "down.Sign == 0 ? Number.Integer(0)",
+    "before": "if (down.Sign == 0) return Number.Integer(100);",
+    "after": "if (down.Sign == 0) return Number.Integer(0);",
     "filter": "FullyQualifiedName~VolumeWeightedRsiNumericalTests.IndependentHandsIncludeWeightedWarmupAndFinalSmoothing"
   },
   {
@@ -81918,8 +81918,8 @@
     "module": "numerical",
     "file": "src/Helpers/VolumeWeightedRsiWindow.cs",
     "scope": "internal sealed class VolumeWeightedRsiWindow",
-    "before": "up.Sign == 0 ? Number.Integer(-100)",
-    "after": "up.Sign == 0 ? Number.Integer(0)",
+    "before": "if (up.Sign == 0) return Number.Integer(-100);",
+    "after": "if (up.Sign == 0) return Number.Integer(0);",
     "filter": "FullyQualifiedName~VolumeWeightedRsiNumericalTests.IndependentHandsIncludeWeightedWarmupAndFinalSmoothing"
   },
   {
@@ -81936,8 +81936,8 @@
     "module": "numerical",
     "file": "src/Helpers/VolumeWeightedRsiWindow.cs",
     "scope": "internal sealed class VolumeWeightedRsiWindow",
-    "before": "Divide(up + down)",
-    "after": "Divide(up + down.Times(2))",
+    "before": "var total = up + down;",
+    "after": "var total = up + down.Times(2);",
     "filter": "FullyQualifiedName~VolumeWeightedRsiNumericalTests.IndependentHandsIncludeWeightedWarmupAndFinalSmoothing"
   },
   {
