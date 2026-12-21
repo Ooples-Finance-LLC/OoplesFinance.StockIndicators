@@ -26,8 +26,12 @@ internal sealed class KwanWindow : IDisposable
     {
         if (_fallback is not null) return _fallback.Next(price, final);
         var change = _count == 0 ? default : GainLossShare.Change(price, _previousPrice);
-        var gain = _gain!.Next(change.Mantissa > 0 ? change : default, final);
-        var loss = _loss!.Next(change.Mantissa < 0 ? change.Absolute : default, final);
+        if (_gain is not { } gains || _loss is not { } losses)
+            throw new InvalidOperationException("This Kwan window has no strength averages of its own.");
+        // Wilder's RSI averages the first length changes; the first price has no change to count.
+        var counted = _count > 0 || _kind != MovingAvgType.WildersSmoothingMethod;
+        var gain = counted ? gains.Next(change.Mantissa > 0 ? change : default, final) : default;
+        var loss = counted ? losses.Next(change.Mantissa < 0 ? change.Absolute : default, final) : default;
         var numerator = new ExactMeanAccumulator(); gain.AddTo(ref numerator, 100);
         var total = new ExactMeanAccumulator(); gain.AddTo(ref total); loss.AddTo(ref total);
         return _count > 0 && _length > 1 && _kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod && price == _previousPrice // NOSONAR: S1244 - Exact unchanged price preserves recursive RSI state; epsilon would discard real price moves.
@@ -92,7 +96,7 @@ internal sealed class KwanWindow : IDisposable
                 result = _kind == MovingAvgType.WeightedMovingAverage ? StrengthValue.Round(weighted, (long)_length * (_length + 1L) / 2)
                     : _count + 1 < _length ? default : StrengthValue.Round(sum, _length);
             }
-            else if (_kind == MovingAvgType.ExponentialMovingAverage && _count < _length)
+            else if (_kind is MovingAvgType.ExponentialMovingAverage or MovingAvgType.WildersSmoothingMethod && _count < _length)
             { value.AddTo(ref sum); result = StrengthValue.Round(sum, _count + 1); }
             else
             {
