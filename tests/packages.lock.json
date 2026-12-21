@@ -16,9 +16,9 @@
       },
       "FluentAssertions": {
         "type": "Direct",
-        "requested": "[8.12.0, )",
-        "resolved": "8.12.0",
-        "contentHash": "bFVASuowJNostxLJEjeklWx9/8c51XJqC04S7gT3GedASBnGagaVIG0//3lI/vEj1kDD5ZxSqby9gwdytC9KsA=="
+        "requested": "[8.12.1, )",
+        "resolved": "8.12.1",
+        "contentHash": "HkFgtJE4s/KGeHw957mkNIaszZMkChUvHRDlLkFPUS6o1OZgVibJXuqQTvWMD/e2f3gX02CYSXZFFIBBNYiuDQ=="
       },
       "Microsoft.CodeAnalysis.CSharp": {
         "type": "Direct",
