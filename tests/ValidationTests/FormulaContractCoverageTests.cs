@@ -1814,8 +1814,10 @@ public sealed class FormulaContractCoverageTests
         Check(new EmaWaveIndicator(1, 2, 3, 1), waveBars,
             new[] { 0d, 0, 0 }, new[] { 0d, .5, 4 - 19d / 6 }, new[] { 0d, .5, 4 - 7d / 3 });
         var candleBars = new[] { 1d, 4, 3 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
+        // Wilder's RSI(2) (1978; TA-Lib ta_RSI.c) starts from the mean of the first two changes. Closes 1, 4, 3
+        // change +3, -1, so the average gain is 3/2 and the average loss 1/2: 100 * (3/2) / 2 = 75.
         Check(new FunctionToCandles(2), candleBars,
-            new[] { 100d, 100, 60 }, new[] { 100d, 100, 60 }, new[] { 100d, 100, 60 }, new[] { 100d, 100, 60 });
+            new[] { 100d, 100, 75 }, new[] { 100d, 100, 75 }, new[] { 100d, 100, 75 }, new[] { 100d, 100, 75 });
         await IndicatorValidation.ValidateAndThrowAsync(new IndicatorValidationCase(typeof(EmaWaveIndicator),
             "minimum-period", () => new EmaWaveIndicator(1, 1, 1, 1)), new() { RequireFormulaReference = true });
         await IndicatorValidation.ValidateAndThrowAsync(new IndicatorValidationCase(typeof(FunctionToCandles),
@@ -2484,7 +2486,9 @@ public sealed class FormulaContractCoverageTests
         Check(new AdaptiveAutonomousRecursiveMovingAverage(2, 1), prices, new[] { 0d, 1, 2 }, new[] { 1d, 1, 6 });
         Check(new AdaptiveAutonomousRecursiveTrailingStop(2, 1), prices, new[] { 1d, 0, 4 });
         var reversal = new[] { 1d, 2, 1 }.Select(v => new Bar(new DateTime(2021, 1, 4), v, v, v, v, 100)).ToArray();
-        Check(new AdaptiveRelativeStrengthIndex(2), reversal, new[] { 1d, 2, 5d / 3 });
+        // ARSI blends the close with weight 2 * |RSI / 100 - 1/2|. Wilder's RSI(2) averages the changes +1, -1 to a
+        // gain and a loss of 1/2, so the last RSI is 50, the weight is 0 and the line holds its previous value, 2.
+        Check(new AdaptiveRelativeStrengthIndex(2), reversal, new[] { 1d, 2, 2 });
         Check(new AdaptivePriceZoneIndicator(4), prices, new[] { 1d, 1.25, 91d / 36 },
             new[] { 1d, 1.25, 91d / 36 }, new[] { 1d, 1.25, 91d / 36 });
         // The candle ratio rounds before percentage scaling, then the signal rounds its EMA update.
