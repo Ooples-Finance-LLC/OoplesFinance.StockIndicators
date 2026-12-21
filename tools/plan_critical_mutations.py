@@ -5,6 +5,9 @@ affect: faults whose mutated source file the change touches, and faults whose te
 reaches a test class declared in a changed test file. A change to the manifest, the mutation
 tooling, its workflow, or the shared build configuration forces the full sweep, because it can
 alter the outcome of every fault.
+
+A requested run executes only the faults named by hand, to check a repair. It is never a gate: its
+evidence is always marked partial, whatever it covers.
 """
 import argparse
 import json
@@ -13,7 +16,7 @@ import re
 import subprocess
 import sys
 
-from run_critical_mutations import load_manifest, manifest_digest, shard_matrix
+from run_critical_mutations import load_manifest, manifest_digest, select_entries, shard_matrix
 
 FULL_SWEEP_PATHS = frozenset({
     "tools/critical-mutations.json",
@@ -228,8 +231,29 @@ def shared_production_inputs(entries, paths):
             if path.startswith("src/") and path.endswith(".cs") and path not in fault_files]
 
 
-def plan(repo, entries, scope, base=None):
+def requested_ids(text, entries):
+    """The faults named in a comma- or whitespace-separated list. Anything but distinct manifest IDs is an error."""
+    names = [name for name in re.split(r"[\s,]+", text) if name]
+    if not names:
+        raise ValueError("The request names no mutation ID.")
+    malformed = [name for name in names if not re.fullmatch(r"[A-Za-z0-9_-]+", name)]
+    if malformed:
+        raise ValueError(f"Malformed mutation IDs: {malformed}")
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise ValueError(f"Repeated mutation IDs: {repeated}")
+    unknown = sorted(set(names) - {entry["id"] for entry in entries})
+    if unknown:
+        raise ValueError(f"Unknown mutation IDs: {unknown}")
+    return [entry["id"] for entry in select_entries(entries, names)]
+
+
+def plan(repo, entries, scope, base=None, requested=None):
     selection = {"mode": scope, "manifestSha256": manifest_digest(entries), "manifestSize": len(entries)}
+    if requested is not None:
+        selection.update(mode="requested", reason="Faults named by hand for a partial run.",
+                         mutationIds=requested_ids(requested, entries))
+        return selection
     if scope == "full":
         selection.update(reason="Full sweep of every manifest fault.",
                          mutationIds=[entry["id"] for entry in entries])
@@ -262,12 +286,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scope", choices=["full", "pull-request"], required=True)
     parser.add_argument("--base", help="Base commit of the pull request.")
+    parser.add_argument("--requested", help="Run only these comma- or whitespace-separated IDs, as a partial run.")
     parser.add_argument("--output", required=True, help="Where to write the selection record.")
     parser.add_argument("--github-output", help="Append matrix, selected, mode and shards for later jobs.")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parent.parent
     entries = load_manifest(repo)
-    selection = plan(repo, entries, args.scope, args.base)
+    selection = plan(repo, entries, args.scope, args.base, args.requested)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(selection, indent=2), encoding="utf-8")

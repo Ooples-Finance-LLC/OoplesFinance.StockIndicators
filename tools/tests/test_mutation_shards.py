@@ -191,6 +191,18 @@ class MutationShardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge_shards(directories, self.manifest, self.selection(["b", "a"], mode="full"))
 
+    def test_a_requested_run_is_partial_even_when_it_names_every_fault(self):
+        for identifiers in (["b"], ["a", "b"]):
+            with self.subTest(identifiers=identifiers):
+                selection = self.selection(identifiers, mode="requested")
+                result = merge_shards([self.make_shard(name, selection=selection) for name in identifiers],
+                                      self.manifest, selection)
+                self.assertFalse(result["complete"])
+                self.assertEqual("requested-faults-partial", result["scope"])
+                self.assertIn("PARTIAL", result["coverage"])
+        with self.assertRaises(ValueError):
+            merge_shards([], self.manifest, self.selection([], mode="requested"))
+
     def test_manifest_mismatch_is_rejected(self):
         self.change_evidence(lambda data: data.update(manifest=[{"id": "a"}]))
         with self.assertRaises(ValueError):

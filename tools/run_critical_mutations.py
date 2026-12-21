@@ -322,7 +322,8 @@ def main():
         ["git", "ls-files", "-c", "-o", "--exclude-standard", "-z"], cwd=repo).decode("utf-8").split("\0") if p))
     temp_root = Path(tempfile.gettempdir()).resolve()
     worktree = Path(tempfile.mkdtemp(prefix="si-critical-", dir=temp_root)).resolve()
-    full = len(chosen) == len(all_entries)
+    requested = selection is not None and selection.get("mode") == "requested"
+    full = len(chosen) == len(all_entries) and not requested
     evidence = {"scope": "reviewed-critical-faults" if full else "selected-critical-faults",
                 "requiredKillRate": 1.0, "manifest": all_entries, "selection": selection,
                 "selectedMutationIds": [entry["id"] for entry in entries], "sourceFiles": [], "mutations": [],
@@ -397,7 +398,7 @@ def main():
             evidence["mutations"].append({"id": entry["id"], "module": entry["module"], "disposition": disposition, **result})
             print(f"{entry['id']}: {disposition}", flush=True)
         evidence["selectedComplete"] = campaign_complete(entries, evidence["mutations"])
-        evidence["complete"] = campaign_complete(all_entries, evidence["mutations"])
+        evidence["complete"] = not requested and campaign_complete(all_entries, evidence["mutations"])
         return 0 if evidence["selectedComplete"] else 1
     finally:
         (output / "evidence.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")

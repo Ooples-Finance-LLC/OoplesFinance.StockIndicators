@@ -35,7 +35,7 @@ def expected_faults(manifest, selection):
     """The faults this run must cover: the whole manifest, or exactly the planned selection."""
     if selection is None:
         return manifest
-    if selection.get("mode") not in ("full", "pull-request"):
+    if selection.get("mode") not in ("full", "pull-request", "requested"):
         raise ValueError("The selection names no known scope.")
     if selection.get("manifestSha256") != manifest_digest(manifest):
         raise ValueError("The selection was planned against a different manifest.")
@@ -46,10 +46,20 @@ def expected_faults(manifest, selection):
         if identifiers != [entry["id"] for entry in manifest]:
             raise ValueError("A full selection must name every manifest fault in manifest order.")
         return manifest
+    if selection.get("mode") == "requested" and not identifiers:
+        raise ValueError("A requested run must name at least one fault.")
     return select_entries(manifest, identifiers) if identifiers else []
 
 
+def requested(selection):
+    """Whether the faults were named by hand. Such a run is partial evidence even if it names every fault."""
+    return selection is not None and selection.get("mode") == "requested"
+
+
 def coverage_statement(manifest, selection, expected):
+    if requested(selection):
+        return (f"PARTIAL, not a gate: checked only the {len(expected)} of {len(manifest)} manifest faults "
+                "requested by hand.")
     if len(expected) == len(manifest):
         return f"Every one of the {len(manifest)} manifest faults was killed exactly once."
     return (f"Pull-request scope: checked only the {len(expected)} of {len(manifest)} manifest faults the plan "
@@ -102,8 +112,10 @@ def merge_shards(directories, manifest, selection=None):
         raise ValueError("The selected faults must be covered exactly once across shards."
                          if len(expected) != len(manifest) else
                          "The complete manifest must be covered exactly once across shards.")
-    complete = len(expected) == len(manifest)
-    return {"scope": "reviewed-critical-faults" if complete else "pull-request-selected-faults",
+    complete = len(expected) == len(manifest) and not requested(selection)
+    scope = ("requested-faults-partial" if requested(selection)
+             else "reviewed-critical-faults" if complete else "pull-request-selected-faults")
+    return {"scope": scope,
             "requiredKillRate": 1.0, "manifest": manifest, "selection": selection,
             "sourceSnapshotSha256": snapshot, "shards": shards, "mutations": results,
             "selectedComplete": True, "complete": complete,

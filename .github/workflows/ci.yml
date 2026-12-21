@@ -1,4 +1,6 @@
 name: CI
+# Blank keeps GitHub's usual run title.
+run-name: ${{ inputs.mutation-ids != '' && 'CI (partial - requested mutations only)' || '' }}
 
 on:
   push:
@@ -8,6 +10,12 @@ on:
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
+    inputs:
+      mutation-ids:
+        description: Run only these critical mutations (IDs separated by commas or spaces). Partial, never a gate. Empty runs everything.
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -21,7 +29,7 @@ env:
 
 # Keep only the newest CI run for each PR or branch; each run fans out into many shards.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.mutation-ids != '' && '-partial' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -35,11 +43,12 @@ jobs:
     with:
       scope: ${{ github.event_name == 'pull_request' && 'pull-request' || 'full' }}
       base-sha: ${{ github.event.pull_request.base.sha || '' }}
+      mutation-ids: ${{ inputs.mutation-ids || '' }}
 
   # A full sweep on the default branch that leaves any fault alive opens or updates one issue.
   critical-mutations-report:
     needs: critical-correctness
-    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch
+    if: always() && !inputs.mutation-ids && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Scheduled and manual sweeps sit in different run groups; serialise the issue update across both so
@@ -89,7 +98,7 @@ jobs:
           fi
 
   correctness-package:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.mutation-ids
     name: Build the immutable correctness package
     runs-on: ubuntu-latest
     steps:
@@ -110,7 +119,7 @@ jobs:
           if-no-files-found: error
 
   formula-build:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.mutation-ids
     name: Build contracts (${{ matrix.os }}, ${{ matrix.framework }})
     needs: correctness-package
     runs-on: ${{ matrix.os }}
@@ -165,7 +174,7 @@ jobs:
           if-no-files-found: error
 
   formula-shards:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.mutation-ids
     name: Contracts (${{ matrix.target.os }}, ${{ matrix.target.framework }}, shard ${{ matrix.shard }})
     needs: formula-build
     runs-on: ${{ matrix.target.os }}
@@ -219,7 +228,7 @@ jobs:
     # Preserve the existing per-platform gate names; no partial shard can pass them.
     name: Formula contracts (${{ matrix.os }}, ${{ matrix.framework }})
     needs: [formula-build, formula-shards]
-    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: always() && !inputs.mutation-ids && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -287,6 +296,7 @@ jobs:
   # to drop support for older SDKs, and say so in the commit.
   minimum-sdk:
     name: Build on the oldest supported SDK
+    if: ${{ !inputs.mutation-ids }}
     runs-on: ubuntu-latest
 
     steps:
@@ -310,6 +320,7 @@ jobs:
   # for net8.0 and for net48, which loads the library's net461 build and so its #if NETFRAMEWORK fallbacks.
   exact-integer-frameworks:
     name: Exact helpers on ${{ matrix.framework }} (${{ matrix.os }})
+    if: ${{ !inputs.mutation-ids }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -337,7 +348,9 @@ jobs:
       - name: Test on ${{ matrix.framework }}
         run: dotnet test tests/ExactIntegerFrameworks/ExactIntegerFrameworks.csproj --no-restore --configuration Release --framework ${{ matrix.framework }}
 
+  # A requested mutation run is only that: every other job is skipped, so it proves nothing about them.
   unit-build:
+    if: ${{ !inputs.mutation-ids }}
     runs-on: windows-latest
 
     steps:
@@ -430,7 +443,7 @@ jobs:
 
   build-and-test:
     needs: [unit-build, unit-shards]
-    if: always()
+    if: always() && !inputs.mutation-ids
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

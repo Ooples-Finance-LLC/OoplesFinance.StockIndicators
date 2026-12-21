@@ -17,6 +17,12 @@ on:
         type: string
         required: false
         default: ''
+      # Names faults for a partial run. Empty leaves the scope above in charge. A partial run has its own
+      # job and artifact names, so it can never stand in for the critical-mutations gate or its evidence.
+      mutation-ids:
+        type: string
+        required: false
+        default: ''
     outputs:
       mode:
         value: ${{ jobs.mutation-plan.outputs.mode }}
@@ -62,8 +68,11 @@ jobs:
         env:
           SCOPE: ${{ inputs.scope }}
           BASE_SHA: ${{ inputs.base-sha }}
+          MUTATION_IDS: ${{ inputs.mutation-ids }}
         run: |
-          python tools/plan_critical_mutations.py --scope "$SCOPE" --base "$BASE_SHA" \
+          requested=()
+          if [ -n "$MUTATION_IDS" ]; then requested=("--requested=$MUTATION_IDS"); fi
+          python tools/plan_critical_mutations.py --scope "$SCOPE" --base "$BASE_SHA" "${requested[@]}" \
             --output artifacts/correctness/selection/mutation-selection.json --github-output "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,6 +117,7 @@ jobs:
 
   # Keep the required gate name stable. Partial shard success cannot satisfy it.
   critical-mutations:
+    name: ${{ inputs.mutation-ids != '' && 'requested mutations only (partial, not a gate)' || 'critical-mutations' }}
     needs: [mutation-plan, mutation-shards]
     if: always()
     runs-on: ubuntu-latest
@@ -142,6 +152,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: critical-mutation-evidence
+          name: ${{ inputs.mutation-ids != '' && 'partial-mutation-evidence' || 'critical-mutation-evidence' }}
           path: artifacts/correctness/mutations
           if-no-files-found: error

@@ -198,6 +198,20 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan(self.repo, self.entries, "pull-request")
 
+    def test_a_request_selects_exactly_the_named_faults_in_manifest_order_and_is_never_full(self):
+        for text in ("rmo,qqe-source", "rmo qqe-source", " rmo,\n qqe-source, "):
+            with self.subTest(text=text):
+                selection = plan(self.repo, self.entries, "full", requested=text)
+                self.assertEqual(["qqe-source", "rmo"], self.ids(selection))
+                self.assertEqual("requested", selection["mode"])
+        self.assertEqual("requested", plan(self.repo, self.entries, "full", requested="rmo qqe-test qqe-source")["mode"])
+
+    def test_a_request_with_unknown_malformed_repeated_or_no_ids_is_rejected(self):
+        for text, message in (("rmo nope", "Unknown.*nope"), ("rmo;$(id)", "Malformed"), ("--output=x.json", "Malformed"),
+                              ("rmo rmo", "Repeated"), ("", "names no"), (" , ", "names no")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, message):
+                plan(self.repo, self.entries, "full", requested=text)
+
 
 if __name__ == "__main__":
     unittest.main()
