@@ -1877,10 +1877,8 @@ public static partial class Calculations
                 var currentValue2 = inputList2[i];
                 var prevSv1 = i >= 1 ? svList[i - 1] : 0;
                 var prevSv2 = i >= 2 ? svList[i - 2] : 0;
-                var r1 = highestHigh1 - lowestLow1;
-                var r2 = highestHigh2 - lowestLow2;
-                var s1 = r1 != 0 ? (currentValue1 - lowestLow1) / r1 : 0.5;
-                var s2 = r2 != 0 ? (currentValue2 - lowestLow2) / r2 : 0.5;
+                var s1 = ExactRangePosition.OrMidpoint(currentValue1, lowestLow1, highestHigh1);
+                var s2 = ExactRangePosition.OrMidpoint(currentValue2, lowestLow2, highestHigh2);
 
                 var d = Math.Abs(s1-s2) <= 1.4210854715202004e-14 ? 0 : s1-s2;
                 dWindow.Add(d);

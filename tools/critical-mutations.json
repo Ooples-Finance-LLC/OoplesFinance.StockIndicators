@@ -93371,5 +93371,37 @@
     "before": "if (final) { _previous",
     "after": "if (true) { _previous",
     "filter": "FullyQualifiedName~WilsonNumericalTests.HandValuesDetermineThresholdOrderAndSignals|FullyQualifiedName~WilsonSpanTests.SpanPreservesExactLinesSignalsPreviewAndReset"
+  },
+  {
+    "id": "kaufman-stress-range-overflow",
+    "module": "numerical",
+    "file": "src/Helpers/ExactRangePosition.cs",
+    "before": "if (double.IsInfinity(range) || double.IsInfinity(offset))",
+    "after": "if (range < 0 && range > 0)",
+    "filter": "FullyQualifiedName~MultiStockIndicatorTests.KaufmanStressPlacesPricesInARangeBeyondBinary64"
+  },
+  {
+    "id": "second-source-overflow-names-the-state",
+    "module": "numerical",
+    "file": "src/Indicators/SecondSourceIndicators.cs",
+    "before": "IndicatorOutputException(this, error.OutputSlot",
+    "after": "IndicatorOutputException(typeof(IMultiSeriesIndicatorState), error.OutputSlot",
+    "filter": "FullyQualifiedName~MultiStockIndicatorTests.AnUnrepresentableSecondSourceOutputNamesTheConfiguredIndicator"
+  },
+  {
+    "id": "second-source-overflow-reference",
+    "module": "validation",
+    "file": "src/Validation/SecondSourceValidation.cs",
+    "before": "IndicatorValidationRule.ReferenceWithOverflowRejection(slot,",
+    "after": "IndicatorValidationRule.Reference(slot,",
+    "filter": "FullyQualifiedName~MultiStockIndicatorTests.EverySecondSourceIndicatorPassesTheSharedValidationAgainstItsIndependentFormula"
+  },
+  {
+    "id": "second-source-numerical-enrollment",
+    "module": "validation",
+    "file": "src/Validation/IndicatorValidation.cs",
+    "before": "if (probe is SecondSourceIndicatorBase) return true;",
+    "after": "",
+    "filter": "FullyQualifiedName~NumericalEnrollmentCoverageTests.MissingNumericalConfigurationsCannotGrowOrHideCompletedWork"
   }
 ]

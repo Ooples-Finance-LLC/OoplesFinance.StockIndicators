@@ -53,7 +53,10 @@ internal static partial class BuiltInFormulaReferences
                     double[] Location(IReadOnlyList<Bar> source) => source.Select((bar, i) =>
                     {
                         var sample = Window(source, i, window).ToArray(); var lo = sample.Min(v => v.Low); var hi = sample.Max(v => v.High);
-                        return hi == lo ? .5 : (bar.Close-lo)/(hi-lo); // NOSONAR: S1244 - Equal bounds define an exactly zero range; a nonzero range must still be evaluated.
+                        if (hi == lo) return .5; // NOSONAR: S1244 - Equal bounds define an exactly zero range; a nonzero range must still be evaluated.
+                        // A difference beyond binary64 is taken as an exact rational; the quotient itself is finite.
+                        return double.IsInfinity(hi-lo) || double.IsInfinity(bar.Close-lo)
+                            ? ((D(bar.Close)-D(lo))/(D(hi)-D(lo))).ToDouble() : (bar.Close-lo)/(hi-lo);
                     }).ToArray();
                     var stockPosition = Location(primary); var marketPosition = Location(benchmark);
                     var spread = stockPosition.Select((v, i) => Math.Abs(v-marketPosition[i]) <= 64*Math.Pow(2, -52) ? 0 : v-marketPosition[i]).ToArray();

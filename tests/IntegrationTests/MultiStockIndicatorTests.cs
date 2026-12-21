@@ -264,10 +264,77 @@ public sealed class MultiStockIndicatorTests : GlobalTestData
         {
             var coverage = OoplesFinance.StockIndicators.Validation.IndicatorFormulaCoverage.Inspect(testCase);
             coverage.MissingOutputSlots.Should().BeEmpty(testCase.ToString());
-            await OoplesFinance.StockIndicators.Validation.IndicatorValidation.ValidateAndThrowAsync(testCase,
+            var report = await OoplesFinance.StockIndicators.Validation.IndicatorValidation.ValidateAsync(testCase,
                 new() { RequireFormulaReference = true });
+            report.ThrowIfInvalid();
+            foreach (var fixture in OoplesFinance.StockIndicators.Validation.IndicatorAdversarialCases.Generate(2, 244))
+                Assert.Single(report.FixtureEvidence, f => f.Name == fixture.Name && f.Passed && f.Completed);
         }
     }
+
+    [Fact]
+    public async Task KaufmanStressPlacesPricesInARangeBeyondBinary64()
+    {
+        // The range runs from -max to max, so the closes -max, max and 0 sit at 0, 1 and 1/2; the flat market sits at 1/2.
+        // The differences are -1/2, 1/2 and 0. Over two bars they are alone (50), highest (100) and lowest (0).
+        var times = Days(3);
+        var closes = new[] { -double.MaxValue, double.MaxValue, 0 };
+        var primary = times.Select((t, i) => new Bar(t, 0, double.MaxValue, -double.MaxValue, closes[i], 1)).ToArray();
+        var market = times.Select(t => new Bar(t, 50, 50, 50, 50, 1)).ToArray();
+        var stress = new KaufmanStress("market", 2);
+
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(stress).BuildAsync();
+
+        Assert.Equal(new[] { 50d, 100, 0 }, run[stress].ToArray());
+        Assert.Equal(new[] { 50d, 100, 0 }, Stock(primary).CalculateKaufmanStressIndicator(Stock(market), 2).CustomValuesList);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(14)]
+    [InlineData(60)]
+    public async Task KaufmanStressKeepsEveryBitOnOrdinaryPrices(int length)
+    {
+        var times = Days(200);
+        Bar[] Wave(double level, double speed) => times.Select((t, i) =>
+        {
+            var close = level + Math.Sin(i * speed) * level * .12 + i * .01;
+            return new Bar(t, close - .3, close + 2 + i % 3, close - 3 + i % 2, close, 1000);
+        }).ToArray();
+        var primary = Wave(100, .37); var market = Wave(4500, .19);
+        var stress = new KaufmanStress("market", length);
+        var preserved = Stock(primary);
+        OoplesFinance.StockIndicators.CompetitorBenchmarks.PreservedKaufmanStressBatch.Run(preserved, Stock(market), length);
+
+        using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+            .AddDataSource("market", Bars.From(market)).ConfigureIndicators(stress).BuildAsync();
+
+        Assert.Equal(preserved.CustomValuesList.Select(BitConverter.DoubleToInt64Bits),
+            run[stress].ToArray().Select(BitConverter.DoubleToInt64Bits));
+    }
+
+    [Fact]
+    public async Task AnUnrepresentableSecondSourceOutputNamesTheConfiguredIndicator()
+    {
+        var times = Days(2);
+        var primary = new[] { double.Epsilon, double.MaxValue }.Select((v, i) => new Bar(times[i], v, v, v, v, 1)).ToArray();
+        var market = times.Select(t => new Bar(t, 1, 1, 1, 1, 1)).ToArray();
+        var oscillator = new ComparePriceMomentumOscillator("market", 2, 2);
+
+        var error = await Assert.ThrowsAsync<OoplesFinance.StockIndicators.Validation.IndicatorOutputException>(async () =>
+        {
+            using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(primary))
+                .AddDataSource("market", Bars.From(market)).ConfigureIndicators(oscillator).BuildAsync();
+            _ = run[oscillator].ToArray();
+        });
+
+        Assert.Equal(typeof(ComparePriceMomentumOscillator), error.IndicatorType);
+        Assert.Equal(1, error.BarIndex); Assert.Equal(0, error.OutputSlot); Assert.Equal(double.PositiveInfinity, error.Value);
+    }
+
+    private static StockData Stock(Bar[] bars) => new(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
+        bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
 
     [Theory]
     [InlineData("PRIMARY")]

@@ -107,8 +107,9 @@ internal static class SecondSourceValidation
         for (var slot = 0; slot < keys.Count; slot++)
         {
             var key = keys[slot];
-            yield return IndicatorValidationRule.Reference(slot,
-                bars => cache.GetValue(bars, b => formula(b, SecondSeries(b)))[key]);
+            // Differences of returns can exceed binary64 on extreme prices; the run must then reject that bar.
+            yield return IndicatorValidationRule.ReferenceWithOverflowRejection(slot,
+                bars => cache.GetValue(bars, b => formula(b, SecondSeries(b)))[key], new IndicatorErrorBudget(1e-9, 1e-9));
         }
     }
 }
