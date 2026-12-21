@@ -60,6 +60,8 @@ public sealed class McGinleyNumericalTests
         foreach (var value in new[] { 1d, 2, 100, 4, -20, 8 })
         {
             state.Update(Native(B(double.MaxValue)), false, true); state.Update(Native(B(-double.MaxValue)), false, false);
+            // A far price barely moves the average, so a leaked preview only shows when its price is an ordinary one.
+            state.Update(Native(B(value + 1)), false, true);
             Assert.Equal(control.Update(Native(B(value)), true, true).Value, state.Update(Native(B(value)), true, true).Value);
         }
         state.Reset(); Assert.Equal(9, state.Update(Native(B(9)), true, true).Value);

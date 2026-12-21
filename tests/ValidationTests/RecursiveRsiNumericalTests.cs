@@ -47,6 +47,9 @@ public sealed class RecursiveRsiNumericalTests
     {
         Assert.Equal(new[] { 100d, 100, 100, 0 }, Check(Bars(2, 4, 2, 4), 1));
         Assert.Equal(new[] { 100d, 100, 100, 100, 100, 100, 100, 200d / 3, 200d / 3, 100d / 3 }, Check(Bars(2, 4, 1, 3, 0, 5, 2, 2, 7, 1), 3));
+        // Here a vote turns on the strength scale. The source steps are 0,0,1,2,-2,-4,3.5,2.5,-3.5, so the strengths on
+        // bars 5 and 7 are 100/9 and 100*141/181, and their midpoints with outputs 100 and 50 are 55.6 and 63.95: a rise.
+        Assert.Equal(new[] { 100d, 100, 100, 100, 100, 50, 0, 50, 100 }, Check(Bars(1, 4, 3, 8, 1, 4, 6, 5, 4), 2));
     }
     [Fact]
     public void ExtremeAndSubnormalChangesRetainExactDirection()

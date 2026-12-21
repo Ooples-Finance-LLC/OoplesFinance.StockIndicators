@@ -59,6 +59,10 @@ public sealed class TStepLeastSquaresNumericalTests
         var result = Check(Bars(1, 2, 4, 2)); Assert.Equal(new[] { 1d, 1, 4, 4 }, result.Steps); Assert.Equal(new[] { 0d, 0, 4, 3 }, result.Line);
         Assert.Equal(new[] { Signal.StrongBuy, Signal.StrongBuy, Signal.None, Signal.StrongSell }, result.Signals);
         Assert.Equal(new[] { 0d, 3, 3 }, Check(Bars(2, 4, 2), 2).Line);
+        // At the last bar the move of 8 from bar one has left the two-bar travel, so efficiency is 8 / 8 and the
+        // threshold is 24 / 4 * (2 - 1) = 6: the step follows the price. Kept in the travel, that move would make
+        // efficiency 8 / 16 and the threshold 9, and the step would stay at 8.
+        var expiry = Check(Bars(0, 8, 8, 16), 2); Assert.Equal(new[] { 0d, 0, 8, 16 }, expiry.Steps); Assert.Equal(new[] { 0d, 4, 8, 16 }, expiry.Line);
         foreach (var kind in new[] { MovingAvgType.WeightedMovingAverage, MovingAvgType.ExponentialMovingAverage, MovingAvgType.WildersSmoothingMethod, MovingAvgType.DoubleExponentialMovingAverage })
             Check(Bars(1, 2, 4, 2, 8, -1, 3, 0, 7, 7, 7, 7, 7, 2, -3, 4), 3, kind);
     }

@@ -3073,7 +3073,7 @@
     "module": "disparity",
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class DisparityIndexState",
-    "filter": "FullyQualifiedName~DisparityNumericalTests",
+    "filter": "FullyQualifiedName~DisparityNumericalTests.EveryRouteMatchesIndependentRoundedMeanRatio",
     "id": "disparity-wrong-denominator",
     "before": "RoundedPercentageChange.Of(value, sma)",
     "after": "RoundedPercentageChange.Of(sma, value)"
@@ -4171,7 +4171,7 @@
     "scope": "private static IStreamingIndicatorState? TryCreateFromTypedOptions",
     "before": "new McClellanOscillatorState(breadth.MaType, breadth.FastLength,",
     "after": "new McClellanOscillatorState(breadth.MaType, (int)breadth.GetType().GetProperty(\"Length\")!.GetValue(breadth)!,",
-    "filter": "FullyQualifiedName~NaturalBreadthNumericalTests.AllRoutesMatchIndependentFormulasIncludingPreviewAndReset"
+    "filter": "FullyQualifiedName~NaturalBreadthNumericalTests.McClellanStateReadsItsFastLengthRatherThanTheObsoleteLength"
   },
   {
     "module": "natural-breadth-numerical",
@@ -6152,8 +6152,8 @@
     "id": "connors-rounded-returns-collapse-overflow",
     "module": "numerical",
     "file": "src/Helpers/ReturnOrderStatistic.cs",
-    "before": "return difference.Sign;",
-    "after": "return (_current / _previous).CompareTo(other._current / other._previous);",
+    "before": "if (_roundedRatio > other._roundedRatio) return 1;",
+    "after": "if (_roundedRatio >= other._roundedRatio) return _roundedRatio.CompareTo(other._roundedRatio);",
     "filter": "FullyQualifiedName~ReturnOrderStatisticTests"
   },
   {
@@ -66993,7 +66993,7 @@
     "file": "src/Helpers/LiquidRsiWindow.cs",
     "scope": "internal sealed class LiquidRsiWindow",
     "before": "if (product.Sign < 0)",
-    "after": "if (product.Sign > 0)",
+    "after": "if (product.Sign == 0)",
     "filter": "FullyQualifiedName~LiquidRsiNumericalTests.HandProductsStartAtZeroAndRequireBothChangesToRise"
   },
   {
@@ -72031,8 +72031,8 @@
     "module": "numerical",
     "file": "src/Calculations/PriceChannel/PriceChannelLtoR.cs",
     "scope": "public static StockData CalculatePeriodicChannel(",
-    "before": "stockData.SetOutputValues(() => new Dictionary<string, List<double>>\n        {\n            { \"K\", outputs[\"K\"] }, { \"Os\", outputs[\"Os\"] }, { \"Ap\", outputs[\"Ap\"] }, { \"Bp\", outputs[\"Bp\"] },\n            { \"Cp\", outputs[\"Cp\"] }, { \"Al\", outputs[\"Al\"] }, { \"Bl\", outputs[\"Bl\"] }, { \"Cl\", outputs[\"Cl\"] }\n        });",
-    "after": "stockData.SetOutputValues(() => outputs);",
+    "before": "{ \"Os\", outputs[\"Os\"] }",
+    "after": "{ PeriodicChannelWindow.Keys[1], outputs[\"Os\"] }",
     "filter": "FullyQualifiedName~PeriodicChannelNumericalTests.EveryOutputRejectsInjectedFaults"
   },
   {
@@ -75905,12 +75905,12 @@
     "filter": "FullyQualifiedName~SqueezeMomentumNumericalTests.PreviewResetAndWindowExpiryMatchDirectFormula"
   },
   {
-    "id": "squeeze-wide-reset-count",
+    "id": "squeeze-wide-reset-weighted",
     "module": "numerical",
     "file": "src/Helpers/SqueezeMomentumWindow.cs",
     "scope": "internal sealed class SqueezeMomentumWindow : IDisposable",
     "before": "_residuals.Clear(); _sum = _weighted = _previous = default; _count = 0;",
-    "after": "_residuals.Clear(); _sum = _weighted = _previous = default; _count = 1;",
+    "after": "_residuals.Clear(); _sum = _previous = default; _count = 0;",
     "filter": "FullyQualifiedName~SqueezeMomentumNumericalTests.PreviewResetAndWindowExpiryMatchDirectFormula"
   },
   {
@@ -76595,7 +76595,7 @@
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class StandardDeviationVolatilityState",
     "before": "_window.Next(_input.GetValue(bar), isFinal)",
-    "after": "_window.Next(bar.Close, isFinal)",
+    "after": "_window.Next(bar.Volume < 0 && bar.Volume > 0 ? _input.GetValue(bar) : bar.Close, isFinal)",
     "filter": "FullyQualifiedName~ResidualVolatilityNumericalTests.NamedInputAndSelectorUseRequestedSeries"
   },
   {
@@ -78509,7 +78509,7 @@
     "file": "src/Helpers/TrendAnalysisIndicatorWindow.cs",
     "scope": "internal sealed class TrendAnalysisIndicatorWindow",
     "before": "sum -= expired;",
-    "after": "sum -= default;",
+    "after": "sum -= default(Number);",
     "filter": "FullyQualifiedName~TrendAnalysisIndicatorNumericalTests.OverflowingSquaresRetainFiniteDeviationAndExpire"
   },
   {
@@ -78518,7 +78518,7 @@
     "file": "src/Helpers/TrendAnalysisIndicatorWindow.cs",
     "scope": "internal sealed class TrendAnalysisIndicatorWindow",
     "before": "squares -= expired * expired;",
-    "after": "squares -= default;",
+    "after": "squares -= default(Number);",
     "filter": "FullyQualifiedName~TrendAnalysisIndicatorNumericalTests.OverflowingSquaresRetainFiniteDeviationAndExpire"
   },
   {
@@ -79254,7 +79254,7 @@
     "file": "src/Helpers/TStepLeastSquaresWindow.cs",
     "scope": "internal sealed class TStepLeastSquaresWindow",
     "before": "sxy -= old.Step * old.Price;",
-    "after": "sxy -= default;",
+    "after": "sxy -= default(Number);",
     "filter": "FullyQualifiedName~TStepLeastSquaresNumericalTests.IndependentStepsCovarianceAndSignalHands"
   },
   {
@@ -81946,7 +81946,7 @@
     "file": "src/Helpers/VolumeWeightedRsiWindow.cs",
     "scope": "internal sealed class VolumeWeightedRsiWindow",
     "before": "_hasPrevious ? (Number.Of(price)",
-    "after": "true ? (Number.Of(price)",
+    "after": "_hasPrevious || final || !final ? (Number.Of(price)",
     "filter": "FullyQualifiedName~VolumeWeightedRsiNumericalTests.IndependentHandsIncludeWeightedWarmupAndFinalSmoothing"
   },
   {

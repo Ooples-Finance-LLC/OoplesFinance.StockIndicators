@@ -89,6 +89,15 @@ public sealed class ComponentAverageParityTests
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(custom).BuildAsync();
         Assert.Equal(new[] { 25d, 37.5, -12.5 }, run[custom].ToArray());
         Assert.Equal(new[] { 75d, 112.5, -37.5 }, run[custom.Signal].ToArray());
+        // The builder's exponential default has an exact window. An average without one takes the batch's own stages,
+        // which ask for the volume, range and signal averages in that order and must give the same hand values.
+        var data = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
+            bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
+        Func<IReadOnlyList<double>, int, IReadOnlyList<double>> Scaled(double factor) => (series, _) => series.Select(v => v * factor).ToArray();
+        using (OoplesFinance.StockIndicators.Builder.Compute.ComponentAverage.Arm(new[] { Scaled(2), Scaled(0), Scaled(3) }))
+            data.CalculateVolumePositiveNegativeIndicator(MovingAvgType.LinearWeightedMovingAverage, 2, 3);
+        Assert.Equal(new[] { 25d, 37.5, -12.5 }, data.OutputValues["Vpni"]);
+        Assert.Equal(new[] { 75d, 112.5, -37.5 }, data.OutputValues["Signal"]);
     }
 
     [Fact]

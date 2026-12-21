@@ -53,6 +53,10 @@ public sealed class GeneralizedDoubleNumericalTests
         OoplesFinance.StockIndicators.Core.MovingAverageCore.GeneralizedDoubleExponentialMovingAverage(ordinary, defaultCore, 2);
         Assert.Equal(Data(BarsOf(ordinary)).CalculateGeneralizedDoubleExponentialMovingAverage(length: 2).CustomValuesList, defaultCore);
         Assert.Equal(defaultCore, CalculationsHelper.GetMovingAverageList(Data(BarsOf(ordinary)), MovingAvgType.GeneralizedDoubleExponentialMovingAverage, 2, ordinary.ToList()));
+        // The omitted factor is compiled into each caller, so the library's own default shows only through a library caller.
+        var registered = new double[ordinary.Length];
+        OoplesFinance.StockIndicators.Core.Registry.MovingAverageRegistry.GetRequired(MovingAvgType.GeneralizedDoubleExponentialMovingAverage).Compute(ordinary, registered, 2);
+        Assert.Equal(defaultCore, registered);
     }
 
     [Fact]

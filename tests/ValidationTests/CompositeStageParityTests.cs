@@ -3,6 +3,20 @@ using OoplesFinance.StockIndicators.Builder.Compute;
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
 public sealed class CompositeStageParityTests
 {
+    [Fact]
+    public void SuppliedAveragesKeepTheQuadraticStageExactWhenItsMomentsOverflow()
+    {
+        // The built-in averages take one exact window, so only supplied averages reach the separate quadratic stage.
+        // Through (0,0), (1,0), (2,6u) the parabola is 3u*x*(x-1), which reads 6u at x=2 when every mean is zero.
+        // The straight line ends at (5*6u)/6 = 5u, and a zero signal leaves the histogram at 6u-5u = u.
+        // At u=2^1020 the moments of that fit exceed binary64 although every published value is finite.
+        var unit = Math.ScaleB(1d, 1020); var values = new[] { 0d, 0, 6 * unit };
+        var data = new StockData(values, values, values, values, values.Select(_ => 1d), values.Select((_, i) => DateTime.UnixEpoch.AddMinutes(i)));
+        Func<IReadOnlyList<double>, int, IReadOnlyList<double>> zero = (series, _) => new double[series.Count];
+        using var context = new ComputeContext(); using var armed = ComponentAverage.Arm(new[] { zero, zero, zero, zero });
+        using var actual = IndicatorCompute.ComputeLinearQuadraticConvergenceDivergenceOscillatorFast(data, context, 3, 2);
+        Assert.Equal(new[] { 0d, 0, unit }, actual.ToArray()); Assert.Equal(4, ComponentAverage.Substitutions);
+    }
     [Theory]
     [InlineData(MovingAvgType.SimpleMovingAverage)]
     [InlineData(MovingAvgType.WeightedMovingAverage)]

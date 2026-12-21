@@ -52,13 +52,18 @@ public sealed class VervoortModifiedNumericalTests
             var signals=new List<Signal>();var expected=BuiltInFormulaReferences.VervoortModifiedOutputs(bars,code,3,5,2,1.6,signals);
             var actual=Data(bars).CalculateVervoortModifiedBollingerBandIndicator(kind,3,5,2,1.6);foreach(var pair in expected)Assert.Equal(pair.Value,actual.OutputValues[pair.Key]);Assert.Equal(signals,actual.SignalsList);
             using var state=new VervoortModifiedBollingerBandIndicatorState(kind,3,5,2,1.6);
+            // The state certifies supported kinds itself, so only this window exercises the wide smoothing.
+            using var exact=new VervoortModifiedWindow(kind,3,5,2,1.6,allowCertified:false);
             for(var pass=0;pass<2;pass++)
             {
-                state.Update(Native(B(17)),true,false);state.Reset();
+                state.Update(Native(B(17)),true,false);state.Reset();exact.Next(17,17,17,true);exact.Reset();
                 for(var i=0;i<bars.Length;i++)
                 {
                     state.Update(Native(B(-19)),false,false);Assert.Throws<ArgumentOutOfRangeException>(()=>state.Update(Native(B(double.NaN)),true,false));
                     foreach(var final in new[]{false,false,true}){var point=state.Update(Native(bars[i]),final,true);Assert.Equal(expected["PercentB"][i],point.Value);foreach(var pair in expected)Assert.Equal(pair.Value[i],point.Outputs![pair.Key]);}
+                    var price=new ExactMeanAccumulator();price.Add(bars[i].Open);price.Add(bars[i].High);price.Add(bars[i].Low);price.Add(bars[i].Close);
+                    exact.Next(-19,-19,-19,false);var wide=exact.Next(price.Mean(4),bars[i].High,bars[i].Low,true);
+                    Assert.Equal(expected["PercentB"][i],wide.Percent);Assert.Equal(expected["UpperBand"][i],wide.Upper);Assert.Equal(expected["LowerBand"][i],wide.Lower);Assert.Equal(signals[i],wide.Trade);
                 }
             }
         }

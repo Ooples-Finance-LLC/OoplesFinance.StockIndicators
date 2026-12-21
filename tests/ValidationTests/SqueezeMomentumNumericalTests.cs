@@ -35,6 +35,10 @@ public sealed class SqueezeMomentumNumericalTests
         await foreach (var snapshot in live)
             for (var slot = 0; slot < actual.Length; slot++) actual[slot].Add(snapshot[indicator.Outputs[slot]]);
         for (var slot = 0; slot < actual.Length; slot++) Assert.Equal(expected[keys[slot]], actual[slot]);
+        // The builder runs its own generated states, so the public state's range policy is reached through CustomInputState.
+        var direct = BuiltInFormulaReferences.SqueezeMomentumValues(projected, 3, MovingAvgType.SimpleMovingAverage).Outputs["Smi"];
+        var position = 0; using var custom = new CustomInputState(new SqueezeMomentumIndicatorState(MovingAvgType.SimpleMovingAverage, 3), _ => selected[position]);
+        for (; position < bars.Length; position++) Assert.Equal(direct[position], custom.Update(Native(bars[position]), true, false).Value);
     }
     [Theory, MemberData(nameof(Cases))]
     public void EveryOutputRejectsInjectedFaults(IndicatorValidationCase c) => new OrdinalFamilyNumericalTests().EveryPublishedOutputRejectsAnInjectedValueFault(c);

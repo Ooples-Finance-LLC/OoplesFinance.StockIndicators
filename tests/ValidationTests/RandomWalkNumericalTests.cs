@@ -52,6 +52,9 @@ public sealed class RandomWalkNumericalTests
         var output = Check(new[] { Candle(2, 0, 1) }, 2);
         Assert.Equal(Math.Sqrt(2), output["RwiHigh"][0]); Assert.Equal(0, output["RwiLow"][0]);
         Assert.NotEqual(2 / Math.Sqrt(2), output["RwiHigh"][0]);
+        // A low of zero makes high/range scale-free. Off zero, range 2 gives ATR 1: 4/sqrt(2) up and -2/sqrt(2) down.
+        var raised = Check(new[] { Candle(4, 2, 3) }, 2);
+        Assert.Equal(Math.Sqrt(8), raised["RwiHigh"][0]); Assert.Equal(-Math.Sqrt(2), raised["RwiLow"][0]);
     }
     [Fact]
     public void LagAndWilderStartupHaveIndependentRationalHand()

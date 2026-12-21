@@ -39,12 +39,17 @@ public sealed class VolatilityMomentumNumericalTests
             Assert.Equal(expected.Outputs[key ?? "Vbm"], output.ToArray());
         }
         using var state = new VolatilityBasedMomentumState(kind, lag, range);
+        // The state certifies supported kinds itself, so only an uncertified window exercises the wide averages.
+        using var exact = new VolatilityMomentumWindow(kind, lag, range, allowCertified: false);
         for (var replay = 0; replay < 2; replay++)
         {
             state.Update(Native(B(5, -2, 3)), true, false); state.Update(Native(B(6, -4, -2)), true, false); state.Reset();
+            exact.Next(5, -2, 3, true); exact.Next(6, -4, -2, true); exact.Reset();
             for (var i = 0; i < bars.Length; i++)
             {
                 state.Update(Native(B(8, -9, 5)), false, false);
+                exact.Next(8, -9, 5, false); var wide = exact.Next(bars[i].High, bars[i].Low, bars[i].Close, true);
+                Assert.Equal(expected.Outputs["Vbm"][i], wide.Line); Assert.Equal(expected.Outputs["Signal"][i], wide.Signal);
                 foreach (var final in new[] { false, false, true })
                 {
                     var point = state.Update(Native(bars[i]), final, true); Assert.Equal(expected.Outputs["Vbm"][i], point.Value);

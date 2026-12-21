@@ -113,6 +113,10 @@ public sealed class MultiDepthNumericalTests
         Check(new[] { double.MaxValue, -double.MaxValue, double.MaxValue, -double.MaxValue, 0d, 1, -1, 0 }, 2);
         var pattern = Enumerable.Range(0, 24).Select(i => (double)(i * 7 % 13 - 6)).ToArray();
         foreach (var scale in new[] { double.Epsilon, 1d, Math.Pow(2, 1019) }) Check(pattern.Select(v => v * scale).ToArray(), 7);
+        // A step holds the margin positive while it shrinks (about 6.71, then 1.96), so bar 2 is a plain buy.
+        // The first three bars always run the wide recurrence.
+        Assert.Equal(Signal.Buy, BuiltInFormulaReferences.MultiDepthValues(new[] { 0d, 10, 10 }, 7).Signals[2]);
+        Check(new[] { 0d, 10, 10 }, 7);
     }
     [Fact]
     public void IsolatedSpikeCancelsExactlyAtTheClosedFormZero()
