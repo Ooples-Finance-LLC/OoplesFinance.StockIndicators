@@ -3055,7 +3055,7 @@
     "module": "disparity",
     "file": "src/Calculations/Oscillators/OscillatorsAtoD.cs",
     "scope": "public static StockData CalculateDisparityIndex",
-    "filter": "FullyQualifiedName~DisparityNumericalTests",
+    "filter": "FullyQualifiedName~ValidationTests.DisparityNumericalTests",
     "id": "disparity-intermediate-overflow",
     "before": "RoundedPercentageChange.Of(currentValue, currentSma)",
     "after": "currentSma == 0 ? 0 : (currentValue - currentSma) / currentSma * 100"
@@ -3064,7 +3064,7 @@
     "module": "disparity",
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class DisparityIndexState",
-    "filter": "FullyQualifiedName~DisparityNumericalTests",
+    "filter": "FullyQualifiedName~ValidationTests.DisparityNumericalTests",
     "id": "disparity-unrounded-streaming-mean",
     "before": "maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(length) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, length))",
     "after": "MovingAverageSmootherFactory.Create(maType, Math.Max(1, length))"
@@ -74075,7 +74075,7 @@
     "file": "src/Helpers/RainbowWindow.cs",
     "scope": "internal sealed class RainbowWindow",
     "before": "ComponentAverage.Take(values, length)",
-    "after": "ComponentAverage.Take(prices, length)",
+    "after": "ComponentAverage.Take(prices.ToArray(), length)",
     "filter": "FullyQualifiedName~RainbowNumericalTests.CallbackGraphUsesTenOrderedStagesForEveryOutput"
   },
   {
