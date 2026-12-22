@@ -54,7 +54,7 @@ public sealed class HeadleyBandNumericalTests
     [Fact]
     public void LegacyBatchOnlyAveragesRetainEachBoundary()
     {
-        var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();var kind=MovingAvgType.HullMovingAverage;
+        var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();var kind=BatchOnlyAverage.Kind;
         var expected=CalculationsHelper.GetMovingAverageList(Data(bars),kind,3,Enumerable.Repeat(1212d,bars.Length).ToList());var batch=Data(bars).CalculatePriceHeadleyAccelerationBands(kind,3,.125);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputePriceHeadleyAccelerationBandsFast(Data(bars),context,3,.125,kind,Band.Upper);Assert.Equal(expected,batch.OutputValues["UpperBand"]);Assert.Equal(expected,raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(PriceHeadleyAccelerationBands)).Select(c=>new object[] {c});

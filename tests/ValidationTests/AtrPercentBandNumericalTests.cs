@@ -84,9 +84,9 @@ public sealed class AtrPercentBandNumericalTests
     public void BatchOnlyAveragesStillUseTheirSelectedBasis()
     {
         var bars = Enumerable.Range(0, 12).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 10, 11, 9, 10+i%2,1)).ToArray();
-        var basis = CalculationsHelper.GetMovingAverageList(Data(bars),MovingAvgType.HullMovingAverage,3,bars.Select(b=>b.Close).ToList());
-        var data = Data(bars).CalculateBollingerBandsWithAtrPct(MovingAvgType.HullMovingAverage,1,3);
-        using var context = new ComputeContext(); using var raw = IndicatorCompute.ComputeBollingerBandsWithAtrPctFast(Data(bars),context,1,3,maType:MovingAvgType.HullMovingAverage,band:ChannelBand.Upper);
+        var basis = CalculationsHelper.GetMovingAverageList(Data(bars),BatchOnlyAverage.Kind,3,bars.Select(b=>b.Close).ToList());
+        var data = Data(bars).CalculateBollingerBandsWithAtrPct(BatchOnlyAverage.Kind,1,3);
+        using var context = new ComputeContext(); using var raw = IndicatorCompute.ComputeBollingerBandsWithAtrPctFast(Data(bars),context,1,3,maType:BatchOnlyAverage.Kind,band:ChannelBand.Upper);
         Assert.Equal(basis,data.OutputValues["MiddleBand"]); Assert.Equal(data.OutputValues["UpperBand"],raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases => IndicatorValidationDiscovery.Discover(new[] { typeof(IIndicator).Assembly }).Where(c => c.IndicatorType == typeof(BollingerBandsWithAtrPct)).Select(c => new object[] { c });

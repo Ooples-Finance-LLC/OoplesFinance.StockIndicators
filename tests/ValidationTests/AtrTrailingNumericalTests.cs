@@ -75,7 +75,7 @@ public sealed class AtrTrailingNumericalTests
     public void LegacyBatchOnlyAveragesPreserveTheSameStopProjection()
     {
         var bars = Enumerable.Range(0, 12).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 10 + i, 13 + i, 8 + i, 11 + i % 5, 1)).ToArray();
-        var prices = bars.Select(b => b.Close).ToList(); var kind = MovingAvgType.HullMovingAverage;
+        var prices = bars.Select(b => b.Close).ToList(); var kind = BatchOnlyAverage.Kind;
         var trend = CalculationsHelper.GetMovingAverageList(Data(bars), kind, 4, prices);
         var ranges = bars.Select((b, i) => Math.Max(b.High - b.Low, Math.Max(Math.Abs(b.High - bars[i == 0 ? 0 : i - 1].Close), Math.Abs(b.Low - bars[i == 0 ? 0 : i - 1].Close)))).ToList();
         var atr = CalculationsHelper.GetMovingAverageList(Data(bars), kind, 3, ranges);

@@ -67,11 +67,11 @@ public sealed class BollingerAtrNumericalTests
     {
         var bars = Enumerable.Range(0, 12).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 10 + i, 13 + i, 8 + i, 11 + i % 5, 1)).ToArray();
         var ranges = bars.Select((b, i) => Math.Max(b.High - b.Low, Math.Max(Math.Abs(b.High - bars[i == 0 ? 0 : i - 1].Close), Math.Abs(b.Low - bars[i == 0 ? 0 : i - 1].Close)))).ToList();
-        var atr = CalculationsHelper.GetMovingAverageList(Data(bars), MovingAvgType.HullMovingAverage, 3, ranges);
+        var atr = CalculationsHelper.GetMovingAverageList(Data(bars), BatchOnlyAverage.Kind, 3, ranges);
         var deviation = BuiltInFormulaReferences.PopulationDeviation(bars.Select(b => b.Close).ToArray(), 4);
         var expected = atr.Select((v, i) => deviation[i] == 0 ? 0 : (ReferenceFraction.FromDouble(v) / (new ReferenceFraction(4) * ReferenceFraction.FromDouble(deviation[i]))).ToDouble()).ToArray();
-        Assert.Equal(expected, Data(bars).CalculateBollingerBandsAvgTrueRange(MovingAvgType.HullMovingAverage, 3, 4).CustomValuesList);
-        using var context = new ComputeContext(); using var raw = IndicatorCompute.ComputeBollingerBandsAvgTrueRangeFast(Data(bars), context, 3, 4, MovingAvgType.HullMovingAverage); Assert.Equal(expected, raw.Span.ToArray());
+        Assert.Equal(expected, Data(bars).CalculateBollingerBandsAvgTrueRange(BatchOnlyAverage.Kind, 3, 4).CustomValuesList);
+        using var context = new ComputeContext(); using var raw = IndicatorCompute.ComputeBollingerBandsAvgTrueRangeFast(Data(bars), context, 3, 4, BatchOnlyAverage.Kind); Assert.Equal(expected, raw.Span.ToArray());
     }
     [Fact]
     public void InvalidFieldsNeverAdvanceState()

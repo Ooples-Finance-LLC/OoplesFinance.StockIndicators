@@ -80,7 +80,7 @@ public sealed class SmoothedVolatilityNumericalTests
     [Fact]
     public void LegacyBatchOnlyAveragesRetainAllThreeStages()
     {
-        var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();var prices=bars.Select(b=>b.Close).ToList();var kind=MovingAvgType.HullMovingAverage;
+        var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();var prices=bars.Select(b=>b.Close).ToList();var kind=BatchOnlyAverage.Kind;
         var atr=CalculationsHelper.GetMovingAverageList(Data(bars),kind,5,Enumerable.Repeat(4d,bars.Length).ToList());var basis=CalculationsHelper.GetMovingAverageList(Data(bars),kind,3,prices);var middle=CalculationsHelper.GetMovingAverageList(Data(bars),kind,4,prices);
         var batch=Data(bars).CalculateSmoothedVolatilityBands(kind,3,4,1,.5);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeSmoothedVolatilityBandsFast(Data(bars),context,3,4,1,.5,kind,Band.Upper);
         Assert.Equal(middle,batch.OutputValues["MiddleBand"]);for(var i=0;i<bars.Length;i++) {Assert.Equal(basis[i]+basis[i]*atr[i]/prices[i],batch.OutputValues["UpperBand"][i],12);Assert.Equal(batch.OutputValues["UpperBand"][i],raw.Span[i]);}
