@@ -79,6 +79,7 @@ public sealed class RangeBandNumericalTests
         var projected = bars.Select((b, i) => new Bar(b.Time, b.Open, b.High, b.Low, selected[i], b.Volume)).ToArray();
         var options = new RangeBandsSpecOptions(3);
         var expected = BuiltInFormulaReferences.RoundedRangeBands(projected, options);
+        Assert.True(BuilderArmBinding.TryGetTarget(options.GetType(), out var target));
         var keys = new[] { "UpperBand", "MiddleBand", "LowerBand" };
         for (var slot = 0; slot < keys.Length; slot++) Assert.Equal(expected[keys[slot]], run[indicator.Outputs[slot]].ToArray());
         foreach (var chained in new[] { false, true })
@@ -87,10 +88,13 @@ public sealed class RangeBandNumericalTests
             var data = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
                 bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
             if (chained) data.CustomValuesList = selected.ToList(); else data.InputValues = selected.ToList();
+            var spec = new IndicatorSpec(IndicatorName.RangeBands, options, Output(key));
             using var context = new ComputeContext();
-            using var buffer = IndicatorCompute.TryComputeFast(data, new IndicatorSpec(IndicatorName.RangeBands, options, Output(key)), context);
+            using var buffer = IndicatorCompute.TryComputeFast(data, spec, context);
             Assert.NotNull(buffer);
             Assert.Equal(expected[key], buffer.Value.ToArray());
+            // The fast path serves this request itself, so the batch binding other requests fall back to is asked directly.
+            Assert.Equal(expected[key], BuilderArmBinding.Compute(data, spec, target));
             Assert.Equal(selected, chained ? data.CustomValuesList : data.InputValues);
             Assert.Equal(expected[key], data.CalculateRangeBands(length: 3).OutputValues[key]);
         }
