@@ -178,6 +178,16 @@ public sealed class StochasticNumericalTests
             var data = Data(bars);
             data.CalculateDoubleStochasticOscillator(maType, length, smoothing);
             foreach (var (key, values) in expected) Assert.Equal(values, data.OutputValues[key]);
+            // Signals left on the data by another calculation must not change which series the fast path reads.
+            var signalled = Data(bars);
+            signalled.SignalsList = new List<Signal> { Signal.Buy };
+            using (var context = new ComputeContext())
+            {
+                using var fast = IndicatorCompute.ComputeDoubleStochasticOscillatorFast(signalled, context, maType, length, smoothing);
+                Assert.Equal(expected["Dso"], fast.ToArray());
+                using var fastSignal = IndicatorCompute.ComputeDoubleStochasticOscillatorFast(signalled, context, maType, length, smoothing, IndicatorOutput.Signal);
+                Assert.Equal(expected["Signal"], fastSignal.ToArray());
+            }
             using var state = new DoubleStochasticOscillatorState(maType, length, smoothing);
             Check(state, expected);
             var indicator = new DoubleStochasticOscillator(length, average);
