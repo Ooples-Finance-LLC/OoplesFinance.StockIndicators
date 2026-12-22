@@ -42,6 +42,12 @@ public sealed class VervoortSmoothedNumericalTests
         Assert.Equal(70.41241452319315,result.OutputValues["Vso"][2],12);
         var near=new[]{1d,Math.BitIncrement(1d),1d}.Select((v,i)=>B(v,i)).ToArray();
         Assert.All(Data(near).CalculateVervoortSmoothedOscillator(length1:3,length3:1,smoothLength:1).OutputValues["Vso"],v=>Assert.Equal(0,v));
+        // Both batches are certified, so only an uncertified window reaches the wide cutoff. The spread of the
+        // near prices is about 1e-16, nonzero but below 1.42e-14 times the price.
+        using var exact=new VervoortSmoothedWindow(3,5,1,1,2,allowCertified:false);
+        foreach(var bar in near)Assert.Equal(0,exact.Next(bar.Close,bar.Close,bar.High,bar.Low,true).Line);
+        exact.Reset();var line=0d;foreach(var bar in bars)line=exact.Next(bar.Close,bar.Close,bar.High,bar.Low,true).Line;
+        Assert.Equal(70.41241452319315,line,12);
     }
     [Fact]
     public void ExtremePricesPreserveBothLegsSignalsPreviewAndReset()
@@ -52,14 +58,18 @@ public sealed class VervoortSmoothedNumericalTests
             var signals=new List<Signal>();var expected=BuiltInFormulaReferences.VervoortSmoothedOutputs(bars,3,5,2,3,2,signals);
             var actual=Data(bars).CalculateVervoortSmoothedOscillator(3,5,2,3,2);foreach(var pair in expected)Assert.Equal(pair.Value,actual.OutputValues[pair.Key]);Assert.Equal(signals,actual.SignalsList);
             using var state=new VervoortSmoothedOscillatorState(3,5,2,3,2);using var signalState=new VervoortSmoothedWindow(3,5,2,3,2);
+            // The states above certify themselves, so only this window exercises the wide smoothing and variance.
+            using var exact=new VervoortSmoothedWindow(3,5,2,3,2,allowCertified:false);
             for(var pass=0;pass<2;pass++)
             {
-                state.Update(Native(B(17)),true,false);state.Reset();signalState.Next(17,17,17,17,true);signalState.Reset();
+                state.Update(Native(B(17)),true,false);state.Reset();signalState.Next(17,17,17,17,true);signalState.Reset();exact.Next(17,17,17,17,true);exact.Reset();
                 for(var i=0;i<bars.Length;i++)
                 {
                     state.Update(Native(B(-19)),false,false);Assert.Throws<ArgumentOutOfRangeException>(()=>state.Update(Native(B(double.NaN)),true,false));
                     var typical=new ExactMeanAccumulator();typical.Add(bars[i].High);typical.Add(bars[i].Low);typical.Add(bars[i].Close);
                     foreach(var final in new[]{false,false,true})Assert.Equal(signals[i],signalState.Next(bars[i].Close,typical.Mean(3),bars[i].High,bars[i].Low,final).Trade);
+                    exact.Next(-19,-19,-19,-19,false);var wide=exact.Next(bars[i].Close,typical.Mean(3),bars[i].High,bars[i].Low,true);
+                    Assert.Equal(expected["Vso"][i],wide.Line);Assert.Equal(expected["Sk"][i],wide.Stochastic);Assert.Equal(signals[i],wide.Trade);
                     foreach(var final in new[]{false,false,true}){var point=state.Update(Native(bars[i]),final,true);Assert.Equal(expected["Vso"][i],point.Value);foreach(var pair in expected)Assert.Equal(pair.Value[i],point.Outputs![pair.Key]);}
                 }
             }

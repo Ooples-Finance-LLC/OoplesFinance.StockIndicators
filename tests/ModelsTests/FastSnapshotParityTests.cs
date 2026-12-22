@@ -1,5 +1,7 @@
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Helpers;
 using OoplesFinance.StockIndicators.Indicators;
+using OoplesFinance.StockIndicators.Indicators.Fast;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ModelsTests;
 
@@ -55,6 +57,23 @@ public sealed class FastSnapshotParityTests
         ("Sinc(3, 40, Hann)", (bars, numerics) => Plain(WindowedSincSnapshot.Calculate(bars, 3, 40, SincWindow.Hann, numerics))),
     ];
 
+    /// <summary>The brick size and price convention of each Renko case, or no size when the chart is empty.</summary>
+    private static readonly Dictionary<string, (Func<IReadOnlyList<Bar>, double?> Size, bool HighLow)> RenkoCharts = new()
+    {
+        ["Renko()"] = (_ => 1, false),
+        ["Renko(0.5)"] = (_ => .5, false),
+        ["Renko(0.01)"] = (_ => .01, false),
+        ["Renko(0.37)"] = (_ => .37, false),
+        ["Renko(2.5, high/low)"] = (_ => 2.5, true),
+        ["Renko(0.25, high/low)"] = (_ => .25, true),
+        ["RenkoAtr()"] = (bars => RenkoSnapshot.ExactAtrBrickSize(bars, 14), false),
+        ["RenkoAtr(2)"] = (bars => RenkoSnapshot.ExactAtrBrickSize(bars, 2), false),
+        ["RenkoAtr(50, high/low)"] = (bars => RenkoSnapshot.ExactAtrBrickSize(bars, 50), true),
+    };
+
+    /// <summary>How many bricks are compared at each end of a chart too long to materialize.</summary>
+    private const int ChartEnd = 1024;
+
     public static TheoryData<string> CaseNames()
     {
         var names = new TheoryData<string>();
@@ -101,6 +120,22 @@ public sealed class FastSnapshotParityTests
                 compared += CompareBeforeTheLimit(brick, bars, limit, where);
                 continue;
             }
+            double? brickSize = null;
+            var highLow = false;
+            if (RenkoCharts.TryGetValue(name, out var chart))
+            {
+                brickSize = chart.Size(bars);
+                highLow = chart.HighLow;
+            }
+            // A chart longer than one list can hold has no materialized form to compare. The fast route
+            // must refuse exactly those, and the exact route's lazily reachable ends are checked instead.
+            if (brickSize is double size && RenkoSnapshot.ExactBrickCount(bars, size, highLow).Big() is var bricks
+                && bricks > RenkoSnapshot.MaxBricks)
+            {
+                Assert.Throws<OverflowException>(() => run(bars, IndicatorNumerics.Fast));
+                compared += CompareChartEnds(where, bars, size, highLow, bricks);
+                continue;
+            }
             double?[][] exact;
             try
             {
@@ -115,10 +150,131 @@ public sealed class FastSnapshotParityTests
             }
             var fast = run(bars, IndicatorNumerics.Fast);
             compared += Compare(exact, fast, bars, where);
+            if (brickSize is double fitting) CheckLatticeSkips(where, bars, fitting, highLow);
         }
         // A case that publishes nothing on any fixture would pass without comparing anything.
         Assert.True(compared > 0, $"{name}: no value was compared");
     }
+
+    // The skips that reach a long chart's tail must land on the brick a full enumeration reaches.
+    private static void CheckLatticeSkips(string where, IReadOnlyList<Bar> bars, double size, bool highLow)
+    {
+        var all = RenkoSnapshot.Calculate(bars, size, highLow).ToArray();
+        Assert.True(RenkoSnapshot.ExactBrickCount(bars, size, highLow).Big() == all.Length, $"{where}: lazy count");
+        foreach (var skip in new[] { 0, 1, all.Length / 3, all.Length / 2, all.Length - ChartEnd, all.Length - 1, all.Length }
+            .Where(skip => skip >= 0 && skip <= all.Length).Distinct())
+            Assert.True(all.Skip(skip).SequenceEqual(RenkoSnapshot.ExactFrom(bars, size, highLow, skip)), $"{where}: from brick {skip}");
+    }
+
+    // The first and last bricks of a chart too long to hold, reached lazily without walking its middle.
+    private static int CompareChartEnds(string where, IReadOnlyList<Bar> bars, double size, bool highLow, BigInteger bricks)
+    {
+        var head = RenkoSnapshot.Calculate(bars, size, highLow).Take(ChartEnd).ToArray();
+        Assert.Equal(ChartEnd, head.Length);
+        Assert.True(head.SequenceEqual(RenkoSnapshot.ExactFrom(bars, size, highLow, 0).Take(ChartEnd)), $"{where}: head");
+        var tail = RenkoSnapshot.ExactFrom(bars, size, highLow, (ExactInteger)(bricks - ChartEnd)).ToArray();
+        // Exactly ChartEnd bricks remain, so the lazy count is the number of bricks the chart has.
+        Assert.Equal(ChartEnd, tail.Length);
+        Assert.Empty(RenkoSnapshot.ExactFrom(bars, size, highLow, (ExactInteger)bricks));
+        Assert.Equal(tail[1], RenkoSnapshot.ExactFrom(bars, size, highLow, (ExactInteger)(bricks - ChartEnd + 1)).First());
+        foreach (var brick in head.Concat(tail))
+            Assert.Contains(bars, bar => bar.Time == brick.Date);
+        return head.Length + tail.Length;
+    }
+
+    [Fact]
+    public void TheFastRouteBuildsEveryBrickUpToItsLimitAndRefusesOneMore()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 10, 20)];
+        var exact = RenkoSnapshot.Calculate(bars, 1).ToArray();
+        Assert.Equal(10, exact.Length);
+        Assert.True(RenkoSnapshot.ExactBrickCount(bars, 1, false).Big() == 10);
+        Assert.Equal(exact, FastSnapshots.Renko(bars, 1, false, 10));
+        Assert.Throws<OverflowException>(() => FastSnapshots.Renko(bars, 1, false, 9));
+    }
+
+    [Fact]
+    public void TheFastRouteRefusesABudgetPastTheLargestListTheRuntimeAllocates()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 10, 20)];
+        Assert.Equal(10, FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxBricks).Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, RenkoSnapshot.MaxBricks + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FastSnapshots.Renko(bars, 1, false, int.MaxValue));
+    }
+
+    /// <summary>
+    /// The fast route checks every bar's volume share while counting, so a chart of 200 million bricks whose
+    /// first brick has no representable share fails before its list is allocated.
+    /// </summary>
+    [Fact]
+    public void AnUnrepresentableVolumeShareFailsBeforeTheBrickListIsAllocated()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 0, double.MaxValue), Candle(2, 1, double.MaxValue), Candle(3, 200_000_000, 0)];
+        var error = Assert.Throws<OverflowException>(() => FastSnapshots.Renko(bars, 1, false));
+        Assert.Equal("Renko volume is not representable.", error.Message);
+    }
+
+    /// <summary>
+    /// The exact route skipping a bar's every brick still checks that bar's volume share, as the chart it skips
+    /// would have failed on it: the brick after it is never served.
+    /// </summary>
+    [Fact]
+    public void SkippingABarWithAnUnrepresentableVolumeShareStillFails()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 0, double.MaxValue), Candle(2, 1, double.MaxValue), Candle(3, 2, 1)];
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(bars, 1).Skip(1).First());
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.ExactFrom(bars, 1, false, 1).First());
+    }
+
+    /// <summary>
+    /// A chart whose brick prices cannot be represented fails while counting, before its 200 million brick list
+    /// is allocated: the decimal scale of a brick size of one epsilon is infinite.
+    /// </summary>
+    [Fact]
+    public void AnUnrepresentableBrickPriceFailsBeforeTheBrickListIsAllocated()
+    {
+        Bar[] bars = [Candle(0, 0, 0), Candle(1, 200_000_000 * double.Epsilon, 0)];
+        var error = Assert.Throws<OverflowException>(() => FastSnapshots.Renko(bars, double.Epsilon, false));
+        Assert.Equal("Renko price is not representable.", error.Message);
+    }
+
+    /// <summary>
+    /// The exact route skipping bricks checks the prices they span, as the chart it skips would have failed on
+    /// them: an inverted bar closing a brick at twice the largest double is never jumped over.
+    /// </summary>
+    [Fact]
+    public void SkippingBricksWithAnUnrepresentablePriceStillFails()
+    {
+        var max = double.MaxValue;
+        Bar[] bars =
+        [
+            new(new DateTime(2020, 1, 1), 0, 0, 0, 0, 1), new(new DateTime(2020, 1, 2), max, max, max, max, 1),
+            new(new DateTime(2020, 1, 3), 0, -max, max, 0, 1), new(new DateTime(2020, 1, 4), 0, 0, 0, 0, 1),
+        ];
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(bars, max, true).Skip(2).First());
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.ExactFrom(bars, max, true, 2).First());
+    }
+
+    [Fact]
+    public void AChartOneBrickPastTheListLimitFailsFastAndStaysLazilyExact()
+    {
+        var limit = RenkoSnapshot.MaxBricks;
+        Bar[] atLimit = [Candle(0, 0, 0), Candle(1, limit, 1)];
+        Bar[] pastLimit = [Candle(0, 0, 0), Candle(1, limit + 1, 1)];
+        Assert.True(RenkoSnapshot.ExactBrickCount(atLimit, 1, false).Big() == limit);
+        Assert.True(RenkoSnapshot.ExactBrickCount(pastLimit, 1, false).Big() == limit + 1);
+        // Counted before anything is built, so this fails at once rather than after filling memory.
+        Assert.Throws<OverflowException>(() => RenkoSnapshot.Calculate(pastLimit, 1, false, IndicatorNumerics.Fast));
+        Assert.Equal(3, RenkoSnapshot.Calculate(pastLimit, 1).Take(3).Count());
+        var last = RenkoSnapshot.ExactFrom(pastLimit, 1, false, limit - 1).ToArray();
+        Assert.Equal(2, last.Length);
+        Assert.Equal((double)(limit - 1), last[0].Open);
+        Assert.Equal((double)limit, last[0].Close);
+        Assert.Equal((double)(limit + 1), last[1].Close);
+    }
+
+    private static Bar Candle(int day, double close, double volume) =>
+        new(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(day), close, close, close, close, volume);
 
     private static int Compare(double?[][] exact, double?[][] fast, IReadOnlyList<Bar> bars, string where)
     {

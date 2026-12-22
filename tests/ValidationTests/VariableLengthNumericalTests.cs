@@ -74,6 +74,9 @@ public sealed class VariableLengthNumericalTests
         }
         Assert.Equal(4, Periods(new[] { -1d, -1, 1, 1 }, new[] { 0d, 0, 0, -.75 })[^1]);
         Assert.Equal(3, Periods(new[] { -1d, -1, 1, 1 }, new[] { 0d, 0, 0, Math.BitDecrement(-.75) })[^1]);
+        // The same bars raised by one: the window sum is 4 instead of 0, so the variance must be centered to stay 1.
+        Assert.Equal(4, Periods(new[] { 0d, 0, 2, 2 }, new[] { 1d, 1, 1, .25 })[^1]);
+        Assert.Equal(3, Periods(new[] { 0d, 0, 2, 2 }, new[] { 1d, 1, 1, Math.BitDecrement(.25) })[^1]);
         Assert.Equal(new[] { 4d, 4, 4, 3, 4 }, Periods(new[] { -1d, -1, 1, 1, -1 }, new[] { 0d, 0, 0, -1, -1.25 }));
         Assert.Equal(new[] { 4d, 4, 4, 3, 3 }, Periods(new[] { -1d, -1, 1, 1, -1 }, new[] { 0d, 0, 0, -1, Math.BitDecrement(-1.25) }));
     }

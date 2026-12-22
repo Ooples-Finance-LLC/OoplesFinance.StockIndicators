@@ -65,6 +65,10 @@ public sealed class TurboScalerNumericalTests
     {
         var result = Check(Bars(2, 4, 2, 8, 1, 7));
         Assert.Equal(new[] { 0d, 6d / 5, -.5, 11d / 8, -7d / 15, 17d / 11 }, result.Outputs["Ts"]);
+        // Prices above every seed Check() resets away: a low that survived the reset would widen the first range.
+        // Blends are 10 and 21.5, then (0 and 15.75) for the trigger: 12/11.5 and 21/15.75.
+        var above = Check(Bars(20, 22));
+        Assert.Equal(new[] { 0d, 24d / 23 }, above.Outputs["Ts"]); Assert.Equal(new[] { 0d, 4d / 3 }, above.Outputs["Trigger"]);
         Assert.Equal(new[] { 0d, 4d / 3, 1, 4d / 3, 0, -.25 }, result.Outputs["Trigger"]);
         Assert.Equal(new[] { Signal.None, Signal.StrongSell, Signal.StrongSell, Signal.Sell, Signal.Sell, Signal.StrongBuy }, result.Signals);
         foreach (var kind in new[] { MovingAvgType.WeightedMovingAverage, MovingAvgType.ExponentialMovingAverage, MovingAvgType.WildersSmoothingMethod, MovingAvgType.DoubleExponentialMovingAverage })

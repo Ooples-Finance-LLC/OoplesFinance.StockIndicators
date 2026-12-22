@@ -56,7 +56,7 @@ public sealed class KirshenbaumNumericalTests
     [Fact]
     public void LegacyBatchAverageLeavesTheRegressionResidualsIndependent()
     {
-        var bars=Bars(new[] {2d,7,4,9,3,5});var kind=MovingAvgType.HullMovingAverage;var mean=CalculationsHelper.GetMovingAverageList(Data(bars),kind,2,bars.Select(b=>b.Close).ToList()).ToArray();var expected=BuiltInFormulaReferences.KirshenbaumOutputs(bars,2,3,1,1,mean);var batch=Data(bars).CalculateKirshenbaumBands(kind,2,3);Assert.Equal(expected["UpperBand"],batch.OutputValues["UpperBand"]);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeKirshenbaumBandsFast(Data(bars),context,2,3,1,kind,IndicatorCompute.ChannelBand.Lower);Assert.Equal(expected["LowerBand"],raw.Span.ToArray());
+        var bars=Bars(new[] {2d,7,4,9,3,5});var kind=BatchOnlyAverage.Kind;var mean=CalculationsHelper.GetMovingAverageList(Data(bars),kind,2,bars.Select(b=>b.Close).ToList()).ToArray();var expected=BuiltInFormulaReferences.KirshenbaumOutputs(bars,2,3,1,1,mean);var batch=Data(bars).CalculateKirshenbaumBands(kind,2,3);Assert.Equal(expected["UpperBand"],batch.OutputValues["UpperBand"]);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeKirshenbaumBandsFast(Data(bars),context,2,3,1,kind,IndicatorCompute.ChannelBand.Lower);Assert.Equal(expected["LowerBand"],raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(KirshenbaumBands)).Select(c=>new object[] {c});
     public static IEnumerable<object[]> Routes=>Cases.SelectMany(c=>new[] {"batch","fast","arm","native","streaming"}.Select(route=>new object[] {c[0],route}));

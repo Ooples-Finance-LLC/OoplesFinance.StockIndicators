@@ -51,7 +51,16 @@ internal static class IndicatorRunner
     {
         var parameters = method.GetParameters();
         var args = new object?[parameters.Length];
-        args[0] = new StockData(tickers);
+        var data = new StockData(tickers);
+        // The McClellan Oscillator reads daily net advances and refuses an instrument's own prices. A streaming
+        // state reads its bar's close as that series, so the batch twin is handed the same closes as net
+        // advances (as in BuilderArmTests.DataFor and the validation fixtures).
+        if (method.Name == nameof(Calculations.CalculateMcClellanOscillator))
+        {
+            data.CustomValuesList = tickers.Select(ticker => ticker.Close).ToList();
+        }
+
+        args[0] = data;
         for (var i = 1; i < parameters.Length; i++)
         {
             args[i] = parameters[i].Name is { } name && overrides is not null && overrides.TryGetValue(name, out var supplied)

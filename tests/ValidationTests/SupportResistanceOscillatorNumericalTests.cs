@@ -51,6 +51,9 @@ public sealed class SupportResistanceOscillatorNumericalTests
         var result = Check(Hand()); Assert.Equal(new[] { .5, 1d / 3, 1d / 3, 1, 0, 0 }, result.Line);
         Assert.Equal(new[] { Signal.StrongBuy, Signal.StrongSell, Signal.None, Signal.StrongBuy, Signal.StrongSell, Signal.None }, result.Signals);
         Assert.Equal(new[] { 0d }, Check(new[] { Candle(0, -1, 1, 0) }).Line);
+        // The second range must reach back to the previous close 3, not the previous open 1:
+        // max(6-4, |6-3|, |4-3|) = 3 gives (6-5+5-4)/(2*3) = 1/3, where the open would give 2/(2*5) = 1/5.
+        Assert.Equal(new[] { 5d / 6, 1d / 3 }, Check(new[] { Candle(1, 3, 0, 3), Candle(5, 6, 4, 5) }).Line);
     }
     [Fact]
     public void OverflowingRangesAndNumeratorsRetainBoundedRatios()
@@ -107,6 +110,10 @@ public sealed class SupportResistanceOscillatorNumericalTests
         var feed = OoplesFinance.StockIndicators.Indicators.Bars.Live(); using var live = await new StockIndicatorBuilder().ConfigureSource(feed).PublishBeforeWarmup().ConfigureIndicators(source, indicator).BuildAsync();
         foreach (var b in bars) feed.Publish(b); feed.Complete(); var actual = new List<double>();
         await foreach (var snapshot in live) actual.Add(snapshot[indicator]); Assert.Equal(expected, actual);
+        // The builder runs its own generated states, so the public state's range policy is reached through CustomInputState.
+        // Bar 3 has open 20, range 30..10 and selected prices 1, 1: 1/(2*29) with its own range, zero with a derived one.
+        var position = 0; using var custom = new CustomInputState(new SupportAndResistanceOscillatorState(), _ => selected[position]);
+        for (; position < bars.Length; position++) Assert.Equal(expected[position], custom.Update(Native(bars[position]), true, false).Value);
     }
     [Fact]
     public void NoAverageSlotsAreConsumedAndEmptyRoutesWork()
@@ -123,7 +130,9 @@ public sealed class SupportResistanceOscillatorNumericalTests
             var state = new SupportAndResistanceOscillatorState(); var control = new SupportAndResistanceOscillatorState();
             foreach (var b in Hand()) { state.Update(Native(b), true, false); control.Update(Native(b), true, false); }
             var values = new[] { 1d, 4, 0, 2, 1 }; values[field] = bad; var invalid = new Bar(DateTime.UnixEpoch, values[0], values[1], values[2], values[3], values[4]);
-            Assert.Throws<ArgumentOutOfRangeException>(() => state.Update(Native(invalid), final, true));
+            // The input resolver validates the bar again, so the state's own guard shows in the field it names.
+            var rejected = Assert.Throws<ArgumentOutOfRangeException>(() => state.Update(Native(invalid), final, true));
+            Assert.Equal(new[] { "Open", "High", "Low", "Close", "Volume" }[field], rejected.ParamName);
             Assert.Throws<ArgumentOutOfRangeException>(() => Data(new[] { invalid }).CalculateSupportAndResistanceOscillator());
             using var context = new ComputeContext(); Assert.Throws<ArgumentOutOfRangeException>(() => IndicatorCompute.ComputeSupportAndResistanceOscillatorFast(Data(new[] { invalid }), context));
             foreach (var b in Hand()) Assert.Equal(control.Update(Native(b), true, true).Value, state.Update(Native(b), true, true).Value);

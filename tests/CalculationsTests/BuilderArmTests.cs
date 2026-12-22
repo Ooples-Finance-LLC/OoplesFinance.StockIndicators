@@ -179,7 +179,7 @@ public sealed class BuilderArmTests : GlobalTestData
                     {
                         var served = Run(IndicatorCompute.TryComputeFast, tickers, spec)
                             ?? throw new InvalidOperationException("the Builder served nothing");
-                        var expected = BuilderArmBinding.Compute(new StockData(tickers), spec, target);
+                        var expected = BuilderArmBinding.Compute(DataFor(tickers, spec), spec, target);
                         var first = Enumerable.Range(0, Math.Min(served.Length, expected.Count)).FirstOrDefault(i => !IsClose(expected[i], served[i]), -1);
                         if (served.Length != expected.Count)
                         {
@@ -349,7 +349,7 @@ public sealed class BuilderArmTests : GlobalTestData
                 var label = alternate ? "alternate parameters" : "default parameters";
                 try
                 {
-                    var expected = BuilderArmBinding.Compute(new StockData(tickers), spec, target);
+                    var expected = BuilderArmBinding.Compute(DataFor(tickers, spec), spec, target);
                     if (arm.Length != expected.Count)
                     {
                         disagreed.Add(type.Name);
@@ -446,10 +446,55 @@ public sealed class BuilderArmTests : GlobalTestData
         }
     }
 
+    /// <summary>
+    /// The data an arm and its batch indicator both read. The McClellan Oscillator reads daily net advances and
+    /// refuses an instrument's own prices, so it is handed a breadth series as its input: the close stands in for
+    /// net advances, as in the validation and benchmark fixtures.
+    /// </summary>
+    internal static StockData DataFor(List<TickerData> tickers, IndicatorSpec spec)
+    {
+        var data = new StockData(tickers);
+        if (spec.Name == IndicatorName.McClellanOscillator)
+        {
+            data.CustomValuesList = tickers.Select(ticker => ticker.Close).ToList();
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// Without a net advances series the McClellan Oscillator still refuses, on the served path and in batch,
+    /// rather than publish a single instrument's price reading as breadth.
+    /// </summary>
+    [Fact]
+    public void TheMcClellanOscillatorRefusesAnInstrumentsOwnPricesOnEveryRoute()
+    {
+        var spec = new IndicatorSpec(IndicatorName.McClellanOscillator, new McClellanOscillatorSpecOptions(14));
+        BuilderArmTargets.Targets.TryGetValue(typeof(McClellanOscillatorSpecOptions), out var target).Should().BeTrue();
+        using var context = new ComputeContext();
+        FluentActions.Invoking(() => IndicatorCompute.TryComputeFast(new StockData(StockTestData.ToList()), spec, context))
+            .Should().Throw<OoplesFinance.StockIndicators.Exceptions.CalculationException>().WithMessage("*net advances*");
+        FluentActions.Invoking(() => BuilderArmBinding.Compute(new StockData(StockTestData.ToList()), spec, target))
+            .Should().Throw<Exception>().Where(error => (error.InnerException ?? error) is OoplesFinance.StockIndicators.Exceptions.CalculationException);
+    }
+
+    /// <summary>Given net advances, the McClellan Oscillator's served path computes, and agrees with its batch.</summary>
+    [Fact]
+    public void TheMcClellanOscillatorComputesFromNetAdvancesAndAgreesWithItsBatch()
+    {
+        var tickers = StockTestData.ToList();
+        var spec = new IndicatorSpec(IndicatorName.McClellanOscillator, new McClellanOscillatorSpecOptions(14));
+        BuilderArmTargets.Targets.TryGetValue(typeof(McClellanOscillatorSpecOptions), out var target).Should().BeTrue();
+        var served = Run(IndicatorCompute.TryComputeFast, tickers, spec);
+        served.Should().NotBeNull().And.HaveCount(tickers.Count);
+        served.Should().Contain(value => value != 0, "the oscillator of a moving series is not flat");
+        served.Should().Equal(BuilderArmBinding.Compute(DataFor(tickers, spec), spec, target), (actual, expected) => IsClose(expected, actual));
+    }
+
     private static double[]? Run(Func<StockData, IndicatorSpec, ComputeContext, ComputeBuffer?> compute, List<TickerData> tickers, IndicatorSpec spec)
     {
         using var context = new ComputeContext();
-        var result = compute(new StockData(tickers), spec, context);
+        var result = compute(DataFor(tickers, spec), spec, context);
         if (result is null)
         {
             return null;

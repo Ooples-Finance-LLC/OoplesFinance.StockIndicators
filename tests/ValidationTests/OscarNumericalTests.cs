@@ -1,4 +1,5 @@
 using OoplesFinance.StockIndicators.Builder.Compute;
+using OoplesFinance.StockIndicators.Builder.Specs;
 using OoplesFinance.StockIndicators.Core;
 using OoplesFinance.StockIndicators.Helpers;
 using OoplesFinance.StockIndicators.Indicators;
@@ -15,7 +16,21 @@ public sealed class OscarNumericalTests
     [Theory, MemberData(nameof(Routes))]
     public void EveryRouteMatchesIndependentWeightedSum(IndicatorValidationCase c, string route) => new OrdinalFamilyNumericalTests().CheckRoutes(c, route, bars => BuiltInFormulaReferences.OscarOutputs(bars, (IBuiltInIndicator)c.Factory()), BuiltInFormulaReferences.OscarBudget);
     [Theory, MemberData(nameof(Cases))]
-    public Task SelectedSourcePreservesFormula(IndicatorValidationCase c) => new OrdinalFamilyNumericalTests().SelectedSourcePreservesTheFormulaAndOriginalCandleFields(c);
+    public async Task SelectedSourcePreservesFormula(IndicatorValidationCase c)
+    {
+        await new OrdinalFamilyNumericalTests().SelectedSourcePreservesTheFormulaAndOriginalCandleFields(c);
+        // The fast span route reads the selected series, never the close. Every selected value lies inside
+        // its candle, so the original high and low still bound the range.
+        var length = ((OscarIndicatorSpecOptions)((IBuiltInIndicator)c.Factory()).CreateOptions()).Length;
+        var closes = Enumerable.Range(0, 40).Select(i => 9d + i % 3).ToArray(); var selected = closes.Select((_, i) => (double)(i * 5 % 13)).ToArray();
+        var high = Enumerable.Repeat(13d, closes.Length).ToArray(); var low = Enumerable.Repeat(-1d, closes.Length).ToArray();
+        var expected = BuiltInFormulaReferences.OscarValues(Bars(selected, high, low), length);
+        var data = Data(Bars(closes, high, low)); data.SetCustomValues(selected.ToList());
+        using var context = new ComputeContext(); using var fast = IndicatorCompute.ComputeOscarIndicatorFast(data, context, length); var actual = fast.ToArray();
+        Assert.Equal(expected.Length, actual.Length);
+        for (var i = 0; i < expected.Length; i++) Equal(expected[i], actual[i]);
+        Assert.Equal(selected, data.ChainedValues); Assert.Equal(closes, data.ClosePrices);
+    }
     [Theory, MemberData(nameof(Cases))]
     public void EveryOutputRejectsInjectedFaults(IndicatorValidationCase c) => new OrdinalFamilyNumericalTests().EveryPublishedOutputRejectsAnInjectedValueFault(c);
     [Theory, MemberData(nameof(Cases))]
@@ -87,6 +102,9 @@ public sealed class OscarNumericalTests
     {
         var bars = Bars(new[] { -9d, 7, 2, 3, 1, 5, -1, 4, 0 });
         foreach (var length in new[] { int.MinValue, 0, 1, 2, 5, int.MaxValue }) { Check(Array.Empty<Bar>(), length); Check(bars, length); }
+        // Every price is above the lows seen before the reset, so a low that outlives it widens the first range:
+        // the flat first candle reads 0, not (4 + 7) / 11 of a range that still reaches -7.
+        Assert.Equal(0, Check(Bars(new[] { 4d, 6, 5 }), 3)[0]);
         var prefix = Data(bars.Take(5).ToArray()).CalculateOscarIndicator(3).CustomValuesList;
         Assert.Equal(prefix, Data(bars).CalculateOscarIndicator(3).CustomValuesList.Take(5));
     }

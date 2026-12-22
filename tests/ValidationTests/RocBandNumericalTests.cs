@@ -52,7 +52,7 @@ public sealed class RocBandNumericalTests
     [Fact]
     public void LegacyBatchOnlyAveragesStillSmoothReturns()
     {
-        var prices=Enumerable.Range(0,12).Select(i=>Math.Pow(2,i)).ToArray();var bars=Bars(prices);var kind=MovingAvgType.HullMovingAverage;
+        var prices=Enumerable.Range(0,12).Select(i=>Math.Pow(2,i)).ToArray();var bars=Bars(prices);var kind=BatchOnlyAverage.Kind;
         var expected=CalculationsHelper.GetMovingAverageList(Data(bars),kind,3,Enumerable.Range(0,12).Select(i=>i<2?0d:300).ToList());var batch=Data(bars).CalculateRateOfChangeBands(kind,2,3);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeRateOfChangeBandsFast(Data(bars),context,2,3,kind,IndicatorOutput.Roc);Assert.Equal(expected,batch.OutputValues["Roc"]);Assert.Equal(expected,raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(RateOfChangeBands)).Select(c=>new object[] {c});

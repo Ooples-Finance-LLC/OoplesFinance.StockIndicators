@@ -1,6 +1,8 @@
 using OoplesFinance.StockIndicators.Indicators;
 using OoplesFinance.StockIndicators.Validation;
 using OoplesFinance.StockIndicators.Builder;
+using OoplesFinance.StockIndicators.Builder.Compute;
+using OoplesFinance.StockIndicators.Builder.Specs;
 using OoplesFinance.StockIndicators.Streaming;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.ValidationTests;
@@ -29,6 +31,14 @@ public sealed class NaturalBreadthNumericalTests
         var data = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
             bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
         Assert.Equal(expected, data.CalculateNaturalStochasticIndicator(length: 1, smoothLength: 1).CustomValuesList);
+        // The builder shares its owned state, so the span computation is driven directly, on data no call has chained.
+        var fresh = new StockData(bars.Select(b => b.Open), bars.Select(b => b.High), bars.Select(b => b.Low),
+            bars.Select(b => b.Close), bars.Select(b => b.Volume), bars.Select(b => b.Time));
+        using (var context = new ComputeContext())
+        {
+            using var fast = IndicatorCompute.ComputeNaturalStochasticIndicatorFast(fresh, context, length: 1, smoothLength: 1);
+            Assert.Equal(expected, fast.ToArray());
+        }
         using var run = await new StockIndicatorBuilder().ConfigureSource(Bars.From(bars)).ConfigureIndicators(indicator).BuildAsync();
         Assert.Equal(expected, run[indicator].ToArray());
         using var state = new NaturalStochasticIndicatorState(length: 1, smoothLength: 1);
@@ -38,6 +48,25 @@ public sealed class NaturalBreadthNumericalTests
             var input = new OhlcvBar("RANGE", BarTimeframe.Minutes(1), b.Time, b.Time, b.Open, b.High, b.Low, b.Close, b.Volume, true);
             Assert.Equal(expected[i], state.Update(input, false, true).Value);
             Assert.Equal(expected[i], state.Update(input, true, true).Value);
+        }
+    }
+
+    [Fact]
+    public void McClellanStateReadsItsFastLengthRatherThanTheObsoleteLength()
+    {
+        // The discovered cases leave both lengths at the same default, so they cannot tell them apart. Here the fast
+        // average has one bar and the slow one three, each seeded by its running mean: 2, 4, 12 less 2, 3, 6.
+        var spec = new IndicatorSpec(IndicatorName.McClellanOscillator,
+            new McClellanOscillatorSpecOptions(2, MovingAvgType.ExponentialMovingAverage, 1, 3, 1));
+        var state = StatefulIndicatorFactory.Create(spec);
+        using var lifetime = state as IDisposable;
+        Assert.IsAssignableFrom<ICustomInputConsumer>(state).ReadCloseAsInput();
+        var prices = new[] { 2d, 4, 12 }; var expected = new[] { 0d, 1, 6 };
+        for (var i = 0; i < prices.Length; i++)
+        {
+            var time = DateTime.UnixEpoch.AddMinutes(i);
+            var bar = new OhlcvBar("BREADTH", BarTimeframe.Minutes(1), time, time, prices[i], prices[i], prices[i], prices[i], 1, true);
+            Assert.Equal(expected[i], state.Update(bar, true, true).Value, 12);
         }
     }
 

@@ -83,7 +83,12 @@ public sealed class PeriodicChannelNumericalTests
         }
     }
     [Theory, MemberData(nameof(Cases))]
-    public Task NumericalClassesAreEnrolled(IndicatorValidationCase c) => new OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(c);
+    public Task NumericalClassesAreEnrolled(IndicatorValidationCase c)
+    {
+        // Enrollment itself is checked before the long validation run that depends on it.
+        Assert.True(IndicatorValidation.IncludesNumericalFixtures(c.Factory()));
+        return new OrdinalFamilyNumericalTests().PublicConfigurationsPassEveryNumericalClass(c);
+    }
 
     private static Dictionary<string, double[]> Check(double[] prices, int period = 5, int lookback = 3)
     {
@@ -92,14 +97,16 @@ public sealed class PeriodicChannelNumericalTests
         foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key], batch.OutputValues[key]);
         Assert.Empty(batch.CustomValuesList); Assert.Equal(expected.Signals, batch.SignalsList);
         using var state = new PeriodicChannelState(period, lookback); using var window = new PeriodicChannelWindow(period, lookback);
+        // The certified path answers ordinary prices, so the exact path is driven on its own beside it.
+        using var exact = new PeriodicChannelWindow(period, lookback, allowCertified: false);
         var sign = new PeriodicCorrelationSign(lookback);
         for (var pass = 0; pass < 2; pass++)
         {
-            state.Update(Native(Bars(new[] { 19d })[0]), true, false); window.Next(19, true); sign.Next(19, true);
-            state.Reset(); window.Reset(); sign.Reset();
+            state.Update(Native(Bars(new[] { 19d })[0]), true, false); window.Next(19, true); exact.Next(19, true); sign.Next(19, true);
+            state.Reset(); window.Reset(); exact.Reset(); sign.Reset();
             for (var i = 0; i < prices.Length; i++)
             {
-                state.Update(Native(Bars(new[] { -71d })[0]), false, false); window.Next(-71, false); sign.Next(-71, false);
+                state.Update(Native(Bars(new[] { -71d })[0]), false, false); window.Next(-71, false); exact.Next(-71, false); sign.Next(-71, false);
                 foreach (var final in new[] { false, false, true })
                 {
                     Assert.Equal(expected.Directions[i], sign.Next(prices[i], final));
@@ -107,6 +114,8 @@ public sealed class PeriodicChannelNumericalTests
                     Assert.Equal(expected.Outputs["K"][i], point.Value); Assert.Equal(expected.Signals[i], direct.Trade);
                     foreach (var key in expected.Outputs.Keys) Assert.Equal(expected.Outputs[key][i], point.Outputs![key]);
                     Assert.Equal(expected.Outputs.Values.Select(v => v[i]), direct.Values);
+                    var wide = exact.Next(prices[i], final);
+                    Assert.Equal(expected.Signals[i], wide.Trade); Assert.Equal(expected.Outputs.Values.Select(v => v[i]), wide.Values);
                 }
             }
         }

@@ -9,30 +9,39 @@ internal static partial class FastSnapshots
     /// position is kept as that whole number and never accumulates rounding. A price within rounding of a
     /// brick edge is counted exactly, since on prices quoted to a few decimals that is an everyday event.
     /// The bricks are built at once, so an unrepresentable one fails the call rather than its enumeration.
+    /// The bricks are counted before any is built: a chart with more than
+    /// <see cref="RenkoSnapshot.MaxBricks"/> bricks cannot be held in one list and fails with an
+    /// <see cref="OverflowException"/> instead of exhausting memory.
     /// </summary>
+    internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow) =>
+        Renko(bars, brickSize, highLow, RenkoSnapshot.MaxBricks);
+
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
-    internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow)
+    internal static List<RenkoBrick> Renko(IReadOnlyList<Bar> bars, double brickSize, bool highLow, long maxBricks)
     {
+        // The bricks are held in one list, so the budget can never exceed the largest list the runtime allocates. Bounding it
+        // here also keeps maxBricks - total below overflow for every total the loop can reach.
+        if (maxBricks < 0 || maxBricks > RenkoSnapshot.MaxBricks) throw new ArgumentOutOfRangeException(nameof(maxBricks));
         if (bars.Count == 0) return new List<RenkoBrick>();
         var rows = Rows(bars);
         var grid = RenkoSnapshot.Grid(rows[0].Close, brickSize);
 
         // Counted first, built second: a chart that only overflows on a later bar is refused at that bar before
         // a single brick is allocated, rather than after growing the list by the billion bricks before it.
-        var total = RenkoPass(rows, grid, brickSize, highLow, null);
+        var total = RenkoPass(rows, grid, brickSize, highLow, maxBricks, null);
         var bricks = new List<RenkoBrick>((int)total);
-        RenkoPass(rows, grid, brickSize, highLow, bricks);
+        RenkoPass(rows, grid, brickSize, highLow, maxBricks, bricks);
         return bricks;
     }
 
     /// <summary>
     /// Walks the bars once, adding each brick to <paramref name="bricks"/> when it is given, and returns how many
     /// bricks the whole chart has. Throws at the first bar that takes the chart past
-    /// <see cref="RenkoSnapshot.MaxBricks"/>.
+    /// <paramref name="maxBricks"/>.
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(FastMath.Hot)]
     private static long RenkoPass(ReadOnlySpan<Bar> rows, RenkoSnapshot.BrickGrid grid, double brickSize, bool highLow,
-        List<RenkoBrick>? bricks)
+        long maxBricks, List<RenkoBrick>? bricks)
     {
         double scale = (double)grid.Scale, origin = (double)grid.Origin, step = brickSize * scale;
         long total = 0;
@@ -46,7 +55,7 @@ internal static partial class FastSnapshots
             low = reset ? bar.Low : Math.Min(low, bar.Low);
             volume = reset ? bar.Volume : volume + bar.Volume;
             long upper = Math.Max(open, close), lower = Math.Min(open, close);
-            // The fast chart is one list, which cannot hold more than RenkoSnapshot.MaxBricks bricks. A brick size far
+            // The fast chart is one list, which cannot hold more than maxBricks bricks. A brick size far
             // below the price moves (an ATR that has decayed toward zero, say) asks for trillions, or for more than a
             // long counts; growing the list toward that only runs out of memory, so it is refused at the bar that asks,
             // before any of its bricks.
@@ -63,7 +72,7 @@ internal static partial class FastSnapshots
             }
             reset = count != 0;
             if (count == 0) continue;
-            var room = RenkoSnapshot.MaxBricks - total;
+            var room = maxBricks - total;
             if (count > room || count < -room) throw RenkoSnapshot.TooManyBricks(bar.Time, i);
             var quantity = Math.Abs(count);
             total += quantity;

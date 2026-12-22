@@ -135,8 +135,9 @@ public sealed class WaddahNumericalTests
         using var state = new WaddahAttarExplosionState(2, 3, 6); state.Update(Native(B(1)), true, false);
         foreach (var bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
         {
-            Assert.ThrowsAny<ArgumentException>(() => new WaddahAttarExplosionState(sensitivity: bad));
-            Assert.ThrowsAny<ArgumentException>(() => Data(new[] { B(1) }).CalculateWaddahAttarExplosion(sensitivity: bad));
+            // The rejection must name the sensitivity, not surface from the exact arithmetic it would reach next.
+            Assert.Equal("sensitivity", Assert.ThrowsAny<ArgumentException>(() => new WaddahAttarExplosionState(sensitivity: bad)).ParamName);
+            Assert.Equal("sensitivity", Assert.ThrowsAny<ArgumentException>(() => Data(new[] { B(1) }).CalculateWaddahAttarExplosion(sensitivity: bad)).ParamName);
             Assert.ThrowsAny<ArgumentException>(() => state.Update(Native(new Bar(DateTime.UnixEpoch, 0, bad, 0, 0, 1)), true, false));
             Assert.ThrowsAny<ArgumentException>(() => state.Update(Native(B(bad)), true, false));
             var data = Data(new[] { B(bad) }); data.SetCustomValues(new List<double> { 20 });

@@ -17,11 +17,23 @@ FOCUSED_CLASSES = {
     'FormulaContractCoverageTests', 'DelayedPhaseWarmupTests',
     'SymmetricKernelNumericalTests', 'SourceGeneratorRoslynFloorTests',
     'StockDataLazyViewTests', 'IndicatorVocabularyTests', 'BarAggregatorTests',
+    'BatchOnlyAverage',
 }
 FOCUSED_METHODS = {
     'WaveTrendNumericalTests.ExactOhlcMeanPreservesCancellationAndTinyMovement',
     'WaveTrendNumericalTests.EqualLineAndSignalHaveNoDirectionalMargin',
     'WaveTrendNumericalTests.IndependentNormalizationAndSignalHands',
+    # Batch fallbacks no critical mutant's filter reaches.
+    'AutoDispersionNumericalTests.LegacyBatchAveragesKeepFourStages',
+    'HurstCycleNumericalTests.LegacyBatchAveragesKeepFourStages',
+    'KirshenbaumNumericalTests.LegacyBatchAverageLeavesTheRegressionResidualsIndependent',
+    'PriceDriftNumericalTests.LegacyBatchAveragesRetainTheirAtrStage',
+    'PseudoPolynomialNumericalTests.LegacyBatchAverageSmoothsTheSameMorphedSequence',
+    'RmseBandNumericalTests.LegacyBatchAveragesKeepBothResidualStages',
+    'ScalperChannelNumericalTests.LegacyBatchAverageAndAtrRemainSupported',
+    'TrendTraderNumericalTests.LegacyBatchAveragesKeepAtrAndStopStages',
+    'UniChannelNumericalTests.LegacyBatchMeanRetainsBothOffsetModes',
+    'VolumeAdaptiveBandNumericalTests.LegacyBatchAveragesKeepThreeOrderedStages',
 }
 
 

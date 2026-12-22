@@ -89,8 +89,8 @@ public sealed class KeltnerNumericalTests
     public void BatchOnlyAveragesRemainAvailableForBothChannelStages()
     {
         var bars = Enumerable.Range(0, 12).Select(i => new Bar(DateTime.UnixEpoch.AddMinutes(i), 10 + i, 13 + i, 8 + i, 11 + i % 5, 1)).ToArray();
-        foreach (var centerKind in new[] { MovingAvgType.HullMovingAverage, MovingAvgType.ExponentialMovingAverage })
-        foreach (var rangeKind in new[] { MovingAvgType.HullMovingAverage, MovingAvgType.WildersSmoothingMethod })
+        foreach (var centerKind in new[] { BatchOnlyAverage.Kind, MovingAvgType.ExponentialMovingAverage })
+        foreach (var rangeKind in new[] { BatchOnlyAverage.Kind, MovingAvgType.WildersSmoothingMethod })
         {
             var middle = CalculationsHelper.GetMovingAverageList(Data(bars), centerKind, 4, bars.Select(b => b.Close).ToList());
             var ranges = bars.Select((b, i) => Math.Max(b.High - b.Low, Math.Max(Math.Abs(b.High - bars[i == 0 ? 0 : i - 1].Close), Math.Abs(b.Low - bars[i == 0 ? 0 : i - 1].Close)))).ToList();

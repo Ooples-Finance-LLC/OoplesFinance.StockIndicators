@@ -54,7 +54,12 @@ public sealed class VariableAdaptiveNumericalTests
     }
     [Fact]
     public void HalfGainHasIndependentHandValues()
-        => Check(new[]{B(0,4,0,2),B(2,6,2,4,1),B(-2,2,-2,0,2)},new[]{2d,3,1.5});
+    {
+        Check(new[]{B(0,4,0,2),B(2,6,2,4,1),B(-2,2,-2,0,2)},new[]{2d,3,1.5});
+        // The body shrinks from 2 to 1 on a range of 4, so the period shows: gain 1/4 gives 2-1/4. A mean over
+        // both candles would have a body of 3/2, gain 3/8, and give 1.625.
+        Check(new[]{B(0,4,0,2),B(0,4,0,1,1)},new[]{2d,1.75});
+    }
     [Fact]
     public void GainLimitsHaveIndependentHands()
     {

@@ -1,14 +1,20 @@
 """Run GPU contracts locally; require matching source and complete TRX evidence in CI."""
+import getpass
 import gzip
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import os
 import platform
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
+from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "benchmarks/results/shared-rollout/local-gpu-contracts"
@@ -39,12 +45,60 @@ def other_recordings(fingerprint):
                   if (is_recording_dir(path) and path != target) or (path.is_file() and path.name in FLAT_FILES))
 
 
+def private_names():
+    """The account and machine names of whoever records, with their replacements. Read at run time, never stored."""
+    names = {}
+    for name in (os.environ.get("COMPUTERNAME"), socket.gethostname(), platform.node()):
+        names[name] = "machine"
+    for name in (os.environ.get("USERNAME"), os.environ.get("USER"), getpass.getuser(), Path.home().name):
+        names[name] = "user"
+    names = {name: neutral for name, neutral in names.items() if name}
+    if set(names.values()) != {"machine", "user"}:
+        raise ValueError("Cannot tell which account and machine names to keep out of the recording")
+    return names
+
+
+def spellings(name):
+    """The name as plain text, and as XML, JSON and a URI write it."""
+    return {name, escape(name, {'"': "&quot;", "'": "&apos;"}), json.dumps(name)[1:-1], quote(name)}
+
+
+def remove_names(text, names):
+    # Longest first, so a name that contains another is replaced whole.
+    replacements = sorted(((spelling, neutral) for name, neutral in names.items() for spelling in spellings(name)),
+                          key=lambda item: -len(item[0]))
+    for spelling, neutral in replacements:
+        text = re.sub(re.escape(spelling), neutral, text, flags=re.IGNORECASE)
+    return text
+
+
+def require_no_names(names, **evidence):
+    """Refuses evidence that still holds a name in any spelling or case, without printing the name."""
+    for part, text in evidence.items():
+        for name, neutral in names.items():
+            if any(spelling.lower() in text.lower() for spelling in spellings(name)):
+                raise ValueError(f"The {part} still contains the {neutral} name; nothing was recorded")
+
+
+def receipt_text(receipt):
+    return json.dumps(receipt, indent=2) + "\n"
+
+
+def neutral_recording(receipt, trx, names):
+    """The receipt and TRX without the recorder's names. The hash is taken last, so it covers the published TRX."""
+    trx = remove_names(trx.decode("utf-8"), names).encode("utf-8")
+    receipt = json.loads(remove_names(receipt_text(receipt), names))
+    receipt["trx_sha256"] = hashlib.sha256(trx).hexdigest()
+    require_no_names(names, receipt=receipt_text(receipt), trx=trx.decode("utf-8"))
+    return receipt, trx
+
+
 def write_recording(fingerprint, receipt, trx):
     """Writes this source's recording, then removes every other one, so a failed write never leaves none."""
     target = evidence_dir(fingerprint)
     target.mkdir(parents=True, exist_ok=True)
     (target / "gpu.trx.gz").write_bytes(gzip.compress(trx, mtime=0))
-    (target / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    (target / "receipt.json").write_text(receipt_text(receipt), encoding="utf-8")
     for stale in other_recordings(fingerprint):
         if stale.is_dir():
             shutil.rmtree(stale)
@@ -131,11 +185,11 @@ def record(device):
         count = contracts.verify_trx(directory / "gpu.trx", gpu)
     if source_fingerprint(ROOT) != before:
         raise ValueError("Sources changed during local GPU validation")
-    receipt = {"source_sha256": before, "methods": gpu, "passed_cases": count,
-               "trx_sha256": hashlib.sha256(trx).hexdigest(), "host": platform.platform(),
+    receipt = {"source_sha256": before, "methods": gpu, "passed_cases": count, "trx_sha256": None, "host": platform.platform(),
                "device": device, "dotnet_info": subprocess.check_output(["dotnet", "--info"]).decode(),
                "test_assembly_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                "note": "Actual RequiredGPU fixture execution; correctness evidence, not performance qualification."}
+    receipt, trx = neutral_recording(receipt, trx, private_names())
     verify_evidence(receipt, trx, gpu, before)
     write_recording(before, receipt, trx)
     print(f"Recorded {count} passing local GPU cases across {len(gpu)} methods")

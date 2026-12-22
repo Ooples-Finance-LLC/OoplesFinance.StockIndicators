@@ -56,6 +56,14 @@ public sealed class BuilderStreamingArmTests : GlobalTestData
                     break;
                 }
 
+                // The state reads its close as net advances, as a run chained onto a breadth series tells it to;
+                // the batch below is handed the same series (BuilderArmTests.DataFor).
+                if (spec.Name == IndicatorName.McClellanOscillator
+                    && state is OoplesFinance.StockIndicators.Streaming.ICustomInputConsumer consumer)
+                {
+                    consumer.ReadCloseAsInput();
+                }
+
                 compared++;
                 var label = $"{type.Name}{(alternate ? " (alternate parameters)" : string.Empty)}";
                 try
@@ -67,7 +75,8 @@ public sealed class BuilderStreamingArmTests : GlobalTestData
                             ? result.Outputs is { } outputs && outputs.TryGetValue(key, out var value) ? value : double.NaN
                             : result.Value;
                     }).ToList();
-                    var expected = BuilderArmBinding.Compute(new StockData(tickers), spec, target);
+                    // The batch reads what the state reads: for the McClellan Oscillator, the close as net advances.
+                    var expected = BuilderArmBinding.Compute(BuilderArmTests.DataFor(tickers, spec), spec, target);
                     var first = Enumerable.Range(0, Math.Min(streamed.Count, expected.Count)).FirstOrDefault(i => !IsClose(expected[i], streamed[i]), -1);
                     if (streamed.Count != expected.Count)
                     {

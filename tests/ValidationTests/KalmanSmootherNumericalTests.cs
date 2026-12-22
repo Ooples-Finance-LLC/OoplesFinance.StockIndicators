@@ -36,6 +36,11 @@ public sealed class KalmanSmootherNumericalTests
         var data = Check(new[] { 2d, 4, 4 }, 5000);
         Assert.Equal(new[] { 2d, 5, 4.5 }, data.OutputValues["Ks"]);
         Assert.Equal(new[] { Signal.None, Signal.StrongSell, Signal.Sell }, data.SignalsList);
+        // The root is rational here, so production never runs the general quadratic-field recurrence on these hands.
+        var exact = new KalmanSmootherWindow(5000, allowRationalRoot: false);
+        var wide = new[] { 2d, 4, 4 }.Select(price => exact.Next(price, true)).ToArray();
+        Assert.Equal(new[] { 2d, 5, 4.5 }, wide.Select(point => point.Line));
+        Assert.Equal(new[] { Signal.None, Signal.StrongSell, Signal.Sell }, wide.Select(point => point.Trade));
         Assert.Equal(new[] { 3d, 3, 3 }, Check(new[] { 3d, 3, 3 }, int.MaxValue).OutputValues["Ks"]);
     }
     [Theory, InlineData(1), InlineData(200), InlineData(5000), InlineData(int.MaxValue)]
@@ -68,6 +73,15 @@ public sealed class KalmanSmootherNumericalTests
             Assert.Equal(control.Update(Native(B(price)), true, true).Value, state.Update(Native(B(price)), true, true).Value);
         }
         state.Reset(); Assert.Equal(8d, state.Update(Native(B(8)), true, true).Value);
+        // Length 200 has a rational root, so only a window that refuses it previews through the general recurrence.
+        var expected = BuiltInFormulaReferences.KalmanSmootherValues(prices.Select((v, i) => B(v, i)).ToArray(), 200)["Ks"];
+        var exact = new KalmanSmootherWindow(200, allowRationalRoot: false);
+        for (var i = 0; i < prices.Length; i++)
+        {
+            exact.Next(double.MaxValue, false); exact.Next(-double.MaxValue, false);
+            Assert.Equal(expected[i], exact.Next(prices[i], true).Line);
+        }
+        exact.Reset(); Assert.Equal(8d, exact.Next(8, true).Line);
         var full = Check(prices, 200).OutputValues["Ks"];
         for (var n = 1; n < prices.Length; n++) Assert.Equal(full.Take(n), Check(prices.Take(n).ToArray(), 200).OutputValues["Ks"]);
     }

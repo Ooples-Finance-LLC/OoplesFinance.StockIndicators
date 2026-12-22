@@ -56,7 +56,7 @@ public sealed class DonchianWidthNumericalTests
     [Fact]
     public void LegacyBatchOnlyAveragesStillSmoothTheWidth()
     {
-        var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();var kind=MovingAvgType.HullMovingAverage;
+        var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();var kind=BatchOnlyAverage.Kind;
         var expected=CalculationsHelper.GetMovingAverageList(Data(bars),kind,3,Enumerable.Repeat(4d,bars.Length).ToList());var batch=Data(bars).CalculateDonchianChannelWidth(kind,4,3);using var context=new ComputeContext();using var raw=IndicatorCompute.ComputeDonchianChannelWidthFast(Data(bars),context,4,kind,true,3);Assert.Equal(expected,batch.OutputValues["Signal"]);Assert.Equal(expected,raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(DonchianChannelWidth)).Select(c=>new object[] {c});

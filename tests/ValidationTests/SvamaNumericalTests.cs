@@ -57,6 +57,10 @@ public sealed class SvamaNumericalTests
         var result = Check(Hand()); Assert.Equal(new[] { 2d, 3, 2, 2, -2, 0, 1 }, result.Line);
         Assert.Equal(new[] { Signal.None, Signal.StrongBuy, Signal.None, Signal.StrongBuy, Signal.None, Signal.StrongBuy, Signal.None }, result.Signals);
         var signed = Check(Bars(new[] { 2d, 4, 2 }, new[] { 1d, -1, 2 })); Assert.Equal(new[] { 2d, 0, 2 }, signed.Line);
+        // Two half gains in a row: y1=2+(4-2)/2=3 and y2=3+(8-3)/2=11/2, so the line itself must be carried, not the price.
+        Assert.Equal(new[] { 2d, 3, 5.5 }, Check(Bars(new[] { 2d, 4, 8 }, new[] { 2d, 1, 1 })).Line);
+        // With no volume yet the line stays at the opening price; the first traded bar then has a gain of one.
+        Assert.Equal(new[] { 3d, 3, 1 }, Check(Bars(new[] { 3d, 5, 1 }, new[] { 0d, 0, 2 })).Line);
     }
     [Fact]
     public void TinyVolumeGainProducesRepresentablePriceContribution()
@@ -121,7 +125,8 @@ public sealed class SvamaNumericalTests
             {
                 var state = new SvamaState(); var control = new SvamaState(); foreach (var b in Hand()) { state.Update(Native(b), true, true); control.Update(Native(b), true, true); }
                 var values = new[] { 1d, 4, 0, 2, 1 }; values[field] = bad; var invalid = new Bar(DateTime.UnixEpoch, values[0], values[1], values[2], values[3], values[4]);
-                Assert.Throws<ArgumentOutOfRangeException>(() => state.Update(Native(invalid), final, true));
+                var rejected = Assert.Throws<ArgumentOutOfRangeException>(() => state.Update(Native(invalid), final, true));
+                Assert.Equal(new[] { "Open", "High", "Low", "Close", "Volume" }[field], rejected.ParamName);
                 foreach (var b in Hand()) Assert.Equal(control.Update(Native(b), true, true).Value, state.Update(Native(b), true, true).Value);
             }
         }

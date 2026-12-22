@@ -48,6 +48,10 @@ public sealed class ZigZagNumericalTests
         Assert.Equal(new[] { 10d, 12, 12 }, Check(new[] { B(10), B(12), B(11) }, 10));
         Assert.Equal(new[] { 10d, 34d / 3, 38d / 3, 14 }, Check(new[] { B(10), B(12), B(11), B(14) }, 10));
         Assert.Equal(new[] { -20d, -20 }, Check(new[] { B(-20), B(-22) }, 10));
+        // Distinct highs and lows: highs 20 and 16 and lows 8 and 11 are the turning points. The low leg opened at 10
+        // sees a high of 10.5, inside its 10% threshold of 11, so it continues down to 8 before reversing.
+        var ranges = new (double High, double Low)[] { (11, 9), (20, 19), (19, 18.5), (13, 10), (10.5, 10.25), (9, 8), (16, 12), (13, 11) };
+        Assert.Equal(new[] { 10d, 20, 17, 14, 11, 8, 16, 11 }, Check(ranges.Select((r, i) => new Bar(DateTime.UnixEpoch.AddMinutes(i), r.Low, r.High, r.Low, r.Low, 1)).ToArray(), 10));
     }
     [Fact]
     public void ThresholdEqualityAndAdjacentPricesHaveDifferentPivots()

@@ -239,10 +239,8 @@ public sealed class KaufmanStressIndicatorState : IMultiSeriesIndicatorState, ID
             return new MultiSeriesIndicatorStateResult(false, 0d, null);
         }
 
-        var r1 = primaryHigh - primaryLow;
-        var r2 = marketHighValue - marketLowValue;
-        var s1 = r1 != 0 ? (bar.Close - primaryLow) / r1 : 0.5;
-        var s2 = r2 != 0 ? (marketCloseValue - marketLowValue) / r2 : 0.5;
+        var s1 = ExactRangePosition.OrMidpoint(bar.Close, primaryLow, primaryHigh);
+        var s2 = ExactRangePosition.OrMidpoint(marketCloseValue, marketLowValue, marketHighValue);
         var d = Math.Abs(s1-s2) <= 1.4210854715202004e-14 ? 0 : s1-s2;
         var dMax = isFinal ? _dMaxWindow.Add(d, out _) : _dMaxWindow.Preview(d, out _);
         var dMin = isFinal ? _dMinWindow.Add(d, out _) : _dMinWindow.Preview(d, out _);

@@ -2301,7 +2301,7 @@
     "scope": "internal static ComputeBuffer ComputeApoFast(",
     "before": "MovingAverage(data, maType, slowLength, input, slow.WritableSpan);",
     "after": "MovingAverage(data, maType, fastLength, input, slow.WritableSpan);",
-    "filter": "FullyQualifiedName~ApoNumericalTests.SubnormalDifferenceSurvivesAndTrueOverflowIsRejected"
+    "filter": "FullyQualifiedName~ApoNumericalTests.SelectedInputReachesBothAliasesAndLegacyBuilderArms"
   },
   {
     "id": "apo-loses-selected-input",
@@ -3055,7 +3055,7 @@
     "module": "disparity",
     "file": "src/Calculations/Oscillators/OscillatorsAtoD.cs",
     "scope": "public static StockData CalculateDisparityIndex",
-    "filter": "FullyQualifiedName~DisparityNumericalTests",
+    "filter": "FullyQualifiedName~ValidationTests.DisparityNumericalTests",
     "id": "disparity-intermediate-overflow",
     "before": "RoundedPercentageChange.Of(currentValue, currentSma)",
     "after": "currentSma == 0 ? 0 : (currentValue - currentSma) / currentSma * 100"
@@ -3064,7 +3064,7 @@
     "module": "disparity",
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class DisparityIndexState",
-    "filter": "FullyQualifiedName~DisparityNumericalTests",
+    "filter": "FullyQualifiedName~ValidationTests.DisparityNumericalTests",
     "id": "disparity-unrounded-streaming-mean",
     "before": "maType == MovingAvgType.SimpleMovingAverage ? new RoundedSimpleMovingAverageSmoother(length) : MovingAverageSmootherFactory.Create(maType, Math.Max(1, length))",
     "after": "MovingAverageSmootherFactory.Create(maType, Math.Max(1, length))"
@@ -3073,7 +3073,7 @@
     "module": "disparity",
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class DisparityIndexState",
-    "filter": "FullyQualifiedName~DisparityNumericalTests",
+    "filter": "FullyQualifiedName~DisparityNumericalTests.EveryRouteMatchesIndependentRoundedMeanRatio",
     "id": "disparity-wrong-denominator",
     "before": "RoundedPercentageChange.Of(value, sma)",
     "after": "RoundedPercentageChange.Of(sma, value)"
@@ -4171,7 +4171,7 @@
     "scope": "private static IStreamingIndicatorState? TryCreateFromTypedOptions",
     "before": "new McClellanOscillatorState(breadth.MaType, breadth.FastLength,",
     "after": "new McClellanOscillatorState(breadth.MaType, (int)breadth.GetType().GetProperty(\"Length\")!.GetValue(breadth)!,",
-    "filter": "FullyQualifiedName~NaturalBreadthNumericalTests.AllRoutesMatchIndependentFormulasIncludingPreviewAndReset"
+    "filter": "FullyQualifiedName~NaturalBreadthNumericalTests.McClellanStateReadsItsFastLengthRatherThanTheObsoleteLength"
   },
   {
     "module": "natural-breadth-numerical",
@@ -6152,8 +6152,8 @@
     "id": "connors-rounded-returns-collapse-overflow",
     "module": "numerical",
     "file": "src/Helpers/ReturnOrderStatistic.cs",
-    "before": "return difference.Sign;",
-    "after": "return (_current / _previous).CompareTo(other._current / other._previous);",
+    "before": "if (_roundedRatio > other._roundedRatio) return 1;",
+    "after": "if (_roundedRatio >= other._roundedRatio) return _roundedRatio.CompareTo(other._roundedRatio);",
     "filter": "FullyQualifiedName~ReturnOrderStatisticTests"
   },
   {
@@ -6532,7 +6532,7 @@
     "module": "numerical",
     "file": "src/Helpers/StandardizedScoreWindow.cs",
     "before": "|| variance.IsZero ? 0",
-    "after": "|| variance.IsZero || (_window.Count >= _window.Capacity - 1 && ExactPopulationDeviation.RootRatio(variance, n * n) == 0) ? 0",
+    "after": "|| variance.IsZero || (Count >= _length - 1 && ExactPopulationDeviation.RootRatio(variance, n * n) == 0) ? 0",
     "filter": "FullyQualifiedName~ZScoreNumericalTests.DirectRoutesPreserveExactNormalizationPeriodsAndSelectedInputs"
   },
   {
@@ -6540,7 +6540,7 @@
     "module": "numerical",
     "file": "src/Helpers/StandardizedScoreWindow.cs",
     "before": "var numerator = exactSimpleMean ?",
-    "after": "var numerator = exactSimpleMean && _window.Capacity < 0 ?",
+    "after": "var numerator = exactSimpleMean && _length < 0 ?",
     "filter": "FullyQualifiedName~ZScoreNumericalTests.DirectRoutesPreserveExactNormalizationPeriodsAndSelectedInputs"
   },
   {
@@ -66993,7 +66993,7 @@
     "file": "src/Helpers/LiquidRsiWindow.cs",
     "scope": "internal sealed class LiquidRsiWindow",
     "before": "if (product.Sign < 0)",
-    "after": "if (product.Sign > 0)",
+    "after": "if (product.Sign == 0)",
     "filter": "FullyQualifiedName~LiquidRsiNumericalTests.HandProductsStartAtZeroAndRequireBothChangesToRise"
   },
   {
@@ -72031,8 +72031,8 @@
     "module": "numerical",
     "file": "src/Calculations/PriceChannel/PriceChannelLtoR.cs",
     "scope": "public static StockData CalculatePeriodicChannel(",
-    "before": "stockData.SetOutputValues(() => new Dictionary<string, List<double>>\n        {\n            { \"K\", outputs[\"K\"] }, { \"Os\", outputs[\"Os\"] }, { \"Ap\", outputs[\"Ap\"] }, { \"Bp\", outputs[\"Bp\"] },\n            { \"Cp\", outputs[\"Cp\"] }, { \"Al\", outputs[\"Al\"] }, { \"Bl\", outputs[\"Bl\"] }, { \"Cl\", outputs[\"Cl\"] }\n        });",
-    "after": "stockData.SetOutputValues(() => outputs);",
+    "before": "{ \"Os\", outputs[\"Os\"] }",
+    "after": "{ PeriodicChannelWindow.Keys[1], outputs[\"Os\"] }",
     "filter": "FullyQualifiedName~PeriodicChannelNumericalTests.EveryOutputRejectsInjectedFaults"
   },
   {
@@ -74075,7 +74075,7 @@
     "file": "src/Helpers/RainbowWindow.cs",
     "scope": "internal sealed class RainbowWindow",
     "before": "ComponentAverage.Take(values, length)",
-    "after": "ComponentAverage.Take(prices, length)",
+    "after": "ComponentAverage.Take(prices.ToArray(), length)",
     "filter": "FullyQualifiedName~RainbowNumericalTests.CallbackGraphUsesTenOrderedStagesForEveryOutput"
   },
   {
@@ -75290,21 +75290,21 @@
     "filter": "FullyQualifiedName~RsingNumericalTests.HandVolumeRangeAndLagProduct"
   },
   {
-    "id": "rsing-wide-simple-ready",
+    "id": "rsing-wide-simple-late",
     "module": "numerical",
     "file": "src/Helpers/RsingWindow.cs",
     "scope": "internal sealed class RsingWindow : IDisposable",
     "before": "_count + 1 < _length ? default",
-    "after": "_count + 1 <= _length ? default",
+    "after": "_count < _length + 1 ? default",
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
-    "id": "rsing-wide-ema-start",
+    "id": "rsing-wide-ema-seed",
     "module": "numerical",
     "file": "src/Helpers/RsingWindow.cs",
     "scope": "internal sealed class RsingWindow : IDisposable",
     "before": "sum.Divide(_count + 1)",
-    "after": "sum.Divide(_length)",
+    "after": "sum.Divide(_count + 2)",
     "filter": "FullyQualifiedName~RsingNumericalTests.ExpiryAndRecursiveTransitionsPreservePreviewReset"
   },
   {
@@ -75905,12 +75905,12 @@
     "filter": "FullyQualifiedName~SqueezeMomentumNumericalTests.PreviewResetAndWindowExpiryMatchDirectFormula"
   },
   {
-    "id": "squeeze-wide-reset-count",
+    "id": "squeeze-wide-reset-weighted",
     "module": "numerical",
     "file": "src/Helpers/SqueezeMomentumWindow.cs",
     "scope": "internal sealed class SqueezeMomentumWindow : IDisposable",
     "before": "_residuals.Clear(); _sum = _weighted = _previous = default; _count = 0;",
-    "after": "_residuals.Clear(); _sum = _weighted = _previous = default; _count = 1;",
+    "after": "_residuals.Clear(); _sum = _previous = default; _count = 0;",
     "filter": "FullyQualifiedName~SqueezeMomentumNumericalTests.PreviewResetAndWindowExpiryMatchDirectFormula"
   },
   {
@@ -76595,7 +76595,7 @@
     "file": "src/Streaming/StatefulIndicators.cs",
     "scope": "public sealed class StandardDeviationVolatilityState",
     "before": "_window.Next(_input.GetValue(bar), isFinal)",
-    "after": "_window.Next(bar.Close, isFinal)",
+    "after": "_window.Next(bar.Volume < 0 && bar.Volume > 0 ? _input.GetValue(bar) : bar.Close, isFinal)",
     "filter": "FullyQualifiedName~ResidualVolatilityNumericalTests.NamedInputAndSelectorUseRequestedSeries"
   },
   {
@@ -78509,7 +78509,7 @@
     "file": "src/Helpers/TrendAnalysisIndicatorWindow.cs",
     "scope": "internal sealed class TrendAnalysisIndicatorWindow",
     "before": "sum -= expired;",
-    "after": "sum -= default;",
+    "after": "sum -= default(Number);",
     "filter": "FullyQualifiedName~TrendAnalysisIndicatorNumericalTests.OverflowingSquaresRetainFiniteDeviationAndExpire"
   },
   {
@@ -78518,7 +78518,7 @@
     "file": "src/Helpers/TrendAnalysisIndicatorWindow.cs",
     "scope": "internal sealed class TrendAnalysisIndicatorWindow",
     "before": "squares -= expired * expired;",
-    "after": "squares -= default;",
+    "after": "squares -= default(Number);",
     "filter": "FullyQualifiedName~TrendAnalysisIndicatorNumericalTests.OverflowingSquaresRetainFiniteDeviationAndExpire"
   },
   {
@@ -79254,7 +79254,7 @@
     "file": "src/Helpers/TStepLeastSquaresWindow.cs",
     "scope": "internal sealed class TStepLeastSquaresWindow",
     "before": "sxy -= old.Step * old.Price;",
-    "after": "sxy -= default;",
+    "after": "sxy -= default(Number);",
     "filter": "FullyQualifiedName~TStepLeastSquaresNumericalTests.IndependentStepsCovarianceAndSignalHands"
   },
   {
@@ -81946,7 +81946,7 @@
     "file": "src/Helpers/VolumeWeightedRsiWindow.cs",
     "scope": "internal sealed class VolumeWeightedRsiWindow",
     "before": "_hasPrevious ? (Number.Of(price)",
-    "after": "true ? (Number.Of(price)",
+    "after": "_hasPrevious || final || !final ? (Number.Of(price)",
     "filter": "FullyQualifiedName~VolumeWeightedRsiNumericalTests.IndependentHandsIncludeWeightedWarmupAndFinalSmoothing"
   },
   {
@@ -84515,13 +84515,13 @@
     "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.NumericalClassesAreEnrolled"
   },
   {
-    "id": "volatility-average-wide-zero-root-bound",
+    "id": "volatility-average-wide-zero-root-floor",
     "module": "numerical",
     "file": "src/Helpers/VolatilityAverageWindow.cs",
     "scope": "internal sealed class Radical",
     "before": "var lower = quotient.IsZero ? BigInteger.Zero : ExactPopulationDeviation.IntegerRoot(quotient);",
-    "after": "var lower = ExactPopulationDeviation.IntegerRoot(quotient);",
-    "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.SquareClassCancellationAndSubnormalPerturbationsResolveHalfEvenTies"
+    "after": "var lower = quotient.IsZero ? BigInteger.One : ExactPopulationDeviation.IntegerRoot(quotient);",
+    "filter": "FullyQualifiedName~VolatilityAverageNumericalTests.SquareClassCancellationAndSubnormalPerturbationsResolveHalfEvenTies|FullyQualifiedName~RadicalZeroQuotientTests"
   },
   {
     "id": "wilson-wide-zero-loss",
@@ -85194,7 +85194,7 @@
     "file": "src/Helpers/VolumePositiveNegativeWindow.cs",
     "scope": "internal sealed class VolumePositiveNegativeWindow",
     "before": "_started ? _previousClose : price",
-    "after": "_previousClose",
+    "after": "(_started || true) ? _previousClose : price",
     "filter": "FullyQualifiedName~VolumePositiveNegativeNumericalTests.DirectSelectedPricesAndRejectedCandlesPreserveState"
   },
   {
@@ -85401,7 +85401,7 @@
     "file": "src/Streaming/StatefulIndicators.Batch27.cs",
     "scope": "public sealed class VolumePositiveNegativeIndicatorState",
     "before": "bar.Volume, isFinal, _selected",
-    "after": "bar.Volume, isFinal, false",
+    "after": "bar.Volume, isFinal, _selected && false",
     "filter": "FullyQualifiedName~VolumePositiveNegativeNumericalTests.SelectedPricesRetainVolumesAndRangePolicy"
   },
   {
@@ -86761,7 +86761,7 @@
     "scope": "internal sealed class KarobeinWindow",
     "before": "weighted = weighted - sum + value.Times(_length);",
     "after": "weighted = weighted + value.Times(_length);",
-    "filter": "FullyQualifiedName~KarobeinNumericalTests.EveryRouteMatchesIndependentRationalReference"
+    "filter": "FullyQualifiedName~KarobeinNumericalTests.IndependentRatioAndSmoothingHands"
   },
   {
     "id": "karobein-wide-finite-expiry",
@@ -86770,7 +86770,7 @@
     "scope": "internal sealed class KarobeinWindow",
     "before": "if (_history.Count == _length) sum -= _history.Peek();",
     "after": "if (_history.Count > _length) sum -= _history.Peek();",
-    "filter": "FullyQualifiedName~KarobeinNumericalTests.EveryRouteMatchesIndependentRationalReference"
+    "filter": "FullyQualifiedName~KarobeinNumericalTests.IndependentRatioAndSmoothingHands"
   },
   {
     "id": "karobein-wide-sma-startup",
@@ -93371,5 +93371,37 @@
     "before": "if (final) { _previous",
     "after": "if (true) { _previous",
     "filter": "FullyQualifiedName~WilsonNumericalTests.HandValuesDetermineThresholdOrderAndSignals|FullyQualifiedName~WilsonSpanTests.SpanPreservesExactLinesSignalsPreviewAndReset"
+  },
+  {
+    "id": "kaufman-stress-range-overflow",
+    "module": "numerical",
+    "file": "src/Helpers/ExactRangePosition.cs",
+    "before": "if (double.IsInfinity(range) || double.IsInfinity(offset))",
+    "after": "if (range < 0 && range > 0)",
+    "filter": "FullyQualifiedName~MultiStockIndicatorTests.KaufmanStressPlacesPricesInARangeBeyondBinary64"
+  },
+  {
+    "id": "second-source-overflow-names-the-state",
+    "module": "numerical",
+    "file": "src/Indicators/SecondSourceIndicators.cs",
+    "before": "IndicatorOutputException(this, error.OutputSlot",
+    "after": "IndicatorOutputException(typeof(IMultiSeriesIndicatorState), error.OutputSlot",
+    "filter": "FullyQualifiedName~MultiStockIndicatorTests.AnUnrepresentableSecondSourceOutputNamesTheConfiguredIndicator"
+  },
+  {
+    "id": "second-source-overflow-reference",
+    "module": "validation",
+    "file": "src/Validation/SecondSourceValidation.cs",
+    "before": "IndicatorValidationRule.ReferenceWithOverflowRejection(slot,",
+    "after": "IndicatorValidationRule.Reference(slot,",
+    "filter": "FullyQualifiedName~MultiStockIndicatorTests.EverySecondSourceIndicatorPassesTheSharedValidationAgainstItsIndependentFormula"
+  },
+  {
+    "id": "second-source-numerical-enrollment",
+    "module": "validation",
+    "file": "src/Validation/IndicatorValidation.cs",
+    "before": "if (probe is SecondSourceIndicatorBase) return true;",
+    "after": "",
+    "filter": "FullyQualifiedName~NumericalEnrollmentCoverageTests.MissingNumericalConfigurationsCannotGrowOrHideCompletedWork"
   }
 ]

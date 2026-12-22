@@ -101,6 +101,7 @@ public sealed class TrueRangeAdjustedNumericalTests
         Assert.Throws<ArgumentException>(() => MovingAverageCore.TrueRangeAdjustedExponentialMovingAverage(p, new[] { 2d }, p, longer)); Assert.All(longer, x => Assert.Equal(19, x));
         Assert.Throws<ArgumentException>(() => MovingAverageCore.TrueRangeAdjustedExponentialMovingAverage(p, p, new[] { 2d }, longer)); Assert.All(longer, x => Assert.Equal(19, x));
         var expected = BuiltInFormulaReferences.TrueRangeAdjustedValues(Bars(p), 3, 1.5).Line; var high = p.ToArray(); var low = p.ToArray(); MovingAverageCore.TrueRangeAdjustedExponentialMovingAverage(p, high, low, p, 3); Assert.Equal(expected, p);
+        MovingAverageCore.TrueRangeAdjustedExponentialMovingAverage(high, high, low, longer, 3); Assert.Equal(expected.Append(19d), longer);
     }
     [Fact]
     public void InvalidCandlesAndMultipliersCannotAdvanceState()

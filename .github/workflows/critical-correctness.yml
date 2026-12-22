@@ -7,33 +7,82 @@ on:
         type: string
         required: false
         default: ''
+      # full runs every manifest fault. pull-request runs only the faults the change can reach,
+      # unless it touches the manifest, mutation tooling, this workflow or shared build files.
+      scope:
+        type: string
+        required: false
+        default: full
+      base-sha:
+        type: string
+        required: false
+        default: ''
+      # Names faults for a partial run. Empty leaves the scope above in charge. A partial run has its own
+      # job and artifact names, so it can never stand in for the critical-mutations gate or its evidence.
+      mutation-ids:
+        type: string
+        required: false
+        default: ''
+    outputs:
+      mode:
+        value: ${{ jobs.mutation-plan.outputs.mode }}
+      selected:
+        value: ${{ jobs.mutation-plan.outputs.selected }}
+      shards:
+        value: ${{ jobs.mutation-plan.outputs.shards }}
 
 permissions:
   contents: read
+
+# A called workflow does not inherit the caller's workflow-level env, so ci.yml's
+# core.longpaths setting never reached these jobs and every Windows shard failed checkout with
+# "Filename too long" on benchmarks/results evidence paths. Apply it here, before checkout.
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: 'true'
 
 jobs:
   mutation-plan:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      selected: ${{ steps.plan.outputs.selected }}
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source-ref }}
           persist-credentials: false
+          # A pull-request plan diffs against the base commit, so it needs the history.
+          fetch-depth: ${{ inputs.scope == 'full' && 1 || 0 }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Verify mutation evidence accounting
         run: python -m unittest discover -s tools/tests -v
       - id: plan
+        name: Select the faults this run must kill
         shell: bash
+        env:
+          SCOPE: ${{ inputs.scope }}
+          BASE_SHA: ${{ inputs.base-sha }}
+          MUTATION_IDS: ${{ inputs.mutation-ids }}
         run: |
-          matrix=$(python tools/run_critical_mutations.py --list-shards)
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          requested=()
+          if [ -n "$MUTATION_IDS" ]; then requested=("--requested=$MUTATION_IDS"); fi
+          python tools/plan_critical_mutations.py --scope "$SCOPE" --base "$BASE_SHA" "${requested[@]}" \
+            --output artifacts/correctness/selection/mutation-selection.json --github-output "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: critical-mutation-selection
+          path: artifacts/correctness/selection
+          if-no-files-found: error
 
   mutation-shards:
     needs: mutation-plan
+    if: needs.mutation-plan.outputs.selected != '0'
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -53,8 +102,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Require every critical fault to be detected
-        run: python tools/run_critical_mutations.py --output artifacts/correctness/mutations --shard-index ${{ matrix.shard }} --shard-count ${{ matrix.count }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: critical-mutation-selection
+          path: artifacts/correctness/selection
+      - name: Require every selected critical fault to be detected
+        run: python tools/run_critical_mutations.py --output artifacts/correctness/mutations --selection artifacts/correctness/selection/mutation-selection.json --shard-index ${{ matrix.shard }} --shard-count ${{ matrix.count }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -64,6 +117,7 @@ jobs:
 
   # Keep the required gate name stable. Partial shard success cannot satisfy it.
   critical-mutations:
+    name: ${{ inputs.mutation-ids != '' && 'requested mutations only (partial, not a gate)' || 'critical-mutations' }}
     needs: [mutation-plan, mutation-shards]
     if: always()
     runs-on: ubuntu-latest
@@ -77,6 +131,12 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.mutation-plan.result == 'success'
+        with:
+          name: critical-mutation-selection
+          path: artifacts/correctness/selection
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.mutation-plan.outputs.selected != '0'
         with:
           pattern: critical-mutation-shard-*
           path: artifacts/correctness/shards
@@ -84,12 +144,14 @@ jobs:
         env:
           PLAN_RESULT: ${{ needs.mutation-plan.result }}
           SHARD_RESULT: ${{ needs.mutation-shards.result }}
-        run: test "$PLAN_RESULT" = success && test "$SHARD_RESULT" = success
-      - name: Verify complete mutation coverage and source identity
-        run: python tools/merge_critical_mutations.py --input artifacts/correctness/shards --output artifacts/correctness/mutations/evidence.json
+          SELECTED: ${{ needs.mutation-plan.outputs.selected }}
+        # Shards are skipped only when the plan selected no faults; the merge then confirms that.
+        run: test "$PLAN_RESULT" = success && { test "$SHARD_RESULT" = success || { test "$SHARD_RESULT" = skipped && test "$SELECTED" = 0; }; }
+      - name: Verify coverage of the planned faults and source identity
+        run: python tools/merge_critical_mutations.py --input artifacts/correctness/shards --selection artifacts/correctness/selection/mutation-selection.json --output artifacts/correctness/mutations/evidence.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: critical-mutation-evidence
+          name: ${{ inputs.mutation-ids != '' && 'partial-mutation-evidence' || 'critical-mutation-evidence' }}
           path: artifacts/correctness/mutations
           if-no-files-found: error

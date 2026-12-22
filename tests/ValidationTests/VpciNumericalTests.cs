@@ -89,6 +89,10 @@ public sealed class VpciNumericalTests
         // (7/3-2)*(13/5)/(5/2)*(5/2)/2 = 13/30; signal averages 0 and 13/30.
         Assert.Equal(new[] { 0d, 0, 13d / 30 }, result["Vpci"]);
         Assert.Equal(new[] { 0d, 0, 13d / 60 }, result["Signal"]);
+        // Here the line stays above its signal. A positive line that falls below its signal must trade on the
+        // margin's sign, not the line's, so this run must include such a bar for the checked signals to cover it.
+        var fading = Check(new[] { B(1, 1), B(2, 2), B(3, 3), B(5, 4), B(6, 1), B(6, 1), B(5, 2), B(5, 2) });
+        Assert.Contains(Enumerable.Range(0, fading["Vpci"].Length), i => fading["Vpci"][i] > 0 && fading["Vpci"][i] < fading["Signal"][i]);
     }
     [Theory]
     [InlineData(MovingAvgType.SimpleMovingAverage)]

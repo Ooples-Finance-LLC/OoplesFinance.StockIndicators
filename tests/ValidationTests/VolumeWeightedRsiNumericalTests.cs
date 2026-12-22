@@ -91,6 +91,8 @@ public sealed class VolumeWeightedRsiNumericalTests
     public void IndependentHandsIncludeWeightedWarmupAndFinalSmoothing()
     {
         Assert.Equal(new[] { 100d, 100, -60 }, Check(new[] { B(0), B(1, 2), B(0, 4) }));
+        // The first bar has no change to weigh, whatever its price: gains 4, then losses 4 over weights 1 and 2.
+        Assert.Equal(new[] { 100d, 100, -100d / 3 }, Check(new[] { B(-1), B(1, 2), B(0, 4) }));
         Assert.Equal(new[] { 50d, 250d / 3, 20 }, Check(new[] { B(0), B(1, 2), B(0, 4) }, smooth: 3));
         Assert.Equal(new[] { 100d, 100, 100 }, Check(new[] { B(0), B(0), B(0) }));
         Assert.Equal(new[] { 100d, -100, 100 }, Check(new[] { B(0), B(1, -2), B(0, -4) }, length: 1));
@@ -128,6 +130,8 @@ public sealed class VolumeWeightedRsiNumericalTests
     {
         Check(Array.Empty<Bar>(), length, length);
         Check(new[] { B(0), B(1), B(0), B(2) }, length, length);
+        // After a reset a negative first price has no predecessor, so it is not a loss from zero.
+        Check(new[] { B(-5), B(1), B(0), B(2) }, length, length);
     }
     [Fact]
     public void CallbackSlotsUseGainLossAndCenteredInputsAndPadShortResults()

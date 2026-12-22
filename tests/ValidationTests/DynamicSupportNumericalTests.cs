@@ -79,9 +79,9 @@ public sealed class DynamicSupportNumericalTests
     public void LegacyBatchOnlyAveragesRetainTheirRangeSmoother()
     {
         var bars=Enumerable.Range(0,12).Select(i=>new Bar(DateTime.UnixEpoch.AddMinutes(i),10,12,8,9+i%3,1)).ToArray();
-        var ranges=Enumerable.Repeat(4d,bars.Length).ToList(); var atr=CalculationsHelper.GetMovingAverageList(Data(bars),MovingAvgType.HullMovingAverage,4,ranges);
-        var expected=atr.Select(v=>12-2*v).ToArray(); var batch=Data(bars).CalculateDynamicSupportAndResistance(MovingAvgType.HullMovingAverage,4);
-        using var context=new ComputeContext(); using var raw=IndicatorCompute.ComputeDynamicSupportAndResistanceFast(Data(bars),context,4,MovingAvgType.HullMovingAverage,Band.Support);
+        var ranges=Enumerable.Repeat(4d,bars.Length).ToList(); var atr=CalculationsHelper.GetMovingAverageList(Data(bars),BatchOnlyAverage.Kind,4,ranges);
+        var expected=atr.Select(v=>12-2*v).ToArray(); var batch=Data(bars).CalculateDynamicSupportAndResistance(BatchOnlyAverage.Kind,4);
+        using var context=new ComputeContext(); using var raw=IndicatorCompute.ComputeDynamicSupportAndResistanceFast(Data(bars),context,4,BatchOnlyAverage.Kind,Band.Support);
         Assert.Equal(expected,batch.OutputValues["Support"]); Assert.Equal(expected,raw.Span.ToArray());
     }
     public static IEnumerable<object[]> Cases => IndicatorValidationDiscovery.Discover(new[] { typeof(IIndicator).Assembly }).Where(c=>c.IndicatorType==typeof(DynamicSupportAndResistance)).Select(c=>new object[] { c });

@@ -513,6 +513,7 @@ public static class IndicatorValidation
     // Shared by execution and the per-configuration migration backlog check.
     internal static bool IncludesNumericalFixtures(IIndicator probe)
     {
+        if (probe is SecondSourceIndicatorBase) return true;
         if (probe is EhlersTripleDelayLineDetrender && probe is IBuiltInIndicator delay &&
             !Helpers.TripleDelayWindow.Supports(((Builder.Specs.EhlersTripleDelayLineDetrenderSpecOptions)delay.CreateOptions()).MaType)) return false;
         if (probe is EhlersAMDetector && probe is IBuiltInIndicator detector &&

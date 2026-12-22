@@ -33,6 +33,18 @@ public sealed class OrderStatisticNumericalTests
             Assert.Contains(report.FixtureEvidence, f => f.Name == fixture.Name && f.Completed && f.Passed);
     }
 
+    [Fact]
+    public void PercentRankCoreRoundsTheSharedCountOnce()
+    {
+        // One and then two of the three preceding values are lower. 100/3 and 200/3 are each rounded once;
+        // rounding 1/3 or 2/3 first and scaling afterwards lands on the neighboring binary64 value.
+        var output = new double[5];
+        OscillatorCore.PercentRank(new[] { 1d, 3, 3, 2, 3 }, output, 3);
+        Assert.Equal(new[] { 0d, 0, 0, 100d / 3, 100d / 3 }, output);
+        OscillatorCore.PercentRank(new[] { 1d, 1, 3, 2, 0 }, output, 3);
+        Assert.Equal(new[] { 0d, 0, 0, 200d / 3, 0 }, output);
+    }
+
     [Theory]
     [MemberData(nameof(Configurations))]
     public async Task MixedFieldsExtremeEvictionPreviewAndResetAgreeAcrossRoutes(string kind, int period)

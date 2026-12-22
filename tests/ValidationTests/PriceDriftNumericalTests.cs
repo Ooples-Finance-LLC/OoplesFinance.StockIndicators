@@ -68,7 +68,7 @@ public sealed class PriceDriftNumericalTests
     [Fact]
     public void LegacyBatchAveragesRetainTheirAtrStage()
     {
-        var bars=Bars(new[] {2d,7,4,9,3,5});var kind=MovingAvgType.HullMovingAverage;var atr=Data(bars).CalculateAverageTrueRange(kind,3).CustomValuesList.ToArray();using var context=new ComputeContext();
+        var bars=Bars(new[] {2d,7,4,9,3,5});var kind=BatchOnlyAverage.Kind;var atr=Data(bars).CalculateAverageTrueRange(kind,3).CustomValuesList.ToArray();using var context=new ComputeContext();
         foreach(var curve in new[] {false,true}) {var expected=BuiltInFormulaReferences.PriceDriftOutputs(bars,3,6,curve,atr);var batch=curve?Data(bars).CalculatePriceCurveChannel(kind,3):Data(bars).CalculatePriceLineChannel(kind,3);Assert.Equal(expected["MiddleBand"],batch.OutputValues["MiddleBand"]);using var raw=curve?IndicatorCompute.ComputePriceCurveChannelFast(Data(bars),context,3,kind):IndicatorCompute.ComputePriceLineChannelFast(Data(bars),context,3,kind);Assert.Equal(expected["MiddleBand"],raw.Span.ToArray());}
     }
     public static IEnumerable<object[]> Cases=>IndicatorValidationDiscovery.Discover(new[] {typeof(IIndicator).Assembly}).Where(c=>c.IndicatorType==typeof(PriceLineChannel)||c.IndicatorType==typeof(PriceCurveChannel)).Select(c=>new object[] {c});

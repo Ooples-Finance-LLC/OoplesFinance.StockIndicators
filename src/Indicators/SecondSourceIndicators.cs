@@ -147,6 +147,11 @@ public abstract class SecondSourceIndicatorBase : ISecondSourceIndicator, IPrima
             return SecondSourceHistory.Compute(state, primaryKey, secondKey, bars, second, Alignment, MaximumSecondSourceAge,
                 OutputKeys, GetType().Name);
         }
+        catch (Validation.IndicatorOutputException error)
+        {
+            // The state names its own type; the caller configured this indicator.
+            throw new Validation.IndicatorOutputException(this, error.OutputSlot, error.BarIndex, error.Value, error.Policy);
+        }
         finally
         {
             (state as IDisposable)?.Dispose();

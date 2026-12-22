@@ -1,6 +1,12 @@
 using OoplesFinance.StockIndicators.Builder;
 using OoplesFinance.StockIndicators.Helpers;
 using OoplesFinance.StockIndicators.Streaming;
+using OoplesFinance.StockIndicators.Validation;
+using Bar = OoplesFinance.StockIndicators.Indicators.Bar;
+using IBuiltInIndicator = OoplesFinance.StockIndicators.Indicators.IBuiltInIndicator;
+using IIndicator = OoplesFinance.StockIndicators.Indicators.IIndicator;
+using Sma = OoplesFinance.StockIndicators.Indicators.Sma;
+using TechnicalRatings = OoplesFinance.StockIndicators.Indicators.TechnicalRatings;
 
 namespace OoplesFinance.StockIndicators.Tests.Unit.StreamingTests;
 
@@ -111,6 +117,41 @@ public sealed class CustomInputRangeTests : GlobalTestData
                     output.Should().Be(preview.Outputs![key], $"{type.Name}/{key} preview at {i}");
                     IndicatorRunner.IsClose(data.OutputValues[key][i], output).Should().BeTrue(
                         $"{type.Name}/{key} bar {i}, pass {pass}: expected {data.OutputValues[key][i]:R}, got {output:R}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The batch ratings run on this same state, so only the independent reference can see a wrong range. A rising
+    /// series far below every candle takes its ranges from itself: each new value is the highest high, so
+    /// Williams %R is 0 and never votes. Read against the candles' 90-110 it would be -500 and then -495, a buy
+    /// vote that moves the oscillator rating by 1/11 on the second bar.
+    /// </summary>
+    [Fact]
+    public void TechnicalRatingsRangeASeriesOutsideTheCandlesByItself()
+    {
+        var start = new DateTime(2020, 1, 1);
+        var bars = Enumerable.Range(0, 20).Select(i => new Bar(start.AddMinutes(i), 100, 110, 90, 10 + i, 1000)).ToArray();
+        IIndicator indicator = new TechnicalRatings().Of(new Sma(3));
+        var expected = BuiltInFormulaReferences.TechnicalRatingValues(bars, (IBuiltInIndicator)indicator);
+        double selected = 0;
+        using var state = new CustomInputState(new TechnicalRatingsState(), _ => selected);
+        for (var pass = 0; pass < 2; pass++)
+        {
+            state.Reset();
+            for (var i = 0; i < bars.Length; i++)
+            {
+                var b = bars[i];
+                var bar = new OhlcvBar("TEST", BarTimeframe.Minutes(1), b.Time, b.Time, b.Open, b.High, b.Low, 100, b.Volume, true);
+                selected = -1000 - i;
+                state.Update(bar, false, false);
+                selected = b.Close;
+                foreach (var final in new[] { false, true })
+                {
+                    var outputs = state.Update(bar, final, true).Outputs;
+                    Assert.NotNull(outputs);
+                    foreach (var (key, values) in expected) Assert.Equal(values[i], outputs[key]);
                 }
             }
         }

@@ -44,7 +44,8 @@ public sealed class TrendAnalysisIndexNumericalTests
         using var native = new TrendAnalysisIndexState(kind, length1, length2); using var raw = new TrendAnalysisIndexWindow(kind, length1, length2);
         for (var pass = 0; pass < 2; pass++)
         {
-            foreach (var seed in Bars(8, -2, 5, 3, 9)) { native.Update(Native(seed), true, true); raw.Next(seed.Close, true); }
+            // The last two seeds leave a stale high above and a stale low below the opening means, so Reset must clear both.
+            foreach (var seed in Bars(8, -2, 5, 3, 9, 99, -99)) { native.Update(Native(seed), true, true); raw.Next(seed.Close, true); }
             native.Reset(); raw.Reset();
             for (var i = 0; i < bars.Length; i++)
             {

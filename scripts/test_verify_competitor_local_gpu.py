@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location("gpu", Path(__file__).with_name("verify-competitor-local-gpu.py"))
 gpu = importlib.util.module_from_spec(spec)
@@ -38,6 +39,47 @@ class LocalGpuEvidenceTests(unittest.TestCase):
                 gpu.verify_evidence(changed, changed_xml, ["A.Gpu"], "current")
         with self.assertRaises(ValueError):
             gpu.verify_evidence(dict(receipt, methods=["A.Gpu", "B.Gpu"]), xml, ["A.Gpu", "B.Gpu"], "current")
+
+    NAMES = {"Zorblax": "user", "QUUX-RIG": "machine", "quux-rig.example": "machine", "Zoë & Co": "user"}
+    NAMED_TRX = """\ufeff<TestRun name="Zorblax@QUUX-RIG 2026-01-01" runUser="QUUX-RIG\\Zorblax"
+          xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+          <TestSettings><Deployment runDeploymentRoot="zorblax_QUUX-RIG_2026"/></TestSettings>
+          <TestDefinitions><UnitTest id="1" storage="c:\\users\\zorblax\\a.dll">
+          <TestMethod codeBase="C:\\Users\\ZORBLAX\\a.dll" className="A" name="Gpu"/></UnitTest></TestDefinitions>
+          <Results><UnitTestResult testId="1" testName="A.Gpu(1)" computerName="quux-rig.example" outcome="Passed">
+          <Output><StdOut>at /home/Zorblax on Quux-Rig for Zoë &amp; Co, file:///Zo%C3%AB%20%26%20Co</StdOut></Output>
+          </UnitTestResult></Results></TestRun>""".encode("utf-8")
+
+    def test_recording_replaces_every_name_and_its_hash_covers_the_published_trx(self):
+        receipt = {"source_sha256": "current", "methods": ["A.Gpu"], "passed_cases": 1, "trx_sha256": None,
+                   "host": "Windows on quux-rig", "device": "Card of Zoë & Co", "dotnet_info": "C:\\Users\\zorblax\\sdk"}
+        clean, trx = gpu.neutral_recording(receipt, self.NAMED_TRX, self.NAMES)
+        published = (gpu.receipt_text(clean) + trx.decode("utf-8")).lower()
+        for name in ["zorblax", "quux", "zoë", "zo\\u00eb", "zo%c3%ab"]:
+            self.assertNotIn(name, published)
+        self.assertIn(b'runUser="machine\\user"', trx)
+        self.assertIn(b'computerName="machine"', trx)
+        self.assertEqual("C:\\Users\\user\\sdk", clean["dotnet_info"])
+        self.assertEqual(hashlib.sha256(trx).hexdigest(), clean["trx_sha256"])
+        self.assertEqual(1, gpu.verify_evidence(clean, trx, ["A.Gpu"], "current"))
+
+    def test_a_name_left_in_either_file_refuses_the_recording_without_printing_it(self):
+        for evidence in [{"receipt": "ran on qUUx-Rig", "trx": ""}, {"receipt": "", "trx": "C:/Users/ZORBLAX/a"}]:
+            with self.assertRaisesRegex(ValueError, "still contains") as caught:
+                gpu.require_no_names(self.NAMES, **evidence)
+            self.assertNotRegex(str(caught.exception).lower(), "zorblax|quux")
+        with self.assertRaisesRegex(ValueError, "trx still contains"):
+            gpu.neutral_recording({}, b"a user", {"user": "user"})
+
+    def test_names_come_from_the_environment_and_must_be_known(self):
+        env = {"USERNAME": "Zorblax", "COMPUTERNAME": "QUUX-RIG"}
+        with mock.patch.dict(gpu.os.environ, env):
+            names = gpu.private_names()
+        self.assertEqual(("user", "machine"), (names["Zorblax"], names["QUUX-RIG"]))
+        with mock.patch.dict(gpu.os.environ, {"COMPUTERNAME": ""}), \
+                mock.patch.object(gpu.socket, "gethostname", return_value=""), \
+                mock.patch.object(gpu.platform, "node", return_value=""), self.assertRaises(ValueError):
+            gpu.private_names()
 
     def test_fingerprint_tracks_new_sources_and_resources_but_normalizes_line_endings(self):
         with tempfile.TemporaryDirectory() as folder:
