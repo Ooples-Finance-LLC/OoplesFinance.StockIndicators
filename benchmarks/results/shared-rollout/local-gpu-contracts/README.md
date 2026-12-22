@@ -18,6 +18,8 @@ serially, requires every TRX result to pass and saves `receipt.json` and
 fingerprint, removing any other recording. The receipt records the test assembly hash, runtime, adapter
 description, passed-case count and a fingerprint of production and comparator
 sources, resources, build configuration, method inventory and validation scripts.
+The recorder reads the account and machine names from the environment, replaces them with neutral
+text before hashing the TRX, and refuses to record if either name is left in the receipt or the TRX.
 Commit the new directory (and the removal of the old one) with the source change.
 Because each source records into its own path, two branches' recordings never edit
 the same file, so merging them cannot conflict; the merged source has a new
