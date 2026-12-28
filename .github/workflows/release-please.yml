@@ -62,7 +62,7 @@ jobs:
     steps:
       - name: Run release-please
         id: rp
-        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           # A PAT (not GITHUB_TOKEN) so the Release PR and the tag it creates can trigger the normal
           # CI checks; GITHUB_TOKEN-authored events do not re-trigger workflows. Falls back to
