@@ -31,9 +31,9 @@
       },
       "Skender.Stock.Indicators": {
         "type": "Direct",
-        "requested": "[2.7.4, )",
-        "resolved": "2.7.4",
-        "contentHash": "ek1IwPX/fZs9y7vwyLuioJEYtVucih5ULOnMbhbjGWQtZmqSj56kS5ao4NzMnQ2meNvnRNNkcs6UmCC/7gIfwQ=="
+        "requested": "[2.7.5, )",
+        "resolved": "2.7.5",
+        "contentHash": "Y6jJ33HaZYcSYSS6qzS5sF0OpZED5ZwNcY7L4jrOFO/DKEk30j07BoXp/paexKLHLZfQIQCFb40CfCfjD4W3Yg=="
       },
       "TALib.NETCore": {
         "type": "Direct",
@@ -63,8 +63,8 @@
       },
       "AiDotNet.Tensors": {
         "type": "Transitive",
-        "resolved": "0.156.0",
-        "contentHash": "001jFL9jCx4eWKwb6FNhCRZ/xchkfIwYmMEauVst9SHx6eaDNizMUpRRtc46AwAZLbSMuwrRiZvnNNhG4+YlcQ==",
+        "resolved": "0.158.1",
+        "contentHash": "0TsgFL44o2XVvWDYfJzJ9MZH4PonE5eLDT0qK9yQ5Wal8t9/6B08Xs/nFJJDspsVU2wqxioEflVmSx2RvzO5Lw==",
         "dependencies": {
           "AiDotNet.Evolution": "0.9.0",
           "BouncyCastle.Cryptography": "2.6.2",
@@ -320,7 +320,7 @@
       "ooplesfinance.stockindicators": {
         "type": "Project",
         "dependencies": {
-          "AiDotNet.Tensors": "[0.156.0, )"
+          "AiDotNet.Tensors": "[0.158.1, )"
         }
       }
     }
