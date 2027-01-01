@@ -134,9 +134,9 @@
     "net10.0": {
       "AiDotNet.Tensors": {
         "type": "Direct",
-        "requested": "[0.157.0, )",
-        "resolved": "0.157.0",
-        "contentHash": "lWx7Sl4QxfjXqFs0TQiT494lPXQCvkC3YpQTknSP++pmfOsGOeV5M3SuJkuxOkeEPjIvV65/SH0GSMxSPPHN6Q==",
+        "requested": "[0.158.1, )",
+        "resolved": "0.158.1",
+        "contentHash": "0TsgFL44o2XVvWDYfJzJ9MZH4PonE5eLDT0qK9yQ5Wal8t9/6B08Xs/nFJJDspsVU2wqxioEflVmSx2RvzO5Lw==",
         "dependencies": {
           "AiDotNet.Evolution": "0.9.0",
           "BouncyCastle.Cryptography": "2.6.2",
@@ -182,9 +182,9 @@
     "net8.0": {
       "AiDotNet.Tensors": {
         "type": "Direct",
-        "requested": "[0.157.0, )",
-        "resolved": "0.157.0",
-        "contentHash": "lWx7Sl4QxfjXqFs0TQiT494lPXQCvkC3YpQTknSP++pmfOsGOeV5M3SuJkuxOkeEPjIvV65/SH0GSMxSPPHN6Q==",
+        "requested": "[0.158.1, )",
+        "resolved": "0.158.1",
+        "contentHash": "0TsgFL44o2XVvWDYfJzJ9MZH4PonE5eLDT0qK9yQ5Wal8t9/6B08Xs/nFJJDspsVU2wqxioEflVmSx2RvzO5Lw==",
         "dependencies": {
           "AiDotNet.Evolution": "0.9.0",
           "BouncyCastle.Cryptography": "2.6.2",
